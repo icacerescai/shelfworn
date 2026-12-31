@@ -144,3 +144,11 @@ test('each name has its value in dark, and what is read turns over in light', as
   const same = [...names(dark)].filter((name) => !names(light).has(name))
   assert.deepEqual(same, ['--pink'], 'the brand is the same in both')
 })
+
+test('a bar that slides what is in a card is thin and of the palette, never the one of the system', async () => {
+  const css = (await readFile(new URL('../public/style.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+  assert.match(css, /\n::-webkit-scrollbar \{ width: 8px; height: 8px; \}/)
+  assert.match(css, /\n::-webkit-scrollbar-thumb \{[^}]*rgb\(var\(--ink\)/)
+  // Either of these two takes a box out of the rules above, and gives it the arrows of the system.
+  for (const own of ['.menu-pages', '.set-pages', '.search-results']) assert.doesNotMatch(css, new RegExp(`\\${own} \\{[^}]*scrollbar-(width: thin|color)`), own)
+})

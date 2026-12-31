@@ -213,30 +213,28 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 #search-panel input { flex: 1; min-width: 0; height: 100%; padding: 0 0.25em; border: 0; font: inherit; font-size: 1.25em; color: var(--cream); background: none; outline: none; }
 #search-panel input::placeholder { color: var(--cream); opacity: 0.8; }
 #search-panel input::-webkit-search-cancel-button { display: none; }
-#search-panel :is(.search-how, .search-card) { box-sizing: border-box; width: var(--wide); color: var(--cream); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
-#search-panel .search-how { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: var(--sheet); }
-#search-panel .search-how .shows { flex: 1 1 0; flex-wrap: nowrap; margin: 0; padding: 0.25em 0 0; }
-#search-panel .search-how:not(:has(.shows:not([hidden]))) { justify-content: flex-end; }
-#search-panel .search-sort { flex: none; min-height: max(2.5em, var(--hit)); padding: 0.25em 1em; border-radius: var(--pill); box-shadow: var(--edge); font-size: 0.875em; font-weight: 540; }
-#search-panel .search-how .order-choice { display: none; flex: 1; justify-content: center; }
-#search-panel .search-how .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
-#search-panel .search-how.sorting :is(.shows, .search-sort) { display: none; }
-#search-panel .search-how.sorting .order-choice { display: flex; }
-#search-panel .search-card { flex: 0 1 auto; min-height: 0; padding: 8px; overflow-y: auto; border-radius: var(--sheet); scrollbar-width: none; scroll-padding-block: 8px; animation: found 0.15s var(--quick); }
-@keyframes found { from { opacity: 0; translate: 0 -6px; } }
+/* What is found, in what order and of what, on one solid panel: only what is found slides in it. */
+#search-panel .search-card { box-sizing: border-box; flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; width: var(--wide); padding: 12px; border-radius: var(--sheet); color: var(--cream); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); animation: found 0.15s var(--quick); }
+@keyframes found { from { opacity: 0; } }
+#search-panel .search-how { flex: none; }
+#search-panel .search-how .shows { margin-top: 0; }
 #search-panel .search-status { margin: 0.5em 0.75em; color: var(--ash-flat); }
 #search-panel .search-status:empty { display: none; }
-#search-panel .search-results { display: grid; gap: 4px; }
+/* The bar that says how far one is, is thin, of the palette, and inside the panel: not over its corner. */
+#search-panel .search-results { flex: 0 1 auto; display: grid; align-content: start; gap: 4px; min-height: 0; margin-top: 8px; overflow-y: auto; scroll-padding-block: 4px; }
 #search-panel .search-result { display: flex; align-items: center; gap: 0.75em; width: 100%; min-width: 0; min-height: 44px; padding: 4px 8px 4px 4px; border-radius: var(--card); color: var(--cream); background: var(--wash); text-align: left; }
 #search-panel .search-result:hover, #search-panel .search-result:focus-visible { background: rgb(var(--ink) / 0.12); }
-#search-panel .search-result img { flex: none; width: 3.5em; height: 3.5em; border-radius: var(--key); object-fit: cover; background: var(--line); }
-#search-panel .search-result span { min-width: 0; overflow-wrap: anywhere; }
+#search-panel .search-picture { position: relative; flex: none; display: grid; place-items: center; width: 3.5em; height: 3.5em; overflow: hidden; border-radius: var(--key); background: var(--line); }
+#search-panel .search-picture img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+#search-panel .search-result > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 #search-panel .search-result strong, #search-panel .search-result small { display: block; }
 #search-panel .search-result strong { font-weight: 540; }
 #search-panel.with-keys .search-result strong { font-size: 1.25em; }
 #search-panel .search-result small { font-size: 0.875em; color: var(--ash-flat); }
-#search-panel .search-more { margin-top: 8px; }
+#search-panel .search-more { flex: none; margin-top: 8px; }
 #search-panel.closing :is(.search-how, .search-card, .search-keys) { visibility: hidden; }
+/* With the keyboard at the foot there is less height: the pills say what they are by themselves. */
+#search-panel.with-keys .sec-label { display: none; }
 /* With a controller: two columns of what is found, and at the foot the keyboard, each letter a circle of the glass of the controls. */
 #search-panel.with-keys .search-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #search-panel.with-keys .search-result:focus { color: var(--night); background: var(--cream); outline: none; }
@@ -403,9 +401,11 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 /* The first one is long: that there is more of it has to show. */
 /* Its bar begins and ends with the straight part of the side, clear of the round corners. */
 #music { scrollbar-width: auto; }
-#music::-webkit-scrollbar { width: 8px; }
-#music::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
-#music::-webkit-scrollbar-thumb { border-radius: var(--pill); background: rgb(var(--ink) / 0.4); }
+#music::-webkit-scrollbar-track { margin-block: 1.5em; }
+/* Every bar that says how far one is, is the same: thin, of the palette and with no arrows, inside its card. */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+::-webkit-scrollbar-thumb { border-radius: var(--pill); background: rgb(var(--ink) / 0.4); }
 #stuck, #forget-uses { width: min(26rem, 92vw); }
 #stuck-says { margin: 0; text-align: center; }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
@@ -416,7 +416,7 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 /* --- The menu: what goes together is a card --- */
 #menu { flex-direction: column; }
 #menu[open] { display: flex; }
-#menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; scrollbar-width: thin; }
+#menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; }
 #menu section { padding: 0.75em; border-radius: var(--card); background: var(--wash); }
 #menu section:not([hidden]) ~ section:not([hidden]) { margin-top: 0.5em; }
 :is(#menu, #settings, #search-panel) button { color: var(--cream); touch-action: manipulation; }
@@ -480,14 +480,17 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
   #search-panel { padding-top: calc(33.333vh - var(--pill-h) / 2); --wide: calc(100vw - 16px); --key-d: min(7.4vh, 8.2vw); --key-gap: calc((100vw - var(--key-d) * 10 - 12px) / 9); }
   #search-panel.with-keys { --wide: calc(100vw - 16px); }
   /* What is shown and in what order is above the field, where nothing else is: all that is under it is for what is found. */
-  #search-panel .search-how { position: absolute; bottom: calc(100% - 33.333vh + var(--pill-h) / 2 + 8px); }
+  #search-panel .search-how { position: absolute; bottom: calc(100% - 33.333vh + var(--pill-h) / 2 + 8px); box-sizing: border-box; width: var(--wide); padding: 8px; border-radius: var(--sheet); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
+  #search-panel .search-how .shows { margin-bottom: 4px; padding-top: 4px; }
+  #search-panel .sec-label { display: none; }
+  #search-panel .order-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #search-panel .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
+  #search-panel .search-results { margin-top: 0; }
   #search-panel .search-card { max-height: calc(var(--seen, 100vh) - 33.333vh - var(--pill-h) / 2 - 16px); padding: 4px; }
-  #search-panel.with-keys .search-card { width: var(--wide); max-height: calc(100% - 33.333vh - var(--pill-h) / 2 - var(--key-d) * 6); }
+  #search-panel.with-keys .search-card { max-height: calc(100% - 33.333vh - var(--pill-h) / 2 - var(--key-d) * 6); }
   #search-panel.with-keys .search-results { grid-template-columns: minmax(0, 1fr); }
   #search-panel.with-keys .search-result strong { font-size: 1em; }
-  /* Five orders in two rows of even places, and not one left alone under four. */
-  #search-panel .search-how.sorting .order-choice { display: grid; grid-template-columns: repeat(3, 1fr); }
-  #search-panel .search-result img { width: 3em; height: 3em; }
+  #search-panel .search-picture { width: 3em; height: 3em; }
   #search-panel .search-result strong { font-size: 1em; }
 }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
@@ -570,7 +573,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings h2 { font-size: 1.25em; font-weight: 640; }
 #settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0 -0.5em -0.5em; padding: 0.5em 0.75em 0.5em 0.25em; }
 #settings .set-close, .way-back { position: absolute; top: 1.1em; right: 0.875em; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; }
-#settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.3) transparent; }
+#settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; }
 #settings section { margin-bottom: 0.5em; }
 #settings .set-title { margin: 1em 0 0.5em calc(1em / 0.875); font-size: 0.875em; font-weight: 540; color: var(--ash); }
 #settings .set-group { border-radius: var(--card); background: var(--wash); }

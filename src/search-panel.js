@@ -40,31 +40,18 @@ export function createSearch(opener, panel, page) {
   // The pieces of the menu: what is shown and in what order are asked in the same way everywhere.
   const shows = choice([...MEDIA], (key) => { medium = /** @type {Medium | 'all'} */ (key); translateChoices(); update() })
   shows.classList.add('shows')
-  // The order is one button that says it, and the others only come when it is asked for.
-  const sort = make('button', 'search-sort')
-  sort.type = 'button'
-  const orders = choice(['artist', 'album', 'author', 'year', 'recent', 'most'], (by) => {
-    order = /** @type {import('./order.js').Order} */ (by)
-    index = null
-    how.classList.remove('sorting')
-    translateChoices()
-    update()
-    sort.focus()
-  })
+  const orderLabel = make('p', 'sec-label')
+  const orders = choice(['artist', 'album', 'author', 'year', 'recent', 'most'], (by) => { order = /** @type {import('./order.js').Order} */ (by); index = null; translateChoices(); update() })
   orders.classList.add('order-choice')
-  const how = make('div', 'search-how', shows, sort, orders)
-  sort.addEventListener('click', () => {
-    how.classList.add('sorting')
-    ;/** @type {HTMLElement | null} */ (orders.querySelector('[aria-pressed="true"]'))?.focus()
-  })
+  const how = make('div', 'search-how', shows, orderLabel, orders)
   const status = make('p', 'search-status')
   status.setAttribute('role', 'status')
   const results = make('div', 'search-results')
   const more = make('button', 'solid search-more')
   more.type = 'button'
-  const card = make('div', 'search-card', status, results, more)
+  const card = make('div', 'search-card', how, status, results, more)
   const keys = make('div', 'search-keys')
-  panel.append(title, field, how, card, keys)
+  panel.append(title, field, card, keys)
   opener.append(icon('search'))
   /** @type {Thing[]} */
   let things = []
@@ -76,7 +63,7 @@ export function createSearch(opener, panel, page) {
   const tracksKept = new Map()
   /** A result is made once, and keeps its picture while what is typed changes. @type {Map<string, HTMLButtonElement>} */
   const rows = new Map()
-  /** The small pictures of the volumes, by volume and print. @type {Map<string, string>} */
+  /** The small pictures of the volumes, by volume and print: `blob:` addresses, as the page lets no other made picture in. @type {Map<string, string>} */
   const thumbs = new Map()
   /** One cover at a time: the shelf makes them too. */
   let painting = Promise.resolve()
@@ -98,7 +85,6 @@ export function createSearch(opener, panel, page) {
     }
     const offered = /** @type {string[]} */ (ordersFor(medium))
     if (!offered.includes(order)) { order = /** @type {import('./order.js').Order} */ (offered[0]); index = null }
-    say(sort, word(orderSays(order, medium)))
     for (const e of /** @type {Iterable<HTMLElement>} */ (orders.children)) {
       const by = /** @type {import('./order.js').Order} */ (e.dataset.key)
       e.hidden = !offered.includes(by)
@@ -114,8 +100,8 @@ export function createSearch(opener, panel, page) {
     input.placeholder = w.search_placeholder
     input.setAttribute('aria-label', w.search_placeholder)
     shows.setAttribute('aria-label', w.menu_show)
+    orderLabel.textContent = w.menu_order
     orders.setAttribute('aria-label', w.menu_order)
-    sort.title = w.menu_order
     keys.setAttribute('aria-label', w.search_keys)
     more.textContent = w.search_more
     rows.clear()
@@ -126,11 +112,8 @@ export function createSearch(opener, panel, page) {
   function row(entry) {
     const kept = rows.get(entry.id)
     if (kept) return kept
-    const picture = make('img')
-    picture.alt = ''
-    picture.loading = 'lazy'
-    picture.decoding = 'async'
-    picture.onerror = () => { picture.style.visibility = 'hidden' }
+    // Under the cover, the drawing of its kind: what has none, or has not come yet, is never a hole.
+    const picture = make('span', 'search-picture', icon(entry.kind === 'track' ? 'disc' : entry.kind))
     const [name, kind] = [make('strong'), make('small')]
     name.textContent = entry.title
     kind.textContent = `${words()[`search_${entry.kind}`]} · ${entry.thing.artist}`
@@ -142,14 +125,24 @@ export function createSearch(opener, panel, page) {
     rows.set(entry.id, button)
     const { volume } = entry.thing
     if (volume) paint(picture, volume)
-    else if (entry.cover) picture.src = entry.cover
+    else if (entry.cover) wear(picture, entry.cover)
     return button
   }
-  /** A volume wears the cover the shelf made for it: its first page is no picture in every format. @param {HTMLImageElement} picture @param {NonNullable<Thing['volume']>} volume */
+  /** @param {HTMLElement} picture @param {string} from */
+  function wear(picture, from) {
+    const image = make('img')
+    image.alt = ''
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.onerror = () => image.remove()
+    image.src = from
+    picture.append(image)
+  }
+  /** A volume wears the cover the shelf made for it: its first page is no picture in every format. @param {HTMLElement} picture @param {NonNullable<Thing['volume']>} volume */
   function paint(picture, volume) {
     const stamp = `${volume.id}:${volume.mark}`
     const made = thumbs.get(stamp)
-    if (made) { picture.src = made; return }
+    if (made) return wear(picture, made)
     const turn = generation
     painting = painting.then(async () => {
       if (turn !== generation) return
@@ -159,20 +152,18 @@ export function createSearch(opener, panel, page) {
       const side = Math.min(bitmap.width, bitmap.height)
       canvas.getContext('2d')?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, THUMB, THUMB)
       bitmap.close()
-      const url = canvas.toDataURL('image/jpeg', 0.85)
+      const small = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
+      if (!small) return
+      const url = URL.createObjectURL(/** @type {Blob} */ (small))
       thumbs.set(stamp, url)
-      picture.src = url
-    }).catch(() => { picture.style.visibility = 'hidden' })
+      wear(picture, url)
+    }).catch(() => {}) // the drawing of its kind stays
   }
   function draw() {
     const focused = document.activeElement instanceof HTMLElement && results.contains(document.activeElement) ? document.activeElement : null
     index ??= ordered(things, order, page.used).flatMap((thing) => found.get(thing.id) ?? [])
     const typed = input.value.trim()
-    // Nothing is listed before the first letter: the shelf stays in sight.
-    const matches = typed ? search(index, typed, medium) : []
-    how.hidden = card.hidden = !typed
-    if (!typed) how.classList.remove('sorting')
-    panel.classList.toggle('typed', Boolean(typed))
+    const matches = search(index, typed, medium).filter((entry) => typed || !entry.song)
     const shown = matches.slice(0, limit).map(row)
     // What stays where it is, is not taken out and put back: it would be painted again.
     if (shown.length !== results.children.length || shown.some((button, i) => results.children[i] !== button)) results.replaceChildren(...shown)
@@ -346,7 +337,6 @@ export function createSearch(opener, panel, page) {
     translate()
     panel.classList.remove('closing', 'with-keys')
     input.readOnly = false
-    how.classList.remove('sorting')
     for (const e of [close, input, clear, lens, field]) for (const a of e.getAnimations()) a.cancel()
     draw()
     fits()

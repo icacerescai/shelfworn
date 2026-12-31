@@ -11,6 +11,9 @@ export function controllerLabels(id) {
 
 /** Drawn here, in a square of 24. @type {Record<string, string>} */
 const ICONS = {
+  // What stands where a cover is not: a disc, a comic of panels, and the book below.
+  disc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  comic: 'M5 4h14v16H5zM5 11h14M12 11v9',
   menu: 'M4 7h16M4 12h16M4 17h16',
   help: 'M9.1 9a3.1 3.1 0 0 1 5.9 1.2c0 2.1-3 2.5-3 4.3M12 18.2h.01',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.2 15.2 20 20',

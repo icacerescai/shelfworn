@@ -7,19 +7,24 @@ import { cover, pretendCollection } from './pretend.mjs'
 const collection = pretendCollection(12)
 const shelf = [
   { id: 'made-comic', series: 'Amber Voyage', number: 2, title: 'Blue Moon', author: 'Mira Rain', pages: 4, rtl: false, mark: 'made', kind: 'comic' },
-  { id: 'made-book', series: 'A Quiet Valley', number: null, title: 'A Quiet Valley', author: 'Nora Snow', pages: 4, rtl: false, mark: 'made', kind: 'book' }
+  { id: 'made-book', series: 'A Quiet Valley', number: null, title: 'A Quiet Valley', author: 'Nora Snow', pages: 4, rtl: false, mark: 'made', kind: 'book' },
+  // One whose pages cannot be read: it has no cover to show.
+  { id: 'made-blank', series: 'Blank Spine', number: null, title: 'Blank Spine', author: 'Kit Frost', pages: 4, rtl: false, mark: 'made', kind: 'comic' }
 ]
-const status = { phase: 'ready', read: 2, total: 2, volumes: 2, version: 1, folders: [] }
+const status = { phase: 'ready', read: 3, total: 3, volumes: 3, version: 1, folders: [] }
 // Each volume has a cover of its own, and none is a disc's.
 const comics = /** @type {any} */ ({
   volumes: shelf, status: () => status, glance() {}, again() {}, async setFolders() {},
-  page: async (/** @type {string} */ id) => ({ bytes: cover(id === 'made-comic' ? 20 : 33), type: 'image/png' })
+  page: async (/** @type {string} */ id) => {
+    if (id === 'made-blank') throw new Error('made so')
+    return { bytes: cover(id === 'made-comic' ? 20 : 33), type: 'image/png' }
+  }
 })
 await mkdir('stages/buscar', { recursive: true })
 await mkdir('shots/buscar', { recursive: true })
 for (const phone of [false, true]) {
   const { page, close } = await openPage({
-    width: phone ? 393 : 1366, height: phone ? 851 : 768, mobile: phone, gpu: false, collection, comics, query: 'auto', open: true,
+    width: phone ? 393 : 1366, height: phone ? 851 : 768, mobile: phone, gpu: false, collection, comics, query: 'auto',
     before: async (page) => page.evaluateOnNewDocument((language) => { localStorage.setItem('language', language); localStorage.setItem('theme', 'dark') }, phone ? 'es' : 'en')
   })
   try {
@@ -50,16 +55,16 @@ for (const phone of [false, true]) {
     await click('#search-button')
     await page.waitForSelector('#search-panel .search-result', { timeout: 30000 })
     await page.waitForFunction(() => !/Looking|Buscando/.test(document.querySelector('.search-status')?.textContent ?? ''), { timeout: 30000 })
-    // Behind the sheet nothing is left of what it covers: not the glass under the buttons, which the card draws.
-    await page.waitForFunction(() => /** @type {any} */ (window).cds.glass.draw() === 0, { timeout: 15000, polling: 250 })
+    // Of the glass over the shelf only the menu's is left, and the field's: nothing of what the panel covers.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.glass.draw() === 2, { timeout: 15000, polling: 250 })
     // What is shown and in what order are asked with the pills of the menu, not with the browser's lists.
     assert.equal(await page.$$eval('#search-panel select', (e) => e.length), 0)
     assert.deepEqual(await page.$$eval('#search-panel .shows button', (all) => all.map((e) => e.textContent)), phone ? ['Todo', 'Música', 'Cómics', 'Libros'] : ['All', 'Music', 'Comics', 'Books'])
     assert.equal(await page.$$eval('#search-panel .order-choice button:not([hidden])', (all) => all.length), 5)
-    // Back is an arrow at the left of the title, as in the bar. The one cross is in the field, the app's, and only with something typed.
+    // Back is an arrow at the left of the field, which is the lupa stretched. The one cross is in the field, the app's, and only with something typed.
     const back = await page.evaluate(() => {
       const arrow = /** @type {HTMLElement} */ (document.querySelector('#search-panel .search-close'))
-      return { path: arrow.querySelector('path')?.getAttribute('d'), before: arrow.getBoundingClientRect().right <= /** @type {Element} */ (document.querySelector('#search-title')).getBoundingClientRect().left }
+      return { path: arrow.querySelector('path')?.getAttribute('d'), before: arrow.getBoundingClientRect().right <= /** @type {Element} */ (document.querySelector('#search-panel input')).getBoundingClientRect().left }
     })
     assert.deepEqual(back, { path: 'M19 12H5M11 6l-6 6 6 6', before: true })
     const crosses = () => page.$$eval('#search-panel :is(.search-close, .search-clear)', (all) => all.map((e) => e.getClientRects().length > 0))
@@ -77,7 +82,7 @@ for (const phone of [false, true]) {
         await page.evaluate(async (theme) => { const path = '/src/theme.js'; (await import(path)).setTheme(theme) }, theme)
         await settle()
         const whole = await page.evaluate(() => {
-          const sheet = /** @type {Element} */ (document.querySelector('#search-panel')).getBoundingClientRect()
+          const sheet = /** @type {Element} */ (document.querySelector('#search-panel .search-results')).getBoundingClientRect()
           return [...document.querySelectorAll('.search-result')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= sheet.top && r.bottom <= Math.min(sheet.bottom, 511) }).length
         })
         assert.ok(whole >= 3, `${whole} results are whole above the keyboard`)
@@ -103,7 +108,11 @@ for (const phone of [false, true]) {
     assert.equal(await page.$eval('#search-panel input', (e) => /** @type {HTMLInputElement} */ (e).value), '')
     assert.deepEqual(await crosses(), [true, false])
 
-    // Each result wears its own cover: the discs theirs, the comic and the book the first page of theirs.
+    // Each result wears its own cover: the discs theirs, the comic and the book the first page of theirs. What has none has
+    // the drawing of its kind.
+    await page.waitForSelector('.search-result[data-id="comic:made-blank"] .search-picture svg')
+    await page.waitForFunction(() => document.querySelectorAll('.search-result img').length === 14, { timeout: 30000 })
+    assert.equal(await page.$$eval('.search-result[data-id="comic:made-blank"] img', (all) => all.length), 0)
     await page.waitForSelector('.search-result[data-id="comic:made-book"]')
     await page.$$eval('.search-result img', (all) => all.forEach((e) => { /** @type {HTMLImageElement} */ (e).loading = 'eager' }))
     await page.waitForFunction(() => [...document.querySelectorAll('.search-result img')].every((e) => e instanceof HTMLImageElement && e.complete && e.naturalWidth > 0), { timeout: 30000 })
@@ -121,11 +130,11 @@ for (const phone of [false, true]) {
         const source = id.startsWith('comic:') ? `/api/comic/${id.slice(6)}/0` : `/api/cover/${id}`
         return { id, dots: dots(await createImageBitmap(await (await fetch(source)).blob(), { resizeWidth: 96, resizeHeight: 96, resizeQuality: 'high' })) }
       }))
-      return [...document.querySelectorAll('.search-result')].map((row) => {
+      return [...document.querySelectorAll('.search-result')].filter((row) => row.querySelector('img')).map((row) => {
         const own = dots(/** @type {HTMLImageElement} */ (row.querySelector('img')))
         return { id: String(/** @type {HTMLElement} */ (row).dataset.id), like: sources.map((s) => ({ id: s.id, off: apart(own, s.dots) })).sort((a, b) => a.off - b.off)[0].id }
       })
-    }, shelf.map((v) => `comic:${v.id}`))
+    }, ['comic:made-comic', 'comic:made-book'])
     assert.equal(worn.length, 14)
     for (const { id, like } of worn) assert.equal(like, id, `${id} wears the cover of ${like}`)
     assert.equal(new Set(await page.$$eval('.search-result img', (all) => all.map((e) => /** @type {HTMLImageElement} */ (e).src))).size, 14)
@@ -205,27 +214,41 @@ for (const phone of [false, true]) {
       for (let i = 0; i < 20 && !await focused(selector); i++) await press(way)
       assert.ok(await focused(selector), `the controller reaches ${selector}: it is on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`)
     }
-    const [CROSS, CIRCLE, OPTIONS, DOWN, RIGHT] = [0, 1, 9, 13, 15]
+    const [CROSS, CIRCLE, SQUARE, TRIANGLE, R1, R2, OPTIONS, DOWN, RIGHT] = [0, 1, 2, 3, 5, 7, 9, 13, 15]
+    const open = (/** @type {boolean} */ on) => page.waitForFunction((on) => /** @type {HTMLDialogElement} */ (document.querySelector('#search-panel')).open === on, {}, on)
+    const typed = () => page.$eval('#search-panel input', (e) => /** @type {HTMLInputElement} */ (e).value)
     await settle()
     // Options, and the search is a row of the menu.
     await press(OPTIONS)
     await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open)
     await to(DOWN, '#menu .search-btn')
     await press(CROSS)
-    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.querySelector('#search-panel')).open)
-    await page.waitForSelector('.search-result[data-id="comic:made-comic"]')
+    await open(true)
+    // With the controller its keyboard is there, on its first letter. Cross types, Triangle is a space, Square erases.
+    await page.waitForFunction(() => document.activeElement?.matches('#search-panel .key.letter'))
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'a')
+    await press(CROSS)
+    await press(TRIANGLE)
+    await press(RIGHT)
+    await press(CROSS)
+    assert.equal(await typed(), 'a b')
+    for (let i = 0; i < 3; i++) await press(SQUARE)
+    assert.equal(await typed(), '')
     // Circle goes back out of it.
     await press(CIRCLE)
-    await page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#search-panel')).open)
-    await press(OPTIONS)
-    await to(DOWN, '#menu .search-btn')
-    await press(CROSS)
+    await open(false)
+    // And from the shelf Triangle is the search at once.
+    await settle()
+    await press(TRIANGLE)
+    await open(true)
     await page.waitForSelector('.search-result[data-id="comic:made-comic"]')
-    await to(DOWN, '#search-panel .shows button')
-    await to(RIGHT, '#search-panel .shows button[data-key="comics"]')
-    await press(CROSS)
-    await page.waitForFunction(() => document.querySelectorAll('.search-result').length === 1)
-    await to(DOWN, '.search-result[data-id="comic:made-comic"]')
+    // The triggers change the kind, as on the shelf, and R1 goes to what was found.
+    await press(R2)
+    await press(R2)
+    await page.waitForFunction(() => document.querySelectorAll('.search-result').length === 2)
+    await press(R1)
+    await page.waitForFunction(() => document.activeElement?.matches('.search-result'))
+    await to(RIGHT, '.search-result[data-id="comic:made-comic"]')
     await press(CROSS)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.inHand()?.id === 'comic:made-comic', { timeout: 30000 })
     // And the next press is for the comic.
