@@ -24,6 +24,17 @@ test('combines the medium with the query and keeps the supplied order', () => {
   assert.deepEqual(ids(search(index, 'o', 'books')), [])
 })
 
+test('discs and volumes come before any song, and of each what begins with what was typed before what only holds it', () => {
+  const songs = searchIndex([
+    { id: 'holds-song', medium: /** @type {const} */ ('music'), song: true, names: ['Deep Blue'] },
+    { id: 'begins-song', medium: /** @type {const} */ ('music'), song: true, names: ['Blue Sky'] },
+    { id: 'holds-disc', medium: /** @type {const} */ ('music'), names: ['Deep Blue', 'Somebody'] },
+    { id: 'begins-comic', medium: /** @type {const} */ ('comics'), names: ['Amber', 'Blue Moon'] },
+    { id: 'holds-book', medium: /** @type {const} */ ('books'), names: ['Out of the blue'] }
+  ])
+  assert.deepEqual(search(songs, 'blue', 'all').map(({ id }) => id), ['begins-comic', 'holds-disc', 'holds-book', 'begins-song', 'holds-song'])
+})
+
 test('case folding also matches final Greek sigma and German sharp s', () => {
   assert.equal(searchText('ΟΣ'), searchText('οσ'))
   assert.equal(searchText('Straße'), searchText('STRASSE'))

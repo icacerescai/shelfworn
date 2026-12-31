@@ -99,7 +99,15 @@ export function createMenu(opener, panel, page, settings) {
   const moveBtn = button('move', 'row-action move-btn')
   const refresh = make('button', 'row-action refresh-btn')
   refresh.addEventListener('click', () => /** @type {HTMLElement} */ (document.getElementById('fresh')).click())
-  const shelfActs = make('section', 'surprise-block', refresh, surpriseBtn, moveBtn)
+  // The magnifying glass on the shelf is the way to the search. A controller and a television's remote cannot reach it.
+  const lupa = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
+  const searchSays = make('span')
+  const searchBtn = make('button', 'row-action search-btn', icon('search'), searchSays)
+  searchBtn.addEventListener('click', () => {
+    panel.close()
+    lupa?.click()
+  })
+  const shelfActs = make('section', 'surprise-block', searchBtn, refresh, surpriseBtn, moveBtn)
   const coversLabel = make('p', 'sec-label')
   const covers = choice(['soft', 'hard', 'auto'], (key) => { page.bind?.(/** @type {import('./volume/soft.js').Cover} */ (key)); draw() })
   covers.classList.add('cover-choice')
@@ -171,7 +179,7 @@ export function createMenu(opener, panel, page, settings) {
     refresh.hidden = fresh.hidden || medium !== 'music'
     refresh.disabled = fresh.disabled
     say(refresh, fresh.textContent ?? '')
-    shelfActs.hidden = refresh.hidden && surpriseBtn.hidden && moveBtn.hidden
+    shelfActs.hidden = searchBtn.hidden && refresh.hidden && surpriseBtn.hidden && moveBtn.hidden
   }
 
   /** Shows how things are now. */
@@ -214,6 +222,8 @@ export function createMenu(opener, panel, page, settings) {
     // The die on the shelf is the way to it. A controller and a television's remote cannot reach that one.
     surpriseBtn.hidden = now.picks === false || (padId === null && !now.remote)
     moveBtn.hidden = !now.moves
+    searchBtn.hidden = !lupa || lupa.hidden || (padId === null && !now.remote)
+    say(searchSays, words.search_title)
     shape('move', 'move', word(`move_to_${now.moves ?? 'books'}`))
     syncFresh()
     coversBlock.hidden = !now.covers

@@ -3774,6 +3774,7 @@ const searchPanel = searchButton && searchDialog ? createSearch(searchButton, se
   },
   tracks: (id) => answer(`/api/tracks/${encodeURIComponent(id)}`),
   used: (id, by) => by === 'most' ? uses.much(id) : uses.at(id),
+  cover: async (volume) => (await comicsNow(), /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume)),
   choose(thing, medium) {
     const at = rows.placeOf(thing.id)
     if (at < 0) return showCollection(medium, thing.id, true)

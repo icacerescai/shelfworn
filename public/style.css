@@ -47,20 +47,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 /* The views and the die beside them are one group, and it is the group that is in the middle. */
 #foot { gap: 0.5em; font-size: calc(min(var(--big), 3.2vw) * 0.9); }
 #foot #views { position: relative; left: auto; bottom: auto; translate: none; font-size: inherit; }
-#views, #media, #close-up, #fresh, #more, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
-.quiet :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { opacity: 0; }
-:is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { pointer-events: none; }
+#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
+.quiet :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { opacity: 0; }
+:is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { pointer-events: none; }
 /* What is out, made bigger on a telephone, has reached them: src/main.js, uncover. */
 :is(#more, #fresh, #close-up).aside { opacity: 0 !important; visibility: hidden; pointer-events: none !important; }
-@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #help-button, #surprise { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: none !important; } }
 .quiet #stage { cursor: none; }
 /* Until there is something on the shelf, what is over it would be over black. */
-.bare :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #guides, #hint) { visibility: hidden; }
+.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #hint) { visibility: hidden; }
 #views { padding: 0 0.5em; }
 /* The website keeps this row of buttons until it takes the bar. */
 /* One goes as the other comes, in the same place. */
-:is(#views, #close-up, #fresh, #surprise, #more, #help-button)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
-@starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #help-button) { opacity: 0; } }
+:is(#views, #close-up, #fresh, #surprise, #more, #search-button, #help-button)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
+@starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #search-button, #help-button) { opacity: 0; } }
 /* Which medium is on the shelf, in the corner where one begins to read: it is there while the views are. */
 #media { position: fixed; left: 2.6vh; top: var(--from-top); display: flex; padding: 0 0.5em; font: 400 var(--ui) / 1 var(--letters); white-space: nowrap; }
 #media[hidden], body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
@@ -175,26 +175,18 @@ dialog::backdrop { background: none; }
 dialog { opacity: 0; transition: opacity var(--goes), transform var(--goes) var(--slide), display var(--goes) allow-discrete, overlay var(--goes) allow-discrete; }
 dialog[open] { opacity: 1; transition-duration: var(--comes); }
 /* Search is a reading surface, with the same solid paper as the other sheets. */
-#search-button { position: fixed; top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); right: calc(2.6vh + 10.65em); width: 3em; height: 3em; padding: 0; display: grid; place-items: center; border-radius: var(--pill); font-size: var(--big); color: var(--cream); background: var(--glass); touch-action: manipulation; }
-body.controller-connected #search-button { right: calc(2.6vh + 18.15em); }
-body:not(:has(#help-button:not([hidden]))) #search-button { right: calc(2.6vh + 3.55em); }
-body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(2.6vh + 11.05em); }
-#search-button svg, #search-panel svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-#search-button[hidden], .bare #search-button, body.reading #search-button { display: none; }
-.quiet #search-button { opacity: 0; }
-:is(.quiet, .coming) #search-button { pointer-events: none; }
-body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) #search-button { opacity: 1; pointer-events: auto; }
-body:has(dialog[open]) #search-button { opacity: 0; pointer-events: none; }
 #search-panel { width: min(36rem, 92vw); max-height: min(46rem, 92vh); padding: 1.5em; }
 #search-panel .search-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
 #search-panel h1 { text-align: left; }
-#search-panel .search-close { display: grid; place-items: center; width: max(2.75em, 44px); height: max(2.75em, 44px); color: var(--cream); }
+#search-panel :is(.search-close, .search-clear) { display: grid; place-items: center; width: max(2.75em, 44px); height: max(2.75em, 44px); border-radius: var(--pill); color: var(--cream); }
+#search-panel svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #search-panel button { transition: none; }
-#search-panel input, #search-panel select { min-height: 44px; padding: 0.5em 1em; border: 1px solid var(--rim); border-radius: var(--pill); font: inherit; color: var(--cream); background: var(--flat); }
-#search-panel input { width: 100%; margin: 0.75em 0; }
-#search-panel :is(input, select):focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
-#search-panel .search-filters { display: flex; flex-wrap: wrap; gap: 0.5em; }
-#search-panel select { flex: 1 1 10em; min-width: 0; }
+#search-panel [hidden] { display: none !important; }
+#search-panel .search-field { display: flex; align-items: center; margin: 0.75em 0; border: 1px solid var(--rim); border-radius: var(--pill); background: var(--flat); }
+#search-panel .search-field:focus-within { outline: 2px solid var(--cream); outline-offset: 2px; }
+#search-panel input { flex: 1; min-width: 0; min-height: max(44px, var(--hit)); padding: 0.5em 1em; border: 0; border-radius: var(--pill); font: inherit; color: var(--cream); background: none; outline: none; }
+/* The browser has a cross of its own, in a colour of its own: the app's clears it. */
+#search-panel input::-webkit-search-cancel-button { display: none; }
 #search-panel .search-status { margin: 0.75em 0; color: var(--ash); }
 #search-panel .search-status:empty { display: none; }
 #search-panel .search-results { display: grid; gap: 0.25em; margin-top: 0.75em; }
@@ -206,12 +198,6 @@ body:has(dialog[open]) #search-button { opacity: 0; pointer-events: none; }
 #search-panel .search-result strong { font-weight: 540; }
 #search-panel .search-result small { font-size: 0.875em; color: var(--ash); }
 #search-panel .search-more { margin-top: 0.75em; }
-@media (max-width: 700px) { #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 170px); width: 48px; height: 48px; font-size: 16px; } body.controller-connected #search-button { right: calc(var(--pad-right) + 290px); } }
-@media (pointer: coarse) { body #search-button, body.controller-connected #search-button { z-index: 5; top: calc(max(var(--bar, 0px), var(--pad-top)) + 60px); right: calc(var(--pad-right) + 4px); } }
-@media (pointer: coarse) { body:has(#search-button:not([hidden])) #tutorial { right: calc(var(--pad-right) + 60px); } }
-@media (pointer: coarse) { body:not(:has(#help-button:not([hidden]))) #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 58px); } }
-@media (pointer: coarse) { body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(var(--pad-right) + 178px); } }
-@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) { body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(var(--pad-right) + 58px); } }
 dialog:not([open]) { pointer-events: none; }
 @starting-style { dialog[open] { opacity: 0; } }
 kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0 0.5em; border-radius: var(--key); font: inherit; text-align: center; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--pure) / 0.2); }
@@ -305,25 +291,25 @@ body.glass [data-glazed] { --glass: none; }
 /* The shade under the letters is as fine as they are: with it the glass can stay light over a white cover, and the discs are still seen. */
 body.glass :is(#views, #media, #close-up, #fresh) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass button { text-shadow: inherit; }
-body.glass :is(#more, #help-button, #surprise, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
-#views, #media, .bar, #fresh, #more, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
+body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
+#views, #media, .bar, #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
 .bar { border-radius: var(--sheet); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
-:is(#views button, #media button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
+:is(#views button, #media button, #close-up button, #fresh, #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
 /* And what is over the shelf goes as fast as the bars beside it. */
-body :is(#fresh, #more, #help-button, #surprise)[hidden] { transition-duration: var(--goes); }
-:is(#views, #media, #first-languages, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip:not([aria-pressed="true"])):is(:hover, :focus-visible) span { color: var(--bright); }
+body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { transition-duration: var(--goes); }
+:is(#views, #media, #first-languages, :is(#menu, #search-panel) .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip:not([aria-pressed="true"])):is(:hover, :focus-visible) span { color: var(--bright); }
 /* The block: the book of the logo, 7 degrees and 3.4 times as wide as high, over the beginning of the word. It says where one is and nothing else, and it is
    the mark there is least of, as it tires the eye: what is chosen says it with a full pill. All its rule is in docs/look.md, and tools/look.mjs keeps it. */
-:is(#views, #media, #menu .shows, #first-languages) button[aria-pressed="true"]::before, #tabs [aria-current]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
+:is(#views, #media, :is(#menu, #search-panel) .shows, #first-languages) button[aria-pressed="true"]::before, #tabs [aria-current]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
   content: ""; position: absolute; width: 1.02em; height: 0.3em; margin: calc(0.5lh - 0.96em) 0 0 0.02em; border-radius: 0.05em; background: var(--pink); transform: rotate(-7deg); pointer-events: none;
 }
-:is(#menu, #settings) .choice:not(.shows) button[aria-pressed="true"] { font-weight: 640; color: var(--night); background: var(--cream); }
-#close-up :is(svg, span), #more svg, #help-button svg, #surprise svg, #menu :is(.tbtn, .round, .row-action, .chip) svg { transition: transform var(--press) var(--quick); }
-#close-up button:active :is(svg, span), #more:active svg, #help-button:active svg, #surprise:active svg, #menu :is(.tbtn, .round, .row-action, .chip):active svg { transform: scale(0.94); transition-duration: 0s; }
+:is(#menu, #settings, #search-panel) .choice:not(.shows) button[aria-pressed="true"] { font-weight: 640; color: var(--night); background: var(--cream); }
+#close-up :is(svg, span), #more svg, #search-button svg, #help-button svg, #surprise svg, #menu :is(.tbtn, .round, .row-action, .chip) svg { transition: transform var(--press) var(--quick); }
+#close-up button:active :is(svg, span), #more:active svg, #search-button:active svg, #help-button:active svg, #surprise:active svg, #menu :is(.tbtn, .round, .row-action, .chip):active svg { transform: scale(0.94); transition-duration: 0s; }
 /* Under the hand, in the first picture. */
-:is(#views, #media, #menu, dialog) button:not([disabled], .solid):active, #close-up button:active, :is(#fresh, #more, #help-button, #surprise):active { color: var(--bright); background-color: rgb(var(--ink) / 0.2); transition-duration: 0s; }
+:is(#views, #media, #menu, dialog) button:not([disabled], .solid):active, #close-up button:active, :is(#fresh, #more, #search-button, #help-button, #surprise):active { color: var(--bright); background-color: rgb(var(--ink) / 0.2); transition-duration: 0s; }
 .solid:not([disabled]):active { filter: brightness(0.82); transition-duration: 0s; }
 /* It unfolds from the button that opens it, and folds back there. */
 #menu { transform-origin: 100% 0; transform: scale(0.96); }
@@ -331,16 +317,18 @@ body :is(#fresh, #more, #help-button, #surprise)[hidden] { transition-duration: 
 @starting-style { #menu[open] { transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { #menu, #settings, dialog, dialog::backdrop, #tutorial, #note, #guides span, #close-up button { transition: none !important; } }
 /* Under the bar Edge puts over the page with F11: src/strip.js. */
-:is(#more, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
-#more, #help-button, #surprise { width: 3em; height: 3em; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
+:is(#more, #search-button, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
+#more, #search-button, #help-button, #surprise { width: 3em; height: 3em; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
 #more { position: fixed; top: var(--from-top); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
 #surprise { flex: none; font-size: inherit; }
 #more { right: 2.6vh; }
+/* The search is beside the menu, as large as it is and made as it is: there is nothing else up there. */
+#search-button { position: fixed; top: var(--from-top); right: calc(2.6vh + 3.55em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; color: var(--cream); }
 /* The website has its help beside the menu, and its die there too: it has no foot for it. */
 #help-button, body > #surprise { position: fixed; top: var(--from-top); right: calc(2.6vh + 3.55em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
 body > #surprise { right: calc(2.6vh + 7.1em); }
-#more svg, #help-button svg, #surprise svg { width: 1.5em; height: 1.5em; }
-#more svg, #help-button svg, #surprise svg, #menu svg, #settings svg, #tutorial svg, .way-back svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#more svg, #search-button svg, #help-button svg, #surprise svg { width: 1.5em; height: 1.5em; }
+#more svg, #search-button svg, #help-button svg, #surprise svg, #menu svg, #settings svg, #tutorial svg, .way-back svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #menu .solid-icon { fill: currentColor; stroke: none; }
 body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0.65), 0 0 18px rgb(var(--ink) / 0.3); }
 #menu {
@@ -355,7 +343,7 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:has(:is(#settings, #music, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
+body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #surprise), body:has(:is(#settings, #music, #stuck, #search-panel)[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
 #music { scrollbar-width: none; }
 /* The first one is long: that there is more of it has to show. */
 /* Its bar begins and ends with the straight part of the side, clear of the round corners. */
@@ -376,13 +364,13 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 #menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; scrollbar-width: thin; }
 #menu section { padding: 0.75em; border-radius: var(--card); background: var(--wash); }
 #menu section:not([hidden]) ~ section:not([hidden]) { margin-top: 0.5em; }
-:is(#menu, #settings) button { color: var(--cream); touch-action: manipulation; }
+:is(#menu, #settings, #search-panel) button { color: var(--cream); touch-action: manipulation; }
 :is(#menu, #settings) button[disabled] { opacity: 0.38; cursor: default; }
 :is(#menu, #settings) [hidden] { display: none !important; }
-:is(#menu, #settings) :is(button, span, p, dt, dd, h2) { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+:is(#menu, #settings, #search-panel) :is(button, span, p, dt, dd, h2) { overflow-wrap: break-word; word-break: normal; hyphens: none; }
 
 
-#menu .sec-label { margin: 0 0 0.5em calc(0.75em / 0.875); font-size: 0.875em; color: var(--ash); letter-spacing: 0.01em; }
+:is(#menu, #search-panel) .sec-label { margin: 0 0 0.5em calc(0.75em / 0.875); font-size: 0.875em; color: var(--ash); letter-spacing: 0.01em; }
 #menu .line { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0; }
 :is(#menu, #settings) .time { flex: none; min-width: 2.6em; font-size: 0.875em; color: var(--ash); text-align: right; font-variant-numeric: tabular-nums; }
 #menu .seek-line-row .time:first-child { text-align: left; }
@@ -410,9 +398,9 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 #menu .round { flex: none; width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; margin-left: -0.25em; }
 #menu .round svg { width: 1.25em; height: 1.25em; }
 
-:is(#menu, #settings) .choice { display: flex; flex-wrap: wrap; gap: 0.25em; }
-#menu .choice button { position: relative; flex: 1 0 auto; min-height: max(2.5em, var(--hit)); padding: 0.5em 0.5em; font-size: 1em; font-weight: 540; color: var(--ash); }
-#menu .choice button span { position: relative; display: inline-block; }
+:is(#menu, #settings, #search-panel) .choice { display: flex; flex-wrap: wrap; gap: 0.25em; }
+:is(#menu, #search-panel) .choice button { position: relative; flex: 1 0 auto; min-height: max(2.5em, var(--hit)); padding: 0.5em 0.5em; font-size: 1em; font-weight: 540; color: var(--ash); }
+:is(#menu, #search-panel) .choice button span { position: relative; display: inline-block; }
 
 #menu .row-action { width: 100%; display: flex; align-items: center; gap: 0.5em; padding: 0.5em 0.75em; text-align: left; font-size: 1em; }
 #menu .row-action svg { flex: none; width: 1.25em; height: 1.25em; }
@@ -425,8 +413,8 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 /* The head: the bar the sheet is pulled by, the medium and the sections. */
 #menu .sheet-head { flex: none; }
 #menu .sheet-bar { display: none; }
-#menu .shows { gap: 0; margin: 0 0 0.5em; padding: 0.25em 0.5em 0; }
-#menu .shows button { flex: 1 1 0; min-height: max(2.5em, var(--hit)); font-weight: 640; }
+:is(#menu, #search-panel) .shows { gap: 0; margin: 0 0 0.5em; padding: 0.25em 0.5em 0; }
+:is(#menu, #search-panel) .shows button { flex: 1 1 0; min-height: max(2.5em, var(--hit)); font-weight: 640; }
 /* Three and two in a line, and fewer once the letters are so large that a word would not fit. */
 #menu :is(.view-choice, .order-choice, .cover-choice) { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(33.3% - 0.2em, 4.8em), 1fr)); }
 #menu .order-choice { grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); }
@@ -624,7 +612,10 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #views .view-pad-right { left: calc(100% + 0.7em); }
 #foot:has(#surprise:not([hidden])) .view-pad-right { left: calc(100% + 4.2em); }
 #more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); padding: 0.25em 0.5em; border-radius: var(--pill); background: var(--flat); white-space: nowrap; color: var(--bright); font: 400 max(13px, 0.875em) var(--letters); pointer-events: none; }
-body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #help-button, #surprise) { opacity: 1; pointer-events: auto; }
+/* Beside the menu is the search: what a controller opens the menu with is said under it. */
+body:has(#search-button:not([hidden])) #more .menu-pad-hint { top: calc(100% + 0.4em); right: 0; }
+body:is(:has(#tutorial:not([hidden])), :has(#note.on)):has(#search-button) #more .menu-pad-hint { display: none; }
+body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #search-button, #help-button, #surprise) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
 
 /* --- 4-step teach-by-doing tutorial pill (no backdrop dimming) --- */
@@ -715,16 +706,17 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
 
   /* Safe-area positioning & >= 48dp touch targets. */
-  :is(#more, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
-  #more, #help-button, #surprise { width: 48px; height: 48px; font-size: 16px; }
+  :is(#more, #search-button, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
+  #more, #search-button, #help-button, #surprise { width: 48px; height: 48px; font-size: 16px; }
   #more { right: calc(var(--pad-right) + 4px); }
+  #search-button { right: calc(var(--pad-right) + 58px); }
   #help-button { right: calc(var(--pad-right) + 58px); font-size: 16px; }
   body > #surprise { right: calc(var(--pad-right) + 112px); font-size: 16px; }
   /* The bar of the views slides, and what is beside it is not seen: here they are inside it, at its ends. */
   #views .view-pad-hint { position: static; flex: none; align-self: center; translate: none; }
   #views .view-pad-left { order: -1; }
   #views .view-pad-right { order: 1; }
-  #more svg, #help-button svg, #surprise svg { width: 24px; height: 24px; }
+  #more svg, #search-button svg, #help-button svg, #surprise svg { width: 24px; height: 24px; }
 
   #tutorial {
     top: calc(var(--from-top) + 56px);
@@ -761,7 +753,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
-  body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
+  body:has(:is(#menu, #search-panel)[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
   /* It ends before the buttons of the other corner: with very large letters it slides, as the views do. */
   #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px - var(--also, 0px)); }
   #media button { min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 3.4vw - 5px, 12px); font-weight: 540; }
@@ -871,7 +863,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 
 /* --- Comics and manga --- */
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
-body.reading :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #guides, #hint, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
+body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #hint, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1em 1em; text-align: center; }
