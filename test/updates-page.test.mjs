@@ -20,7 +20,7 @@ test('whatever goes on is said whole, in both languages', () => {
 
 test('there is one question, with a yes that downloads it and a no', () => {
   const card = cardOf({ at: 'found', version: '0.5.3', size: 110e6, ask: true }, 'en')
-  assert.equal(card?.title, 'Shelfworn 0.5.3 is ready. Update now?')
+  assert.equal(card?.title, 'Shelfworn 0.5.3 is ready.\nUpdate now?', 'each line is a whole sentence')
   assert.deepEqual([card?.yes, card?.no], [['Update', 'download'], ['Not now', 'skip']])
   assert.match(card?.sub ?? '', /110 MB/)
 })
