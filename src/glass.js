@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { BOARD, isLight, LINE, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up, #fresh, #more, #help-button, #surprise'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
@@ -159,7 +159,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     })
   ]
   // What opens over the controls, or needs their room, changes their opacity (style.css): some of it comes to the page later.
-  const watched = `${PIECES}, #close-up, #menu, #help, #lyrics, #settings, #music, #stuck`
+  const watched = `${PIECES}, #close-up, #menu, #search-panel, #help, #lyrics, #settings, #music, #stuck`
   const watch = (/** @type {Element} */ e) => {
     states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)

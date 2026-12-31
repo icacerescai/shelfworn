@@ -50,6 +50,8 @@ for (const phone of [false, true]) {
     await click('#search-button')
     await page.waitForSelector('#search-panel .search-result', { timeout: 30000 })
     await page.waitForFunction(() => !/Looking|Buscando/.test(document.querySelector('.search-status')?.textContent ?? ''), { timeout: 30000 })
+    // Behind the sheet nothing is left of what it covers: not the glass under the buttons, which the card draws.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.glass.draw() === 0, { timeout: 15000, polling: 250 })
     // What is shown and in what order are asked with the pills of the menu, not with the browser's lists.
     assert.equal(await page.$$eval('#search-panel select', (e) => e.length), 0)
     assert.deepEqual(await page.$$eval('#search-panel .shows button', (all) => all.map((e) => e.textContent)), phone ? ['Todo', 'Música', 'Cómics', 'Libros'] : ['All', 'Music', 'Comics', 'Books'])

@@ -418,6 +418,8 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 /* Three and two in a line, and fewer once the letters are so large that a word would not fit. */
 #menu :is(.view-choice, .order-choice, .cover-choice) { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(33.3% - 0.2em, 4.8em), 1fr)); }
 #menu .order-choice { grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); }
+/* The search, on a telephone, has them two to a line as the menu does. */
+@media (max-width: 600px) { #search-panel .order-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); } }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
 #menu .mini-row .now-title { padding-left: 0.25em; }
 /* It goes with the hand; let go, it leaves or goes back. */
