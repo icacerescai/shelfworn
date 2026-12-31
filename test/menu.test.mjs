@@ -8,12 +8,12 @@ import { WORDS } from '../src/words.js'
 import { PRESETS } from '../src/video.js'
 
 test('controller vendors select the right button labels', () => {
-  assert.deepEqual(controllerLabels('Wireless Controller (Vendor: 054c Product: 0ce6)'), { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', menu: 'Options' })
-  const xbox = { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', menu: '≡' }
+  assert.deepEqual(controllerLabels('Wireless Controller (Vendor: 054c Product: 0ce6)'), { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', top: '△', menu: 'Options' })
+  const xbox = { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', top: 'Y', menu: '≡' }
   assert.deepEqual(controllerLabels('Xbox (Vendor: 045e)'), xbox)
   // What Windows says of an Xbox pad names no maker.
   assert.deepEqual(controllerLabels('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), xbox)
-  assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', menu: 'Menu' })
+  assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', top: '4', menu: 'Menu' })
 })
 
 test('one mark of the brand at a time, none under the white border, and no live blur where it costs', () => {
