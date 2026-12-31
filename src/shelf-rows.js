@@ -28,6 +28,8 @@ export function createShelfRows({ row, count, aspect, normal, sized, chance, tak
   /** @type {WeakMap<T[], Known>} */
   const lines = new WeakMap()
   let rise = 1
+  /** What the rows were laid out for: asked of the page once for each picture, and not for each thing. */
+  let of = ''
   /** @param {T} item @returns {Thing} */
   function thingOf(item) {
     const { thick, tall, strip } = takes(item) ?? { thick: double(item) ? CASE.two : CASE.one, tall: 2 * FOOT, strip: 0 }
@@ -38,7 +40,7 @@ export function createShelfRows({ row, count, aspect, normal, sized, chance, tak
   /** One order's things, one beside the other. @param {T[]} items @returns {Known} */
   function knownOf(items) {
     const was = lines.get(items)
-    const of = `${count} ${rise} ${aspect()} ${normal()}`
+    of ||= look()
     if (was && was.of === of && was.sized === sized()) return was
     const things = was?.sized === sized() ? was.things : items.map(thingOf)
     const tall = things.reduce((most, t) => Math.max(most, t.tall), 0) || 2 * FOOT
@@ -52,7 +54,8 @@ export function createShelfRows({ row, count, aspect, normal, sized, chance, tak
     if (items === row()) setRoom(room)
     return known
   }
-  const now = () => knownOf(row()).line
+  const look = () => `${count} ${rise} ${aspect()} ${normal()}`
+  const now = () => (of = look(), knownOf(row()).line)
   /** The place so many centimetres from another. @param {number} slot @param {number} cm */
   const along = (slot, cm) => now().slotAt(now().at(slot) + cm)
   return {

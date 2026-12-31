@@ -1,7 +1,7 @@
 // Draws the cases. One set of meshes is drawn once per visible case, far to near: so each case sees
 // the ones behind it through its plastic, and a collection costs textures, not geometry.
 import {
-  AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, FrontSide, HalfFloatType,
+  AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedMesh,
   Matrix3, RGFormat, WebGLCubeRenderTarget, UnsignedInt101111Type, RGBFormat, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NoBlending, NoColorSpace, NormalBlending, NoToneMapping, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PerspectiveCamera, PlaneGeometry,
   Ray, RepeatWrapping, Scene, ShaderMaterial, SrcAlphaFactor, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor
 } from 'three'
@@ -13,6 +13,7 @@ import { around, inLayers, touch } from './layers.js'
 import { depthsFor, lensFor } from './layouts.js'
 import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
+import { createCast } from './footing.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
 import { inksOf } from './inks.js'
 import { CREAM, isLight, lit, NIGHT, onTheme, themed } from './theme.js'
@@ -29,6 +30,8 @@ const RING = 5.745
 const SMALL = 0.2
 /** Cases less tall than this, in picture heights, are drawn without the rings in their corners. */
 const FAR = 0.1
+/** And under this one that stands between others loses how round its corners are. */
+const EDGE_FAR = 0.36
 /** Milliseconds a card that went away is waited for, before there is anything to show. */
 const AWAY = 8000
 /** Copies of the picture that wake the card: about as much work as half a light picture. */
@@ -68,8 +71,8 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ ink: Texture, inks: import('./inks.js').Inks, rolls: number, lit: { rect: Row | null, amount: number }[], mark: number, told: { x: number, y: number } | null, plays: number, bars: { high: number[] }, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: { at: number } }} List its lines that stand out: `lit`, three at most; `mark`: how strong the rule under the third is; `inks`: the colours of its paper and its letters; `rolls`: whether it slides now; `told`: where the mark of the first is; `plays`: 1 while it sounds and 0 paused; `bars`: how high its three bars are; `slide`: how far down it the lid shows, in centimetres
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres, and all that its cover goes through; `across`, how far it is to each side with the cover where it is now. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, across: [number, number], out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres, and all that its cover goes through; `across`, how far it is to each side with the cover where it is now. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, across: [number, number], out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number, stands?: boolean) => void, setFocus: (much: number, lit?: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, lit?: number, tint?: readonly number[], waits?: boolean, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `lit`: how much it is the one in front of a shelf, that takes more light than the others and leaves its shade on what is behind it; `tint`: the colour of its spine, as light; `waits`: that is all it has until its own paper comes; `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -100,6 +103,19 @@ function facesOf(from, flat) {
   for (let i = 0; i < index.length; i += 3) {
     const [a, b, c] = index.subarray(i, i + 3)
     if ((faces(a) && faces(b) && faces(c) && n.getZ(a) * n.getZ(b) > 0 && n.getZ(a) * n.getZ(c) > 0) === flat) kept.push(a, b, c)
+  }
+  return from.clone().setIndex(kept)
+}
+
+/** Its triangles larger than so many square centimetres: without the others a case keeps its walls, and loses how round its corners are. @param {BufferGeometry} from @param {number} least */
+function largeOf(from, least) {
+  const p = from.getAttribute('position')
+  const index = /** @type {import('three').BufferAttribute} */ (from.getIndex()).array
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()]
+  const kept = []
+  for (let i = 0; i < index.length; i += 3) {
+    for (const [k, v] of [a, b, c].entries()) v.fromBufferAttribute(p, index[i + k])
+    if (b.sub(a).cross(c.sub(a)).length() / 2 > least) kept.push(index[i], index[i + 1], index[i + 2])
   }
   return from.clone().setIndex(kept)
 }
@@ -199,6 +215,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     uRadius: { value: DISC_RADIUS },
     uSpin: { value: 0 },
     uFocus: { value: 0 },
+    uLit: { value: 0 },
+    uPlain: { value: new Vector4(0, 0, 0, 0) },
     uDim: { value: 0 },
     uRoom: { value: roomMap.texture },
     uPrint: { value: /** @type {Texture | null} */ (null) },
@@ -228,7 +246,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
       ...(lines ? { defines: { LINES: 1 }, transparent: true, depthWrite: false, forceSinglePass: true } : { defines: { ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}) }, blending: NoBlending })
     }), lines ? ADDS : undefined)
 
-  const ribbon = themed(new ShaderMaterial({ ...RIBBON, uniforms: shared, side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }), ADDS)
+  const ribbonOf = () => themed(new ShaderMaterial({ ...RIBBON, uniforms: shared, side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }), ADDS)
+  const ribbon = ribbonOf()
 
   /** It lets through what is already there instead of bending it, so nothing has to be averaged for it: in the views, and close up for cases too small for their bends to be seen. */
   const plain = (/** @type {number} */ tint, face = false, worn = false) =>
@@ -262,6 +281,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   const frontPaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 }, uCard: { value: 0 } })
   const sidePaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 }, uCard: { value: 0 } })
   const bare = solid(SOLID.paper, { uBlank: { value: 1 }, uWide: { value: 1 }, uCard: { value: 0 } })
+  /** What those that stand between others have the same is drawn at once for all of them. A material is for one way of drawing: these are for that one. */
+  const together = { ribbon: ribbonOf(), hollow: hollow.clone(), plain: plain(0.1), bare: Object.assign(solid(SOLID.paper, bare.uniforms), { defines: { MANY: 1 } }) }
   /** The parts whose edges, when too thin, are left to the ribbons. The tray's are inside the base's, a hair away, and have none of their own; a tray that hangs from the spine has its own. */
   const EDGED = ['base', 'lid', 'tray', 'tray_a']
   /**
@@ -359,7 +380,32 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   function edgeOf({ parts, pieces, shell }, deep) {
     const inside = new BoxGeometry(13.2, 11.8, 0.86 + deep).translate(0.2, 0, -0.05 - deep / 2)
     const papers = (/** @type {ShaderMaterial} */ side) => group([[parts.label_side, side], [inside, bare]], caseMatrix)
-    return { papers: papers(sidePaper), worn: /** @type {Scene | null} */ (null), dress: papers, shell: group([[pieces.body.edges, ribbon], [pieces.lid.edges, ribbon], [shell, hollow], [facesOf(shell, false), plain(0.1)]], caseMatrix) }
+    const shellOf = (/** @type {BufferGeometry} */ walls) => group([[pieces.body.edges, ribbon], [pieces.lid.edges, ribbon], [walls, hollow], [facesOf(walls, false), plain(0.1)]], caseMatrix)
+    /** The most of them that are drawn at once. */
+    const MOST = 1024
+    const places = new InstancedBufferAttribute(new Float32Array(16 * MOST), 16).setUsage(DynamicDrawUsage)
+    const tints = new InstancedBufferAttribute(new Float32Array(3 * MOST), 3).setUsage(DynamicDrawUsage)
+    inside.setAttribute('tint', tints)
+    /** @param {[BufferGeometry, ShaderMaterial][]} items */
+    const many = (items) => {
+      const scene = new Scene()
+      scene.matrixWorldAutoUpdate = false
+      for (const [geometry, material] of items) {
+        const mesh = Object.assign(new InstancedMesh(geometry, material, 0), { matrixAutoUpdate: false, frustumCulled: false })
+        mesh.instanceMatrix = places
+        scene.add(mesh)
+      }
+      return scene
+    }
+    const shellsOf = (/** @type {BufferGeometry} */ walls) => many([[pieces.body.edges, together.ribbon], [pieces.lid.edges, together.ribbon], [walls, together.hollow], [facesOf(walls, false), together.plain]])
+    // Nine of ten of its triangles are how round its corners are. Where those are thinner than what is drawn along them, nobody sees them, and there can be hundreds of cases.
+    return { papers: papers(sidePaper), worn: /** @type {Scene | null} */ (null), dress: papers, shell: shellOf(shell), far: shellOf(largeOf(shell, 0.03)),
+      all: {
+        most: MOST, places, tints, count: 0, high: 0,
+        label: group([[parts.label_side, sidePaper]], caseMatrix), wornLabel: /** @type {Scene | null} */ (null), dressLabel: (/** @type {ShaderMaterial} */ side) => group([[parts.label_side, side]], caseMatrix),
+        insides: many([[inside, together.bare]]), shells: shellsOf(shell), far: shellsOf(largeOf(shell, 0.03))
+      }
+    }
   }
   const models = { single: modelOf(single, false), double: twin ? modelOf(twin, true) : null }
   const edges = { single: edgeOf(models.single, 0), double: models.double ? edgeOf(models.double, DROP) : null }
@@ -410,7 +456,10 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
 
     const wornFrontPaper = solid(SOLID.paper, { uBlank: frontPaper.uniforms.uBlank, uWide: frontPaper.uniforms.uWide, uCard: frontPaper.uniforms.uCard }, DoubleSide, true)
     const wornSidePaper = solid(SOLID.paper, { uBlank: sidePaper.uniforms.uBlank, uWide: sidePaper.uniforms.uWide, uCard: sidePaper.uniforms.uCard }, DoubleSide, true)
-    for (const edge of [edges.single, edges.double]) if (edge) edge.worn = edge.dress(wornSidePaper)
+    for (const edge of [edges.single, edges.double]) if (edge) {
+      edge.worn = edge.dress(wornSidePaper)
+      edge.all.wornLabel = edge.all.dressLabel(wornSidePaper)
+    }
     const wornPrint = solid(SOLID.print, {}, FrontSide, true)
     const wornMirror = solid(SOLID.mirror, {}, FrontSide, true)
     const edgeMat = solid(SOLID.edge)
@@ -963,14 +1012,20 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
     return -eye.x > 0.8 * eye.length()
   }
-  /** The disc and the papers of the case the matrices are set for. @param {Placed} c @param {boolean} close */
-  function printed(c, close) {
+  const NONE = [0.05, 0.05, 0.05]
+  /** @param {Scene} scene of pieces of many @param {number} n how many there are now */
+  function counted(scene, n) {
+    for (const mesh of scene.children) /** @type {InstancedMesh} */ (mesh).count = n
+    return scene
+  }
+  /** The disc and the papers of the case the matrices are set for. @param {Placed} c @param {boolean} close @param {boolean} [among] what it has the same as the others is drawn with theirs */
+  function printed(c, close, among = false) {
     if (c.book) {
       c.book.setWear(c.wear ?? 0)
-      c.book.setFocus(c.focus ?? 0)
+      c.book.setFocus(c.focus ?? 0, c.lit ?? 0)
       if (c.book.setView) {
         const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
-        c.book.setView(localEye, on.samples === 0 ? 1.0 : 0)
+        c.book.setView(localEye, on.samples === 0 ? 1.0 : 0, stands && !c.book.out)
       }
       c.book.group.matrix.copy(caseMatrix)
       c.book.scene.updateMatrixWorld(true)
@@ -981,10 +1036,12 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     if (edged(c)) {
       const edge = (c.double && edges.double) || edges.single
       shared.uLabel.value = c.skin.label
+      if (c.waits && c.tint) shared.uPlain.value.set(c.tint[0], c.tint[1], c.tint[2], 1)
       sidePaper.uniforms.uBlank.value = 0
       sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
       bare.uniforms.uCard.value = c.skin.front ? 1 : 0
-      renderer.render((worn && edge.worn) || edge.papers, camera)
+      renderer.render(among ? (worn && edge.all.wornLabel) || edge.all.label : (worn && edge.worn) || edge.papers, camera)
+      shared.uPlain.value.w = 0
       if (!c.skin.front) return
       shared.uFront.value = c.skin.front
       return void renderer.render(sheetOf, camera)
@@ -1016,6 +1073,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     }
   }
 
+  const cast = createCast()
   const onLight = new ShaderMaterial({ ...SHADE, uniforms: { uBox: { value: new Vector4() }, uDeep: { value: 0 }, uRound: { value: 0 }, uMuch: { value: 1 }, uClear: { value: 0 } }, side: DoubleSide, transparent: true, depthWrite: false })
   const shadeMesh = Object.assign(new Mesh(new PlaneGeometry(2, 2), onLight), { frustumCulled: false, matrixAutoUpdate: false })
   const shadeScene = new Scene().add(shadeMesh)
@@ -1078,7 +1136,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     if (edge) {
       shared.uBooklet.value = 0
       shared.uShelfFrost.value = 0
-      renderer.render(((c.double && edges.double) || edges.single).shell, camera)
+      const of = (c.double && edges.double) || edges.single
+      renderer.render(rect[3] < EDGE_FAR * size.y ? of.far : of.shell, camera)
       if (fade < 1) veiled(rect, fade)
       return
     }
@@ -1260,6 +1319,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     frostChanging = least && clear && cases.some((c) => (c.wear ?? 0) > 0) && Math.abs(frostTarget - frostMix) > 0.001
     /** @type {Seen[]} */
     const seen = []
+    /** Those that stand out from a shelf, drawn after all the others. @type {Seen[]} */
+    const fronts = []
     /** @type {Placed[]} */
     const outs = []
     for (const c of order) {
@@ -1272,21 +1333,43 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
       c.seen = Boolean(rect)
       const fade = c.fade ?? 1
       if (!rect || fade < 0.004 || (part && !touch(rect, part))) continue
-      seen.push({ c, rect, own: coverage(box) ?? rect, fade, alone: fade < 1, small: clear || phone || (rect[3] < SMALL * size.y && c.open === 0), lean: false, far: false })
+      ;(stands && c.lit ? fronts : seen).push({ c, rect, own: coverage(box) ?? rect, fade, alone: fade < 1, small: clear || phone || (rect[3] < SMALL * size.y && c.open === 0), lean: false, far: false })
     }
-    drawn = seen.length
+    drawn = seen.length + fronts.length
     // The cases are in order, the farthest first: the last few are the nearest.
     if (looked.detail > 0) for (let i = 0; i < seen.length - looked.detail; i++) seen[i].lean = true
     for (const s of seen) s.far = !view.close && (s.lean || (s.c.open === 0 && s.rect[3] < FAR * size.y))
     // With nothing to bend, discs and papers can go first, the nearest before: the card skips what they cover.
     // Volumes go back-to-front in layers so each casts its contact shadow on the one behind and feathers its edge over it.
     const first = clear && seen.every((s) => !s.alone) // what goes away has to show what is behind it
-    if (first) for (const { c } of [...seen].reverse()) {
+    /** Those that stand between others: most of what they are is drawn at once. @type {Set<Seen>} */
+    const among = new Set()
+    const every = edges.double ? [edges.single, edges.double] : [edges.single]
+    for (const { all } of every) all.count = all.high = 0
+    if (first) for (const s of [...seen].reverse()) {
+      const { c } = s
       if (c.book) continue
       setMatrices(c)
-      printed(c, view.close === 1)
+      const { all } = (c.double && edges.double) || edges.single
+      const joins = all.count < all.most && edged(c)
+      if (joins) {
+        among.add(s)
+        all.tints.array.set(c.tint ?? NONE, 3 * all.count)
+        caseMatrix.toArray(all.places.array, 16 * all.count++)
+        all.high = Math.max(all.high, s.rect[3])
+      }
+      printed(c, view.close === 1, joins)
     }
-    for (const layer of inLayers(seen)) {
+    for (const { all } of every) if (all.count) {
+      for (const [list, each] of /** @type {const} */ ([[all.places, 16], [all.tints, 3]])) {
+        list.clearUpdateRanges()
+        list.addUpdateRange(0, each * all.count)
+        list.needsUpdate = true
+      }
+      together.bare.uniforms.uCard.value = bare.uniforms.uCard.value
+      renderer.render(counted(all.insides, all.count), camera)
+    }
+    for (const layer of inLayers(among.size ? seen.filter((s) => !among.has(s)) : seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
       let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody) }))
       for (;;) {
@@ -1298,6 +1381,17 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
         if (!going.length) break
         keepBehind(around(going.map(({ s }) => s.rect)))
       }
+    }
+    shared.uFocus.value = shared.uBooklet.value = shared.uShelfFrost.value = 0
+    for (const { all } of every) if (all.count) renderer.render(counted(all.high < EDGE_FAR * size.y ? all.far : all.shells, all.count), camera)
+    for (const s of fronts) {
+      setMatrices(s.c)
+      renderer.render(cast.of(caseMatrix, boxOf(s.c), s.c.lit ?? 0), camera)
+      shared.uLit.value = s.c.lit ?? 0
+      shared.uFocus.value = Math.max(s.c.focus ?? 0, 0.6 * shared.uLit.value)
+      const steps = drawCase(s, false, true, false, false)
+      while (!steps.next().done);
+      shared.uLit.value = 0
     }
     if (dusk) {
       if (!alone) {
@@ -1419,7 +1513,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   async function compile() {
     for (const scene of groups) await compiled(scene, camera, on.target)
-    for (const scene of [edges.single.papers, edges.single.shell]) await compiled(scene, camera, on.target)
+    for (const scene of [edges.single.papers, edges.single.shell, edges.single.all.insides, edges.single.all.far]) await compiled(scene, camera, on.target)
     for (const scene of [blur.scene, veil, night]) await compiled(scene, flat, on.target)
     for (const scene of [finish.scene, stretch.scene]) await compiled(scene, flat, null)
   }
@@ -1464,7 +1558,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
           await done()
         }
         for (const scene of groups) await step(() => renderer.render(scene, camera))
-        for (const scene of [edges.single.papers, edges.single.shell]) await step(() => renderer.render(scene, camera))
+        for (const scene of [edges.single.papers, edges.single.shell, counted(edges.single.all.insides, 1), counted(edges.single.all.far, 1)]) await step(() => renderer.render(scene, camera))
         await step(() => renderer.render(veil, flat))
         await step(show)
       }

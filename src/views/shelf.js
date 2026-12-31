@@ -11,8 +11,8 @@ export const DEEP = 7.1
 const LENS = 28
 /** How far the one in front rises over the others, in centimetres: higher rows are seen from farther, and there it has to rise more to be told. */
 export const riseFor = (/** @type {number} */ tall) => 1 + 0.11 * tall
-/** How far it comes to the viewer. */
-const FORWARD = 0.9
+/** How far it comes to the viewer: off the line of the others, and there it leaves its shade on them. */
+const forwardFor = (/** @type {number} */ tall) => 1 + 0.12 * tall
 /** Over the tallest, once it has risen. */
 const AIR = 2.4
 /** How much of the picture's height the rows take, and the least that is seen of the room: one row of cases would fill it. */
@@ -58,7 +58,7 @@ const place = (o, { chance, side, line }) => {
   // It turns about the corner it stands on, and not about its middle.
   const [across, up] = [(thick / 2) * (cos - 1) - FOOT * sin, (thick / 2) * sin + FOOT * cos]
   return {
-    position: new Vector3(x + across, room.foot - room.apart * (row - side) + up + room.rise * held, -room.back - DEEP + (chance[2] - 1) * UNEVEN * (1 - held) + FORWARD * held),
+    position: new Vector3(x + across, room.foot - room.apart * (row - side) + up + room.rise * held, -room.back - DEEP + (chance[2] - 1) * UNEVEN * (1 - held) + forwardFor(room.tall) * held),
     quaternion: turn(0, 0, leans / DEG).multiply(turn(0, 90, 0))
   }
 }

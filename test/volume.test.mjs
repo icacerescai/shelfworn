@@ -111,7 +111,12 @@ test('shelf scale keeps real thickness proportions, hides unreadable spine names
       assert.equal(onSkewed.scale[1], onSkewed.scale[2], `skewed never inflates z thickness (${pages}pp)`)
       assert.equal(onSkewed.turn, 0, 'non-spine views do not add shelf turn')
       if (!hasSpineName(m)) {
-        assert.ok(Math.abs(onShelf.turn) > 0.25, `thin ${pages}pp volume without spine name turns cover toward viewer in Shelf view`)
+        assert.ok(Math.abs(onShelf.turn) > 0.1 && Math.abs(onShelf.turn) < 0.3, `thin ${pages}pp volume without spine name shows a strip of its cover in Shelf view, and not a poster`)
+        // At the ends of the shelf the eye comes from the side: as much of it is seen where it looks away, and it never turns its back.
+        const [away, towards] = [standing(m, shelfMix, -0.3 * m.spineSide), standing(m, shelfMix, 0.3 * m.spineSide)]
+        const seen = (10 * Math.PI) / 180
+        assert.ok(Math.abs(away.turn / onShelf.turn - (seen + 0.3) / seen) < 1e-6, 'it turns as much more as the eye is aside')
+        assert.equal(Math.abs(towards.turn), 0)
         assert.equal(Math.sign(onShelf.turn), m.spineSide, 'turn always angles the front cover toward the viewer')
       } else {
         assert.equal(shelfTurn(m), 0, `thick ${pages}pp volume with spine name stands square in Shelf view`)

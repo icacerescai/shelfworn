@@ -4,7 +4,7 @@
 //
 // Each has two ways. FINE is for what is looked at from near, and for a PC: the grain is seen, and the wave of thin card.
 // Without it, for a telephone's shelf, there is nothing smaller than a pixel.
-import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2 } from 'three'
+import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2, Vector4 } from 'three'
 import { seeded } from '../art.js'
 import { isLight, lit, NIGHT, onTheme, SEAM } from '../theme.js'
 import { BOW } from './soft.js'
@@ -202,6 +202,8 @@ uniform float uAlone;
 uniform float uAway;     // whether this side of the volume is turned away: of it only the cut edge is seen, behind the pages
 uniform float uFlatness;
 uniform float uFocus;
+uniform vec4 uPlain;     // the colour it has until its cover comes, and how much of that
+uniform float uLit;      // how much more light it takes than the others
 uniform float uSoftPad;
 uniform float uNight;
 // By night the page is ash, and a cover of its colour would have no end: there its edge takes some light, and more the more it is like the page.
@@ -212,7 +214,7 @@ void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  vec3 ink = texture2D(uMap, uvTex).rgb;
+  vec3 ink = mix(texture2D(uMap, uvTex).rgb, uPlain.rgb, uPlain.a);
   if (uVolumeWear > 0.0) {
     vec4 mark = texture2D(uVolumeWearMap, uvTex);
     ink = mix(ink, mark.rgb, mark.a * uVolumeWear);
@@ -305,7 +307,7 @@ void main() {
   float ends = max(1.0 - smoothstep(0.1, 0.4, facing), 1.0 - smoothstep(1.0, 3.0, 1.0 / max(fwidth(vUv.x), 1e-5)));
   shown = parted(shown, ink, max(1.0 - smoothstep(thin * 0.15, thin * 1.3, tip), ends));
 #endif
-  shown = kept(shown);
+  shown = kept(shown * (1.0 + 0.3 * uLit));
   if (uFocus > 0.0) {
     // The keys are on it: a line of light along its edge, as on a case's plastic, and a hair of shade that parts it from a white cover.
     vec2 px = max(fwidth(vUv), vec2(1e-5));
@@ -325,7 +327,7 @@ void main() {
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
       uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 }, uNight: night,
-      uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
+      uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uLit: { value: 0 }, uPlain: { value: new Vector4(0, 0, 0, 0) }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }
     },
     side: doubleSided ? DoubleSide : FrontSide, transparent: true, blending: NormalBlending, depthWrite: true

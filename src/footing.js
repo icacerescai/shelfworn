@@ -1,7 +1,8 @@
 // What says that the things of the shelf stand on something, with nothing there: where each touches what it stands on it is dark,
 // and what it stands on, which is not seen, gives back a little of its colour. One that rises leaves both behind. All of them are
 // drawn at once, under the things.
-import { BufferAttribute, CustomBlending, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector2, Vector3 } from 'three'
+import { seeded } from './art.js'
 import { isLight } from './theme.js'
 
 /** Where one stands: the middle of its foot at the front, how thick it is, how far over its place it is, its own colour as light, and how much of it there is. @typedef {{ x: number, y: number, z: number, thick: number, lift: number, colour: [number, number, number], much: number }} Foot */
@@ -89,6 +90,62 @@ export function createFooting() {
       return scene
     }
   }
+}
+
+/** How far the shade of the one in front goes round it, in centimetres. */
+const ROUND = 5
+/**
+ * The shade that the one in front leaves on what it has come out of. It falls on things only: where there is nothing behind,
+ * nothing is darker. It is drawn once they are, and before the one that leaves it.
+ */
+export function createCast() {
+  const plate = new BufferGeometry()
+  plate.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
+  const uniforms = { uAt: { value: new Vector3() }, uHalf: { value: new Vector2() }, uMuch: { value: 0 } }
+  const ink = new ShaderMaterial({
+    vertexShader: `
+uniform vec3 uAt;
+uniform vec2 uHalf;
+varying vec2 vOn;
+void main() {
+  vOn = position.xy * (uHalf + ${ROUND.toFixed(1)});
+  gl_Position = projectionMatrix * viewMatrix * vec4(uAt + vec3(vOn, 0.0), 1.0);
+  gl_Position.z = gl_Position.w * 0.999999; // behind all there is, and before where there is nothing: see depthFunc
+}`,
+    fragmentShader: `
+uniform vec2 uHalf;
+uniform float uMuch;
+varying vec2 vOn;
+void main() {
+  // The light comes from above: there is more of it under than over.
+  vec2 out_ = max(abs(vOn + vec2(0.0, 0.5)) - uHalf, 0.0);
+  float d = length(out_);
+  gl_FragColor = vec4(0.0, 0.0, 0.0, uMuch * (0.62 * exp(-d / 0.55) + 0.42 * exp(-d / 1.9)) * (1.0 - smoothstep(${(ROUND * 0.55).toFixed(2)}, ${(ROUND - 0.5).toFixed(1)}, d)));
+}`,
+    uniforms, side: DoubleSide, transparent: true, depthFunc: GreaterDepth, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor
+  })
+  const scene = new Scene().add(Object.assign(new Mesh(plate, ink), { frustumCulled: false }))
+  const [near, other] = [new Vector3(), new Vector3()]
+  return {
+    /** @param {import('three').Matrix4} matrix where it stands @param {import('three').Box3} box what it takes, in its own centimetres @param {number} much from 0 to 1 */
+    of(matrix, { min, max }, much) {
+      // Its spine is the end of it that is nearest to the eye.
+      const z = (min.z + max.z) / 2
+      near.set(min.x, 0, z).applyMatrix4(matrix)
+      other.set(max.x, 0, z).applyMatrix4(matrix)
+      uniforms.uAt.value.copy(near.z > other.z ? near : other)
+      const e = matrix.elements
+      uniforms.uHalf.value.set(((max.z - min.z) / 2) * Math.hypot(e[8], e[9], e[10]), max.y * Math.hypot(e[4], e[5], e[6]))
+      uniforms.uMuch.value = much
+      return scene
+    }
+  }
+}
+
+/** A quiet colour for what has not been seen yet, as light: the same for all of one name. @param {string} name @returns {[number, number, number]} */
+export function quietOf(name) {
+  const hue = seeded(name)()
+  return /** @type {[number, number, number]} */ ([0, 1, 2].map((k) => 0.045 + 0.028 * Math.cos(2 * Math.PI * (hue + k / 3))))
 }
 
 /** The middle colour of a picture, as light. @param {{ data?: ArrayLike<number> | null, width: number, height: number } | null | undefined} picture @returns {[number, number, number]} */

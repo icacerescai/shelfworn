@@ -30,8 +30,9 @@ import { linesOf, sliced } from './soft.js'
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
  *   setWear: (much: number) => void,
- *   setFocus: (much: number) => void,
- *   setView: (localEye: import('three').Vector3, softPad: number) => void,
+ *   setPlain: (colour: readonly number[] | null) => void,
+ *   setFocus: (much: number, lit?: number) => void,
+ *   setView: (localEye: import('three').Vector3, softPad: number, stands?: boolean) => void,
  *   dispose: () => void
  * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
  */
@@ -126,14 +127,14 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   wearTexture.needsUpdate = true
   upload?.(wearTexture)
 
+  /** The colour of its spine, as light: taken before the card has the picture, for then the page lets it go. */
+  const tint = meanOf(/** @type {any} */ (dress.spine).image ?? /** @type {any} */ (dress.spine))
   // Shelf textures stay on the card so returning from the hand never reads a 2D canvas again.
   const shelf = {
     front: makeTexture(frontCover, anisotropy, upload),
     spine: makeTexture(dress.spine, anisotropy, upload),
     back: makeTexture(dress.back, anisotropy, upload)
   }
-  /** The colour of its spine, as light: taken now, for the card keeps the picture and the page lets it go. */
-  const tint = meanOf(/** @type {any} */ (shelf.spine.image))
   const outside = { ...shelf }
   const edges = pageEdges(dress.block, share, anisotropy, upload)
   const blockTex = edges.texture
@@ -339,6 +340,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     pageTex = picture ? makeTexture(picture, anisotropy, upload) : null
     pageMat.uniforms.uMap.value = pageTex ?? blankPage
   }
+  let [flapShows, left] = [true, false]
   /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
   let insideTex = null
   /** @param {import('./dress.js').Picture | null} picture @param {boolean} [page] it is a page, which the flap would cover */
@@ -347,7 +349,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     insideTex?.dispose()
     insideTex = picture ? makeTexture(picture, anisotropy, upload) : null
     insideMat.uniforms.uMap.value = insideTex ?? blankInside
-    if (flap) flap.visible = !page
+    flapShows = !page
+    if (flap) flap.visible = flapShows && !left
   }
 
   /**
@@ -374,9 +377,17 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     }
   }
 
-  /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 */
-  function setFocus(much) {
-    for (const m of [frontMat, spineMat, backMat]) m.uniforms.uFocus.value = much
+  /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 @param {number} [lit] how much more light it takes than the others, for it is the one in front */
+  function setFocus(much, lit = 0) {
+    for (const m of [frontMat, spineMat, backMat]) {
+      m.uniforms.uFocus.value = much
+      m.uniforms.uLit.value = lit
+    }
+  }
+
+  /** All of it in one colour, as light: for one that stands in the place of many. @param {readonly number[] | null} colour */
+  function setPlain(colour) {
+    for (const m of [frontMat, backMat, spineMat]) m.uniforms.uPlain.value.set(colour?.[0] ?? 0, colour?.[1] ?? 0, colour?.[2] ?? 0, colour ? 1 : 0)
   }
 
   /** @param {number} much */
@@ -384,8 +395,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     for (const material of [frontMat, backMat, spineMat]) material.uniforms.uVolumeWear.value = Math.max(0, Math.min(1, much))
   }
 
-  /** Orders the outer faces back-to-front relative to the eye and toggles analytical edge AA when MSAA is off. @param {import('three').Vector3} localEye @param {number} softPad */
-  function setView(localEye, softPad) {
+  /** Orders the outer faces back-to-front relative to the eye and toggles analytical edge AA when MSAA is off. @param {import('three').Vector3} localEye @param {number} softPad @param {boolean} [stands] it is shut between others: what is turned away or inside is not drawn */
+  function setView(localEye, softPad, stands = false) {
     const pad = Math.abs(frontPivot.rotation.y) < 0.01 ? softPad : 0
     for (const m of [frontMat, backMat, spineMat, blockMat]) m.uniforms.uSoftPad.value = pad
     const spineAway = localEye.x * metrics.spineSide < width / 2
@@ -398,6 +409,20 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
       [blockMesh, -localEye.x * metrics.spineSide + Math.abs(localEye.y) * 0.25]
     ]).sort((a, b) => a[1] - b[1])
     for (let i = 0; i < faces.length; i++) faces[i][0].renderOrder = i
+    leave(stands && Math.abs(frontPivot.rotation.y) < 0.004, localEye)
+  }
+
+  /** The pieces that only an open volume shows. */
+  const within = [...group.children, ...frontPivot.children].filter((o) => o !== frontPivot && ![frontMesh, backMesh, spineMesh, blockMesh, staples, firstPageMesh, flap].includes(/** @type {Mesh} */ (o)))
+  /** @param {boolean} shut @param {import('three').Vector3} localEye */
+  function leave(shut, localEye) {
+    if (!shut && !left) return
+    left = shut
+    for (const o of within) o.visible = !shut
+    if (flap) flap.visible = !shut && flapShows
+    frontMesh.visible = !shut || localEye.z > thickness / 2
+    backMesh.visible = !shut || localEye.z < -thickness / 2
+    blockMesh.visible = !shut || Math.abs(localEye.y) > height / 2
   }
 
   const triangles = geometries.reduce((sum, geo) => sum + triangleCount(geo), 0)
@@ -415,5 +440,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { tintOf: () => tint, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+  return { tintOf: () => tint, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setPlain, setView, dispose }
 }

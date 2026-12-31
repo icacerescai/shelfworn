@@ -51,8 +51,18 @@ const LEAST = '1.5'
 /** How much of an edge's width its light takes, once there are pixels for it. */
 const LIT = '0.35'
 
-const VERTEX = /* glsl */ `
+/** For the same piece of many cases, all drawn at once: each has its own place. */
+const MANY = /* glsl */ `
+#ifdef USE_INSTANCING
+#define modelMatrix instanceMatrix
+#endif
+`
+const VERTEX = MANY + /* glsl */ `
 attribute float edged;
+#ifdef MANY
+attribute vec3 tint;     // the colour of each one's spine
+varying vec3 vTint;
+#endif
 attribute float slit;    // how far from it the piece it shuts against is
 uniform vec2 uSize;
 varying float vEdged;   // how much what turns here is an edge drawn as a ribbon
@@ -64,6 +74,9 @@ varying vec3 vWorld;
 varying vec2 vUv;
 varying vec3 vEye;
 void main() {
+#ifdef MANY
+  vTint = tint;
+#endif
   vLocal = position;
   vUv = uv;
   vNormalLocal = normal;
@@ -265,8 +278,13 @@ void main() {
 }`,
   paper: COMMON + /* glsl */ `
 uniform sampler2D uLabel;
+#ifdef MANY
+varying vec3 vTint;
+#endif
 uniform float uBlank;
 uniform float uWide;
+uniform vec4 uPlain;     // the colour it has until its own paper comes, and how much of that
+uniform float uLit;      // how much more light it takes than the others
 uniform float uCard;     // the paper that is not printed is the black card of the classic skin
 #ifdef WORN
 uniform float uWear;
@@ -287,9 +305,15 @@ void main() {
   bare = mix(bare, vec3(0.86, 0.77, 0.58), uCard * step(-0.5, vNormalLocal.z));
 #endif
   // The strip is folded round the spine and its back is seen beside the words: it is of the same paper, and not a white line next to them.
-  bare = mix(texture2D(uLabel, vec2(0.04, 0.94)).rgb * (gl_FrontFacing ? 1.0 : 2.2), bare, uCard);
+#ifdef MANY
+  vec3 strip = vTint;
+#else
+  vec3 strip = mix(texture2D(uLabel, vec2(0.04, 0.94)).rgb, uPlain.rgb, uPlain.a);
+#endif
+  bare = mix(strip * (gl_FrontFacing ? 1.0 : 2.2), bare, uCard);
   bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
+  if (printed) col = mix(col, uPlain.rgb, uPlain.a);
 #ifdef WORN
   if (printed && uWear > 0.0) {
     float wp = pow(uWear, 0.80);
@@ -312,6 +336,7 @@ void main() {
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
   // In the hand its paper and its ink are as they were chosen, one to be read on the other.
   gl_FragColor = vec4(printed ? mix(col * light, kept(col), uClose) : col * light * mix(1.0, 0.80, uClose), 1.0);
+  gl_FragColor.rgb *= 1.0 + 0.35 * uLit;
 }`,
   // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
   front: COMMON + /* glsl */ `
@@ -780,7 +805,7 @@ void main() {
 }
 
 export const RIBBON = {
-  vertexShader: /* glsl */ `
+  vertexShader: MANY + /* glsl */ `
 const float LEAST = ${LEAST}, LIT = ${LIT};
 attribute vec3 along;
 attribute float reach;

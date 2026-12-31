@@ -4,6 +4,7 @@ import { Box3, Quaternion, Scene, Vector3 } from 'three'
 import { bookFileOf, bookPictureOf, openBookReader } from './book-open.js'
 import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
+import { quietOf } from './footing.js'
 import { createKeep } from './reader/keep.js'
 import { begunWays, frontIsLeft, FRONTS, sideFrom, wayOf } from './reading-side.js'
 import { paperIn, TASTES } from './reader/light.js'
@@ -242,6 +243,19 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Displayed thickness (cm) settling smoothly per volume when a previously unknown page count arrives. @type {Map<string, { thickness: number, target: number }>} */
   const shown = new Map()
   let sized = 0
+  /** The colour of each spine that was seen, as light: what stands there until it comes again has it. @type {Map<string, number[]>} */
+  const tints = new Map(await keep.get('tints').catch(() => null) ?? [])
+  let tintsTimer = 0
+  function keepTints() {
+    clearTimeout(tintsTimer)
+    tintsTimer = window.setTimeout(() => void keep.put('tints', [...tints]).catch(() => {}), 3000)
+  }
+  /** Of one that nobody has seen yet, a quiet one, the same for its whole series. @param {Item} item */
+  function tintFor({ id, volume }) {
+    const known = tints.get(id)
+    if (known) return known
+    return quietOf(volume.series)
+  }
   const Y_AXIS = new Vector3(0, 1, 0)
   /** Target real thickness (cm) for one item. @param {Shelved} volume */
   const targetThickness = (volume) => {
@@ -252,6 +266,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   function put(id, it) {
     drop(id)
     objects.set(id, it)
+    if (!tints.has(id)) keepTints()
+    tints.set(id, it.object.tintOf().map((v) => Math.round(v * 1000) / 1000))
   }
   /** Makes one now, if it is not there or is not as it should be. @param {Item} item */
   async function fit(item) {
@@ -1172,8 +1188,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     },
     /** How many times any of them became thicker or thinner: until it changes, what `takes` says holds. */
     sized: () => sized,
-    /** The colour of its spine, once it wears its own. @param {string} id */
-    tint: (id) => objects.get(id)?.object.tintOf() ?? null,
+    /** The colour of its spine, or the one that it has until it is seen. @param {Item} item */
+    tint: tintFor,
     /** What it takes of a shelf where each touches the next. @param {Item} item */
     takes(item) {
       const kind = kindOf(item.volume, rtlOf(item.volume))
@@ -1229,7 +1245,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
      */
     place(item, slot, pose, mix, focus, aside) {
       if (!warm) return null
-      const it = objects.get(item.id) ?? standIn(item)
+      const made = objects.get(item.id)
+      const it = made ?? standIn(item)
+      // Among spines a grey one is a hole.
+      const plainly = made || named.has(item.id) ? undefined : mix.shelf > 0.5 ? tintFor(item) : null
       it.used = performance.now()
       const { object } = it
       const { metrics } = object
@@ -1240,14 +1259,14 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         shown.set(item.id, entry)
       } else entry.target = target
       const liveMetrics = entry.thickness === metrics.thickness ? metrics : { ...metrics, thickness: entry.thickness }
-      const { scale: [w, h, d], up, turn: shelfYaw, aside: [across, away] } = standing(liveMetrics, mix)
+      const { scale: [w, h, d], up, turn: shelfYaw, aside: [across, away] } = standing(liveMetrics, mix, Math.atan2(pose.position.x, -pose.position.z))
       const zFit = entry.thickness / metrics.thickness
       const shelfQuat = shelfYaw ? pose.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(Y_AXIS, shelfYaw)) : pose.quaternion
       const position = pose.position.clone().add(new Vector3(0, up, 0).applyQuaternion(pose.quaternion)).add(new Vector3(across, 0, away))
       const o = outs().find((each) => each.slot === slot && each.item.id === item.id)
       if (!o) {
         position.z -= aside
-        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => { object.setOpen(0); object.setBend(null) }) }
+        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => { object.setOpen(0); object.setBend(null); if (plainly !== undefined) object.setPlain(plainly) }) }
       }
       object.setHeld(o.state.turn > 0.5)
       const single = !o.two || !o.state.covers
@@ -1260,7 +1279,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
       const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
-      return { position: at.position, quaternion: at.quaternion, scale, focus, fade: 1 - o.gone, book: bookOf(it, () => { object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o, at.coverAngle) }
+      return { position: at.position, quaternion: at.quaternion, scale, focus, fade: 1 - o.gone, book: bookOf(it, () => { if (plainly !== undefined) object.setPlain(null); object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o, at.coverAngle) }
     },
     depth: () => depth,
     /** Where in the row the ones that are out go back to. */
@@ -1369,10 +1388,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     return {
       scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, across: acrossOf(it.box.max.x, it.object.metrics.spineSide, coverAngle), out: Boolean(o),
       setWear: (much) => it.object.setWear(much),
-      setView: (localEye, softPad) => it.object.setView(localEye, softPad),
-      setFocus(much) {
+      setView: (localEye, softPad, stands) => it.object.setView(localEye, softPad, stands),
+      setFocus(much, lit) {
         pose()
-        it.object.setFocus(much)
+        it.object.setFocus(much, lit)
       }
     }
   }

@@ -15,26 +15,30 @@ const TALLEST = {
 const SMALLER = 0.88
 /** On the shelf each is as tall as it really is beside a case: a volume of a manga, a comic, and a novel, which is made as large as a comic. */
 const REALLY = { manga: 17.5, comic: 26, book: 21.5 }
-/** Maximum turn toward the viewer in the Shelf view (radians) for thin volumes whose spines carry no name: more than what the eye is aside at the end of a wide window, or there they would be seen edge on. */
-const MAX_SHELF_TURN = (33 * Math.PI) / 180
+/** How much of its cover a thin volume, whose spine carries no name, shows on the shelf: the angle between it and the eye's way to it, in radians. Among others only its edge is seen, and a hand's breadth of it. */
+const SHOWS = ((/** @type {any} */ (globalThis).__shows ?? 10) * Math.PI) / 180
 /** What a thin one takes of the shelf, in centimetres: a strip of its cover as wide as a spine is seen, and the next one stands over the rest. */
 const STRIP = 1.2
 
 /**
- * How far a volume turns its front cover toward the viewer in the Shelf view (radians, >= 0):
- * thin volumes without a spine name angle up to 33° so their cover is recognisable and easy to tap;
- * thicker bound volumes stand square with their spines straight out.
+ * How much a volume is one of the thin ones, without a name on its spine, from 0 to 1.
  * @param {Pick<VolumeMetrics, 'thickness'>} m
  */
-export function shelfTurn(m) {
+export function thinness(m) {
   const t = Math.min(1, Math.max(0, (0.58 - m.thickness) / 0.26))
-  return t * t * (3 - 2 * t) * MAX_SHELF_TURN
+  return t * t * (3 - 2 * t)
 }
+/**
+ * How far a volume turns its front cover toward the viewer in the Shelf view (radians, >= 0): the thin ones, until as much of
+ * it is seen at one end of the shelf as at the other; thicker bound volumes stand square with their spines straight out.
+ * @param {Pick<VolumeMetrics, 'thickness'>} m @param {number} [sight] how far to the side its cover looks the eye's way to it already goes, in radians
+ */
+export const shelfTurn = (m, sight = 0) => thinness(m) * Math.max(0, SHOWS - sight)
 
 /** What a volume takes of the shelf, and how tall it is there, in centimetres. @param {Pick<VolumeMetrics, 'kind' | 'height' | 'thickness'>} m @returns {{ thick: number, tall: number, strip: number }} `strip`: how much it is one of the thin ones, from 0 to 1 */
 export function onShelf(m) {
   const tall = REALLY[m.kind]
-  const [thick, strip] = [m.thickness * (tall / m.height), shelfTurn(m) / MAX_SHELF_TURN]
+  const [thick, strip] = [m.thickness * (tall / m.height), thinness(m)]
   return { thick: Math.max(thick, thick + (STRIP - thick) * strip), tall, strip }
 }
 
@@ -42,14 +46,14 @@ export function onShelf(m) {
  * What a volume's own centimetres are multiplied by, how far up its middle goes, and any Shelf view turn (radians).
  * Scale is uniform `[k, k, k]` so thickness always matches the real page count on the shelf, in the hand and open.
  * `aside`: how far its middle is from where that of a case would be, across and away, for its spine to be flush with theirs.
- * @param {VolumeMetrics} m @param {import('../layouts.js').Mix} mix
+ * @param {VolumeMetrics} m @param {import('../layouts.js').Mix} mix @param {number} [sight] how far to the right of straight ahead the eye looks at it, in radians
  * @returns {{ scale: [number, number, number], up: number, turn: number, aside: [number, number] }}
  */
-export function standing(m, mix) {
+export function standing(m, mix, sight = 0) {
   const tall = share(mix, (v) => (v.id === 'shelf' ? REALLY[m.kind] : (TALLEST[v.id]?.tall ?? 14) * (m.height < 20 ? SMALLER : 1)))
   const k = tall / m.height
   const spines = share(mix, (v) => (v.spines ? 1 : 0))
-  const turn = (m.spineSide * shelfTurn(m) * spines) || 0
+  const turn = (m.spineSide * shelfTurn(m, m.spineSide * sight) * spines) || 0
   const half = (m.width * k) / 2
   return { scale: [k, k, k], up: (tall / 2 - FOOT) * share(mix, (v) => TALLEST[v.id]?.stands ?? 0), turn, aside: [-half * Math.sin(turn) * spines, (DEEP - half * Math.cos(turn)) * spines] }
 }

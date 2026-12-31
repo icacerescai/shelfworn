@@ -28,7 +28,7 @@ import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
-import { createFooting, meanOf } from './footing.js'
+import { createFooting, meanOf, quietOf } from './footing.js'
 import { createShelfRows, shelfRowsFrom } from './shelf-rows.js'
 import { backgroundFrom, createBackdrop } from './backdrop.js'
 import { isLight, onTheme, setTheme, themeChosen, themeFrom } from './theme.js'
@@ -1568,19 +1568,13 @@ const isShelf = () => state.view === 'shelf'
 /** Whether anything is there, or on its way there or from there. */
 const shelfSeen = () => isShelf() || mix.shelf !== 0 || trail.some((s) => s.mix.shelf !== 0)
 const footing = createFooting()
-/** The colour of what a skin has on its spine. @type {WeakMap<Skin, [number, number, number]>} */
-const spineTints = new WeakMap()
-/** @param {Skin} skin */
-function spineTint(skin) {
-  const known = spineTints.get(skin)
-  if (known) return known
-  if (!skin.label.image.data) return DIM
-  const tint = meanOf(/** @type {any} */ (skin.label.image))
-  spineTints.set(skin, tint)
-  return tint
+/** The colour of each disc's spine that was seen today. @type {Map<string, [number, number, number]>} */
+const spineTints = new Map()
+/** That of one, or a quiet one, the same for all of whoever made it, until its own is seen. @param {Album} album @param {Skin | null} skin its own, if it is there */
+function spineTint(album, skin) {
+  if (skin?.label.image.data && !spineTints.has(album.id)) spineTints.set(album.id, meanOf(/** @type {any} */ (skin.label.image)))
+  return spineTints.get(album.id) ?? quietOf(album.artist)
 }
-/** @type {[number, number, number]} */
-const DIM = [0.2, 0.2, 0.2]
 /** What is seen under the things of the shelf, as much as they are there. */
 function feetNow() {
   const much = shelfSeen() && !serpent.here() ? mix.shelf ** 3 * easeOut(state.since / ENTER) ** 3 * (1 - state.near) : 0
@@ -1589,8 +1583,14 @@ function feetNow() {
     if (!p.seen && p.seen !== undefined || comics?.isOut(slots[i]) || p.out !== undefined) return []
     const o = slots[i] - state.scroll
     const at = footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })
-    return [{ ...at, colour: (p.book ? comics?.tint(p.album) : spineTint(p.skin)) ?? DIM, much }]
+    return [{ ...at, colour: /** @type {[number, number, number]} */ (p.tint ?? spineTints.get(p.album) ?? [0.05, 0.05, 0.05]), much }]
   }))
+}
+/** How much one stands out from the shelf, as the one in front. @param {number} slot */
+function litAt(slot) {
+  const o = slot - state.scroll
+  if (Math.abs(o) >= 1 || mix.shelf < 0.01 || state.near || rows.changing() || serpent.here()) return 0
+  return mix.shelf * (footOf(o, { chance: [0.5, 0.5, 0.5], slot, side: state.side, line: standsAt({ layer: rows.newest(), slot, o }) }).lift / shelfRows.room().rise)
 }
 /** @param {number} n */
 function askShelfRows(n) {
@@ -1764,17 +1764,18 @@ function arrange() {
     if (volume) {
       const it = comics?.place(volume, slot, posed.get(each) ?? poseOf(each), mix, slot === Math.round(state.goal) ? keyboard.glow : 0, aside)
       if (!it) continue
-      placed.push({ ...it, skin: PAPER, open: 0, spin: 0, album: id })
+      placed.push({ ...it, lit: comics?.isOut(slot) ? 0 : litAt(slot), tint: comics?.tint(volume), skin: PAPER, open: 0, spin: 0, album: id })
       slots.push(slot)
       continue
     }
-    const skin = skinOf(album) ?? (waiting.has(each) || isShelf() ? meanwhile(album) : null) // on the shelf one that is missing would be a gap
+    const own = skinOf(album)
+    const skin = own ?? (waiting.has(each) || isShelf() ? meanwhile(album) : null) // on the shelf one that is missing would be a gap
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     pose.position.z -= aside
     // In the views the volume shows on the disc that sounds, or else on the one in front.
     const marked = now.albumId ? now.albumId === id : slot === Math.round(state.goal)
-    placed.push({ ...pose, skin, open: 0, ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0, ...(marked ? { gauge: { ...gauge, trackShows: 0 } } : {}) })
+    placed.push({ ...pose, skin, open: 0, lit: litAt(slot), ...(shelfSeen() ? { tint: spineTint(album, own), waits: !own } : {}), ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0, ...(marked ? { gauge: { ...gauge, trackShows: 0 } } : {}) })
     slots.push(slot)
   }
 }
