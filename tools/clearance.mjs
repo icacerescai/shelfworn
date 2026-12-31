@@ -39,7 +39,7 @@ try {
         const [x0, y0, x1, y1] = c.stage.extent(c.placed().slice(0, 1))
         const px = (/** @type {number} */ x, /** @type {number} */ y) => [(x + 1) / 2 * innerWidth, (1 - y) / 2 * innerHeight]
         const [left, top] = px(x0, y1), [right, bottom] = px(x1, y0)
-        const buttons = ['#back', '#play'].map((id) => document.querySelector(id)?.getBoundingClientRect()).filter((b) => b && b.width > 0)
+        const buttons = ['#close-up'].map((id) => document.querySelector(id)?.getBoundingClientRect()).filter((b) => b && b.width > 0)
         return { box: [left, top, right, bottom].map(Math.round), hits: buttons.filter((b) => b && !(right < b.left || left > b.right || bottom < b.top || top > b.bottom)).length, bar: Math.round(Math.min(...buttons.map((b) => b?.top ?? 1e9))) }
       })
       rows.push({ skin, double, yaw, pitch, ...r })

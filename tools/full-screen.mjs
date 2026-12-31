@@ -32,7 +32,7 @@ try {
   assert.ok(await page.evaluate(() => matchMedia('(display-mode: fullscreen)').matches), 'the window fills the screen')
   await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
   // Each thing that hangs from the top, open or not: the tutorial is put there, as on a first day.
-  const HANG = ['#more', '#help-button', '#surprise', '#menu', '#tutorial']
+  const HANG = ['#more', '#menu', '#tutorial']
   const tops = () => page.evaluate((all) => all.map((at) => {
     const e = document.querySelector(at) ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: at.slice(1), className: 'put' }))
     return parseFloat(getComputedStyle(e).getPropertyValue('top'))

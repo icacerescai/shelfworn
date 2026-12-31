@@ -239,15 +239,17 @@ const PARTS = {
     try {
       await gestures(t, 'comic', false)
       await gestures(t, 'manga', true)
-      await check('the direction is changed with one touch in the bar, and all that has a side follows', async () => {
+      await check('the side is changed in the reading options, and all that has a side follows', async () => {
         await setLight(t, 0)
         await t.open('comic')
         await t.touch.tap(196, 400)
         await wait(400)
-        const button = await t.page.$('.reader-direction')
-        const box = /** @type {import('puppeteer-core').BoundingBox} */ (await button?.boundingBox())
         const { page } = await t.state()
-        await t.touch.tap(box.x + box.width / 2, box.y + box.height / 2)
+        const look = 'button[aria-expanded]' // it opens the options, and shuts them
+        for (const what of [look, '.reader-rtl', look]) {
+          const box = /** @type {import('puppeteer-core').BoundingBox} */ (await (await t.page.$(`.reader-bar ${what}`))?.boundingBox())
+          await t.touch.tap(box.x + box.width / 2, box.y + box.height / 2)
+        }
         let s = await t.rest()
         assert.ok(s.rtl && s.page === page)
         await t.touch.tap(20, 300)

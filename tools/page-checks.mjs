@@ -82,6 +82,8 @@ export const PARTS = {
     'node tools/screens.mjs',
     'node tools/phone.mjs',
     'node tools/returns.mjs',
+    // Started again, the disc that was left halfway is offered in the bar, and goes on with one tap.
+    'node tools/resume.mjs',
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
@@ -102,7 +104,7 @@ export const PARTS = {
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.
   // And what is over a case that is out, as this part is short.
-  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs', 'node tools/menu-everywhere.mjs'],
+  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs', 'node tools/menu-everywhere.mjs', 'node tools/bar.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   // And few of them, a series in its parts, and a jacket that is one picture.
   shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
@@ -117,7 +119,9 @@ export const PARTS = {
     'node tools/shuffle.mjs',
     // What was counted of the person's use is deleted when they ask, and nothing else: it is here because this part is short.
     'node tools/comics/forget-uses.mjs pc',
-    'node tools/comics/forget-uses.mjs phone'
+    'node tools/comics/forget-uses.mjs phone',
+    // And the pictures of the discs, once all the music is taken out.
+    'node tools/comics/forget-discs.mjs'
   ],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [

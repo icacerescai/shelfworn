@@ -4,17 +4,17 @@
 // there is nothing to see. What is read on it is the page's, with a fine shadow of its own (style.css), so
 // that the glass can stay light. Nothing outside its shape changes: the discs are what is looked at.
 import { ROOM } from './shaders.js'
-import { isLight, LINE, onTheme, PANEL, parts } from './theme.js'
+import { BOARD, isLight, LINE, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #help-button, #surprise'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
 
 /** How wide the edge is, in the page's pixels; how far it takes what is behind, in edges; how much of the room it gives back. */
 const [DEEP, BEND, SHINE] = [5, 1.5, 1.2]
-/** How much of what is behind the middle takes away, by day and by night: with it a word is read over a white cover without its shade too (tools/legible.mjs). */
-const SMOKE = { light: 0.8, dark: 0.6 }
+/** How much of the middle is of the panels' own colour, by day and by night: with it a word is read over any cover without its shade too (tools/legible.mjs). */
+const SMOKE = 0.8
 /** A colour of the page as the card writes it. @param {string} css */
 const flat = (css) => `vec3(${parts(css).map((v) => v.toFixed(4)).join(', ')})`
 
@@ -50,7 +50,8 @@ void main() {
   }
 #endif
   c *= 1.0 - uShape.w;
-${byDay ? `  c += ${flat(PANEL)} * (there + (1.0 - there)) * uShape.w;\n` : ''}  there += (1.0 - there) * uShape.w;
+  c += ${flat(byDay ? PANEL : BOARD)} * (there + (1.0 - there)) * uShape.w;
+  there += (1.0 - there) * uShape.w;
   if (t > 0.0) {
     vec3 eye = normalize(vec3((gl_FragCoord.xy / uSize - 0.5) * vec2(0.5, 0.3), -1.0));
     float s = min(0.985, t * t * t);
@@ -65,7 +66,9 @@ ${byDay ? `  c += ${flat(PANEL)} * (there + (1.0 - there)) * uShape.w;\n` : ''} 
 #endif
     c += min(part * lit * ${SHINE.toFixed(2)}, 0.85) * smoothstep(0.0, 0.15, t);
   }
-${byDay ? `  float rim = smoothstep(-2.2, -0.8, d);\n  c = mix(c, ${flat(LINE)}, rim); there = mix(there, 1.0, rim);\n` : ''}  colour = vec4(c, there) * clamp(0.5 - d, 0.0, 1.0) * uShape.z;
+  float rim = smoothstep(-2.2, -0.8, d);
+  c = mix(c, ${flat(byDay ? LINE : SEAM)}, rim); there = mix(there, 1.0, rim);
+  colour = vec4(c, there) * clamp(0.5 - d, 0.0, 1.0) * uShape.z;
 }`
 
 /**
@@ -181,14 +184,13 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       const r = e.classList.contains('word') ? null : e.getBoundingClientRect()
       if (!r?.width) return []
       const { opacity, visibility, borderTopLeftRadius } = getComputedStyle(e)
-      const within = e.parentElement?.id === 'close-up' ? e.parentElement : null
-      const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (within ? Number(getComputedStyle(within).opacity) : 1)
+      const there = visibility === 'hidden' ? 0 : Number(opacity)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
-      return { e, settled: !fading(e) && !(within && fading(within)), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'] }
+      return { e, settled: !fading(e), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE }
     })
     // So slow that the first picture comes after all that time, they have not begun to go: it is they who say when they are done.
-    const going = [...document.querySelectorAll(`${PIECES}, #close-up`)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
+    const going = [...document.querySelectorAll(PIECES)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
     return { pieces, going, at: performance.now() }
   }
 

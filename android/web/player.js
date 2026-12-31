@@ -215,7 +215,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
     songs,
     cancelFill,
     queueAll: (/** @type {boolean} */ value) => { all = value },
-    async play(albumId, trackId, order) {
+    async play(albumId, trackId, order, start = 0) {
       const mine = ++turn
       cancelFill()
       const wanted = { albumId, held: false }
@@ -244,7 +244,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
         // A service that Android has just started again does not know it.
         void repeats()
         await tell('play', {
-          album: { id: first.albumId, title: first.album, artist: first.artist }, index: next.index - next.from, at: 0, paused,
+          album: { id: first.albumId, title: first.album, artist: first.artist }, index: next.index - next.from, at: first.id === trackId ? start : 0, paused,
           tracks: next.songs.slice(next.from, next.end).map(wire)
         })
         if (mine !== turn) { answered(); return }

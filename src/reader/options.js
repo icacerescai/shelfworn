@@ -63,3 +63,47 @@ export function tasteLines(mode, words, language, tasted) {
   /** `tell`: they were changed from outside the panel. */
   return { lines, tell: () => { for (const each of levels) each() } }
 }
+
+/**
+ * The side it is read to, for the person to say: the two of them, with the one it has marked. `tell`: it was changed from outside the panel.
+ * @param {boolean} rtl @param {typeof import('./words.js').WORDS.en} words @param {(rtl: boolean) => void} act
+ */
+export function sideLine(rtl, words, act) {
+  const [line, name, group] = ['div', 'span', 'div'].map((tag) => document.createElement(tag))
+  line.className = 'reader-opt'
+  group.className = 'group'
+  name.textContent = words.side
+  const ways = [false, true].map((to) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = to ? 'reader-rtl' : 'reader-ltr'
+    b.textContent = to ? words.rtl : words.ltr
+    b.addEventListener('click', () => act(to))
+    return b
+  })
+  const tell = (/** @type {boolean} */ now) => ways.forEach((b, i) => b.setAttribute('aria-pressed', String(now === Boolean(i))))
+  tell(rtl)
+  group.append(...ways)
+  line.append(name, group)
+  return { line, tell }
+}
+
+/** The volumes of its series that come before and after, where there are. @typedef {{ before: (() => void) | null, after: (() => void) | null }} Beside */
+/** @param {string} name of the icon @param {string} label @param {() => void} act @param {string} [cls] */
+export function signButton(name, label, act, cls = '') {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = cls
+  b.ariaLabel = b.title = label
+  b.append(icon(name))
+  b.addEventListener('click', act)
+  return b
+}
+/** The buttons to the volumes beside this one, those there are. @param {Beside | undefined} beside @param {{ before: string, after: string }} words */
+export function besideButtons(beside, words) {
+  const one = (/** @type {'before' | 'after'} */ side, /** @type {string} */ name) => {
+    const act = beside?.[side]
+    return act ? [signButton(name, words[side], act, `reader-${side}`)] : []
+  }
+  return { before: one('before', 'before'), after: one('after', 'after') }
+}

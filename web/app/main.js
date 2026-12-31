@@ -13,6 +13,7 @@ import { createPages, write } from './pages.js'
 import { showPlain } from './plain.js'
 import { keepUnderBar } from './strip.js'
 import { SAYS } from './words.js'
+import { choosesFolders } from '../mine/folders.js'
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const query = new URLSearchParams(location.search)
@@ -54,6 +55,11 @@ const speak = () => {
   document.documentElement.lang = language
   write(language, support, artists)
   syncDoorSound()
+}
+// Where no folder can be chosen there is no way in by one: the words say why.
+if (!choosesFolders()) {
+  $('own-shelf').hidden = true
+  $('own-note').dataset.say = 'own_none'
 }
 speak()
 /** Says whose the music is. @param {{ artist: string }[]} albums */
@@ -362,6 +368,8 @@ function onDoorKey(e) {
   setTimeout(() => void enterDoor(), 80)
 }
 addEventListener('keydown', onDoorKey)
+// Enter on a link is the link's. The door and the app listen for it on the window, and would keep the link from opening.
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('a[href]')) e.stopPropagation() })
 $('enter').addEventListener('click', () => void enterDoor(), { once: true })
 $('door-sound').addEventListener('click', (e) => {
   e.stopPropagation()

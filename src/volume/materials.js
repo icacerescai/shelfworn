@@ -6,7 +6,13 @@
 // Without it, for a telephone's shelf, there is nothing smaller than a pixel.
 import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2 } from 'three'
 import { seeded } from '../art.js'
+import { isLight, lit, NIGHT, onTheme, SEAM } from '../theme.js'
 import { BOW } from './soft.js'
+
+/** 1 by night and 0 by day. One for all the covers. */
+const night = { value: isLight() ? 0 : 1 }
+onTheme((light) => { night.value = light ? 0 : 1 })
+const rgb = (/** @type {string} */ css) => `vec3(${lit(css).map((v) => v.toFixed(4)).join(', ')})`
 
 const VERTEX = /* glsl */ `
 attribute float aBend;   // from the spine, 0, to the free edge, 1; from 2 on, the card's cut edge, and from 4 on, its inner side
@@ -197,6 +203,11 @@ uniform float uAway;     // whether this side of the volume is turned away: of i
 uniform float uFlatness;
 uniform float uFocus;
 uniform float uSoftPad;
+uniform float uNight;
+// By night the page is ash, and a cover of its colour would have no end: there its edge takes some light, and more the more it is like the page.
+vec3 parted(vec3 c, vec3 ink, float rim) {
+  return mix(c, ${rgb(SEAM)}, uNight * 0.8 * rim * (1.0 - smoothstep(0.03, 0.13, distance(ink, ${rgb(NIGHT)}))));
+}
 void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
   vec3 n = normalize(vNormalWorld);
@@ -283,7 +294,16 @@ void main() {
     float rim = (1.0 - smoothstep(wide * 0.15, wide * 1.3, min(dFore, dTB))) * still;
     vec3 outward = dFore < dTB ? vAcross : vUp * (uvTex.y > 0.5 ? 1.0 : -1.0);
     shown = mix(shown, mix(mix(ink, vec3(0.93, 0.91, 0.86), 0.16), ink, uBoard) * falls(normalize(n * 0.5 + outward)), rim * mix(0.5, 0.75, uBoard));
+    // A stapled one ends at its fold too: what it has there for a spine is thinner than a pixel.
+    float fold = uCreased > 0.0 ? 0.0 : (1.0 - smoothstep(wide * 0.15, wide * 1.3, from)) * still;
+    shown = parted(shown, ink, max(rim, fold));
   }
+#else
+  // A spine ends at its head, at its tail, and where it turns away.
+  float facing = dot(n, normalize(cameraPosition - vWorld));
+  float tip = min(uvTex.y, 1.0 - uvTex.y) * uSize.y, thin = max(fwidth(vUv.y) * uSize.y, 0.01) * 1.1;
+  float ends = max(1.0 - smoothstep(0.1, 0.4, facing), 1.0 - smoothstep(1.0, 3.0, 1.0 / max(fwidth(vUv.x), 1e-5)));
+  shown = parted(shown, ink, max(1.0 - smoothstep(thin * 0.15, thin * 1.3, tip), ends));
 #endif
   shown = kept(shown);
   if (uFocus > 0.0) {
@@ -304,7 +324,7 @@ void main() {
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
-      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 },
+      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 }, uNight: night,
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }
     },
