@@ -141,6 +141,18 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
       }
       if (!finger) is(`search ${zone} list bottom`, card?.bottom, end)
       else if (card && card.bottom < end - 0.5) wrong.push(`${name} search ${zone} list goes under the margin: ${card.bottom}`)
+      // Inside the sheet: 12 round all of it, as on a PC, and on a telephone 8 between what is shown, the order and the list.
+      const within = await page.evaluate(() => {
+        const of = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (document.querySelector(`#search-panel ${selector}`)).getBoundingClientRect()
+        const [card, shows, orders, list, row] = ['.search-card', '.shows', '.order-choice', '.search-results', '.search-result'].map(of)
+        const first = of('.order-choice button')
+        return { top: shows.top - card.top, pill: first.left - card.left, left: row.left - card.left, right: card.right - row.right, bottom: card.bottom - list.bottom, order: orders.top - shows.bottom, list: list.top - orders.bottom, tab: shows.height, button: first.height }
+      })
+      for (const side of /** @type {const} */ (['top', 'pill', 'left', 'right', 'bottom'])) is(`search ${zone} inside, ${side}`, within[side], 12)
+      is(`search ${zone} from the order to the list`, within.list, 8)
+      if (!finger) return
+      is(`search ${zone} from what is shown to the order`, within.order, 8)
+      for (const what of /** @type {const} */ (['tab', 'button'])) if (within[what] < 48) wrong.push(`${name} search ${zone} ${what} is ${within[what]} high: too small for a finger`)
     })
     await page.keyboard.press('Escape')
     await wait(300)

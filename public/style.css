@@ -504,12 +504,12 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
   #search-panel.with-keys { --wide: calc(100vw - 2 * var(--side)); }
   #search-panel .search-field { width: calc(var(--wide) - var(--beside) - 8px); }
   #search-panel .search-keys { align-self: center; }
-  #search-panel .search-how .shows { margin-bottom: 4px; padding-top: 4px; }
+  /* The sheet has the 12 of a PC's round all of it, and 8 between what is shown, the order and the list. */
+  #search-panel .search-how .shows { margin-bottom: 8px; padding: 0; }
   #search-panel .sec-label { display: none; }
   #search-panel .order-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #search-panel .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
-  #search-panel .search-results { margin-top: 0; }
-  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - var(--from-top) - var(--pill-h) - 16px); padding: 4px; }
+  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - var(--from-top) - var(--pill-h) - 16px); }
   #search-panel.with-keys .search-card { max-height: calc(100% - var(--pill-h) - var(--key-d) * 6); }
   #search-panel.with-keys .search-results { grid-template-columns: minmax(0, 1fr); }
   #search-panel.with-keys .search-result strong { font-size: 1em; }
