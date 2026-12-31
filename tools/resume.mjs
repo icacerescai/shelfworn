@@ -53,7 +53,8 @@ function hands(page) {
       assert.equal(seen, null, `${when}: something is said`)
       assert.equal(await page.$eval('#close-up', (e) => /** @type {HTMLElement} */ (e).hidden), true, `${when}: there is a bar`)
     },
-    /** The bar is whole, in the window, over the views and clear of all else that is seen, and has no other button than its two. @param {string} when */
+    /** The bar is one row, whole, in the window, over the views and no wider than they are, clear of all else that is seen, with no
+     * line of progress and no other button than its two. @param {string} when */
     async laid(when) {
       await run('cds.hud.come(9000)')
       await wait(700)
@@ -66,9 +67,15 @@ function hands(page) {
         if (all.left < 0 || all.right > innerWidth || all.top < 0 || all.bottom > innerHeight) out.push('the bar is out of the window')
         const buttons = [...document.querySelectorAll('#close-up button')].filter(seen).map((e) => e.id)
         if (buttons.join() !== 'back,play') out.push(`its buttons are ${buttons.join()}`)
-        const pieces = ['back', 'play', 'bar-name', 'bar-time', 'place'].map((id) => ({ id, r: box(`#${id}`) }))
+        const pieces = ['back', 'bar-name', 'bar-time', 'play'].map((id) => ({ id, r: box(`#${id}`) }))
         for (const { id, r } of pieces) if (!r.width || r.left < all.left || r.right > all.right) out.push(`${id} is not whole in the bar`)
-        pieces.slice(0, 4).forEach((a, i) => pieces.slice(i + 1, 4).forEach((b) => { if (meet(a.r, b.r)) out.push(`${a.id} lies over ${b.id}`) }))
+        pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => {
+          if (meet(a.r, b.r)) out.push(`${a.id} lies over ${b.id}`)
+          if (a.r.right > b.r.left + 0.5 || Math.min(a.r.bottom, b.r.bottom) <= Math.max(a.r.top, b.r.top)) out.push(`${a.id} and ${b.id} are not side by side`)
+        }))
+        if (seen(document.querySelector('#place'))) out.push('there is a line of progress')
+        const under = box(document.querySelector('#foot') ? '#foot' : '#views')
+        if (all.width > under.width + 0.5) out.push(`the bar is ${all.width} px wide, and the views ${under.width}`)
         if (matchMedia('(pointer: coarse)').matches) for (const id of ['back', 'play']) if (Math.min(box(`#${id}`).width, box(`#${id}`).height) < 44) out.push(`${id} is small for a finger`)
         if (!seen(document.querySelector('#views'))) out.push('the views are not there')
         else if (all.bottom > box('#views').top) out.push(`the bar covers the views by ${all.bottom - box('#views').top} px`)
@@ -136,9 +143,7 @@ async function pc() {
     const left = await it.kept()
     assert.ok(left && left.track.endsWith('-2') && left.at > 20, JSON.stringify(left))
     const at = `0:${String(Math.floor(left.at)).padStart(2, '0')}`
-    assert.deepEqual(await it.says(), { title: 'Song 2 · Somebody 001', time: `${at} / 1:00`, play: 'Continue', cross: 'Forget where you left the music' })
-    const line = await page.$eval('#place', (e) => ({ off: /** @type {HTMLInputElement} */ (e).disabled, part: Number(/** @type {HTMLInputElement} */ (e).value) }))
-    assert.ok(line.off && Math.abs(line.part - left.at / SECONDS) < 0.002, `the line: ${JSON.stringify(line)}`)
+    assert.deepEqual(await it.says(), { title: 'Song 2 · Somebody 001', time: at, play: 'Continue', cross: 'Forget where you left the music' })
     await wait(1500)
     await it.quiet()
     ok(`started again, the song and its disc are offered, and nothing sounds: ${left.at.toFixed(1)} s`)
