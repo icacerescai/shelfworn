@@ -29,13 +29,6 @@ const between = (/** @type {number} */ from, /** @type {number} */ to, /** @type
   return t * t * (3 - 2 * t)
 }
 
-/**
- * How much of the words is seen when their plane is turned: whole while they read well, and nothing well before
- * they would be edge on, so that they are never seen from behind.
- * @param {import('three').Vector3} middle of the words, from the eye @param {import('three').Vector3} facing the way their plane looks
- */
-export const seenAt = (middle, facing) => between(0.26, 0.5, -facing.dot(middle) / (middle.length() * facing.length()))
-
 /** Where each line is, from top to bottom. @typedef {{ top: number, tall: number }[]} Rows */
 /**
  * Where the words go: how far up, and how much of each line near them is seen.

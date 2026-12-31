@@ -708,20 +708,18 @@ try {
   await shot('05-out')
   await buttonsCome()
   ok('with a disc out, a tap brings back the buttons that had left')
-  const turnCase = async (/** @type {string} */ lid) => {
+  if (SHELF) {
     await page(startTurn)
     const y = Math.round(high * 0.6)
     await shell(`input swipe ${Math.round(wide * 0.3)} ${y} ${Math.round(wide * 0.7)} ${y} 2500`)
     const result = await page('finishTurn()')
-    console.log('    turning', lid, JSON.stringify(result))
+    console.log('    turning', JSON.stringify(result))
     await wait(1000)
   }
-  if (SHELF) await turnCase('closed')
   await tap(await front())
   await until(async () => (await state()).open > 0.98, 'another opens it')
   await wait(1500)
   await shot('06-open')
-  if (SHELF) await turnCase('open')
   ok('a tap takes a disc out, and another opens it')
   if (MUSIC || UPDATE) {
     await press('#play')
@@ -767,8 +765,9 @@ try {
     await goesOn('the music, once the finger is lifted')
     assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger on the disc turned the case')
     await shell(`input swipe ${Math.round(beside.x * scale)} ${Math.round(beside.y * scale)} ${Math.round((beside.x + 60) * scale)} ${Math.round(beside.y * scale)} 400`)
-    await until(async () => Math.abs((await heardAt()).yaw - grabbed.yaw) > 0.02, 'the case turns beside the disc')
-    ok(`a finger turns the disc that plays: half a turn is ${(on.at - grabbed.at).toFixed(2)} s, and back over the start it is at ${back.at.toFixed(1)} s of the song before, as Android says too; beside it the case turns`)
+    await wait(1000)
+    assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger beside the disc turned the open case')
+    ok(`a finger turns the disc that plays: half a turn is ${(on.at - grabbed.at).toFixed(2)} s, and back over the start it is at ${back.at.toFixed(1)} s of the song before, as Android says too; beside it nothing moves`)
     await until(async () => { await shell('cmd media_session dispatch previous'); await wait(1500); return /Note 1/.test((await session()).about) }, 'the first song again')
 
     // --- What a telephone has and a PC has not -----------------------------------------------------------------

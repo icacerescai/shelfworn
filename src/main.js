@@ -4,7 +4,7 @@ import { Euler, Quaternion, Vector3 } from 'three'
 import { seeded } from './art.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
-import { createVerses, ROOM, seenAt } from './verses.js'
+import { createVerses, ROOM } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
@@ -33,6 +33,7 @@ import { isLight, onTheme, setTheme, themeChosen, themeFrom } from './theme.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
 import { come, PACE, pull, restFor, speedOf, stepOf } from './spring.js'
+import { stepTurn, stopTurn, turns } from './turning.js'
 import { printed, sinceStart, stage as reached } from './stages.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
@@ -716,7 +717,7 @@ giveChances()
  * @typedef {{ page: number, left: number[], tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: ReturnType<typeof createSlide>, lengths: number[], ink: import('three').Texture,
  *   wide: number, inks: import('./inks.js').Inks, rolls: number, told: { x: number, y: number } | null, plays: number, bars: ReturnType<typeof createBars>, slid: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `page`: which CD of a case of two it is open at, 0 for one; `left`: how far down it was left at each CD; `slid`: when the person last slid it; `rolls`: whether it slides now, from 0 to 1; `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
- *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number, tray: ReturnType<typeof createTray> }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
+ *   open: number, openSpeed: number, opening: boolean, settles: boolean, reading: number, words: number, gone: number, tray: ReturnType<typeof createTray> }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
   /** The view's id. */
@@ -1035,15 +1036,20 @@ function stepLyrics(c, dt) {
 
 /** Where the words go: under the case only on a screen that is touched. In a narrow window of a PC they stay at its side. */
 const reading = () => readIn(touched ? aspect() : 1)
-/** The case and the words beside it are one thing, that turns about its own middle. @template {Placed} P @param {P} p the case as it is without them @param {Chosen} c @returns {P} */
-function withWords(p, c) {
+/**
+ * The case goes to the side of its words. They stand as it does when nobody has turned it, and stay so: a hand turns the case, about
+ * its own middle. @template {Placed} P @param {P} p the case as it is without them @param {import('three').Quaternion} still how it stands when nobody has turned it @param {Chosen} c @returns {P}
+ */
+function withWords(p, still, c) {
   if (!c.reading) return p
-  const k = c.reading * c.reading * (3 - 2 * c.reading)
+  const k = eased(c.reading)
   const at = reading()
-  const turned = new Quaternion().setFromEuler(new Euler(0, (at.yaw - REST.yaw) * k, 0))
-  return { ...p, position: p.position.clone().lerp(new Vector3(at.x, at.y, at.z), k), quaternion: turned.multiply(p.quaternion), pivot: mixed(p.pivot ?? 0, at.pivot, k), words: k > 0.5 }
+  const aside = new Quaternion().setFromEuler(new Euler(0, (at.yaw - REST.yaw) * k, 0))
+  const words = aside.clone().multiply(still)
+  const position = p.position.clone().lerp(new Vector3(at.x, at.y, at.z), k).add(new Vector3(at.pivot * k, 0, 0).applyQuaternion(words))
+  return { ...p, position, quaternion: aside.multiply(p.quaternion), pivot: (p.pivot ?? 0) * (1 - k), words }
 }
-/** Puts them in the plane of their case, wherever it is. */
+/** Puts them beside their case, wherever it is. */
 function placeVerses() {
   const c = state.chosen ?? state.back[0]
   const shut = placed[0]
@@ -1052,11 +1058,10 @@ function placeVerses() {
     verses.placeStacked()
     return verses.show(much)
   }
-  const plane = much && shut ? stage.planeOf(shut, { at: [ROOM.left, ROOM.top, 0], right: [1, 0, 0], up: [0, 1, 0], left: 0 }) : null
-  if (!plane || !shut) return verses.show(0)
-  const middle = new Vector3(ROOM.left + ROOM.width / 2 + (shut.pivot ?? 0), 0, 0).applyQuaternion(shut.quaternion).add(shut.position)
+  const plane = much && shut?.words ? stage.planeOf({ ...shut, quaternion: shut.words }, { at: [ROOM.left, ROOM.top, 0], right: [1, 0, 0], up: [0, 1, 0], left: 0 }) : null
+  if (!plane) return verses.show(0)
   verses.place(plane)
-  verses.show(much * seenAt(middle, new Vector3(0, 0, 1).applyQuaternion(shut.quaternion)))
+  verses.show(much)
 }
 
 /** Returns whether the light on what the keyboard is on is still changing. @param {number} dt */
@@ -1125,7 +1130,7 @@ const ROWS = Math.max(0, ...VIEWS.map((v) => v.rows ?? 0))
 let pin = null
 function keepPin() {
   const c = state.chosen
-  const turning = c && ((hand.down && !hand.moves) || c.dyaw !== 0 || c.dpitch !== 0)
+  const turning = c && turns(c) && ((hand.down && !hand.moves) || c.dyaw !== 0 || c.dpitch !== 0)
   if (!turning || zoom.toZ <= 1 || zoom.z !== zoom.toZ || !placed[0]) pin = null
 }
 /** Before the case turns. */
@@ -1404,14 +1409,7 @@ function step(/** @type {number} */ dt) {
   if (makeRoom(dt)) moving = true
   moving ||= c.open !== goal
   ;[c.open, c.openSpeed] = restful.matches ? [goal, 0] : come(c.open, c.openSpeed, goal, dt, PACE.lid)
-  if (!restful.matches && !hand.down && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
-    c.yaw += c.dyaw * dt
-    c.pitch += c.dpitch * dt
-    c.dyaw *= Math.exp(-3.2 * dt)
-    c.dpitch *= Math.exp(-3.2 * dt)
-    moving = true
-  } else if (!hand.down) c.dyaw = c.dpitch = 0
-  c.pitch = Math.max(-1.35, Math.min(1.35, c.pitch))
+  if (stepTurn(c, dt, { held: hand.down, still: restful.matches })) moving = true
   if (c.list) {
     const lights = lightList(c, c.list, dt)
     const was = c.list.slide.at
@@ -1511,11 +1509,11 @@ function makeRoom(dt) {
 let clearing = false
 /**
  * A case turned by hand goes no lower behind the buttons than it was: what is not allowed is given up, first for one of its two
- * turns and then for both. Close up, with the zoom, nothing is held.
+ * turns and then for both. Close up, with the zoom, nothing is held, nor on its way to its front as it opens.
  * @param {Chosen} c
  */
 function keepClear(c) {
-  if (zoom.toZ > 1) return void (c.kept = null)
+  if (zoom.toZ > 1 || !turns(c)) return void (c.kept = null)
   const rect = canvas.getBoundingClientRect()
   const lowest = () => rect.top + ((1 - (stage.extent(placed.slice(0, 1))[1] * zoom.z + zoom.y)) / 2) * rect.height
   const top = controlsTop()
@@ -1581,7 +1579,7 @@ function placeOut(c, fov) {
     list: c.list,
     focus: keyboard.glow,
     pivot: REST.open.x * o
-  }, c)
+  }, restTurn(o, roll), c)
   if (k === 1 && state.near > DARK) return place
   place.position.z += standBack(mixed(lens, CLOSE_UP, c.reading)) - standBack(fov)
   const home = homeOf(c, fov)
@@ -2199,7 +2197,7 @@ function orderBy(by) {
 /** The case that is out, and those on their way back. */
 const outNow = () => (state.chosen ? [state.chosen, ...state.back] : state.back)
 /** @param {Album} album @param {number | null} slot @returns {Chosen} */
-const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, gone: 0, reading: 0, words: 0, tray: createTray() })
+const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, settles: false, gone: 0, reading: 0, words: 0, tray: createTray() })
 /** The nearest place of an album on the shelf, or null when it is not there. @param {Album} album */
 function placeFor(album) {
   const at = rows.placeOf(album.id)
@@ -3077,7 +3075,7 @@ function under(x, y) {
 }
 /** A hand comes down on the case close up: neither it nor its list goes on. A touch that stops the list is for nothing else. @param {Chosen} c */
 function stopCase(c) {
-  c.dyaw = c.dpitch = 0
+  stopTurn(c)
   hand.caught = c.list?.slide.hold() ?? false
 }
 /** What fingers do. A mouse and a pen have their own way, below. */
@@ -3085,7 +3083,7 @@ const fingers = createTouchGestures({
   still: () => restful.matches,
   view: () => ({
     // A volume in the hand is a case that is shut: it is turned, comes closer, and a tap on it is the next step.
-    chosen: state.chosen !== null || inHand() !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then) || hand.caught,
+    chosen: state.chosen !== null || inHand() !== null, turns: !state.chosen || turns(state.chosen), opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then) || hand.caught,
     width: canvas.clientWidth, height: canvas.clientHeight, pull: pullNow(), heavy: heavy(pullScale(canvas.clientWidth)), rows: viewOf(state.view).rows ?? 0
   }),
   pick: under,
@@ -3102,7 +3100,8 @@ const fingers = createTouchGestures({
     if (inHand()) return void comics?.facing(facing)
     if (state.chosen) {
       if (slid !== undefined) state.chosen.list?.slide.to(slid, true)
-      return void Object.assign(state.chosen, { yaw, pitch })
+      if (turns(state.chosen)) Object.assign(state.chosen, { yaw, pitch })
+      return
     }
     if (gone !== rowsGone) changeRow(rowsGone - gone)
     Object.assign(state, { goal, side })
@@ -3148,7 +3147,6 @@ const fingers = createTouchGestures({
 const scratch = bindScratch(canvas, player, now, {
   wake, fingers, project: stage.roundDisc, restful: () => restful.matches,
   tap: playOrPause,
-  stop: () => { if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0 },
   open: () => !state.then && state.chosen?.opening && state.chosen.open > 0.9 && placed[0]?.seen ? placed[0] : null
 })
 for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']])) {
@@ -3164,11 +3162,11 @@ for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['poi
   })
 }
 
-/** Turns the case close up with the hand. @param {number} dx @param {number} dy @param {number} dt @param {number} across how many pixels are a whole hand's way */
+/** Turns the case close up with the hand, while it is shut. @param {number} dx @param {number} dy @param {number} dt @param {number} across how many pixels are a whole hand's way */
 function turnCase(dx, dy, dt, across) {
   if (inHand()) return comics?.turnBy(dx / across, dy / across, dt)
   const c = state.chosen
-  if (!c) return
+  if (!c || !turns(c)) return
   const k = 3.4 / across
   pinHere()
   c.yaw += dx * k
@@ -3248,15 +3246,17 @@ canvas.addEventListener('pointermove', (e) => {
     return moveZoom((2 * dx) / canvas.clientWidth, (-2 * dy) / canvas.clientHeight)
   }
   if (hand.far < SLACK) return
-  canvas.classList.add('dragging')
   reachFor(-1)
   trayRises(false)
-  // On a list that slides, up and down is the list's and sideways the case's, as with a finger: what a drag begins as, it stays.
+  // On a list that slides, up and down is the list's, as with a finger: what a drag begins as, it stays.
   if (hand.slides === null) {
     const [from] = hand.trail
     hand.slides = Math.abs(e.clientY - from.y) > Math.abs(e.clientX - from.x) && longList() !== null && listUnder(from.x, from.y) !== null
     if (hand.slides) dragged.start(from.x, from.y)
   }
+  // Anywhere else an open case is not for dragging, and the hand does not look as if it had it.
+  if (c && !turns(c) && !hand.slides) return
+  canvas.classList.add('dragging')
   if (hand.slides) return dragged.move(e.clientX, e.clientY)
   if (c || inHand()) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
@@ -3276,7 +3276,7 @@ canvas.addEventListener('pointerup', (e) => {
     hand.slides = null
     return dragged.end(stopped ? 0 : speedOf(hand.trail, e.timeStamp).vy * 1000)
   }
-  if (state.chosen && stopped) state.chosen.dyaw = state.chosen.dpitch = 0
+  if (state.chosen && stopped) stopTurn(state.chosen)
   if (inHand()) comics?.hold(false, stopped)
   if (!state.chosen && !hand.moves && !comics?.holds()) {
     const { vx, vy } = clicked || restful.matches ? { vx: 0, vy: 0 } : speedOf(hand.trail, e.timeStamp)
@@ -3433,9 +3433,9 @@ function stepBack() {
   return true
 }
 const turn = (/** @type {number} */ yaw, /** @type {number} */ pitch) => {
-  pinHere()
   const c = state.chosen
-  if (!c) return
+  if (!c || !turns(c)) return
+  pinHere()
   // With less motion there is no spin to die away: each press, or repeat of a held key, is one step.
   if (restful.matches) Object.assign(c, { yaw: c.yaw + yaw / 14, pitch: c.pitch + pitch / 14 })
   else Object.assign(c, yaw ? { dyaw: yaw } : { dpitch: pitch })
@@ -3609,7 +3609,7 @@ const panels = {
     // Up looks from above: the top of the thing comes forward.
     const [yaw, pitch] = [x * dt * 2.2, -y * dt * 1.6]
     if (inHand()) return comics?.nudge(yaw, pitch)
-    if (!state.chosen) return
+    if (!state.chosen || !turns(state.chosen)) return
     pinHere()
     state.chosen.yaw += yaw
     state.chosen.pitch += pitch

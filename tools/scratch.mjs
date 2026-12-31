@@ -1,5 +1,5 @@
 // The disc that plays, turned by the mouse, in a hidden browser and with a made-up song: it goes where the hand takes it,
-// one turn for 1.8 seconds, goes on by itself afterwards, and the case only turns when it is taken outside the disc.
+// one turn for 1.8 seconds, goes on by itself afterwards, and outside the disc the hand moves neither it nor the case.
 //
 //   node tools/scratch.mjs [--gpu]
 import assert from 'node:assert/strict'
@@ -129,9 +129,9 @@ try {
   await go(Array.from({ length: 8 }, (_, i) => ({ x: beside.x + (i + 1) * 8, y: beside.y })))
   const beyond = await now()
   await page.mouse.up()
-  assert.ok(Math.abs(beyond.yaw - yaw) > 0.05, 'the case does not turn')
+  assert.equal(beyond.yaw, yaw, 'the hand beside the disc turned the open case')
   assert.equal(beyond.scratching, false, 'the case took the disc with it')
-  ok('and beside the disc the hand turns the case')
+  ok('and beside the disc the hand moves nothing')
 } finally {
   await close()
   await rm(folder, { recursive: true, force: true })

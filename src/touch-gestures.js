@@ -16,6 +16,7 @@ export const EDGE_COMMIT_MS = 120
  * @typedef {{ id: number, x: number, y: number, time: number }} TouchSample
  * @typedef {{
  *   chosen: boolean,
+ *   turns: boolean, // whether what is out goes round with the finger: not a case that is open
  *   opening: boolean,
  *   open: number,
  *   zoom: number,
@@ -207,7 +208,7 @@ export function createTouchGestures(hooks) {
     }
     if (far < TAP_SLOP) return
 
-    // Up or down a list that is longer than its lid, the finger takes the list, for as long as it is down. Sideways it turns the case.
+    // Up or down a list that is longer than its lid, the finger takes the list, for as long as it is down.
     if (slideArmed) {
       slideArmed = false
       if (Math.abs(y - ptr.startY) >= Math.abs(x - ptr.startX) * 0.8) {
@@ -221,6 +222,7 @@ export function createTouchGestures(hooks) {
     }
 
     moved = true
+    if (v.chosen && !v.turns) return
     hooks.dragging(true)
     if (v.chosen) {
       hooks.orbit(dx, dy, dt)

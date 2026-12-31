@@ -186,10 +186,22 @@ try {
   await page.mouse.move(1000, 420, { steps: 12 })
   await page.mouse.up()
   await rest()
+  const dragged = (await look()).chosen
+  assert.deepEqual([dragged.yaw, dragged.pitch, dragged.open], [0, 0, 1])
+  await page.keyboard.press('Escape')
+  await rest()
+  await page.mouse.down()
+  await page.mouse.move(700, 400, { steps: 12 })
+  await page.mouse.up()
+  await rest()
   const turned = (await look()).chosen
-  assert.ok(turned.yaw > 1, `a drag turns the case: ${turned.yaw}`)
-  assert.equal(turned.open, 1)
-  step('a drag turns the case without closing it')
+  assert.ok(turned.yaw < -1, `a drag turns the case: ${turned.yaw}`)
+  assert.equal(turned.open, 0)
+  await page.keyboard.press('Enter')
+  await rest()
+  const opened = (await look()).chosen
+  assert.deepEqual([opened.yaw, opened.pitch, opened.open], [0, 0, 1])
+  step('a drag leaves an open case as it is, turns a closed one without opening it, and opened from there it comes to its front')
 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
