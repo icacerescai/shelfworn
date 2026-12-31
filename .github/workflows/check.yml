@@ -241,10 +241,12 @@ jobs:
       - uses: ./.github/actions/gradle
       - name: Android tools
         run: (yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' > /dev/null
+      # A trial says the version of package.json: see android/app/build.gradle.
+      - run: npm version 0.5.4-trial --no-git-tag-version
       # Android refuses a lower code, and keeps what a trial knows only under one that is not lower: above that of the last.
       - name: Unsigned trial package
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=13 -PtrialName=0.5.4-trial
+        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=13
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Shelfworn-0.5.4-trial-Android-unsigned
