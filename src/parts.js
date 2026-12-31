@@ -35,6 +35,11 @@ const ICONS = {
   // Two ways: from one shelf to the other.
   move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
+  // The buttons of a controller, each in the middle of its square. The triangle by its weight: its corners are on a circle about
+  // the middle, so that its middle of mass is there. By its box it would look as if it had dropped.
+  padCross: 'M8 8l8 8M16 8l-8 8', padRing: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z', padSquare: 'M7.5 7.5h9v9h-9z', padTriangle: 'M12 5.75l5.41 9.375H6.59z',
+  padA: 'M8 17l4-10 4 10M9.6 13.5h4.8', padB: 'M8.75 7v10M8.75 7h3.5a2.5 2.5 0 0 1 0 5h-3.5M8.75 12h4a2.5 2.5 0 0 1 0 5h-4', padX: 'M8.5 7l7 10M15.5 7l-7 10', padY: 'M8 7l4 5.5L16 7M12 12.5V17',
+  pad1: 'M10.75 9.5L13.25 7v10', pad2: 'M8.5 9.5a3.5 2.5 0 0 1 7 0c0 2.5-7 4.5-7 7.5h7', pad3: 'M8.5 7h7L12 11a3.5 3 0 1 1-3.5 4', pad4: 'M14 17V7l-6 7h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0',
   still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
   lyrics: 'M4 6h16M4 10.7h11M4 15.4h14M4 20h7',
@@ -182,6 +187,25 @@ export const choice = (keys, act) => {
 export const say = (e, text) => {
   const target = e.matches('.choice button') ? e.firstElementChild ?? e : e
   if (target.textContent !== text) target.textContent = text
+}
+/** The buttons that have a drawing of their own; the others are said with their letters. @type {Record<string, string>} */
+const GLYPHS = { '✕': 'padCross', '○': 'padRing', '□': 'padSquare', '△': 'padTriangle', A: 'padA', B: 'padB', X: 'padX', Y: 'padY', 1: 'pad1', 2: 'pad2', 3: 'pad3', 4: 'pad4' }
+/** A button of a controller, drawn in its circle. Its name stays as its words. @param {string} name @returns {Node | string} */
+export function padGlyph(name) {
+  if (!GLYPHS[name]) return name
+  const said = make('span')
+  said.textContent = name
+  return make('span', 'pad-glyph', icon(GLYPHS[name]), said)
+}
+/**
+ * Says a line with the controller's buttons in it, `{accept}` and the like, each of those that have one with its drawing.
+ * @param {Element} e @param {string} line @param {Record<string, string>} buttons
+ */
+export function sayButtons(e, line, buttons) {
+  const named = (/** @type {string} */ part) => part.replace(/\{(\w+)\}/g, (all, key) => buttons[key] ?? all)
+  const parts = line.split(/\{(accept|back|play|top)\}/)
+  if (e.textContent === named(line) && (parts.length === 1 || e.firstElementChild)) return
+  e.replaceChildren(...parts.map((part, i) => (i % 2 ? padGlyph(buttons[part]) : named(part))))
 }
 /** @param {Element} e @param {string} name @param {string} value */
 export const mark = (e, name, value) => {

@@ -1,7 +1,7 @@
 // The window of Settings: its sections in a list, and beside it the one that is chosen. Where there is no room for both, as on
 // a telephone, it takes the whole screen: first the list, then each section, and going back goes one step. What there is to
 // set is in src/settings-list.js; this draws it.
-import { choice, icon, isTouchOnly, make, mark, say, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
+import { choice, icon, isTouchOnly, make, mark, say, sayButtons, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
 import { focusNext } from './controller-input.js'
 import { GESTURES, gestureList } from './gestures.js'
 import { keyGroups, padGroup } from './keys.js'
@@ -269,7 +269,7 @@ export function createSettings(panel, page) {
     mark(close, 'aria-label', words.set_close)
     close.title = words.set_close
     prompts.hidden = !pad
-    say(prompts, pad?.goes ?? '')
+    sayButtons(prompts, pad?.goes ?? '', pad?.buttons ?? {})
     const seen = here === null ? null : places.get(here)
     if (!seen) return
     say(title, seen.name(now))

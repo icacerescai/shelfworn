@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url'
 export const PARTS = {
   keys: [
     'node tools/search-flow.mjs',
+    'node tools/symbols.mjs',
     'node tools/keyboard-flow.mjs',
     'node tools/controller-flow.mjs',
     'node tools/menu-controller.mjs --shots',

@@ -1,7 +1,7 @@
 // Searching the names already on this device. The circle of the magnifying glass stretches into the field; what is found
 // is read on something solid under it; and with a controller there is a keyboard of the same glass at the foot.
 import { ordered, orderSays, ordersFor } from './order.js'
-import { choice, controllerLabels, icon, make, mark, say } from './parts.js'
+import { choice, controllerLabels, icon, make, mark, padGlyph, say } from './parts.js'
 import { search, searchIndex } from './search.js'
 
 /** @typedef {import('./art.js').Album & { volume?: import('./comics.js').Item['volume'] }} Thing */
@@ -274,7 +274,7 @@ export function createSearch(opener, panel, page) {
   function showKeys(id) {
     const labels = controllerLabels(id)
     for (const { glyph, says, name, button } of acts) {
-      glyph.textContent = labels[button]
+      if (glyph.textContent !== labels[button]) glyph.replaceChildren(padGlyph(labels[button]))
       says.textContent = word(name === 'erase' ? 'search_clear' : name === 'space' ? 'search_space' : 'search_results')
     }
     if (panel.classList.contains('with-keys')) return
