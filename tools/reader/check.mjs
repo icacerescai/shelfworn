@@ -478,10 +478,10 @@ const PARTS = {
         assert.ok(s.page > 5, `the trigger went to ${s.page}`)
         assert.equal((await press(2)).size, 1, 'Square is the music, and goes no closer')
         assert.ok(!(await press(0)).bar, 'Cross does not open the bar')
-        // With a controller, the last button of the bar goes closer.
+        // With a controller, a button of the bar goes closer: the one before the music, where the focus is.
         await t.page.evaluate(() => document.body.classList.add('controller-connected'))
         assert.ok((await press(9)).bar)
-        for (let n = 0; n < 6 && !await t.page.evaluate(() => document.activeElement === document.querySelector('.reader-line')?.lastElementChild); n++) await press(15)
+        for (let n = 0; n < 6 && !await t.page.evaluate(() => document.activeElement?.matches('.reader-line > button') && document.activeElement.textContent === 'Zoom'); n++) await press(14)
         assert.ok((await press(0)).size > 2)
         assert.equal((await press(1)).size, 1)
         assert.ok((await press(9)).bar)

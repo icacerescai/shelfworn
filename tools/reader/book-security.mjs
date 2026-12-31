@@ -266,10 +266,9 @@ try {
         await press(2)
         await press(0)
         const cross = reader.state().bar
-        // Closer is a button of the bar, there with a controller: from the letters, where the focus is, two to the right.
+        // Closer is a button of the bar, there with a controller: from the letters, where the focus is, one to the right. The music is after it.
         document.body.classList.add('controller-connected')
         await press(9)
-        await press(15)
         await press(15)
         await press(0)
         const zoomed = reader.state().size > 1
