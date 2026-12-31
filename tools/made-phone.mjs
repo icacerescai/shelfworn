@@ -134,10 +134,11 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
     place: () => phone.held ? phone.at : phone.at + (phone.playing ? (performance.now() - phone.since) / 1000 : 0),
     now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.songs[phone.index]?.albumId ?? phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
-    move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
+    /** @param {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} to @param {boolean} [answers] whether it answers an order first, as Android does with a press */
+    move(to, answers = false) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
       const says = { event: 'now', ...phone.now() }
-      if (phone.late) setTimeout(() => void tellPage(says), phone.late)
+      if (phone.late || answers) setTimeout(() => void tellPage(says), phone.late)
       else void tellPage(says)
     }
   }
@@ -165,8 +166,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     // A new order around the song that sounds, which goes on.
     if (how.do === 'line' && phone.songs[phone.index]?.id === how.tracks[how.index]?.id) Object.assign(phone, { songs: how.tracks, index: how.index })
     if (how.do === 'artwork') phone.artwork = how.jpeg
-    if (how.do === 'pause') phone.move({ playing: false, loading: false })
-    if (how.do === 'resume') phone.move({ playing: true, loading: false })
+    if (how.do === 'pause') phone.move({ playing: false, loading: false }, true)
+    if (how.do === 'resume') phone.move({ playing: true, loading: false }, true)
     if (how.do === 'skip') phone.move({ index: Math.max(0, Math.min(phone.songs.length - 1, phone.index + how.by)), at: 0 })
     if (how.do === 'seek') phone.move({ at: how.at })
     if (how.do === 'ready') phone.reached = how.on
