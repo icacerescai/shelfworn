@@ -103,6 +103,35 @@ scp shelfworn-site.tar aie-pve-01:/tmp/shelfworn-site.tar
 ssh aie-pve-01 'pct push 202 /tmp/shelfworn-site.tar /tmp/shelfworn-site.tar'
 ```
 
+**Before the new site goes in: the rules for `/mine/`.** The front page leads there. Without the `@own`, `@ownapp`, `@ownwasm` and `@ownfiles` rules of [Serving it](#serving-it), whoever presses "your folder" is told that the shelf could not be opened. They speak of `/mine/` alone and change nothing of the site that is there, so they go in first. Look at what the server has, keep a copy of it, add the rules inside the site's block, and reload only what is valid. The path and the service are Caddy's usual ones: confirm them on the server.
+
+```sh
+ssh aie-pve-01 'pct exec 202 -- cat /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- cp -n /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-mine'
+ssh -t aie-pve-01 'pct exec 202 -- nano /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- caddy validate --config /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- systemctl reload caddy'
+```
+
+To go back to the rules of before:
+
+```sh
+ssh aie-pve-01 'pct exec 202 -- cp /etc/caddy/Caddyfile.before-mine /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- systemctl reload caddy'
+```
+
+**After the swap below, try `/mine/` on the live site** before telling anybody. Each line says what it has to show:
+
+```sh
+for p in /mine/ /es/mine/; do curl -s -o /dev/null -w "%{http_code} $p\n" https://shelfworn.dev$p; done  # 200 both
+curl -sI https://shelfworn.dev/mine/ | grep -i content-security-policy              # frame-src 'self'
+app=$(curl -s https://shelfworn.dev/mine/ | grep -o '/mine/[0-9A-F]\{8\}/' | head -1)
+curl -sI "https://shelfworn.dev${app}app.html" | grep -i content-security-policy     # frame-ancestors 'self'
+curl -sI "https://shelfworn.dev${app}library.js" | grep -i content-security-policy   # wasm-unsafe-eval
+```
+
+Then open `https://shelfworn.dev/mine/` in Chrome, choose a folder made with `node web/mine/made.mjs 50`, and see its shelf. If any of this fails, go back to the site of before, as below: its front page does not lead to `/mine/`.
+
 Extract into a new directory and retain the current site for rollback. This refuses to overwrite either an existing staging directory or a previous backup; investigate either before continuing.
 
 ```sh
