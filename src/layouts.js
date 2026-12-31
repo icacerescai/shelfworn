@@ -132,6 +132,18 @@ export function pullOf(view, aspect, phone, width, height) {
 /** @param {string} [id] @returns {Mix} */
 export const only = (id) => Object.fromEntries(VIEWS.map((v) => [v.id, v.id === id ? 1 : 0]))
 
+/**
+ * The same way, at the pace of the eye. What is seen from farther is smaller, and so half of the way there in centimetres is most of
+ * it in the picture: going to the Shelf all would move at once, and leaving it nothing would for a while.
+ * @param {Mix} mix @param {string} id the view that is seen from farther @param {number} times how many times as far @returns {Mix}
+ */
+export function pacedTo(mix, id, times) {
+  const part = mix[id]
+  if (part <= 0 || part >= 1 || times <= 1) return mix
+  const own = part / (times - (times - 1) * part)
+  return Object.fromEntries(Object.entries(mix).map(([v, k]) => [v, v === id ? own : (k * (1 - own)) / (1 - part)]))
+}
+
 /** How much of the picture has something, given how much each view has of it. @param {Mix} mix @param {(view: View) => number} much */
 export const share = (mix, much) => VIEWS.reduce((sum, v) => sum + mix[v.id] * much(v), 0)
 

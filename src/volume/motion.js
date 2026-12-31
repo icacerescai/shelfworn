@@ -3,7 +3,7 @@
 // Pure math: no WebGL here, so node --test can check it.
 import { Euler, Quaternion, Vector3 } from 'three'
 import { pull } from '../spring.js'
-import { DEG, easeOut } from '../views/pose.js'
+import { DEG, easeOut, evenWay } from '../views/pose.js'
 import { pageHalfDepthOf } from './metrics.js'
 
 /**
@@ -186,7 +186,7 @@ export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {})
   const pullDist = options.pullDistance ?? Math.max(10.5, metrics.width)
   const pullDir = options.pullAxis ? options.pullAxis.clone().normalize() : new Vector3(0, 0.06, 1).normalize()
   const pos = shelfPose.position.clone().addScaledVector(pullDir, pullDist * easeOut(pullK))
-  pos.lerp(new Vector3(hold.x, hold.y, hold.z), turnK)
+  pos.lerp(new Vector3(hold.x, hold.y, hold.z), evenWay(turnK, -pos.z, -hold.z))
   // Shut, it comes to the middle of where it is read; as it opens it moves aside for its other page.
   pos.lerp(new Vector3(read.x * coverK, read.y, read.z - 2.2 * state.covers * (1 - coverK)), nearK)
 

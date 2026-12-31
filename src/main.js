@@ -5,7 +5,7 @@ import { seeded } from './art.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, pacedTo, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
@@ -66,7 +66,7 @@ import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
 import { VIEWS } from './views/index.js'
 import { footOf } from './views/shelf.js'
-import { easeOut, ENTER, GUIDE } from './views/pose.js'
+import { easeOut, ENTER, evenWay, GUIDE } from './views/pose.js'
 import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
 import { createWaits, saysWhile } from './waits.js'
@@ -786,7 +786,11 @@ const toward = (/** @type {number} */ a, /** @type {number} */ b, /** @type {num
 // Changing views: each view's share is a spring, so a change of mind half way bends the path
 // instead of starting it again. Cases further from the focus live a little in the past.
 const LAG = 0.03 // seconds per place
+/** How much of the room is seen from top to bottom in the views that are not the Shelf, in centimetres: see standBack. */
+const HIGH = 31
 let mix = only(state.view)
+/** The same before the pace of the eye: what the springs move. */
+let mixPulled = mix
 let mixSpeed = only()
 let clock = 0
 /** @type {{ at: number, mix: import('./layouts.js').Mix, shares: import('./rows.js').Shares }[]} */
@@ -794,7 +798,7 @@ let trail = []
 
 function settleView() {
   rows.settle()
-  mix = only(state.view)
+  mix = mixPulled = only(state.view)
   mixSpeed = only()
   trail = []
 }
@@ -904,15 +908,18 @@ function travel(/** @type {number} */ dt) {
   }
   const goal = only(state.view)
   let far = 0
-  const next = { ...mix }
+  const next = { ...mixPulled }
   for (const { id: v } of VIEWS) {
-    ;[next[v], mixSpeed[v]] = pull(mix[v], mixSpeed[v], goal[v], dt)
+    ;[next[v], mixSpeed[v]] = pull(mixPulled[v], mixSpeed[v], goal[v], dt)
     far = Math.max(far, Math.abs(next[v] - goal[v]), Math.abs(mixSpeed[v]))
   }
   if (far < 0.0006) {
-    mix = goal
+    mix = mixPulled = goal
     mixSpeed = only()
-  } else mix = next
+  } else {
+    mixPulled = next
+    mix = pacedTo(next, 'shelf', shelfRows.room().high / HIGH)
+  }
   const sorting = rows.step(dt)
   if (far < 0.0006 && !sorting && !trail.length) return false
   trail.push({ at: clock, mix, shares: rows.shares() })
@@ -1749,7 +1756,7 @@ function placeOut(c, fov) {
   if (home) {
     const { position, quaternion } = home
     // It comes out towards the eye before it turns, as a hand takes it from between the others.
-    place.position.lerpVectors(position, place.position, k).z += 7 * Math.sin(Math.PI * k) * (1 - k)
+    place.position.lerpVectors(position, place.position, evenWay(k, -position.z, -place.position.z)).z += 7 * Math.sin(Math.PI * k) * (1 - k)
     place.quaternion.copy(quaternion.clone().slerp(place.quaternion, eased(Math.max(0, (k - STRAIGHT_ON) / (1 - STRAIGHT_ON)))))
     place.pivot = (place.pivot ?? 0) * k
   } else place.position.z -= 40 * (1 - k)
@@ -2010,7 +2017,8 @@ function frontLanded(slot) {
   let least = slots.includes(slot) ? 1 : 0
   for (const [i, p] of placed.entries()) {
     const o = slots[i] - state.scroll
-    if (Math.abs(o) > 12 || p.out !== undefined || comics?.isOut(slots[i])) continue
+    // Of those that are out, only the one it names is waited for: on its way back it goes by where the name is.
+    if (Math.abs(o) > 12 || (slots[i] !== slot && (p.out !== undefined || comics?.isOut(slots[i])))) continue
     least = Math.min(least, landed(p, footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })))
   }
   return least

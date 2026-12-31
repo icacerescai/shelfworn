@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, restTurn, viewOf, windowOn } from '../src/layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensFor, only, pacedTo, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, restTurn, viewOf, windowOn } from '../src/layouts.js'
 import { VIEWS as ALL } from '../src/views/index.js'
-import { along } from '../src/views/pose.js'
+import { along, evenWay } from '../src/views/pose.js'
 import { WORDS } from '../src/words.js'
 
 /** @typedef {import('../src/layouts.js').Pose} Pose */
@@ -272,4 +272,27 @@ test('the disc on the tray that swings out of a case of two is whole on a phone,
       }
     }
   }
+})
+
+test('a change with the Shelf, which is seen from farther, goes at an even pace in the picture', () => {
+  const far = 2.5
+  /** Where something that is 10 up in the other view and 10 down on the shelf is seen. */
+  const seen = (/** @type {number} */ part) => {
+    const { shelf } = pacedTo({ ...only(), wave: 1 - part, shelf: part }, 'shelf', far)
+    return ((1 - shelf) * 10 - shelf * 10 * far) / (1 - shelf + shelf * far)
+  }
+  for (let part = 0; part <= 1; part += 0.05) near(seen(part), 10 - 20 * part, 1e-9, `${part} of the way`)
+  const mix = pacedTo({ ...only(), wave: 0.3, crate: 0.2, shelf: 0.5 }, 'shelf', far)
+  near(Object.values(mix).reduce((a, b) => a + b), 1, 1e-9, 'all of them')
+  near(mix.wave / mix.crate, 1.5, 1e-9, 'the others among themselves')
+  assert.deepEqual(pacedTo({ ...only(), wave: 0.6, crate: 0.4 }, 'shelf', far), { ...only(), wave: 0.6, crate: 0.4 })
+})
+
+test('what comes from the Shelf to the hand, and goes back, goes at an even pace in the picture', () => {
+  for (let k = 0; k <= 1; k += 0.05) {
+    const way = evenWay(k, 170, 34)
+    near(((1 - way) * 10 - way * 10) / ((1 - way) * 170 + way * 34), (1 - k) * (10 / 170) - k * (10 / 34), 1e-9, `${k} of the way`)
+  }
+  assert.equal(evenWay(0.3, 34, 34), 0.3)
+  assert.equal(evenWay(0.3, 30, 34), 0.3)
 })

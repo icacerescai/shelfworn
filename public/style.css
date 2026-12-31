@@ -168,16 +168,18 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 /* The name of the one in front, between the shelf and the views (src/front-name.js): letters on the page, with nothing under them. The page comes and goes with the controls; its letters go with the shelf.
    `.line`: one line, as the words of a spine are, from where those of the views begin. `.left` and `.right`: beside the views, where a view leaves the page bare. */
 #front-name { position: fixed; z-index: 1; left: 50%; top: var(--at, 0); translate: -50% -50%; width: min(34em, 100vw - 48px); margin: 0; font: 400 var(--text) / 1.25 var(--letters); text-align: center; color: var(--cream); pointer-events: none; }
-/* What does not fit is cut after a whole word. */
-#front-name :is(b, span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; opacity: var(--much, 0); transform: translateX(var(--aside, 0)); }
+/* What does not fit is cut after a whole word, and the dots that say so stand a little past the line: they have room there. */
+#front-name :is(b, span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; padding-inline: 0.5em; opacity: var(--much, 0); transform: translateX(var(--aside, 0)); }
 #front-name b { font-weight: 640; }
 #front-name span { font-size: 0.875em; color: var(--ash); }
 /* One run of words: what goes first, with no room, is whose it is. */
 #front-name.line:not([hidden]) { display: -webkit-box; }
 #front-name.line { -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; width: calc(var(--foot-wide, 34em) - 2 * var(--from, 1em)); text-align: left; transform: translateX(var(--aside, 0)); }
-#front-name.line :is(b, span) { display: inline; }
+#front-name.line :is(b, span) { display: inline; padding: 0; }
 #front-name.line span { margin-left: 0.75em; }
 #front-name:is(.left, .right) { left: 2.6vh; translate: 0 -50%; width: max-content; max-width: max((100vw - var(--foot-wide, 34em)) / 2 - 2.6vh - 1.5em, min(100vw - 5.2vh, 16em)); text-align: left; }
+#front-name:is(.left, .right) :is(b, span) { padding-left: 0; }
+#front-name.right :is(b, span) { padding: 0 0 0 0.5em; }
 #front-name.right { left: auto; right: 2.6vh; text-align: right; }
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }

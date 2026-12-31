@@ -137,3 +137,9 @@ export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , 
   }
   return { half, y }
 }
+
+/**
+ * How much of the way it has gone in centimetres when it has gone `k` of it in the picture, coming to the eye: what is far moves little there.
+ * @param {number} k from 0 to 1 @param {number} from @param {number} to how far from the eye it begins and ends
+ */
+export const evenWay = (k, from, to) => (from > to && to > 0 ? (k * from) / (to * (1 - k) + k * from) : k)
