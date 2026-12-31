@@ -46,7 +46,13 @@
 .reader-line > .reader-menu { grid-area: 2 / -2 / span 2; }
 .reader-line > .reader-before { grid-column: 2; }
 .reader-line > input { grid-column: 3; }
-.reader-line > input + button { grid-column: 4; } /* and the others after it */
+/* What follows the line stays after it, in its order: left to itself, one of them would take the empty place before it. */
+.reader-line { --after: 4; }
+.reader-line > input + button { grid-column: var(--after); }
+.reader-line > input + button + button { grid-column: calc(var(--after) + 1); }
+.reader-line > input + button + button + button { grid-column: calc(var(--after) + 2); }
+.reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
+.reader-line > input + button + button + button + button + button { grid-column: calc(var(--after) + 4); }
 :is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
 :is(.reader-bar, .text-reader-bar) :is(.reader-back, .reader-menu) { background: rgb(var(--lit) / 0.1); }
 :is(.reader-bar, .text-reader-bar) button[aria-expanded="true"] { background: rgb(var(--lit) / 0.12); }
@@ -95,6 +101,6 @@
   .reader-line > *, .reader-line > :is(.reader-back, .reader-menu) { grid-row: 2; }
   .reader-line > .reader-before { grid-column: 3; }
   .reader-line > input { grid-column: 4; }
-  .reader-line > input + button { grid-column: 5; }
+  .reader-line { --after: 5; }
 }
 @media (prefers-reduced-motion: reduce) { .reader, .reader-bar { transition: none !important; } }
