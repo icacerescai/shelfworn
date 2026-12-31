@@ -9,6 +9,8 @@ body:has(> #foot) > #foot > #surprise { position: relative; top: auto; right: au
 #foot:has(#surprise:not([hidden])) .view-pad-right { left: calc(100% + 4.2em); }
 /* The views are not beside the media any more, and what hid these with those has to say it from further up. */
 body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
+/* The views are at the foot, on every screen: the menu does not say them again. The kinds stay in it. */
+body:has(> #foot) #menu .view-block { display: none; }
 @media (pointer: coarse) {
   #foot { bottom: calc(var(--pad-bottom) + 6px); left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2); max-width: calc(100vw - var(--pad-left) - var(--pad-right)); gap: 8px; font-size: 14px; }
   #foot > #views { max-width: none; min-width: 0; font-size: min(14px, 3.75vw); }

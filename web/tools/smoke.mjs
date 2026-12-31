@@ -33,7 +33,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     // The quiet words under it are the way into this page.
     if (screen === 'phone') await v.page.tap('#enter')
     else await v.page.click('#enter')
-    await v.page.waitForSelector('#enter', { hidden: true, timeout: 120000 })
+    await v.page.waitForSelector('#door', { hidden: true, timeout: 120000 })
     await v.page.waitForFunction(() => {
       const cds = /** @type {any} */ (window).cds
       const stage = document.querySelector('#stage')
@@ -87,6 +87,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     assert.equal(await light(), true, 'the site does not come light')
     await v.page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click()) // the app may have put its buttons away by now, as nothing moves
     await v.page.waitForSelector('#menu[open] .look-btn', { visible: true, timeout: 30000 })
+    // The views are at the foot and not said again in the menu.
+    assert.equal(await v.page.$eval('#menu .view-block', (e) => e.checkVisibility()), false, 'the menu says the views again')
     // With the menu open the circles of the foot go, and the glass under them with them.
     await v.page.waitForFunction(() => ['github', 'discord'].every((id) => getComputedStyle(/** @type {Element} */ (document.getElementById(id))).opacity === '0'), { timeout: 30000 })
     await v.page.click('#menu .look-btn')
