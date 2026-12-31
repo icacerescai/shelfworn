@@ -1,0 +1,50 @@
+// A made-up collection, one browser at a time: search, filters and the trip to a disc and volumes.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { openPage } from './browser.mjs'
+import { pretendCollection } from './pretend.mjs'
+
+const collection = pretendCollection(12)
+const shelf = [
+  { id: 'made-comic', series: 'Amber Voyage', number: 2, title: 'Blue Moon', author: 'Mira Rain', pages: 4, rtl: false, mark: 'made', kind: 'comic' },
+  { id: 'made-book', series: 'A Quiet Valley', number: null, title: 'A Quiet Valley', author: 'Nora Snow', pages: 4, rtl: false, mark: 'made', kind: 'book' }
+]
+const status = { phase: 'ready', read: 2, total: 2, volumes: 2, version: 1, folders: [] }
+const comics = /** @type {any} */ ({
+  volumes: shelf, status: () => status, glance() {}, again() {}, async setFolders() {},
+  page: async () => collection.cover(collection.albums[0].id)
+})
+await mkdir('stages/buscar', { recursive: true })
+for (const phone of [false, true]) {
+  const { page, close } = await openPage({
+    width: phone ? 393 : 1366, height: phone ? 851 : 768, mobile: phone, gpu: false, collection, comics, query: 'auto', open: true,
+    before: async (page) => page.evaluateOnNewDocument(() => { localStorage.setItem('language', 'en'); localStorage.setItem('theme', 'dark') })
+  })
+  try {
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
+    await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+    await page.click('#search-button')
+    await page.waitForSelector('#search-panel .search-result', { timeout: 30000 })
+    await page.waitForFunction(() => !document.querySelector('.search-status')?.textContent?.includes('Looking'), { timeout: 30000 })
+    await page.type('#search-panel input', 'o')
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(async (theme) => { const path = '/src/theme.js'; (await import(path)).setTheme(theme) }, theme)
+      await page.screenshot({ path: `stages/buscar/${phone ? 'telefono' : 'pc'}-${theme}.png` })
+    }
+    await page.$eval('#search-panel input', (e) => { const input = /** @type {HTMLInputElement} */ (e); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await page.type('#search-panel input', 'Song 7')
+    await page.waitForFunction(() => [...document.querySelectorAll('.search-result strong')].some((e) => e.textContent === 'Song 7'))
+    const id = await page.$eval('.search-result', (e) => /** @type {HTMLElement} */ (e).dataset.id)
+    await page.click('.search-result')
+    await page.waitForFunction((wanted) => /** @type {any} */ (window).cds.state.chosen?.album.id === wanted, {}, id)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen)
+    await page.keyboard.press('/')
+    await page.type('#search-panel input', 'Nora Snow')
+    await page.waitForSelector('.search-result[data-id="comic:made-book"]')
+    await page.click('.search-result[data-id="comic:made-book"]')
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.inHand()?.id === 'comic:made-book', { timeout: 30000 })
+    console.log(`${phone ? 'phone' : 'PC'}: song and book found and chosen`)
+    assert.equal(await page.$eval('#search-panel', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
+  } finally { await close() }
+}
