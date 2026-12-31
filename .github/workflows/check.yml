@@ -199,10 +199,10 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
-  # To try 0.5.3 before it is one: only once its complete run is right.
+  # To try 0.5.4 before it is one: only once its complete run is right.
   trial-windows:
     needs: all
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-054'
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -210,26 +210,28 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
         with: { electron: true }
+      # The program says which it is. It is offered no update: only a plain x.y.z is compared.
+      - run: npm version 0.5.4-trial --no-git-tag-version
       - run: npm run installer
       - run: npm run portable
       - name: Mark the files as trials
         shell: pwsh
         run: |
-          Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-0.5.3-trial-Setup.exe
-          Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-0.5.3-trial-Portable.exe
+          Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-0.5.4-trial-Setup.exe
+          Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-0.5.4-trial-Portable.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Shelfworn-0.5.3-trial-Windows
+          name: Shelfworn-0.5.4-trial-Windows
           path: |
-            dist/Shelfworn-0.5.3-trial-Setup.exe
-            dist/Shelfworn-0.5.3-trial-Portable.exe
+            dist/Shelfworn-0.5.4-trial-Setup.exe
+            dist/Shelfworn-0.5.4-trial-Portable.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
 
   trial-android:
     needs: all
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-054'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -242,10 +244,10 @@ jobs:
       # Android refuses a lower code, and keeps what a trial knows only under one that is not lower: above that of the last.
       - name: Unsigned trial package
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=12
+        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=13 -PtrialName=0.5.4-trial
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Shelfworn-0.5.3-trial-Android-unsigned
+          name: Shelfworn-0.5.4-trial-Android-unsigned
           path: android/app/build/outputs/apk/trial/*-unsigned.apk
           if-no-files-found: error
           retention-days: 14
