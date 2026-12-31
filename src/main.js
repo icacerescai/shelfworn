@@ -43,6 +43,7 @@ import { createReopen, placeIn } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
+import { createSearch } from './search-panel.js'
 import { clock as lasting, icon, pct } from './parts.js'
 import { createSettings } from './settings.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
@@ -1763,7 +1764,7 @@ function dress() {
  * Closer than it comes, what is out can reach the buttons of a telephone: those go away while it is under them, and there is
  * nothing over what is being looked at. The bottom edge brings it back to its size, with all of them: `hudBring`.
  */
-const BUTTONS = ['more', 'fresh', 'help-button', 'close-up'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
+const BUTTONS = ['more', 'search-button', 'help-button', 'fresh', 'close-up'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
 /** Pixels: into a button, for it to go, and around it, for it to come back. Without the difference it would come and go at the edge. */
 const REACHES = -3
 const CLEARS = 6
@@ -2091,6 +2092,7 @@ function speak(to) {
   settings.speak(words)
   menu.speak(words)
   bar?.speak(words)
+  searchPanel?.translate()
   drawTutorial()
   for (const e of document.querySelectorAll('#guides .gone')) e.remove()
   // For the server, which has a page of its own when the library cannot be read.
@@ -2161,6 +2163,7 @@ function buttonsAway() {
   if (are === buttonsWere) return
   buttonsWere = are
   const more = document.getElementById('more')
+  document.getElementById('search-button')?.toggleAttribute('hidden', held)
   if (more && !more.hidden) corner = more.getBoundingClientRect().bottom
   for (const e of [more, document.getElementById('help-button')]) e?.toggleAttribute('hidden', held)
   if (spared) spared = freeNow()
@@ -2821,7 +2824,7 @@ function ringTo(x, y, first = false) {
 
 // --- Nothing on screen but the discs ------------------------------------------------------------------
 
-const CONTROLS = '#views, #media, #close-up, #fresh, #more, #help-button, #surprise'
+const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise'
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
@@ -3757,6 +3760,37 @@ bar = createBar($('close-up'), {
 /** What the bar offers over the views is no wider than they are, with the die beside them. */
 const foot = document.getElementById('foot') ?? $('views')
 new ResizeObserver(() => { if (foot.offsetWidth) $('close-up').style.setProperty('--foot-wide', `${foot.offsetWidth}px`) }).observe(foot)
+const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
+const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
+const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
+  away,
+  words: () => words,
+  async things() {
+    let failed = false
+    if (config.comics && !comics) {
+      try { await takeComics(await comicsNow()) } catch { failed = true }
+    }
+    return { items: [...albums, ...comics?.items ?? []], failed }
+  },
+  tracks: (id) => answer(`/api/tracks/${encodeURIComponent(id)}`),
+  used: (id, by) => by === 'most' ? uses.much(id) : uses.at(id),
+  choose(thing, medium) {
+    const at = rows.placeOf(thing.id)
+    if (at < 0) return showCollection(medium, thing.id, true)
+    const slot = slotOf(at)
+    goToSlot(slot)
+    choose(slot)
+  }
+}) : null
+addEventListener('keydown', (event) => {
+  if (!searchPanel || event.repeat || event.altKey || event.metaKey || event.shiftKey || document.querySelector('dialog[open]')) return
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return
+  if (!(event.ctrlKey && event.key.toLowerCase() === 'f') && !(!event.ctrlKey && event.key === '/')) return
+  if (isOut() || comics?.holds()) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  void searchPanel.open()
+}, { capture: true })
 const rowMenu = document.getElementById('row-menu')
 if (rowMenu) {
   rowMenu.append(icon('menu'))
@@ -4344,7 +4378,8 @@ function showCollection(to, albumId = null, close = false) {
     zoomRest(true)
     controls()
     drawTutorial()
-    if (close) takeOutOf(rows.album(state.goal), state.goal)
+    // The fade's callback is still in state.then until it returns; choose once it has cleared.
+    if (close) queueMicrotask(() => choose(state.goal))
   })
 }
 /** The medium chosen the last time, while nothing of it has been read yet. @type {Collection | null} */
