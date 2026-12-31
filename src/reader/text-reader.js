@@ -12,6 +12,8 @@ import { createPlayButton } from './play-button.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 import { createDirectionRepeater, createPresses, spendPress, watchControllers } from '../controller-input.js'
 import { createCloser } from './closer.js'
+import { tapAt } from './hand.js'
+import { createStir } from '../stir.js'
 import { WORDS as READS } from './words.js'
 
 /** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
@@ -251,7 +253,7 @@ export function openTextReader({
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: reads.zoom, hidden: true })
   const menuBtn = menu ? make('button', { type: 'button', className: 'reader-menu', ariaLabel: reads.menu, title: reads.menu }, icon('menu')) : null
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn, ...others.after, ...(menuBtn ? [menuBtn] : []))
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, ...others.after, slider, tocBtn, typeBtn, zoomBtn, ...(song ? [song.button] : []), ...(menuBtn ? [menuBtn] : []))
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -259,6 +261,10 @@ export function openTextReader({
   /** @type {ReturnType<typeof setTimeout> | null} */
   let barTimer = null
   let barShown = false
+  /** The mouse brought it, and nobody asked for it: going back is not about it. */
+  let passing = false
+  const inTheWay = () => barShown && !(passing && tocPanel.hidden && typePanel.hidden)
+  const stir = createStir()
   const stayBar = () => {
     if (barTimer) clearTimeout(barTimer)
     barTimer = setTimeout(() => {
@@ -266,8 +272,11 @@ export function openTextReader({
       else stayBar()
     }, BAR_MS)
   }
-  const showBar = (/** @type {boolean} */ on) => {
+  const showBar = (/** @type {boolean} */ on, byMouse = false) => {
+    if (!barShown || !byMouse) passing = byMouse
+    if (byMouse && barShown) return stayBar()
     barShown = on
+    if (!on) stir.settle()
     bar.classList.toggle('shown', on)
     barred(on)
     if (on) {
@@ -823,7 +832,7 @@ export function openTextReader({
     else root.focus({ preventScroll: true })
   }
   function padBack() {
-    if (barShown) { showBar(false); root.focus({ preventScroll: true }) }
+    if (inTheWay()) { showBar(false); root.focus({ preventScroll: true }) }
     else if (closer.closer()) closer.back()
     else shut()
   }
@@ -897,14 +906,25 @@ export function openTextReader({
     }
   })
 
+  // The mouse brings the bar, as it brings what is over the shelf. With its button down it does something else.
+  on(root, 'pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return
+    const moved = stir.moved(e.clientX, e.clientY)
+    if (e.buttons) stir.settle()
+    else if (moved) showBar(true, true)
+  })
+
   // Pointer tap (left / center bar / right) and horizontal swipe
   let downX = 0, downY = 0, downTime = 0
-  on(stage, 'pointerdown', (e) => {
-    if (e.button || bar.contains(e.target) || e.target?.closest?.('.text-reader-back')) return
+  /** What is pressed is neither a tap nor a swipe: it began on the bar, there are two fingers, or there are words chosen, which it lets go of. */
+  let other = true
+  const chosen = () => getSelection()?.isCollapsed === false
+  on(root, 'pointerdown', (e) => {
+    other = !e.isPrimary || !stage.contains(e.target) || bar.contains(e.target) || chosen()
     downX = e.clientX; downY = e.clientY; downTime = e.timeStamp
-  })
+  }, { capture: true })
   on(stage, 'pointerup', (e) => {
-    if (e.button || bar.contains(e.target) || e.target?.closest?.('a[data-book-href], .text-reader-back')) return
+    if (e.button || other || chosen() || bar.contains(e.target) || e.target?.closest?.('a[data-book-href], .text-reader-back')) return
     const dx = e.clientX - downX, dy = e.clientY - downY
     const dt = e.timeStamp - downTime
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 600) {
@@ -912,9 +932,8 @@ export function openTextReader({
       return turn(forward ? 1 : -1)
     }
     if (Math.hypot(dx, dy) < 14 && dt < 400) {
-      const rel = e.clientX / Math.max(1, innerWidth)
-      if (rel < 0.28) turn(rtl ? 1 : -1)
-      else if (rel > 0.72) turn(rtl ? -1 : 1)
+      const to = tapAt(e.clientX, innerWidth, rtl ? -1 : 1)
+      if (to) turn(to)
       else showBar(!barShown)
     }
   })
@@ -930,7 +949,7 @@ export function openTextReader({
     if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return
     if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') {
       e.preventDefault()
-      if (barShown) showBar(false)
+      if (inTheWay()) showBar(false)
       else shut()
     } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
       e.preventDefault()

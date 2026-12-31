@@ -105,5 +105,5 @@ export function besideButtons(beside, words) {
     const act = beside?.[side]
     return act ? [signButton(name, words[side], act, `reader-${side}`)] : []
   }
-  return { before: one('before', 'before'), after: one('after', 'after') }
+  return { before: one('before', 'volumeBefore'), after: one('after', 'volumeAfter') }
 }
