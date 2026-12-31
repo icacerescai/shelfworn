@@ -49,7 +49,7 @@ import { createTouches } from './touches.js'
 import { browseSounds } from './browse-sounds.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
-import { keepNone } from './kept.js'
+import { keepNone, noMusic } from './kept.js'
 import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
@@ -4093,6 +4093,7 @@ async function watchLibrary() {
   forVersion(atFirst.version)
   const fresh = /** @type {HTMLButtonElement} */ ($('fresh'))
   let { art, songs } = atFirst
+  let bare = !albums.length // no disc is here to be pictured again
   let discsSaid = JSON.stringify([atFirst.version, atFirst.folders])
   addEventListener('online', connected)
   /** What sounds, what is in the hand and what is on the shelf, in that order. */
@@ -4101,6 +4102,11 @@ async function watchLibrary() {
     const changed = status.version !== atFirst.version
     const reading = status.phase === 'reading' && status.total > 60
     if (status.phase === 'ready') tellFolders(status.folders)
+    if (bare && noMusic(status)) {
+      bare = false
+      painters.keepOnly([])
+      void painters.glimpsesOf([])
+    }
     const says = JSON.stringify([status.version, status.folders])
     if (says !== discsSaid) player.forget()
     discsSaid = says

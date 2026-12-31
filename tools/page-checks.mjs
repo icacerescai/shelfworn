@@ -117,7 +117,9 @@ export const PARTS = {
     'node tools/shuffle.mjs',
     // What was counted of the person's use is deleted when they ask, and nothing else: it is here because this part is short.
     'node tools/comics/forget-uses.mjs pc',
-    'node tools/comics/forget-uses.mjs phone'
+    'node tools/comics/forget-uses.mjs phone',
+    // And the pictures of the discs, once all the music is taken out.
+    'node tools/comics/forget-discs.mjs'
   ],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
