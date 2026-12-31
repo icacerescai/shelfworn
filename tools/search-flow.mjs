@@ -81,11 +81,16 @@ for (const phone of [false, true]) {
       for (const [theme, name] of [['dark', 'ceniza'], ['light', 'claro']]) {
         await page.evaluate(async (theme) => { const path = '/src/theme.js'; (await import(path)).setTheme(theme) }, theme)
         await settle()
-        const whole = await page.evaluate(() => {
+        const { whole, seen } = await page.evaluate(() => {
+          const tall = (/** @type {Element} */ e) => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().bottom)]
           const sheet = /** @type {Element} */ (document.querySelector('#search-panel .search-results')).getBoundingClientRect()
-          return [...document.querySelectorAll('.search-result')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= sheet.top && r.bottom <= Math.min(sheet.bottom, 511) }).length
+          const rows = [...document.querySelectorAll('.search-result')]
+          return {
+            whole: rows.filter((e) => { const r = e.getBoundingClientRect(); return r.top >= sheet.top && r.bottom <= Math.min(sheet.bottom, 511) }).length,
+            seen: JSON.stringify({ parts: [...document.querySelectorAll('#search-panel :is(.search-field, .search-card, .search-results)')].map(tall), rows: rows.slice(0, 4).map(tall) }),
+          }
         })
-        assert.ok(whole >= 3, `${whole} results are whole above the keyboard`)
+        assert.ok(whole >= 3, `${whole} results are whole above the keyboard: ${seen}`)
         await page.screenshot({ path: `stages/buscar/telefono-teclado-${name}.png`, clip: { x: 0, y: 0, width: 393, height: 511 } })
         await copyFile(`stages/buscar/telefono-teclado-${name}.png`, `shots/buscar/telefono-teclado-${name}.png`)
       }

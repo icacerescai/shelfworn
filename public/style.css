@@ -494,7 +494,8 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
   #search-panel.with-keys .search-card { max-height: calc(100% - 33.333vh - var(--pill-h) / 2 - var(--key-d) * 6); }
   #search-panel.with-keys .search-results { grid-template-columns: minmax(0, 1fr); }
   #search-panel.with-keys .search-result strong { font-size: 1em; }
-  #search-panel .search-picture { width: 3em; height: 3em; }
+  /* Three of what is found, whole, between the field and the keyboard of the system. */
+  #search-panel .search-picture { width: 2.5em; height: 2.5em; }
   #search-panel .search-result strong { font-size: 1em; }
 }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
