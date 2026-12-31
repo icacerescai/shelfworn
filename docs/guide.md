@@ -126,7 +126,7 @@ With the words of a song beside its case, the wheel or a drag over them goes alo
 
 You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
 
-However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
+However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag. Zoomed in on an open case, a drag beside the disc moves it too, with the mouse or one finger, and at normal size it is in the middle again.
 
 ### Gamepad
 

@@ -3254,10 +3254,12 @@ canvas.addEventListener('pointermove', (e) => {
     hand.slides = Math.abs(e.clientY - from.y) > Math.abs(e.clientX - from.x) && longList() !== null && listUnder(from.x, from.y) !== null
     if (hand.slides) dragged.start(from.x, from.y)
   }
-  // Anywhere else an open case is not for dragging, and the hand does not look as if it had it.
-  if (c && !turns(c) && !hand.slides) return
+  // Anywhere else an open case stays where it is. Made bigger, it is its picture that goes with the hand, as any that is larger than its window does.
+  const stays = c !== null && !turns(c) && !hand.slides
+  if (stays && zoom.toZ <= normalSize()) return
   canvas.classList.add('dragging')
   if (hand.slides) return dragged.move(e.clientX, e.clientY)
+  if (stays) return moveZoom((2 * dx) / canvas.clientWidth, (-2 * dy) / canvas.clientHeight)
   if (c || inHand()) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
     goAlong(...byMouse(dx, dy))

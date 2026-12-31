@@ -222,9 +222,13 @@ export function createTouchGestures(hooks) {
     }
 
     moved = true
-    if (v.chosen && !v.turns) return
+    // An open case stays where it is. Made bigger, it is its picture that goes with the finger.
+    const stays = v.chosen && !v.turns
+    if (stays && v.zoom <= v.normal) return
     hooks.dragging(true)
-    if (v.chosen) {
+    if (stays) {
+      hooks.moveZoom((2 * dx) / Math.max(1, v.width), (-2 * dy) / Math.max(1, v.height))
+    } else if (v.chosen) {
       hooks.orbit(dx, dy, dt)
     } else {
       hooks.scroll(...along(v, dx, dy))

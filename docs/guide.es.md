@@ -126,7 +126,7 @@ Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la reco
 
 Puedes acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
 
-Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Suelto, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantén `Ctrl` y arrastra.
+Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Suelto, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantén `Ctrl` y arrastra. Con zoom en una caja abierta, también la mueve arrastrar fuera del disco, con el mouse o con un dedo, y al volver al tamaño normal queda en el medio.
 
 ### Gamepad
 

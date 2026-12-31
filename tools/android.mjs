@@ -288,8 +288,28 @@ try {
   await dj.end()
   await until((s) => s.zoom !== 1, 'two fingers zoom over the disc')
   assert.ok(phone.playing)
+  // Bigger, one finger beside the disc moves the picture and not the case, nor the disc. At normal size it is in the middle again.
+  await wait(600)
+  const framed = () => page.evaluate(() => { const { zoom, state: { chosen: c } } = /** @type {any} */ (window).cds; return { x: zoom.toX, y: zoom.toY, case: [c.yaw, c.pitch, c.opening] } })
+  const grip = await page.evaluate(() => {
+    const { stage, placed } = /** @type {any} */ (window).cds
+    for (let y = innerHeight * 0.2; y < innerHeight * 0.75; y += 8) for (let x = 60; x < innerWidth - 60; x += 8) if (stage.pick(placed(), x, y) === 0 && !stage.onDisc(placed()[0], x, y)) return { x, y }
+    throw new Error('there is only disc')
+  })
+  const was = await framed()
+  const [across, down] = [was.x > 0 ? -40 : 40, was.y > 0 ? 40 : -40] // towards the middle, where there is room
+  const pan = await page.touchscreen.touchStart(grip.x, grip.y)
+  for (let i = 1; i <= 8; i++) {
+    await pan.move(grip.x + (across * i) / 8, grip.y + (down * i) / 8)
+    await drawn()
+  }
+  await pan.end()
+  const gone = await framed()
+  assert.ok(Math.hypot(gone.x - was.x, gone.y - was.y) > 0.05, `the picture did not go with the finger: ${JSON.stringify([was, gone])}`)
+  assert.deepEqual([gone.case, phone.heard.filter((o) => o === 'grab').length], [[0, 0, true], grabs])
   await pressBack()
   await until((s) => s.zoom === 1 && s.opening, 'Back leaves the zoom')
+  assert.deepEqual(await framed(), { x: 0, y: 0, case: [0, 0, true] })
   await wait(900)
   const rests = await discNow(page)
   const aside2 = await page.touchscreen.touchStart(beside.x, beside.y)
