@@ -9,6 +9,7 @@ import { UPRIGHT } from '../src/layouts.js'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
 import { FOLDER, INSETS, openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, discs: { type: 'string', default: '40' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -66,11 +67,10 @@ async function pressPlay() {
 const pressBack = () => tellPage({ event: 'back' })
 
 try {
-  await page.goto(`http://127.0.0.1:${port}/`)
+  // Every movement of a finger waits for a picture, and without a card one took up to three seconds.
+  await page.goto(`http://127.0.0.1:${port}/${values.gpu ? '' : '?sharp=0.3'}`)
   await page.waitForSelector('#music[open]')
-  await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder. One for your music, comics and books is enough.')
-  // What is read of the phone is said once, under everything, for the music and the comics alike.
-  await page.waitForFunction(() => document.getElementById('only-reads')?.textContent?.includes('nothing else on your phone'))
+  assert.equal(await page.$eval('#music-begin', (e) => e.textContent), 'Choose the folder. Shelfworn finds what is in it: music, comics and books.')
   assert.deepEqual(await page.$$eval('#path, #browse, #quit', (all) => all.map((e) => e.getClientRects().length)), [0, 0, 0])
   assert.equal(await page.$eval('#online', (e) => /** @type {HTMLInputElement} */ (e).checked), false, 'lookups are on')
   await shot('first')
@@ -80,7 +80,7 @@ try {
   ok('the first time it asks for a folder, with lookups off, and Back leaves')
 
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await shown()
   assert.deepEqual(phone.kept, [FOLDER])
@@ -107,6 +107,8 @@ try {
   })
   await page.waitForFunction(() => document.body.matches('.quiet'), { timeout: 20000 })
   await wait(700)
+  // It comes little by little, and a machine that stops for a moment is late with it.
+  for (let i = 0; i < 25 && !(await hint()).says; i++) await wait(200)
   const told = await hint()
   assert.match(told.says ?? '', /bottom edge/, 'the first time nothing says how to bring the controls')
   assert.ok(told.inside && told.low >= INSETS.bottom, 'the line is under the bars')
@@ -407,7 +409,7 @@ try {
   await until(() => phone.heard.slice(orders).includes('leave'), 'Back leaves')
   ok('Back: shuts the lid, puts the disc back, and leaves')
 
-  /** All six views at once on the narrowest telephone, and tall enough for a finger. */
+  /** All five views at once on the narrowest telephone, and tall enough for a finger. */
   const viewsFit = () => page.evaluate(() => [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views button'))].map((b) => b.getBoundingClientRect()).every((r) => r.left >= 12 && r.right <= innerWidth - 12 && r.height >= 48 && r.width >= 44))
   await page.setViewport({ width: 360, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   await wait(600)
@@ -417,10 +419,10 @@ try {
     await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
     await wait(500)
     await shot(`narrow-${language}`)
-    assert.ok(await viewsFit(), `the six views do not fit in ${language}`)
+    assert.ok(await viewsFit(), `the five views do not fit in ${language}`)
     assert.doesNotMatch(await page.evaluate(() => [...document.querySelectorAll('dialog')].map((d) => d.textContent).join(' ')), /\b(this|your|the|esta|tu|la) PC\b/, 'it speaks of a PC')
   }
-  ok('at 360 across the six views fit, in both languages, and nothing speaks of a PC')
+  ok('at 360 across the five views fit, in both languages, and nothing speaks of a PC')
 
   await page.setViewport({ width: 851, height: 393, deviceScaleFactor: values.gpu ? 2.75 : 1, isMobile: true, hasTouch: true })
   await wait(1500)
@@ -470,8 +472,19 @@ try {
   await until((s) => s.language === 'es', 'in Spanish')
   await pressBack()
   await page.waitForSelector('#settings.listed[open]')
+  // The whole screen is asked of Android, which a WebView cannot do by itself.
+  await page.tap('#settings [data-section=appearance]')
+  await wait(300)
+  await page.$eval('#settings [data-set=full]', (e) => e.scrollIntoView({ block: 'center' }))
+  for (const on of [true, false]) {
+    await page.tap('#settings [data-set=full]')
+    await until(() => phone.full === on, `the whole screen, ${on ? 'asked for' : 'given back'}`)
+    assert.equal(await page.$eval('#settings [data-set=full]', (e) => (e.matches('[aria-checked]') ? e : e.querySelector('[aria-checked]'))?.getAttribute('aria-checked')), String(on), 'the switch says how it is')
+  }
+  await pressBack()
+  await page.waitForSelector('#settings.listed[open]')
   await page.tap('#settings [data-section=controls]')
-  assert.match(await page.$eval('#settings .keys', (e) => e.textContent ?? ''), /Dos dedos/)
+  assert.match(await page.$eval('#settings .set-own.gestures', (e) => e.textContent ?? ''), /Dos dedos/)
   await pressBack()
   await page.tap('#settings [data-section=about]')
   await wait(300)
@@ -506,11 +519,18 @@ try {
 
   // With lookups on and nobody to reach, it waits, and Android's word that there is a connection sets it going at once.
   await page.evaluate(() => {
-    /** @type {HTMLElement} */ (document.getElementById('to-music')).click()
+    /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()
   })
   await page.waitForSelector('#music[open] #online')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('online')).click())
-  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Esperando conexión'), { timeout: 15000 })
+  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Sin conexión'), { timeout: 15000 })
+  // The library's clock is stopped, so no rest of its own ends: only Android's word can set it going, however slow the machine is.
+  const keeper = page.workers().find((worker) => new URL(worker.url()).pathname === '/library.js')
+  assert.ok(keeper, 'the library has no worker')
+  await keeper.evaluate(() => {
+    const now = Date.now()
+    Date.now = () => now
+  })
   const quiet = async () => {
     for (let last = -1; last !== lookups.length; await wait(3000)) last = lookups.length
     return lookups.length
@@ -518,9 +538,10 @@ try {
   const tries = await quiet()
   assert.ok(tries > 0, 'it did not try')
   await tellPage({ event: 'connected' })
-  await wait(1000)
+  const saidAt = performance.now()
+  while (lookups.length === tries && performance.now() - saidAt < 30000) await wait(20)
   assert.ok(lookups.length > tries, 'it kept resting with a connection')
-  ok(`lookups wait for a connection (${tries} tries) and go on within a second of Android saying there is one`)
+  ok(`lookups wait for a connection (${tries} tries) and go on once Android says there is one, ${Math.round(performance.now() - saidAt)} ms later here`)
 } catch (error) {
   await shot('failed')
   console.error({ wrong, last: phone.heard.slice(-8) })

@@ -4,8 +4,8 @@ import { directPlayer } from './direct.js'
 
 /**
  * @typedef {{ playing: boolean, albumId: string | null, trackId: string | null }} Now the truth, not the wish: `playing` is sound coming out
- * @typedef {{ changed: (now: Now) => void, heard?: (level: number) => void, trouble: (what: string, about?: string, codec?: string) => void }} Listener
- *   `heard`: the volume was changed elsewhere; `trouble`: a key of words.js, the track it is about, and its format
+ * @typedef {{ changed: (now: Now) => void, waits?: () => void, heard?: (level: number) => void, trouble: (what: string, about?: string, codec?: string) => void }} Listener
+ *   `waits`: what `coming` says is another; `heard`: the volume was changed elsewhere; `trouble`: a key of words.js, the track it is about, and its format
  * @typedef {{
  *   play: (albumId: string, trackId?: string, order?: Order) => Promise<void>,
  *   songs?: (albumId: string) => Promise<import('./direct.js').Song[] | null>,
@@ -21,7 +21,7 @@ import { directPlayer } from './direct.js'
  *   ready?: (on: boolean) => void,
  *   grab?: () => boolean,
  *   turn?: (deltaSeconds: number, atMilliseconds: number) => void,
- *   release?: (still?: boolean) => void,
+ *   release?: (still?: boolean, rate?: number) => void,
  *   seek: (at: number) => Promise<void>,
  *   loudness?: () => number | null,
  *   ownsVolume?: boolean,
@@ -31,7 +31,7 @@ import { directPlayer } from './direct.js'
  *   the album's songs that can sound, and `asked`, the one named. `songs`, `line` and `follow` are what shuffling needs, and
  *   not every player has them: `line` is what is being gone along, and `follow` changes it around the song that sounds, which goes on;
  *   `level` goes from 0 to 1 as the ear hears it; `position` and `seek` are seconds of the track that sounds;
- *   `ready`: the disc that plays can be reached by a hand, or no longer; `grab`, `turn` and `release` are that hand, and `still` lets it go without throwing it, see docs/scratch.md;
+ *   `ready`: the disc that plays can be reached by a hand, or no longer; `grab`, `turn` and `release` are that hand, and `still` lets it go without throwing it, and `rate` is how fast the hand went, see docs/scratch.md;
  *   in a position, `tapeAt` is seconds that go on from song to song, for the disc's picture, and `session` is another after a jump: then the hand has lost the disc;
  *   `loudness` is the decibels of what comes out now, above 2 kHz; `ear` listens to it, in `n` bands, where the sound passes through the page;
  *   `ownsVolume`: it has a volume before the page says one, and tells it with `heard`;

@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#15111a" />
 <title>Shelfworn</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="preload" href="font/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="style.css" />
+<script src="theme-start.js" data-first="light"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
 </head>
 <body class="bare">
@@ -25,18 +27,11 @@
   <button id="back"><span aria-hidden="true">←</span> <span data-word="back"></span></button>
   <button id="play"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z" /></svg><span data-word="play"></span></button>
   <button id="read" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5.6 2.7C4.3 1.9 2.7 1.6.8 1.7v7.6c1.9-.1 3.5.2 4.8 1zM6.4 2.7c1.3-.8 2.9-1.1 4.8-1v7.6c-1.9-.1-3.5.2-4.8 1z" /></svg><span data-word="read"></span></button>
+  <button id="row-menu" data-label="menu" aria-haspopup="dialog"></button>
   <span id="disc-pad-hint" hidden aria-hidden="true"></span>
 </div>
 <dialog id="menu" data-label="menu"></dialog>
 <dialog id="settings" data-label="settings"></dialog>
-<dialog id="help" data-label="help" autofocus>
-  <img class="logo" src="icon.svg" alt="" />
-  <h1>Shelfworn</h1>
-  <p id="about" data-word="about"></p>
-  <div id="keys"></div>
-  <p id="languages" role="group" data-label="language"></p>
-  <p class="row" id="to-music" hidden><button class="solid" data-word="music_folders"></button></p>
-</dialog>
 <dialog id="stuck" aria-labelledby="stuck-says">
   <p id="stuck-says" role="alert"></p>
   <p class="row"><button class="solid main" id="stuck-again" type="button"></button><button class="solid" id="stuck-leave" type="button" hidden></button></p>
@@ -50,19 +45,26 @@
 </dialog>
 <dialog id="music" aria-labelledby="music-title">
   <img class="logo" src="icon.svg" alt="" />
-  <h1 id="music-title" data-word="where_music" tabindex="-1"></h1>
-  <p id="first-languages" role="group" hidden></p>
+  <h1 id="music-title" data-word="where_collection" tabindex="-1"></h1>
+  <p id="music-begin" data-word="collection_says" hidden></p>
+  <ul id="folders"></ul>
+  <form id="add"><button type="button" class="solid" id="choose" data-word="choose_folder"></button><button type="button" class="solid" id="browse"></button></form>
+  <section id="browser" hidden><p id="browse-path" class="small"></p><ul id="browse-list"></ul><p class="row"><button type="button" class="solid main" id="browse-add" data-word="browse_add"></button><button type="button" class="solid" id="browse-close" data-word="browse_close"></button></p></section>
+  <details class="one-by-one" id="one-by-one"><summary data-word="one_by_one"></summary>
+    <div class="one"><span><b data-word="show_music"></b><small id="from-music"></small></span><button type="button" class="solid" id="pick-music" data-word="pick"></button></div>
+    <div class="one"><span><b data-word="one_comics"></b><small id="from-comics"></small></span><button type="button" class="solid" id="pick-comics" data-word="pick"></button></div>
+    <div class="one"><span><b data-word="show_books"></b><small id="from-books"></small></span><button type="button" class="solid" id="pick-books" data-word="pick"></button></div>
+    <form class="one" id="write"><input id="path" type="text" spellcheck="false" autocomplete="off" /></form>
+  </details>
+  <p class="row"><button class="solid" id="again" data-word="refresh"></button><button class="solid main" id="done" data-word="show_collection"></button><button class="solid" id="quit" data-word="quit" hidden></button></p>
+  <progress id="reading" hidden></progress>
   <p id="music-says" role="status"></p>
   <p class="row" id="music-failed"><button type="button" class="solid" id="music-retry" data-word="retry" hidden></button></p>
-  <progress id="reading" hidden></progress>
-  <ul id="folders"></ul>
-  <form id="add"><button type="button" class="solid" id="choose" data-word="choose_folder"></button><button type="button" class="solid" id="browse" data-word="browse_folders"></button><input id="path" type="text" spellcheck="false" autocomplete="off" /></form>
-  <section id="browser" hidden><p id="browse-path" class="small"></p><ul id="browse-list"></ul><p class="row"><button type="button" class="solid main" id="browse-add" data-word="browse_add"></button><button type="button" class="solid" id="browse-close" data-word="browse_close"></button></p></section>
-  <section id="comics-part" aria-labelledby="comics-apart" hidden><p class="small" id="comics-apart" data-word="comics_apart"></p><p class="row"><button class="solid" id="to-comics" type="button" data-word="add_comics"></button></p></section>
-  <p class="row"><button class="solid" id="again" data-word="read_again"></button><button class="solid" id="look" data-word="see_ready" hidden></button><button class="solid main" id="done" data-word="show_collection"></button><button class="solid" id="quit" data-word="quit" hidden></button></p>
-  <label id="look-up"><input type="checkbox" id="online" /><span><span data-word="look_up"></span><small data-word="look_up_says"></small><small id="asking"></small></span></label>
-  <p class="small" id="only-reads" data-word="only_reads"></p>
+  <section id="lookups"><label id="look-up"><input type="checkbox" id="online" /><span><span data-word="look_up"></span><small data-word="look_up_says"></small><small id="asking"></small></span></label>
+    <details><summary data-word="look_up_more"></summary><p data-word="look_up_discs"></p><p data-word="look_up_lyrics"></p><p data-word="look_up_all"></p><p data-word="look_up_goes"></p><p><a id="look-up-privacy" target="_blank" rel="noopener noreferrer" data-word="menu_privacy"></a></p></details></section>
+  <div class="first-looks"><p id="first-languages" role="group" hidden></p><p id="first-themes" role="group" hidden></p></div>
 </dialog>
+<output id="waits"></output>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -1,13 +1,17 @@
 // The open book: puts the pages, the hand, the sound and the bar together. It draws only while something moves.
-import { createDirectionRepeater, watchControllers } from '../controller-input.js'
+import { createDirectionRepeater, createPresses, spendPress, watchControllers } from '../controller-input.js'
 import { metricsOf } from '../volume/metrics.js'
 import { firstOf, lastOf, openingsOf, openingWith, placeOf, sidesOf, startOf, wanted } from './book.js'
 import { createCloser } from './closer.js'
-import { createHand, pagesFor } from './hand.js'
+import { createHand, pagesFor, SLOP } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
-import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
+import { clearDesk, createPainter, prepareDesk } from './paint.js'
+import { filled, icon } from '../parts.js'
+import { optionsButton, panelTitle, slider, tasteLines } from './options.js'
+import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
+import { createPlayButton } from './play-button.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
 import { fill, WORDS } from './words.js'
@@ -25,6 +29,8 @@ const OPEN_TWO = 0.38 // foreshortened stack width per unit of thickness/width i
 const OPEN_ONE = 0.22 // and beside a single page on a narrow screen
 const AIR = 0.975 // of the screen's height that two pages take: a page that is lifted needs somewhere to go
 const BAR = 3500 // milliseconds that the bar stays
+const LIMP = -0.26 // how much later the corner of soft paper goes that is not held
+const BESIDE = 120 // milliseconds that the first page waits for the one beside it
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 /** What this device can do is known once, and holds for the next volume. */
 const pace = createPace()
@@ -36,13 +42,13 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean
- * }} how `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean
+ * }} how `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', paper: lent = null, sounds, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
-  const words = WORDS[language]
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, language = 'en', paper: lent = null, sounds, limp = false, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+  let words = WORDS[language]
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
   const make = (/** @type {string} */ tag, /** @type {Record<string, unknown>} */ props = {}, /** @type {Node[]} */ ...inside) => {
@@ -70,7 +76,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const paper = lent ?? createPaper({ context: () => new AudioContext({ latencyHint: 'interactive' }), volume: () => mode.sound, takes: sounds })
   paper.holds(volume)
   const stack = createStack({
-    still, halfway: () => (two ? 0 : 0.5),
+    // Closer, a hand that goes across the whole screen goes over only a part of the page.
+    still, halfway: () => (closer.closer() ? (two ? going * 0.7 : going > 0 ? 0.8 : 0.2) : two ? 0 : 0.5),
     landed: () => { if (handled) paper.lies(); handled = false },
     passed: (many, speed) => paper.fan(many, speed, lasted)
   })
@@ -86,6 +93,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   let lasted = 0.016
   /** `first`: there is no page to read yet. The reader is not seen, and nothing is done with it but to go back. */
   let [first, ended] = [true, false]
+  /** `alone`: it comes without the page beside it, which was waited for long enough. */
+  let [waits, alone] = [0, false]
   /** The question of which way it is read, while it is on the screen. @type {HTMLElement | null} */
   let asks = null
 
@@ -98,26 +107,36 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       if (n < 0 || seenNow().includes(n) || moves) wake()
     }
   })
-  const closer = createCloser(() => ({ width: canvas.width, height: canvas.height, page: bounds() }))
+  /** What the telephone has over each side, in pixels of the page. */
+  let clear = { left: 0, top: 0, right: 0, bottom: 0 }
+  /** The same in pixels of the canvas, with the bar or a question if one is over more of it. @param {number} [bottom] */
+  const over = (bottom = clear.bottom) => ({ left: clear.left * dots, top: clear.top * dots, right: clear.right * dots, bottom: bottom * dots })
+  const closer = createCloser(() => {
+    const low = bar.shown() ? bar.root : asks
+    const bottom = low ? Math.max(clear.bottom, height - low.offsetTop) : clear.bottom
+    return { width: canvas.width, height: canvas.height, page: bounds(), over: over(bottom) }
+  })
 
   const now = () => openings[stack.place()]
   const seenNow = () => [now().before, now().after].filter((n) => n !== null)
   /** Physical volume metrics matching the shelf and hand, so the open book's stacks follow the real page thickness. */
-  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}) })
+  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}), hard: volume.hard })
   /** Total open-book page stack width as a fraction of one page's width. */
   const stackRatio = () => {
     const m = bookMetrics()
     return Math.min(two ? EDGE : SLIVER, (m.thickness / m.width) * (two ? OPEN_TWO : OPEN_ONE))
   }
-  /** The room there is for a page, in pixels of the canvas, and for a drawing over two. */
+  /** The room there is for a page, in pixels of the canvas, and for a drawing over two: what the telephone has nothing over. The bar comes and goes, and the page stays as it is. */
   function room() {
     const stack = stackRatio()
+    const { left, top, right, bottom } = over()
+    const [free, high] = [canvas.width - left - right, Math.floor(canvas.height - top - bottom)]
     if (!two) {
-      const alone = /** @type {[number, number]} */ ([Math.round(canvas.width * (1 - stack)), canvas.height])
+      const alone = /** @type {[number, number]} */ ([Math.round(free * (1 - stack)), high])
       return { one: alone, double: alone }
     }
-    const half = Math.floor(canvas.width / 2 / (1 + stack))
-    const tall = Math.round(canvas.height * AIR)
+    const half = Math.floor(free / 2 / (1 + stack))
+    const tall = Math.min(Math.round(canvas.height * AIR), high)
     return { one: /** @type {[number, number]} */ ([half, tall]), double: /** @type {[number, number]} */ ([half * 2, tall]) }
   }
   /** How large a page is seen. @param {number} n */
@@ -141,6 +160,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     }
     return { w, h }
   }
+  /** Where something so long begins: in the middle of the screen, or as near it as what is over the sides lets it. @param {number} long @param {number} all @param {number} before @param {number} after */
+  const begins = (long, all, before, after) => Math.max(before, Math.min(all - after - long, (all - long) / 2))
   /** Where the book is and how large. Between two openings whose pages are not as large, it goes from one to the other as the page does. */
   function layout() {
     const turned = stack.turned()
@@ -148,12 +169,15 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const [from, to, part] = [openings[i], openings[Math.min(openings.length - 1, i + 1)], turned - i]
     const [a, b] = [paperOf(from), paperOf(to)]
     const [w, h] = /** @type {const} */ (['w', 'h']).map((side) => Math.round(a[side] + (b[side] - a[side]) * part))
-    const top = Math.round((canvas.height - h) / 2)
-    if (!two) return { width: w, height: h, top, spine: Math.round((canvas.width - way * (w + stackRatio() * w)) / 2) }
+    const sides = over()
+    const top = Math.round(begins(h, canvas.height, sides.top, sides.bottom))
+    const long = (two ? 2 : 1) * w * (1 + stackRatio())
+    const middle = begins(long, canvas.width, sides.left, sides.right) + long / 2
+    if (!two) return { width: w, height: h, top, spine: Math.round(middle - (way * long) / 2) }
     // A cover by itself is in the middle of the screen, and the book moves aside as it opens.
     const aside = (/** @type {Opening | undefined} */ o, /** @type {number} */ i) => (!o ? 0 : i === 0 && o.before === null ? -0.5 : i === openings.length - 1 && o.after === null ? 0.5 : 0)
     const shift = aside(from, i) * (1 - part) + aside(to, i + 1) * part
-    return { width: w, height: h, top, spine: Math.round(canvas.width / 2 + way * shift * w) }
+    return { width: w, height: h, top, spine: Math.round(middle + way * shift * w) }
   }
   /** @typedef {import('./book.js').Opening} Opening */
   /** The pages as they lie, in pixels from the corner of the canvas. */
@@ -171,11 +195,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (n === null) return null
     // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing: in the
     // air, lying under those, and where they stop until its own comes.
-    const print = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
-    if (!print) {
-      if (!first) blank++
-      return null
-    }
+    const known = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
+    if (!known && !first) blank++
+    if (!known && pages.failed(n)) return null
+    const print = known ?? {} // paper, and not a hole in the book
     const size = sizeOf(n)
     const own = size.double ? size.width / 2 : size.width
     // One that is larger than the paper is for now comes to its size as it lies down.
@@ -199,9 +222,13 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       if (!two && sheet.edge <= -1) return
       const front = sideOf(sides[i].front, false, at)
       const back = two ? sideOf(sides[i].back, true, at) : null
-      leaves.push({ ...sheet, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
+      // Soft paper that goes over by itself does not go all at once: one corner is first. Lying down it is straight.
+      const tilt = limp ? sheet.tilt + LIMP * Math.max(0, sheet.along - 0.42) * (1 - sheet.edge * sheet.edge) : sheet.tilt
+      leaves.push({ ...sheet, tilt, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()
+    /** @param {number} x */
+    const seenAt = (x) => Math.min(canvas.width, Math.max(0, (x - canvas.width / 2) * closer.now.size + canvas.width / 2 + closer.now.x))
     // On both sides together the stacks follow the volume's real physical thickness, transferring from unread to read as pages turn.
     const m = bookMetrics()
     const most = stackRatio() * at.width
@@ -212,7 +239,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const gutter = m.binding === 'stapled' ? 0.28 + Math.min(0.24, m.thickness * 1.1) : Math.min(1.2, 0.65 + m.thickness * 0.28)
     painter.draw({
       leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, dots, extras: extras || !moves, part: moves ? part : 1,
-      clip: two ? null : way > 0 ? [at.spine, canvas.width] : [0, at.spine]
+      clip: two ? null : way > 0 ? [seenAt(at.spine), canvas.width] : [0, seenAt(at.spine)]
     })
     drawn++
   }
@@ -251,10 +278,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     keep()
     if (!stack.fanning()) number.hidden = true
     // A page that cannot be opened is said, and not waited for.
-    if (first && (pages.print(seenNow()[0]) || pages.failed(seenNow()[0]))) {
-      first = false
-      root.classList.add('open')
+    const there = (/** @type {number} */ n) => pages.print(n) || pages.failed(n)
+    if (!first || !there(seenNow()[0])) return
+    // Over the volume, which has both, the one beside it would be a dark gap until it came. It is waited for a little, and
+    // no more: in a large PDF it can be long.
+    if (!seenNow().every(there) && !alone) {
+      waits ||= window.setTimeout(() => { alone = true; wake() }, BESIDE)
+      return
     }
+    clearTimeout(waits)
+    first = false
+    root.classList.add('open')
   }
   let kept = -1
   function keep() {
@@ -284,9 +318,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const { one, double } = room()
     const times = closer.closer() ? Math.min(closer.now.size, 3) : 1
     const larger = (/** @type {[number, number]} */ [w, h]) => /** @type {[number, number]} */ ([Math.min(painter.most, Math.round(w * times)), Math.min(painter.most, Math.round(h * times))])
-    const near = times > 1.02 ? seenNow() : wanted(openings, stack.place(), going)
+    // Closer, only what is seen is as sharp as that: the next ones wait as they are for everybody.
+    const [all, close] = [{ one, double }, { one: larger(one), double: larger(double) }]
+    const seen = seenNow()
+    const near = wanted(openings, stack.place(), going)
     const far = awaited === null ? [] : wanted(openings, openingWith(openings, awaited), 1).slice(0, 2)
-    pages.want([...new Set([...far, ...near])], larger(one), larger(double))
+    pages.want([...new Set([...far, ...near])], (n) => (seen.includes(n) ? close : all))
   }
 
   /** The book is laid out again when the screen changes, or a wide page was found. What is being read stays where it is. */
@@ -302,11 +339,25 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     want()
   }
   let stale = false
+  function settled() {
+    if (!closer.closer()) return
+    closer.settle()
+    wake()
+  }
   function measure() {
     const box = root.getBoundingClientRect()
     if (!box.width || !box.height) return
+    const { paddingLeft, paddingTop, paddingRight, paddingBottom } = getComputedStyle(root)
+    const had = Object.values(clear).join()
+    clear = { left: parseFloat(paddingLeft), top: parseFloat(paddingTop), right: parseFloat(paddingRight), bottom: parseFloat(paddingBottom) }
+    settled()
     const density = Math.min(3, devicePixelRatio || 1)
-    if (box.width === width && box.height === height && density === dots) return
+    if (box.width === width && box.height === height && density === dots) {
+      if (Object.values(clear).join() === had) return
+      // As large as it was, with more or less over it: the same pages, in the room there is now.
+      want()
+      return wake()
+    }
     ;[width, height, dots] = [box.width, box.height, density]
     const was = firstOf(now())
     // It may still have the size it had for the last book, and to be given one is to be made again.
@@ -322,8 +373,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   // --- What is done ------------------------------------------------------------------------------------------
   const pageWide = () => layout().width / dots
+  /** What is seen there, in pixels of the canvas as the book lies when it is not closer. @param {number} x @param {number} y */
+  const under = (x, y) => ({ x: (x * dots - canvas.width / 2 - closer.now.x) / closer.now.size + canvas.width / 2, y: (y * dots - canvas.height / 2 - closer.now.y) / closer.now.size + canvas.height / 2 })
   /** Where a finger is, in widths of a page from the spine. @param {number} x */
-  const across = (x) => (way * (x * dots - layout().spine)) / (pageWide() * dots)
+  const across = (x) => (way * (under(x, 0).x - layout().spine)) / (pageWide() * dots)
   const catchUp = () => { if (stale && !stack.held() && !stack.fanning()) laidOut() }
 
   /** @param {number} to 1 for the next one, -1 for the one before */
@@ -392,6 +445,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
   function shut() {
     if (ended) return
+    spendPress() // the one that closes it is not for the shelf under it too
     keep()
     if (!lent) paper.close()
     // The last picture, whole and still, is for whoever puts the book back: it is taken before the screen is let go.
@@ -409,7 +463,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   let takenAt = 0
   const hand = createHand({
-    width: () => width, closer: closer.closer, ahead: () => way,
+    width: () => width, closer: closer.closer, ends: closer.ends, ahead: () => way,
     take(to, x, y) {
       catchUp()
       bar.go()
@@ -417,16 +471,19 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       takenAt = y
       going = to
       handled = true
-      return stack.take(to, across(x), Math.min(1, Math.max(0, (y * dots - top) / tall)), tall / w)
+      return stack.take(to, across(x), Math.min(1, Math.max(0, (under(0, y).y - top) / tall)), tall / w)
     },
     pull(x, y) {
-      stack.pull(across(x), (y - takenAt) / pageWide())
+      stack.pull(across(x), (y - takenAt) / pageWide() / closer.now.size)
       wake()
     },
     release(vx) {
-      const speed = (way * vx) / pageWide()
+      const speed = (way * vx) / pageWide() / closer.now.size
       const from = stack.turned()
-      if (stack.release(speed) && !still()) {
+      const went = stack.release(speed)
+      // The next page is read from where it begins, as close as this one was, and the one before from its end.
+      if (went && closer.closer()) closer.toCorner(-way * went, went)
+      if (went && !still()) {
         // It goes over by itself from here: what is heard is that page, and no longer the hand.
         handled = false
         paper.quiet()
@@ -458,6 +515,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       wake()
     },
     drag(dx, dy) {
+      bar.stay() // it does not go from over the page while the page is moved
       closer.drag(dx * dots, dy * dots)
       wake()
     },
@@ -477,20 +535,21 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   })
 
   // --- The bar ----------------------------------------------------------------------------------------------
-  const bar = createBar({
-    words, language, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
-    go: goTo, close: shut, reads: readTo,
+  const makeBar = () => createBar({
+    words, language, pages: volume.pages, rtl: way < 0, barred, menu, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
+    go: goTo, close: shut, reads: readTo, gone: settled,
+    zoom() {
+      bar.go()
+      nearer()
+    },
     tasted(which) {
       tasted({ ...mode })
-      lights()
       if (which === 'sound') paper.tried()
       wake()
     }
   })
+  let bar = makeBar()
   root.append(bar.root)
-  function lights() {
-    root.style.backgroundColor = `rgb(${roomOf(mode.light).map((v) => Math.round(v * 255))})`
-  }
 
   // --- Keys, wheel, controller, remote ----------------------------------------------------------------------
   const quit = new AbortController()
@@ -511,6 +570,23 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   on(canvas, 'pointerup', (e) => hand.up(touch(e)))
   on(canvas, 'pointercancel', (e) => hand.cancel(e.pointerId))
   on(canvas, 'contextmenu', (e) => e.preventDefault())
+  /**
+   * A finger that was down before there was a page to see, and where it was as the page came. If it goes on from there it is a
+   * swipe, of what is seen by now. A tap is not: it was for what was there before. @type {ReturnType<typeof touch> | null}
+   */
+  let early = null
+  on(root, 'pointerdown', (e) => { if (first && !e.button) early = touch(e) })
+  on(root, 'pointermove', (e) => {
+    if (!early || early.id !== e.pointerId) return
+    if (first) return void (early = touch(e))
+    if (Math.hypot(e.clientX - early.x, e.clientY - early.y) < SLOP) return
+    try { canvas.setPointerCapture(e.pointerId) } catch { /* it is already up */ }
+    paper.ready()
+    hand.down(early)
+    hand.move(touch(e))
+    early = null
+  })
+  for (const type of ['pointerup', 'pointercancel']) on(root, type, (e) => { if (early?.id === e.pointerId) early = null })
 
   let [rolled, rolledAt] = [0, 0]
   on(root, 'wheel', (e) => {
@@ -561,7 +637,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     '+': () => { closer.by(1.35); wake() }, '-': () => { closer.by(1 / 1.35); wake() }, 0: () => { closer.back(); wake() }
   })
   on(window, 'keydown', (e) => {
-    if (e.altKey || e.metaKey || e.ctrlKey) return
+    if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return
     if (first && keys[e.key] !== back) {
       // What is not seen has no use for it, and neither has the shelf under it.
       if (!(e.key in keys)) return
@@ -580,21 +656,31 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     act()
   }, { capture: true })
 
-  const repeater = createDirectionRepeater()
-  /** @type {boolean[]} */
-  let pressed = []
+  const openingPad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
+  const repeater = createDirectionRepeater(openingPad)
+  const presses = createPresses(openingPad)
   let read = 0
+  /** Whether the menu or Settings was over it: the press that closes them is not for the page. */
+  let behind = false
   const unwatch = watchControllers((time) => {
     const pad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
-    if (!pad || ended) return ended ? false : undefined
-    const buttons = pad.buttons.map((b) => b.pressed)
-    const was = pressed
-    pressed = buttons
+    if (ended) return false
+    // One pulled out with its trigger down leaves no thumb on the edge.
+    if (!pad) {
+      if (thumb) { thumb = false; stack.leaveEdge(); wake() }
+      return
+    }
+    const { down: buttons, hit } = presses.read(pad)
     // All of the time that went by, also when pictures take long: a slow device would go by slower than it is told to. Only
     // so much, for one that was not looked at meanwhile.
     const dt = Math.min(0.5, (time - read) / 1000)
     read = time
-    const hit = (/** @type {number} */ i) => buttons[i] && !was[i]
+    const covered = document.querySelector('dialog[open]') !== null
+    if (covered || behind) {
+      behind = covered
+      repeater.reset()
+      return
+    }
     if (first) return hit(1) ? back() : undefined
     for (const i of repeater.read(buttons, pad.axes, time)) {
       const where = /** @type {const} */ (['up', 'down', 'left', 'right'])[i - 12]
@@ -602,16 +688,16 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       else if (bar.shown()) bar.key(`Arrow${where[0].toUpperCase()}${where.slice(1)}`)
       else arrow(where)
     }
+    // The buttons mean what they mean on the shelf: Cross only chooses, among what there is to choose, and Options is the bar.
     if (hit(0) && asks) /** @type {HTMLElement | null} */ (asks.querySelector('button:focus') ?? asks.querySelector('button:last-of-type'))?.click()
-    else if (hit(0)) bar.shown() ? bar.key('Enter') : bar.toggle(true)
+    else if (hit(0) && bar.shown()) bar.key('Enter')
     if (hit(1)) back()
-    if (hit(2) || hit(11)) nearer()
-    if (hit(3)) music?.toggle()
+    if (hit(2)) music?.toggle()
     if (hit(4)) turn(-way)
     if (hit(5)) turn(way)
-    if (hit(9)) bar.toggle(true)
-    // The triggers are the thumb on the fore-edge: the harder, the faster.
-    const push = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0)
+    if (hit(9) && !(menu && bar.shown())) bar.toggle(true) // the next one is for the menu, where there is one
+    // The triggers are the thumb on the fore-edge: the harder, the faster. Each goes to the side it is on, as L1 and R1.
+    const push = way * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08) {
       // Of the picture in which it is first seen down, who knows how long it was.
       const pushed = thumb ? dt : Math.min(0.05, dt)
@@ -624,11 +710,6 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     } else if (thumb) {
       thumb = false
       stack.leaveEdge()
-      wake()
-    }
-    const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0]
-    if (closer.closer() && Math.hypot(x, y) > 0.18) {
-      closer.move(-x * canvas.width * dt * 1.3, -y * canvas.height * dt * 1.3)
       wake()
     }
   })
@@ -647,6 +728,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     ended = true
     cancelAnimationFrame(frame)
     quit.abort()
+    untold()
     unwatch()
     sized.disconnect()
     bar.end()
@@ -656,7 +738,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
 
   // --- It opens ---------------------------------------------------------------------------------------------
-  lights()
+  const untold = onTheme(() => wake())
   const start = startOf(volume)
   openings = openingsOf(volume.pages, { from: start })
   stack.set(openings.length, start)
@@ -670,39 +752,55 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   return {
     turn, readTo, goTo, close: shut, end, wake, back,
+    /** Changed from outside it: in Settings, over the page. @param {keyof Tastes} which @param {number} level */
+    taste(which, level) {
+      mode[which] = level
+      bar.tastes()
+      wake()
+    },
+    /** @param {'en' | 'es'} to */
+    speak(to) {
+      if (to === language) return
+      language = to
+      words = WORDS[to]
+      const was = bar
+      was.go()
+      was.end()
+      bar = makeBar()
+      bar.place(firstOf(now()))
+      was.root.replaceWith(bar.root)
+    },
+    /** The music is another, or in another state. */
+    sings: () => bar.sing(),
+    /** Whether what is looked at can be seen, or is said that it cannot be opened. */
+    there: () => !first && seenNow().every((n) => pages.print(n) || pages.failed(n)),
     /** For the checks: what is going on. */
     state: () => ({
       place: stack.place(), page: firstOf(now()), last: lastOf(now()), seen: seenNow(), openings: openings.length, two, drawn, blank, fanning: stack.fanning(), asks: Boolean(asks), moves: Boolean(frame) || awaited !== null, doing: hand.doing(), turned: stack.turned(), edge: stack.sheets().find((s) => Math.abs(s.edge) < 1)?.edge ?? null,
-      size: closer.now.size, x: closer.now.x, y: closer.now.y, rtl: way < 0, bar: bar.shown(), sound: paper.state(), memory: pages.count(), sharp: seenNow().every((n) => Boolean(pages.page(n).tex)), ready: seenNow().every((n) => Boolean(pages.print(n))), bounds: bounds()
+      size: closer.now.size, x: closer.now.x, y: closer.now.y, rtl: way < 0, bar: bar.shown(), sound: paper.state(), memory: pages.count(), sharp: seenNow().every((n) => Boolean(pages.page(n).tex)), ready: !first && seenNow().every((n) => Boolean(pages.print(n))), bounds: bounds()
     })
   }
 }
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, tasted: (which: keyof Tastes) => void }} how
+ * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void, barred: (on: boolean) => void, menu: (() => void) | null }} how `menu`: opens the menu of the shelf, where there is one; `zoom`: for a controller, which has no button of its own for it
  */
-function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, tasted }) {
+function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted, barred, menu }) {
   const ICONS = {
-    close: 'M6 6l12 12M18 6L6 18', ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13', look: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4'
+    ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6'
   }
   const draw = (/** @type {keyof typeof ICONS} */ name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
-  /** @param {keyof typeof ICONS} icon @param {string} label @param {() => void} act */
+  /** With no drawing it says its word. @param {keyof typeof ICONS | null} icon @param {string} label @param {() => void} act */
   function button(icon, label, act) {
     const b = document.createElement('button')
     b.type = 'button'
-    b.innerHTML = draw(icon)
-    b.ariaLabel = b.title = label
+    if (icon) {
+      b.innerHTML = draw(icon)
+      b.ariaLabel = b.title = label
+    } else b.textContent = label
     b.addEventListener('click', act)
     return b
-  }
-  /** @param {string} label @param {number} most @param {number} value @param {(v: number) => void} act */
-  function slider(label, most, value, act) {
-    const s = document.createElement('input')
-    Object.assign(s, { type: 'range', min: 0, max: most, step: 1, ariaLabel: label })
-    s.value = String(value)
-    s.addEventListener('input', () => act(Number(s.value)))
-    return s
   }
   const root = document.createElement('div')
   root.className = 'reader-bar'
@@ -714,16 +812,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   place.addEventListener('change', () => go(Number(place.value)))
   const said = document.createElement('span')
   said.className = 'reader-place'
-  const playing = music && button('play', words.play, () => {
-    music.toggle()
-    sing()
-  })
-  function sing() {
-    if (!music || !playing) return
-    const on = music.playing()
-    playing.innerHTML = draw(on ? 'pause' : 'play')
-    playing.ariaLabel = playing.title = `${on ? words.pause : words.play}. ${music.title()}`
-  }
+  const song = music && createPlayButton(music, words)
   /** The arrow goes where the reading does; a touch turns it round. */
   const direction = button('ltr', '', () => reads(!rtl))
   direction.className = 'reader-direction'
@@ -736,44 +825,45 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   }
   read(rtl)
   const tastes = document.createElement('div')
-  tastes.className = 'reader-tastes'
+  tastes.className = 'reader-panel reader-tastes'
   tastes.hidden = true
-  for (const [which, label] of /** @type {[keyof Tastes, string][]} */ ([['light', words.light], ['sound', words.sound]])) {
-    const line = document.createElement('label')
-    const value = document.createElement('output')
-    const say = () => { value.textContent = mode[which] ? `${Math.round(mode[which] * 100)}${language === 'es' ? ' %' : '%'}` : words.off }
-    const s = slider(label, 20, mode[which] * 20, (v) => {
-      mode[which] = v / 20
-      say()
-      if (which === 'light') tasted(which)
-    })
-    if (which === 'sound') s.addEventListener('change', () => tasted(which))
-    say()
-    line.append(Object.assign(document.createElement('span'), { textContent: label }), s, value)
-    tastes.append(line)
-  }
-  const look = button('look', words.look, () => {
+  const its = tasteLines(mode, words, language, tasted)
+  tastes.append(panelTitle(words.look), ...its.lines)
+  const look = optionsButton(false, words.look)
+  look.addEventListener('click', () => {
     tastes.hidden = !tastes.hidden
     look.ariaExpanded = String(!tastes.hidden)
   })
   look.ariaExpanded = 'false'
+  // A finger pinches and a mouse has its wheel: only a controller needs it here.
+  const nearer = button(null, words.zoom, zoom)
+  nearer.hidden = true
   const line = document.createElement('div')
   line.className = 'reader-line'
-  line.append(button('close', words.close, close), place, direction, ...(playing ? [playing] : []), look)
+  line.append(button(null, words.close, close), place, direction, look, ...(song ? [song.button] : []), nearer)
+  if (menu) {
+    const opens = button(null, '', menu)
+    opens.className = 'reader-menu'
+    opens.ariaLabel = opens.title = words.menu
+    opens.append(icon('menu'))
+    line.append(opens)
+  }
   const head = document.createElement('p')
+  head.className = 'reader-title'
   head.append(Object.assign(document.createElement('span'), { textContent: title }), said)
   root.append(head, tastes, line)
 
   let [shown, at] = [false, 0]
   function show() {
     place.value = String(at)
+    filled(place)
     said.textContent = `${at + 1} / ${pages}`
   }
   /** @type {any} */
   let timer = null
   const stay = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => (root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
+    timer = setTimeout(() => (!tastes.hidden || root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
   }
   /** @param {boolean} to */
   function set(to) {
@@ -781,11 +871,13 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     shown = to
     root.inert = !to
     root.classList.toggle('shown', to)
+    barred(to)
     if (to) {
-      show()
-      return sing()
+      nearer.hidden = !document.body.classList.contains('controller-connected')
+      return show()
     }
     clearTimeout(timer)
+    gone()
     tastes.hidden = true
     look.ariaExpanded = 'false'
     ;/** @type {HTMLElement | null} */ (root.closest('.reader'))?.focus({ preventScroll: true })
@@ -795,17 +887,21 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     root,
     shown: () => shown,
     reads: read,
+    /** They were changed from outside it. */
+    tastes: its.tell,
+    sing: () => song?.sing(),
     come() {
       set(true)
       stay()
     },
     go: () => set(false),
+    stay: () => { if (shown) stay() },
     /** @param {boolean} [byKey] then its first button has the focus */
     toggle(byKey = false) {
       set(!shown)
       if (!shown) return
       stay()
-      if (byKey) (playing || look).focus()
+      if (byKey) (song?.button ?? look).focus()
     },
     /** @param {number} page */
     place(page) {
@@ -832,6 +928,9 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       } else return false
       return true
     },
-    end: () => clearTimeout(timer)
+    end() {
+      clearTimeout(timer)
+      barred(false)
+    }
   }
 }

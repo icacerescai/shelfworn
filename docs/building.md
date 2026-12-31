@@ -31,13 +31,18 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 - `src/layers.js` is the copy of what is behind, shared by the cases that do not touch. `src/waking.js` makes the first pictures of a movement lighter, while the card wakes up.
 - `src/quality.js` chooses how sharp it is. The 3D picture is drawn with the pixels of 1920x1080 at most; on a larger screen `STRETCH`, in `src/shaders.js`, stretches it along its edges.
 
-`npm run check` runs types, style and the tests of `test/`; `npm run test:installer` makes a test installer apart from the program, and is not part of it. The files in `tools/` use the app as a person would, in a hidden browser and without sound, and each says at its top what it looks at. `tools/install.ps1` does the same with the installer, on a Windows where it never was; GitHub runs it for each version. For a pull request GitHub runs what its files can break, as `tools/what-changed.mjs` says; on `main`, and for a version's tag, it runs everything, and there is no draft release without it. What they leave in `shots/` and `stages/` is ignored by git, because it can show covers.
+`npm run check` runs types, style and the tests of `test/`; `npm run test:installer` makes a test installer apart from the program, and is not part of it. The files in `tools/` use the app as a person would, in a hidden browser and without sound, and each says at its top what it looks at. `tools/install.ps1` does the same with the installer, on a Windows where it never was; GitHub runs it for each version. For a pull request GitHub runs what its files can break, as `tools/what-changed.mjs` says. A change on top of another one has only the types, the style and the unit tests, and the rest when it comes into the version. Everything runs on `main`, for a version's tag, and once on the branch of a version when it is asked for, with `gh workflow run check.yml --ref <branch>`: there is no draft release without it. What they leave in `shots/` and `stages/` is ignored by git, because it can show covers.
 
-`npm audit --omit=dev` has to find nothing: that is what the program is made of. Among the tools that make it, what is left is moderate and has no repair that electron-builder 26 accepts: `glob` and `minimatch` can be slow, or miss, with a pattern made to harm them, and here the only patterns are those of `electron-builder.yml`. Their repair is in the trial versions of electron-builder 27. `overrides` in `package.json` brings `tar` and `semver` up to date before electron-builder does; they can go then too.
+What the tests and the tools leave in the temporary folder goes when they end, also when they fail: `tools/own-folder.mjs` gives each run a folder of its own in there and removes only that one. With `KEEP=1` it stays, and its path is said.
+
+`npm audit` has to find nothing, neither in what the program is made of nor among the tools that make it. `overrides` in `package.json` brings `tar`, `semver` and `minimatch` up to date before electron-builder does; they can go once it does.
 
 ## The portable
 
 `Shelfworn-Portable.exe` is one file that opens with nothing installed. The first time, it unpacks the program in `Shelfworn-data\app`, beside itself, and from then on it only opens it. Settings, index and covers are in `Shelfworn-data` too, and `%LOCALAPPDATA%\Shelfworn` is not touched. Only `%TEMP%` is used for a while: for the packed program the first time, and for the pages of large comics. `desktop/portable.nsi` is that file, and `desktop/portable.mjs` is how the program knows it is one. `node tools/portable.mjs` opens it as a person would: twice, beside an installed one, on a drive whose letter changes, in a folder where nothing can be written, and after it was closed by force.
+
+An update is unpacked beside the previous program and checked before it takes its place. If unpacking fails, the launcher says so and opens the previous program when it is available. GitHub builds the portable and checks this with a refused staging folder and made-up data.
+The launcher keeps the executable's size, last-write time and digest after extraction. An ordinary start checks the size and time without reading the whole executable; if either changes or the saved information is missing, it checks the digest and unpacks again if needed. Damage that leaves both size and last-write time unchanged is not noticed immediately. Settings and library data remain beside it.
 
 It has to be usable from a cheap USB stick, where each small write can take a second. So on any drive that Windows does not call a fixed disk, a USB stick or a network, the portable leaves off Chromium's caches of the page, of its code and of the graphics card's programs, about 23 MB in 130 files. On a disk of the PC they stay: without them the longest wait between two frames in the reader went from about 50 ms to 200. The launcher says which it is, in `SHELFWORN_SLOW`. The launcher stays on the screen until the window of the program is there.
 
@@ -59,6 +64,7 @@ Each version ends with these steps. The files are published first, because an ap
 2. With the version's tag checked out and `SHELFWORN_KEY_PASSWORD` set, run `node tools/sign-update.mjs --key <key.pem> --code <versionCode> <folder>`. It writes `updates/latest.json`.
 3. Publish the release.
 4. Take `updates/latest.json` to `main` in a pull request of its own, and merge it once the check `all` has passed. From then on people are asked.
+5. Publish the site from that `main`, as [web/README.md](../web/README.md#deploying-shelfworndev) says. Its demo is the app's own code, and until this is done it is the app of the version before.
 
 ## The Android app
 
@@ -75,4 +81,4 @@ The one to sign and publish is `Shelfworn-release-unsigned-apk`, of the `checks`
 
 ## The pictures of the README
 
-`tools/readme.py` draws them, in each language, in light and in dark, and writes `docs/readme/`. It needs Python with `fonttools`, `brotli` and `uharfbuzz`. The views use the numbers of `src/views/`.
+`tools/readme.py` draws the logo and what the program does, in each language, and writes `docs/readme/*.svg`. It needs Python with `fonttools`, `brotli` and `uharfbuzz`. The views use the numbers of `src/views/`. After a change in how the program looks, see that the drawings still say the truth.

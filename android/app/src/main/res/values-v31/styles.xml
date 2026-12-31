@@ -1,0 +1,4 @@
+<resources>
+    <!-- From Android 12 there always is a picture, and the first one is of who has just installed it. After that it is the theme's: MainActivity.opensAs. -->
+    <style name="AppTheme.Start" parent="AppTheme.Light" />
+</resources>

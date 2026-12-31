@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openProgram } from './app.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
+import { writeFolder } from './folders.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { beside: { type: 'string', default: 'dist/win-unpacked/Shelfworn.exe' } } })
 const built = positionals[0] ?? 'dist/Shelfworn-Portable.exe'
@@ -55,9 +56,7 @@ try {
   assert.ok(port(it.page) >= 47820 && port(it.page) < 47830, `its own address: ${it.page.url()}`)
   await it.page.waitForSelector('#music[open]', { timeout: 30000 })
   await it.page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled))
-  await it.page.type('#path', `${letters[0]}\\Music`)
-  await it.page.keyboard.press('Enter')
-  await it.page.waitForFunction(() => document.querySelectorAll('#folders label').length > 0)
+  await writeFolder(it.page, `${letters[0]}\\Music`)
   await it.page.click('#done')
   await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4, { timeout: 60000 })
   const ids = await albums(it.page)

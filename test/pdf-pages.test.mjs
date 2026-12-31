@@ -7,7 +7,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { createPdfSession, renderSinglePdfPage } from '../src/reader/pdf-pages.js'
 
 registerHooks({
-  resolve: (what, context, next) => next(what.startsWith('/vendor/pdfjs/') ? what.replace('/vendor/pdfjs/', 'pdfjs-dist/legacy/') : what, context)
+  resolve: (what, context, next) => next(what.startsWith('/src/') ? new URL(`..${what}`, import.meta.url).href : what.replace(/^\/vendor\/pdfjs\//, 'pdfjs-dist/legacy/'), context)
 })
 
 const PAGES = 300
@@ -109,6 +109,32 @@ for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['com
   })
 }
 
+test('a page of a PDF comes when nothing on the screen moves, and no picture is asked for after it', { timeout: 60000 }, async () => {
+  // As a phone does it: what is on a canvas becomes a file only while pictures of the screen are being made.
+  const { OffscreenCanvas: canvas } = globalThis
+  let frames = 0
+  /** @type {(() => void) | null} */
+  let shown = null
+  Object.assign(globalThis, {
+    requestAnimationFrame: (/** @type {(time: number) => void} */ then) => setTimeout(() => { frames++; shown?.(); then(performance.now()) }, 5),
+    OffscreenCanvas: function (/** @type {number} */ width, /** @type {number} */ height) {
+      const made = new canvas(width, height)
+      return Object.assign(made, { convertToBlob: () => new Promise((done) => { shown = () => done(new Blob(['a file'])) }) })
+    }
+  })
+  try {
+    answer = whole
+    assert.equal(await comes(open().picture(0), 2000), 'a page')
+    await new Promise((done) => setTimeout(done, 30))
+    const before = frames
+    await new Promise((done) => setTimeout(done, 60))
+    assert.equal(frames, before, 'at rest it asks for no more')
+  } finally {
+    Object.assign(globalThis, { OffscreenCanvas: canvas })
+    Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+  }
+})
+
 test('the pages that a damaged table of objects lost are found, and the file is opened again for it only once', { timeout: 60000 }, async () => {
   answer = whole
   file = madeUpPdf(250)
@@ -132,6 +158,14 @@ test('a page of a PDF that cannot be drawn is the only one that fails', { timeou
   assert.equal(await comes(pdf.picture(FAR)), 'no page')
   assert.equal(await comes(pdf.picture(1)), 'a page')
   assert.equal(openings, before, 'what it lacks is looked for once')
+})
+
+test('a PDF whose pages are all broken has none to show, and not a blank one', { timeout: 60000 }, async () => {
+  answer = whole
+  file = Buffer.from(SOUND.toString('latin1').replace(/<< \/Type \/Page \/Parent[^\n]*/g, (page) => 'x'.repeat(page.length)), 'latin1')
+  const pdf = open()
+  for (const n of [0, 1, FAR]) assert.equal(await comes(pdf.picture(n)), 'no page', `page ${n + 1}`)
+  assert.equal(await comes(renderSinglePdfPage('made-up', 0)), 'no page', 'the cover')
 })
 
 test('a PDF is opened once for its cover, for the page it opens at and for its reader, and that page is drawn once', { timeout: 60000 }, async () => {

@@ -7,6 +7,7 @@
 //   node tools/phone-smooth.mjs [--slow 6] [--page folder] [--level 1] [--integrated]     needs the card
 import { parseArgs } from 'node:util'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { slow: { type: 'string', default: '6' }, page: { type: 'string' }, level: { type: 'string' }, integrated: { type: 'boolean' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -96,7 +97,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/${values.level ? `?sharp=${values.level}` : ''}`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
   await page.evaluate(() => {

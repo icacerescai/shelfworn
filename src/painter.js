@@ -1,10 +1,11 @@
 // A worker: turns a cover into the disc's print and the spine's label away from the page's own
 // thread, so a case coming into view never holds a frame back.
+import { inksOf, recordHues } from './inks.js'
 import { discLook } from './skin.js'
-import { loadFaces } from './lettering.js'
+import { lettersFor, loadFaces } from './lettering.js'
 import { laps } from './stages.js'
-import { glimpsesOf, keepGlimpse, keeper, keepOnly, readGlimpse, readKept, sumOf } from './kept.js'
-import { blankCover, discArtPrint, discPrint, frontPrint, glimpseOf, silverDisc, spineLabel, trackList } from './art.js'
+import { glimpsesOf, keepGlimpse, keeper, keepOnly, keepSmall, readGlimpse, readKept, sumOf } from './kept.js'
+import { blankCover, coloursOf, discArtPrint, discPrint, frontPrint, glimpseOf, silverDisc, spineLabel, trackList } from './art.js'
 
 /** @typedef {import('./art.js').Album} Album */
 
@@ -90,17 +91,18 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, kept: 
   postMessage({ job: data.job })
 })
 /** `touch`: its track list is for a finger; `keeps`: whether it is one of those kept for another day; `sum`: what the one on the case adds up to, if it is from another day; `unseen`: it is only to be kept; `of`: its glimpse is to be made too, once the print is on its way, of that; `glimpse`: and nothing else is. */
-addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], touch?: boolean, keeps?: boolean, sum?: number, unseen?: boolean, of?: string, glimpse?: boolean }>} */ { data }) => {
+addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], times?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], touch?: boolean, keeps?: boolean, sum?: number, unseen?: boolean, of?: string, glimpse?: boolean }>} */ { data }) => {
   if (!data.album) return
-  const { job, album, least, most, label, titles, quiet, wide, touch, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
+  const { job, album, least, most, label, titles, times, quiet, wide, touch, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
   const { lap, took } = laps()
   await faces
+  await lettersFor([album.title, album.artist, ...(titles ?? [])].join(' '))
   lap('faces')
   const { image, native, blind = false } = await cover(album, most, small, lap).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
   if (titles) {
-    const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs, touch)
+    const { list, ...rest } = trackList(album, titles, wide, quiet, discs, touch, times)
     const ink = still(list)
-    return postMessage({ job, ink, lengths, vivid }, { transfer: [ink.data.buffer] })
+    return postMessage({ job, ink, inks: inksOf(recordHues(coloursOf(image)).main), ...rest }, { transfer: [ink.data.buffer] })
   }
   /** The last word of this job. */
   const lastly = async () => {
@@ -132,6 +134,7 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   const [print, print2 = null] = prints
   const made = { print, print2, front, spine, native }
   if (keeps && !blind) {
+    if (album.hasCover) await keepSmall(`/api/cover/${album.id}`, image)
     const now = sumOf(made)
     if (now === sum) {
       postMessage({ job, same: true, took, more: of !== undefined })

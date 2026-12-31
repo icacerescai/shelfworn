@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
-import { plugPad, pulsePad, unplugPad } from './pad.mjs'
+import { plugPad, pulsePad, readPad, unplugPad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-controller-'))
@@ -37,13 +37,17 @@ try {
       // Down to the row of Settings, in, along its list to the section of the looks, and to the case.
       const key = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key)
       const at = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.section ?? document.activeElement?.className)
-      for (let n = 0; n < 24 && !(await at())?.includes('settings-row'); n++) await press(13)
+      for (let n = 0; n < 24 && !(await at())?.includes('settings-row'); n++) await press((await at())?.includes('look-btn') ? 15 : 13) // it is beside light and dark
       await press(0)
       assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
       assert.equal(await at(), 'general')
       await press(5)
       assert.equal(await at(), 'appearance', 'the shoulder goes on to the next section')
       await press(15)
+      // The theme is over it, and down goes from one row to the next.
+      assert.equal(await key(), 'system')
+      for (let n = 0; n < 6 && !['translucent', 'classic'].includes(String(await key())); n++) await press(13)
+      if (await key() === 'classic') await press(14)
       assert.equal(await key(), 'translucent')
       await stick(0, 0.9)
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), 'classic')
@@ -80,23 +84,112 @@ try {
       await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf >= 0.49, { timeout: 5000 })
       await mkdir('shots/check-double-cd2', { recursive: true })
       await page.screenshot({ path: `shots/check-double-cd2/controller-${vendor}.png` })
-      await press(6)
+      // The triggers are for what the shelf shows: they neither skip a song nor change the disc. Triangle and Create do nothing.
+      const track = () => page.evaluate(() => /** @type {any} */ (window).cds.now.trackId)
+      const level = () => page.evaluate(() => /** @type {any} */ (window).cds.sound.level)
+      const over = () => page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.over)
+      const playingCd2 = await track()
+      for (const button of [6, 7, 3, 8]) await press(button)
+      assert.equal(await track(), playingCd2)
+      // The other disc is further up the same list.
+      for (let n = 0; n < 20 && await over() > 0; n++) await press(12)
+      await press(0)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.trackId?.endsWith('-0'), { timeout: 10000 })
-      await press(7)
-      await page.waitForFunction(() => /** @type {any} */ (window).cds.now.trackId?.endsWith('-10'), { timeout: 10000 })
-      const before = await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.yaw)
-      await stick(2, 0.1)
-      assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.yaw), before)
-      await stick(2, 0.9, 300)
-      assert.notEqual(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.yaw), before)
+      // With the case out the right stick looks around it, and the volume stays where it was.
+      const pose = () => page.evaluate(() => { const { yaw, pitch } = /** @type {any} */ (window).cds.state.chosen; return { yaw, pitch } })
+      const axes = (/** @type {number} */ x, /** @type {number} */ y) => page.evaluate((x, y) => { /** @type {any} */ (window).fakePad.axes.splice(2, 2, x, y) }, x, y)
+      /** Holds the stick so until the page has read it. */
+      const hold = async (/** @type {number} */ x, /** @type {number} */ y) => {
+        await axes(x, y)
+        await readPad(page)
+      }
+      const push = async (/** @type {number} */ x, /** @type {number} */ y) => {
+        await hold(x, y)
+        await hold(0, 0)
+        return pose()
+      }
+      const loud = await level()
+      let was = await pose()
+      assert.deepEqual(await push(0.1, -0.1), was, 'at rest nothing moves')
+      let now = await push(0.9, 0)
+      assert.ok(now.yaw > was.yaw && now.pitch === was.pitch, `sideways: ${JSON.stringify([was, now])}`)
+      was = now
+      now = await push(0, -0.9)
+      assert.ok(now.pitch > was.pitch && now.yaw === was.yaw, `up looks from above: ${JSON.stringify([was, now])}`)
+      was = now
+      now = await push(-0.7, 0.7)
+      assert.ok(now.pitch < was.pitch && now.yaw < was.yaw, `both at once: ${JSON.stringify([was, now])}`)
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await readPad(page)
+      assert.deepEqual(await pose(), now, 'the angle stays when the stick is let go')
+      assert.equal(await level(), loud, 'and the volume was never touched')
       await press(2)
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
       await press(2)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
+      // Skipping a song and the lyrics are in the menu.
+      const focused = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.act)
+      const reach = async (/** @type {string} */ act) => {
+        for (let n = 0; n < 24 && !await page.evaluate(() => Boolean(document.activeElement?.closest('.transport-row'))); n++) await press(13)
+        for (let n = 0; n < 4 && await focused() !== act; n++) await press(15)
+        for (let n = 0; n < 4 && await focused() !== act; n++) await press(14)
+        assert.equal(await focused(), act)
+        await press(0)
+      }
+      await press(9)
+      await reach('after')
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.now.trackId?.endsWith('-1'), { timeout: 10000 })
+      await page.waitForFunction(() => !/** @type {HTMLElement} */ (document.querySelector('#menu [data-act=lyrics]')).hidden, { timeout: 10000 })
+      await reach('lyrics')
+      if (await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open)) await press(1)
+      // With the words beside the case, up and down go into their lines.
+      const line = () => page.evaluate(() => Boolean(document.activeElement?.classList.contains('seek-line')))
+      await page.waitForFunction(() => [...document.querySelectorAll('#lyrics.on p.seek-line')].some((e) => /** @type {HTMLElement} */ (e).style.pointerEvents === 'auto'), { timeout: 30000 })
+      await press(13)
+      assert.equal(await line(), true, 'D-pad down picks a lyric line')
+      await press(1)
+      assert.equal(await line(), false, 'and Circle lets it go')
       await press(1)
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen?.opening, { timeout: 15000 })
       await press(1)
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
+      // The stick's job changes only from the middle. Pushed on the shelf it is the volume, and it stays pushed as a case comes out.
+      const button = async (/** @type {number} */ n) => {
+        const set = (/** @type {boolean} */ on) => page.evaluate((n, on) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = on }, n, on)
+        await set(true)
+        await readPad(page)
+        await set(false)
+      }
+      // Long enough for a held stick to step again, and a reading after it.
+      const pause = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        await readPad(page)
+      }
+      // Pushed up each time: from here that moves both the volume and the case, so a wait that broke would show.
+      const full = await level()
+      await hold(0, -0.9)
+      assert.ok(await level() > full, 'on the shelf it is the volume')
+      await button(0)
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
+      let [held, turned] = [await level(), await pose()]
+      await pause()
+      assert.deepEqual([await level(), await pose()], [held, turned], 'taken out with the stick pushed, it waits')
+      await axes(0, 0)
+      await pause()
+      turned = await pose()
+      await hold(0, -0.9)
+      assert.ok((await pose()).pitch > turned.pitch, 'from the middle it looks')
+      // And put back with it still pushed.
+      await button(1)
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
+      held = await level()
+      await pause()
+      assert.equal(await level(), held, 'put back with the stick pushed, it waits')
+      await axes(0, 0)
+      await pause()
+      await hold(0, 0.9)
+      assert.ok(await level() < held, 'from the middle it is the volume again')
+      await axes(0, 0)
       await unplugPad(page)
       await page.waitForFunction(() => !document.body.classList.contains('controller-connected'))
       await plugPad(page, `Vendor: ${vendor}`)

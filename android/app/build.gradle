@@ -8,7 +8,7 @@ android {
         applicationId 'dev.shelfworn.app'
         minSdk 26
         targetSdk 37
-        versionCode((findProperty('trialCode') ?: 9) as int) // another only for tools/android-update.mjs
+        versionCode((findProperty('trialCode') ?: 12) as int) // another only for tools/android-update.mjs
         versionName findProperty('trialName') ?: new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         manifestPlaceholders = [label: 'Shelfworn']
@@ -66,6 +66,7 @@ dependencies {
 // The trial has its own version name; release and debug keep the published package version.
 androidComponents {
     onVariants(selector().withBuildType('trial')) { variant ->
-        variant.outputs.each { output -> output.versionName.set('0.5.1-trial') }
+        def version = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+        variant.outputs.each { output -> output.versionName.set(version.endsWith('-trial') ? version : "${version}-trial") }
     }
 }

@@ -9,6 +9,7 @@
 // `shelf` is what many discs and a hand on the shelf do; `music` all that is heard, for which a few discs are enough.
 // `update` starts with the older one, puts the app over it as a person would, and looks at what it still knows.
 // `folder` goes through what can take the permission of the folder away, and says what Android keeps after each.
+import './own-folder.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -19,8 +20,9 @@ import { parseArgs, promisify } from 'node:util'
 import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
+import { canSee, lookAt, pressSurely } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { opensWhereLeft, readSome, writeReading } from './update-reading.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' }, other: { type: 'string' }, losing: { type: 'string', default: 'all' } } })
 if (!apk) throw new Error('which APK?')
@@ -101,10 +103,11 @@ async function page(what, ...args) {
 }
 /** The window that has the screen: that of the notifications is the lock screen's too. */
 const inFront = () => shell('dumpsys window | grep mCurrentFocus')
+// `shown`: and the signature has left, which takes every press while it is over the shelf.
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
   const c = cds?.state.chosen
-  return { goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, list: c?.list?.tracks.length ?? 0, row: c?.list?.lit[0].row ?? -1, shown: Boolean(cds?.shown()), dialog: document.querySelector('dialog[open]')?.id ?? '', words: document.querySelector('#play span')?.textContent }
+  return { goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, list: c?.list?.tracks.length ?? 0, row: c?.list?.lit[0].row ?? -1, shown: Boolean(cds?.shown()) && !document.getElementById('signature'), dialog: document.querySelector('dialog[open]')?.id ?? '', words: document.querySelector('#play span')?.textContent }
 })
 /** Where the page is on the screen, in pixels for each of its own. @type {number} */
 let scale = 1
@@ -184,7 +187,7 @@ const sample = (from) => {
 
 /** With a disc out and the buttons gone, a finger at the bottom brings them. It is a real touch: `input tap` can reach the page as no kind of pointer. */
 async function buttonsCome() {
-  const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('more'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
+  const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('close-up'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
   const { x, y } = await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 && b }, 'the buttons to leave')
   await page(() => addEventListener('pointerdown', (e) => { /** @type {any} */ (window).finger = e.pointerType }, { capture: true, once: true }))
   for (const type of ['touchStart', 'touchEnd']) line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] } }))
@@ -229,10 +232,9 @@ try {
   if (UPDATE) {
     // In the same folder: Android's own panel is gone through once.
     const paper = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#c8b89a' } }).jpeg().toBuffer()
-    await mkdir(join(music, 'Comics'))
     await mkdir(join(music, '002 Covered'))
     await writeFile(join(music, '002 Covered', '01.flac'), soundingFlac(tone, { title: 'Covered', artist: '002 Covered', album: 'Covered', number: 1, year: 2003, picture: paper }))
-    await writeFile(join(music, 'Comics', 'Made Up 01.cbz'), zipOf([['001.jpg', paper], ['002.jpg', paper], ['003.jpg', paper]]))
+    await writeReading(join(music, 'Comics'))
   }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
@@ -293,19 +295,20 @@ try {
   })
   if (SHELF) console.log('    milliseconds each, before:', JSON.stringify(await page(times, ...sample(0))))
   const reading = performance.now()
-  await tap(await middle('#done'))
-  await wait(2500)
-  // On a slow machine a tap can last so long that it selects a word instead.
-  if (await page(() => String(getSelection()))) {
-    await page(() => getSelection()?.removeAllRanges())
-    await tap(await middle('#done'))
-    await wait(2500)
-  }
-  await shot('03-reading')
   let listing = 0
-  await until(async () => {
+  const listed = async () => {
     const said = await page(() => document.getElementById('music')?.textContent ?? '').catch(() => '')
     if (!listing && /Reading \d+ of/.test(said)) listing = performance.now() - reading
+  }
+  await until(async () => { await listed(); return page(canSee) }, 'what the folder has', 420000)
+  await pressSurely({
+    look: () => page(lookAt, '#done'), inFront: async () => (await inFront()).includes(`${APP}/`),
+    tap: async (at) => { await page(() => getSelection()?.removeAllRanges()); await tap(at) }
+  })
+  await wait(1500)
+  await shot('03-reading')
+  await until(async () => {
+    await listed()
     return (await state()).shown
   }, 'the shelf', 420000)
   const count = await page('cds.albums.length')
@@ -354,7 +357,7 @@ try {
         worn: await page(() => localStorage.getItem('worn'))
       }
     }, 'the comics to be read', 120000)
-    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume'), order: /** @type {any} */ (window).cds.rows.by() }))
+    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume'), order: /** @type {any} */ (window).cds.rows.by(), listened: /** @type {any} */ (window).cds.uses?.of(/** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.title === 'Covered').id) ?? null }))
     await page(() => { localStorage.setItem('language', 'es'); localStorage.setItem('touch-volume', '0.25'); localStorage.setItem('order', 'year') })
     // What lookups had saved for a disc without a cover, without asking anybody.
     const looked = await page(async (/** @type {number[]} */ jpeg) => {
@@ -374,9 +377,11 @@ try {
       return id
     }, [...JPEG])
     const older = await installed()
-    // 0.5 is the first of them with comics: their folder, and how worn things look.
+    // 0.5 is the first of them with comics: their folder, how worn things look, and what was listened to. And from 0.5.1 on there are books.
     const withComics = older.name?.startsWith('0.5.')
+    const withBooks = withComics && older.name !== '0.5.0'
     if (withComics) {
+      if (!withBooks) await shell(`rm /sdcard/${FOLDER}/Comics/Written.epub`)
       await page(() => localStorage.setItem('worn', '{"on":true,"level":1}'))
       const { folders } = await asked('/api/library', {})
       assert.equal((await asked('/api/comics/folders', { folders: folders.map((/** @type {any} */ f) => f.path) })).folders.length, 1)
@@ -386,7 +391,12 @@ try {
     const covered = await cover()
     assert.equal(covered.hasCover, true, 'the cover inside the song is not seen by the older one')
     const comics = withComics ? await comicsRead() : null
-    if (comics) assert.equal(comics.volumes.length, 1)
+    if (comics) {
+      assert.equal(comics.volumes.length, withBooks ? 2 : 1)
+      await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.uses.listened(id, 77), covered.id)
+      assert.equal((await knows()).listened?.seconds, 77)
+    }
+    const left = withBooks ? await readSome(page) : null
     const known = { ...await knows(), order: 'year' }
     await shell('input keyevent 3')
     await wait(8000) // Chromium writes down what a page keeps every few seconds
@@ -402,6 +412,10 @@ try {
     assert.deepEqual(await cover(), covered, 'the cover inside the song is not as it was')
     assert.equal((await toLibrary(`/api/cover/${covered.id}`)).status, 200, 'the cover inside the song is gone')
     if (comics) assert.deepEqual(await comicsRead(), comics, 'the comics, their folder or the wear are not as they were')
+    if (left) {
+      await opensWhereLeft(page, left)
+      ok('the comic and the book open where they were left')
+    }
     assert.equal(await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover, looked), true, 'what was looked up is forgotten')
     assert.equal((await toLibrary(`/api/cover/${looked}`)).status, 200, 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
@@ -430,7 +444,7 @@ try {
       await until(async () => (await troubles()).every((trouble) => trouble === 'closed'), 'both to say it')
       assert.deepEqual([await knows(), await comicsRead()], [known, comics], 'without the permission it forgot something')
       await page(() => { const w = /** @type {any} */ (window); void w.cds.player.play(w.cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id) })
-      await until(async () => /La canción sigue ahí/.test((await note()).says ?? ''), 'why the song does not sound')
+      await until(async () => /Android ya no deja leer su carpeta/.test((await note()).says ?? ''), 'why the song does not sound')
       await shot('04c-no-permission-song')
       await tap(await middle('#note-act'))
       await tapOn(/^use this folder$/i) // it opened at the folder itself
@@ -447,7 +461,7 @@ try {
     // By artist again, for what follows: the disc to listen to comes first there.
     await page("void (() => { for (let i = 0; i < 5 && cds.rows.by() !== 'artist'; i++) cds.nextOrder() })()")
     await until(async () => (await page('cds.rows.by()')) === 'artist' && (await state()).shown, 'the shelf by artist', 60000)
-    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up${comics ? ', and the comics with their folder' : ''}`)
+    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up${comics ? ', and the comics with their folder and what was listened to' : ''}`)
   }
 
   // --- The permission of the folder, and what can take it away -------------------------------------------------
@@ -485,11 +499,14 @@ try {
     /** The same folder is chosen again, as somebody would in the panel. */
     const chosenAgain = async (/** @type {string} */ when) => {
       await until(async () => (await state()).shown, `the shelf, ${when}`, 90000)
-      await page(() => /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('#settings button')].find((e) => /music folders|carpetas de música/i.test(e.textContent ?? '')))?.click())
+      // The published versions before 0.5.3 have it as a button of their menu.
+      await page(() => (/** @type {HTMLElement | null | undefined} */ (document.querySelector('#settings [data-set=folders]') ?? document.querySelector('#to-music')))?.click())
       await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
       await wait(1500)
       await shot('25-panel')
-      await tap(await middle('#choose'))
+      // From 0.5.3 one that is lost has its own button for it.
+      const lost = '#folders li > button:not([hidden])'
+      await tap(await middle(await page((/** @type {string} */ lost) => Boolean(document.querySelector(lost)), lost) ? lost : '#choose'))
       await wait(2500)
       await shot('26-picker')
       if (await onScreen(/^use this folder$/i) === null || !(await onScreen(/^(Shelfworn|000 Device)$/))) await tapOn(/^Music$/)
@@ -864,7 +881,7 @@ try {
     await shell(BACK)
     await until(async () => !(await top()).includes(APP), 'Back leaves')
     await wait(1500)
-    assert.ok((await session()).playing, 'leaving stopped the music')
+    await goesOn('the music, once the app is left')
     ok('Back shuts the lid, puts the disc back, and leaves with the music on')
 
     // And back in it.

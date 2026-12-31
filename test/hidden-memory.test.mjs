@@ -153,15 +153,14 @@ function installPage({ handheld = false } = {}) {
   for (const [id, tag] of [
     ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
     ['views', 'nav'], ['media', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['read', 'button'], ['disc-pad-hint', 'span'],
-    ['about', 'p'], ['keys', 'div'], ['languages', 'p'], ['to-music', 'p'],
-    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
+    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['first-themes', 'p'], ['music-says', 'p'], ['music-begin', 'p'],
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
-    ['done', 'button'], ['look', 'button'], ['reading', 'progress'], ['asking', 'small'],
+    ['done', 'button'], ['one-by-one', 'details'], ['write', 'form'], ['lookups', 'section'], ['from-music', 'small'], ['from-comics', 'small'], ['from-books', 'small'], ['pick-music', 'button'], ['pick-comics', 'button'], ['pick-books', 'button'], ['reading', 'progress'], ['asking', 'small'],
     ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'], ['browse-add', 'button'],
-    ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 
@@ -298,7 +297,7 @@ test('hidden eviction waits 60 s, keeps visible + neighbor + sounding skins, dro
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__M1_HOOKS.stageEl, resetState() {} },
                   card: 'NVIDIA GeForce RTX 4070', modest: false, anisotropy: 1,
-                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, canRest: () => false, refuses: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed: () => false, send: () => Promise.resolve(),
                   shed() { globalThis.__M1_HOOKS.onShed() },
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,

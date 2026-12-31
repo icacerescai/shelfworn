@@ -33,10 +33,9 @@ test('every track that sounds has a free licence, the page that says so, and its
 })
 
 test('every goal has its words, its drawing and its line on the disc, in the same order', async () => {
-  const { today, next, further } = support.goals
-  const ids = [...today, ...next, ...further]
+  const ids = /** @type {string[]} */ (support.goals.today)
   for (const id of ids) assert.ok(isDrawn(id), `${id} has no drawing`)
-  for (const key of [...ids.map((id) => `goal_${id}`), ...[...today, ...next].map((id) => `goal_${id}_is`)]) for (const says of Object.values(SAYS)) assert.ok(key in says, key)
+  for (const key of ids.flatMap((id) => [`goal_${id}`, `goal_${id}_is`])) for (const says of Object.values(SAYS)) assert.ok(key in says, key)
   const { tracks } = JSON.parse(await read('data/pages.json')).find((/** @type {{ id: string }} */ { id }) => id === 'support')
   assert.deepEqual(tracks.map((/** @type {{ title: string }} */ t) => t.title), ids.map((id) => /** @type {Record<string, string>} */ (SAYS.en)[`goal_${id}`]))
 })
@@ -101,7 +100,7 @@ test('no link but to an address', () => {
 
 test('the help does not offer what this page cannot do: turning the disc by hand', () => {
   assert.match(WORDS.en.help_how, /pick a track/)
-  assert.match(WORDS.es.help_how, /elegí un tema/)
+  assert.match(WORDS.es.help_how, /elige un tema/)
   assert.doesNotMatch(`${WORDS.en.help_how} ${WORDS.es.help_how}`, /by hand|con la mano/i)
 })
 
@@ -115,14 +114,13 @@ test('download offers Windows and Android, each with what it needs and how it is
     assert.doesNotMatch(JSON.stringify(says), /\d\.\d\.\d/, `${language}: a version written in the words gets old by itself`)
     assert.match(says.windows_needs, /10.*11.*64/, language)
     assert.match(says.android_needs, /^8 /, language)
-    assert.match(says.android_note, /(few real phones|pocos teléfonos reales).*(allow|permití)/i, language)
+    assert.match(says.android_note, /(few real phones|pocos teléfonos reales).*(allow|permite)/i, language)
     assert.match(says.unsigned_note, /signed|firma/i, language)
   }
   assert.match(SAYS.en.signing, /apply for code signing again later/i)
   assert.match(SAYS.es.signing, /volver a solicitar la firma/i)
   assert.doesNotMatch(`${SAYS.en.signing} ${SAYS.es.signing}`, /signpath|approv|aprue/i)
   const html = await read('index.html')
-  assert.ok(html.includes('<div id="keys"></div>'), 'keys dialog holds grouped sections')
   assert.doesNotMatch(html, /tray is still empty/i)
 })
 

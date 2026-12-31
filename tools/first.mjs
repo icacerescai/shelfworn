@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openLibrary } from '../server/library/library.mjs'
-import { findFolders } from '../server/library/scan.mjs'
 import { readTags } from '../server/library/tags.mjs'
 import { openPage } from './browser.mjs'
 import { apeFile, dsfFile, flacFile } from './made.mjs'
 import { cover } from './pretend.mjs'
+import { addFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'string' } } })
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-first-'))
@@ -21,6 +21,7 @@ const put = async (/** @type {string} */ name, /** @type {Buffer | string} */ bo
   await mkdir(dirname(join(music, name)), { recursive: true })
   await writeFile(join(music, name), body)
 }
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const many = async (/** @type {number} */ n, /** @type {(i: number) => [string, Buffer]} */ file) => {
   for (let i = 1; i <= n; i++) await put(...file(i))
@@ -37,27 +38,6 @@ await put('a loose one.flac', flacFile({}))
 const none = join(dir, 'Empty')
 await mkdir(none)
 
-// What is found while somebody writes a folder does not take the keyboard away from them.
-{
-  /** @type {(found: { path: string, discs: number, more: boolean }[]) => void} */
-  let find = () => {}
-  const found = new Promise((resolve) => (find = resolve))
-  const fresh = await openLibrary({ data: join(dir, 'fresh data'), find: () => /** @type {Promise<any>} */ (found) })
-  const { page, close } = await openPage({ width: 900, height: 700, gpu: Boolean(values.gpu), query: values.gpu ? '' : 'light&sharp=0.4', collection: fresh, library: fresh, first: true })
-  try {
-    await page.waitForSelector('#music[open]')
-    await page.type('#path', music.slice(0, 9))
-    find([{ path: none, discs: 3, more: false }])
-    await page.waitForFunction(() => document.querySelectorAll('#folders label').length)
-    await page.keyboard.type(music.slice(9))
-    await page.keyboard.press('Enter')
-    assert.deepEqual(await page.$$eval('#folders label span', (all) => all.map((e) => e.textContent)), [none, music])
-    step('a folder can be written while others are being looked for')
-  } finally {
-    await close()
-  }
-}
-
 // The discs may be read while the signature plays.
 {
   const fresh = await openLibrary({ data: join(dir, 'signed data'), find: async () => [] })
@@ -73,8 +53,10 @@ await mkdir(none)
   }
 }
 
-const library = await openLibrary({ data: join(dir, 'data'), find: () => findFolders(async () => [none, music]) })
-const { page, close } = await openPage({ width: 1302, height: 882, gpu: Boolean(values.gpu), query: values.gpu ? '' : 'light&sharp=0.4', collection: library, library, choose: async () => join(dir, 'Elsewhere'), first: true })
+/** What the window to choose a folder gives back, in turn. */
+const picks = [music, none, join(dir, 'Elsewhere')]
+const library = await openLibrary({ data: join(dir, 'data'), find: async () => [] })
+const { page, close } = await openPage({ width: 1302, height: 882, gpu: Boolean(values.gpu), query: values.gpu ? '' : 'light&sharp=0.4', collection: library, library, choose: async () => picks.shift() ?? null, first: true })
 const says = () => page.$eval('#music-says', (e) => e.textContent ?? '')
 const picture = async (/** @type {string} */ name) => void (values.shots && (await mkdir(values.shots, { recursive: true }), await page.screenshot({ path: join(values.shots, `${name}.png`) })))
 const lines = () => page.$$eval('#folders label', (all) => all.map((l) => [l.querySelector('input')?.checked, l.querySelector('small')?.textContent]))
@@ -98,10 +80,12 @@ const open = async (title) => {
   return page.$eval('#note', (e) => (e.classList.contains('on') ? e.textContent : ''))
 }
 try {
-  await page.waitForFunction(() => document.querySelectorAll('#folders label').length === 2 && !document.getElementById('done')?.hasAttribute('disabled'))
+  await addFolder(page, { go: false })
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'done', 'with something to see, the keys are on what shows it')
+  await addFolder(page, { go: false })
   await picture('1-first')
-  assert.deepEqual(await lines(), [[true, '7 discs'], [false, 'No music in it']])
-  step('the first time it says which folders have music, and how many discs')
+  assert.deepEqual(await lines(), [[true, '7 discs'], [true, 'No music in it']])
+  step('the first time it says how many discs each folder has, and which has none')
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'done')
   await page.keyboard.press('Enter')
   await ready()
@@ -126,16 +110,17 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 500))
   await page.keyboard.press('?')
   await picture('7-help')
-  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#to-music')).click()) // as the menu does
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()) // as the menu does
   await page.waitForSelector('#music[open] #again:not([disabled])')
-  await page.click('#choose')
-  await page.waitForFunction(() => document.querySelectorAll('#folders label').length === 2)
+  await addFolder(page, { go: false })
+  await page.click('#one-by-one summary')
   await page.type('#path', 'nonsense')
   await page.keyboard.press('Enter')
   assert.match(await says(), /whole place/)
   await page.type('#path', none)
   await page.keyboard.press('Enter')
-  assert.equal((await lines()).length, 3)
+  await wait(300)
+  assert.equal((await lines()).length, 3, 'one that is there already is not there twice')
   await picture('8-folders')
   const asked = performance.now()
   await page.click('#done')
@@ -145,12 +130,13 @@ try {
   await page.waitForFunction(() => document.getElementById('fresh') && /** @type {any} */ (window).cds?.ready() && !document.querySelector('#music[open]'), { timeout: 60000 })
   await page.waitForFunction(() => /Elsewhere is not connected/.test(document.getElementById('note')?.textContent ?? ''))
   await page.keyboard.press('?')
-  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#to-music')).click()) // as the menu does
-  await page.waitForFunction(() => document.querySelectorAll('#folders small.wrong').length === 2)
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()) // as the menu does
+  await page.waitForFunction(() => document.querySelectorAll('#folders small.wrong').length === 1)
   await picture('9-wrong')
   step('folders are added by choosing or by writing, and each says what is wrong with it')
 
   // Read again: nothing new; and then something.
+  await page.waitForSelector('#again[aria-disabled="false"]') // while it reads, a press does nothing
   await page.click('#again')
   await page.waitForFunction(() => /nothing new/.test(document.getElementById('music-says')?.textContent ?? ''))
   await page.keyboard.press('Escape')
@@ -191,8 +177,8 @@ try {
   await late.page.evaluate(() => /** @type {any} */ (window).cds?.freeze(false))
   await late.page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 30000 })
   assert.notEqual(slow.status().phase, 'ready')
-  await late.page.waitForFunction(() => /^Reading your music: \d+ %$/.test(document.getElementById('fresh')?.textContent ?? ''), { timeout: 10000 })
-  await late.page.waitForFunction(() => document.getElementById('fresh')?.textContent === 'Your collection has changed · Show it', { timeout: 40000 })
+  await late.page.waitForFunction(() => /^Reading your music: \d+ ?%$/.test(document.getElementById('fresh')?.textContent ?? ''), { timeout: 10000 })
+  await late.page.waitForFunction(() => document.getElementById('fresh')?.textContent === 'Show the changes', { timeout: 40000 })
   step('while a slow disk is read the discs can be looked at, and it says when there is more to show')
 } finally {
   await late.close()

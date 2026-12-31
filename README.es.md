@@ -1,109 +1,92 @@
 <p align="center"><a href="README.md"><img src="docs/readme/flag-gb.svg" height="13" alt=""> English</a> &nbsp;·&nbsp; <img src="docs/readme/flag-py.svg" height="13" alt=""> <b>Español</b></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn, un estante 3D para tu música, cómics, manga y libros. Cinco archivos se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
+<h1 align="center"><img src="docs/readme/logo.svg" width="100%" alt="Shelfworn, reproductor de música, lector de cómics y mangas y lector de libros electrónicos en un estante 3D. Los archivos FLAC y MP3 se convierten en CD, los CBZ y CBR en un cómic y un manga, y los EPUB y PDF en libros."></h1>
 
-<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app de código abierto para Windows y Android que convierte tus propios archivos de música, cómics, manga y libros en un estante 3D: cajas de CD que abrís y escuchás, y tomos que agarrás y leés. Con una carpeta alcanza para empezar.</p>
+<p align="center"><b>Tu colección, de vuelta en el estante</b></p>
 
-<p align="center"><a href="https://shelfworn.dev/es/"><b>Probala en tu navegador en shelfworn.dev</b></a> &nbsp;·&nbsp; <a href="https://shelfworn.dev/discord"><b>Entrá al Discord</b></a></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn con CD, mangas y libros puestos juntos. Una caja de CD viene al frente, se abre en su lista de temas y suena, con el disco girando. Vuelve a su lugar, y un manga viene al frente y se abre en sus páginas."></picture></p>
 
-<p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe"><b>Portable para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
+<p align="center">Shelfworn es un reproductor de música, un lector de cómics y mangas, y un lector de libros electrónicos para Windows y Android. Es de código abierto y funciona sin conexión con tus propios archivos. En su estante 3D, tus álbumes en FLAC y MP3 son cajas de CD que abres y escuchas. Tus cómics y mangas en CBZ, y tus libros EPUB, son tomos que tomas y lees.</p>
 
-<p align="center"><sub>Si Shelfworn te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
+## Descargar para Windows y Android
 
-## 1. Sacá uno
+- **Windows 10 u 11, de 64 bits.** [Descarga el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe), o [la versión portable](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), un solo archivo que no se instala. No tienen firma, así que Windows puede mostrar un aviso. [Qué hacer en ese caso](docs/guide.es.md#cómo-conseguirlo).
+- **Android 8 o posterior.** [Descarga el APK](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono y ábrelo. Se probó en pocos teléfonos reales. [Cómo instalarlo](docs/guide.es.md#en-android).
+- **En tu navegador.** [Pruébalo en shelfworn.dev](https://shelfworn.dev/es/), con música, cómics y un libro de muestra.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/1-take-es-dark.svg"><img src="docs/readme/1-take-es-light.svg" width="100%" alt="Las cajas pasan en una pila. Una es elegida: viene cerca, sola, y se gira para ver su lomo."></picture>
+## Qué puedes hacer en el estante 3D
 
-Cada álbum es una caja: el arte está impreso en el disco, y el lomo dice el artista y el título. Recorrelas, hacé clic en una y arrastrá para girarla en la mano.
+Con teclado, mouse, pantalla táctil o gamepad.
 
-## 2. Abrilo y ponelo
+### Elige uno
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/2-open-es-dark.svg"><img src="docs/readme/2-open-es-light.svg" width="100%" alt="La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero toma la cuenta del anillo que rodea al disco y adelanta la canción."></picture>
+Recorre tu colección, toma una caja y gírala en la mano.
 
-Hacé clic en la caja para abrirla, y en la tapa para cerrarla. Elegí un tema, o hacé clic en el disco. Mientras suena, mové el mouse y aparece un anillo alrededor del disco: arrastrá el punto para ir a otro momento del tema.
+<img src="docs/readme/take-es.svg" width="100%" alt="Las cajas pasan en una pila. Una es elegida: viene cerca, sola, y se gira para ver su lomo.">
 
-## 3. Seguí la letra
+### Reproduce
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/3-lyrics-es-dark.svg"><img src="docs/readme/3-lyrics-es-light.svg" width="100%" alt="Una caja cerrada, con la letra de la canción flotando a su izquierda, sin nada detrás. El verso que se canta está encendido. La caja y la letra giran juntas, como una sola cosa."></picture>
+Abre la caja y elige un tema, o arrastra alrededor del disco para moverte por la canción.
 
-Presioná `L` mientras suena un disco, y la letra aparece junto a su caja cerrada, con el verso que se canta encendido. Arrastrá, y la caja y la letra giran como una sola cosa. Otra vez `L` la oculta. Con la tapa abierta, espera hasta que la cierres.
+<img src="docs/readme/open-es.svg" width="100%" alt="La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero toma la cuenta del anillo que rodea al disco y adelanta la canción.">
 
-Presioná `G` para elegir un verso, y `Enter` reproduce desde ahí. La letra sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado. Si activás las búsquedas en internet, un tema que no la tiene puede traerla de [LRCLIB](https://lrclib.net).
+### Lee la letra
 
-## Cómics, manga y libros
+Sale de tus archivos, y el verso que se canta está encendido.
 
-![Una caja de CD transparente gastada junto a un tomo de manga cerrado y otro abierto mostrando sus páginas, todos con tapas inventadas](docs/readme/comics.jpg)
+<img src="docs/readme/lyrics-es.svg" width="100%" alt="Una caja cerrada, con la letra de la canción flotando a su izquierda, sin nada detrás. El verso que se canta está encendido. La caja y la letra giran juntas, como una sola cosa.">
 
-Con una carpeta alcanza: Shelfworn encuentra tu música, cómics, manga y libros juntos, o podés agregar carpetas aparte. Los cómics y manga se abren desde CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, de izquierda a derecha o de derecha a izquierda.
+### Cómics, mangas y libros
 
-Los libros EPUB están junto a ellos, con una tapa hecha para los que no la traen. Los EPUB de texto se abren con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas y los PDF se abren página por página. Los libros protegidos (DRM o contraseña) y los archivos de Kindle no se abren.
+De izquierda a derecha o de derecha a izquierda. En un EPUB eliges la letra y el papel.
 
-## Seis maneras de ver tu estante
+<img src="docs/readme/read-es.svg" width="100%" alt="Un manga se abre de derecha a izquierda, y pasan sus páginas. Después un libro se abre de izquierda a derecha, pasan sus páginas, y cambia a letra más grande sobre papel nocturno.">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-es-dark.svg"><img src="docs/readme/4-views-es-light.svg" width="100%" alt="CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso."></picture>
+### Cinco maneras de verlo
 
-Teclas `1` a `6`, o los botones de abajo. Pasá entre Música, Cómics, Libros o Todo. Ordenalos por artista, álbum, año, serie, autor o último uso. Presioná `X` para poner en aleatorio un disco o toda tu música, o `R` (y el dado en pantalla) para sacar un disco, cómic o libro al azar. `−` muestra más elementos a la vez, y `0` vuelve al tamaño normal.
+Mira música, cómics y libros juntos, o un tipo a la vez.
 
-## Hacelo tuyo
+<img src="docs/readme/views-es.svg" width="100%" alt="CD, cómics, mangas y libros pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Suelto.">
 
-Presioná `O` (u Options en un gamepad) para abrir el menú: lo que suena, la vista y el orden. *Ajustes*, ahí, tiene lo demás. En *Apariencia* elegís la caja *Translúcida* o la *Clásica*, el tamaño de lo que ves y la calidad de video (*Automático* lo hace por vos). *Controles* tiene una guía de cuatro pasos y las teclas, y el botón `?` te lleva ahí. El idioma está en *General*. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
+### Dos tipos de caja
 
+La portada va en el disco, o en el librillo de adelante.
 
-## Dos aspectos para tus cajas
+<img src="docs/readme/skins-es.svg" width="100%" alt="Dos cajas del mismo álbum, girando: la Translúcida, con la portada impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y una tarjeta negra atrás.">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-skins-es-dark.svg"><img src="docs/readme/8-skins-es-light.svg" width="100%" alt="Dos cajas del mismo álbum, girando: la Translúcida, con la tapa impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y su tarjeta atrás."></picture>
+### Dos discos, una caja
 
-*Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es un librillo al frente, y detrás de la bandeja hay una tarjeta impresa. Cambiala en *Ajustes*, en *Apariencia*. [Más sobre los aspectos](docs/skins.md) (en inglés).
+Un álbum con CD 1 y CD 2 se abre y muestra los dos.
 
-## Dos discos, una caja
+<img src="docs/readme/double-es.svg" width="100%" alt="Una caja de dos discos. La tapa se abre, y la primera bandeja sale con su disco, así que se ven los dos. La lista tiene los temas del CD 1 y del CD 2. Un clic en el segundo disco lo reproduce, y un clic en un tema del primero reproduce ese.">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-double-es-dark.svg"><img src="docs/readme/9-double-es-light.svg" width="100%" alt="Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la tecla L2 del control pasa al primero."></picture>
+### Guárdalo cuando termines
 
-Un álbum con un `CD1` y un `CD2` es una sola caja, con una lista de temas por disco. Al abrirla, la segunda bandeja se despliega y se ven los dos discos a la vez. Hacé clic en el que quieras, o cambiá con L2 y R2 en un gamepad.
+O déjalo fuera. Es tu estante.
 
-## Jugalo desde el sillón
+<img src="docs/readme/back-es.svg" width="100%" alt="Un estante de lomos de CD, mangas y libros, con un hueco. La caja que está en la mano gira, entra en el hueco y queda con las demás.">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-es-dark.svg"><img src="docs/readme/10-pad-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian el tema o el CD, la cruceta recorre, los botones de la derecha eligen, vuelven, reproducen o pausan y muestran la letra, y las palancas giran la caja y hacen zoom."></picture>
+### Modo oscuro
 
-Conectá un gamepad y funciona: no hay nada que configurar. Options abre el menú, y los botones se nombran como en tu control (Sony o Xbox). [Todos los botones y teclas](docs/guide.es.md#controles).
+Elige claro u oscuro en los ajustes, o sigue a tu sistema.
 
-## Cómo conseguirlo
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-dark-still.webp"><img src="docs/readme/shelf-dark.webp" width="100%" alt="El mismo estante en modo oscuro. Una caja de CD viene al frente, se abre y suena, y después un manga viene al frente y se abre en sus páginas."></picture>
 
-**Windows.** [Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits, o [el portable](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), un solo archivo que no se instala. No tienen firma, así que Windows puede mostrar un aviso. Más adelante podremos volver a solicitar la firma: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
+## Formatos de música, cómics y libros electrónicos
 
-**Android.** [Descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono, con Android 8 o posterior, y abrilo. Si Android pregunta, permití que tu navegador instale apps. Por ahora se probó en pocos teléfonos reales. [Detalles de instalación](docs/guide.es.md#en-android).
+- **Música.** FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus.
+- **Cómics y mangas.** CBZ, CBR, CB7, CBT, ZIP, PDF, carpetas de imágenes.
+- **Libros.** EPUB, PDF.
 
-## Tus archivos siguen siendo tuyos
+Elige una carpeta, y Shelfworn encuentra lo que hay en ella. Lee tus archivos sin modificarlos. Los archivos con DRM o contraseña no se abren, y los de Kindle tampoco. [Más sobre los formatos](docs/guide.es.md#qué-reproduce).
 
-Shelfworn lee tu música, tus cómics y tus libros sin modificarlos. Buscar nombres, tapas, arte de los discos y letras en internet es opcional, y viene apagado en una instalación nueva hasta que lo actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. [Privacidad](docs/privacy.md) (en inglés).
 
-## Qué reproduce y abre
+## Enlaces
 
-Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. Abre cómics, manga y libros en CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los libros protegidos (DRM o contraseña) y los archivos de Kindle no se abren. [Todos los formatos y detalles de los discos](docs/guide.es.md#qué-reproduce).
+- [Guía](docs/guide.es.md), con el menú, las teclas y el gamepad
+- [Discord](https://shelfworn.dev/discord), y [ayuda cuando algo sale mal](docs/guide.es.md#si-algo-sale-mal)
+- [Notas de la versión](https://github.com/icacerescai/shelfworn/releases/latest) (en inglés)
+- En inglés: [construirlo](docs/building.md), [contribuir](CONTRIBUTING.md), [cómo está hecha la app para Android](docs/android.md) y [escuchar desde un teléfono](docs/telephone.md) cuando lo abres desde el código
 
-## Si algo sale mal
-
-[Encontrá ayuda con la reproducción y cómo informar un problema](docs/guide.es.md#si-algo-sale-mal).
-
-## Hacia dónde va
-
-
-Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://shelfworn-shop.fourthwall.com/) ayuda a que siga avanzando.
-
-## Mirá adentro
-
-En inglés:
-
-- [Abrirlo desde el código y construirlo](docs/building.md), y cómo está hecho
-- [Escucharlo desde un teléfono](docs/telephone.md), para quien lo abre desde el código
-- [Licencias](docs/licences.md) de las bibliotecas, los sonidos y lo demás
-- [Cómo está hecha la app para Android](docs/android.md)
-- [Notas de la versión](docs/releases/0.5.1.md)
-
-<sub>Shelfworn está hecho con agentes de inteligencia artificial. Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
-
-## Guardalo cuando termines
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/6-back-es-dark.svg"><img src="docs/readme/6-back-es-light.svg" width="100%" alt="Un estante de lomos de CD y manga. La caja que suena sobresale un poco de la fila, y vuelve a su lugar cuando la música para."></picture>
-
-<p align="center"><b>O dejalo afuera. Es tu estante.</b></p>
+<sub>Shelfworn está hecho con agentes de inteligencia artificial. Es software libre bajo la [GPL, versión 3 o posterior](LICENSE), y usa [el trabajo de otros](docs/licences.md). La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). Las portadas, los nombres y los versos de las imágenes son inventados. Se aceptan [donaciones](https://shelfworn-shop.fourthwall.com/).</sub>

@@ -1,10 +1,11 @@
-// The lyrics as somebody uses them, in a hidden browser that sounds nothing, with words made up here.
+// The lyrics as somebody uses them with a mouse and keys, in a hidden browser that sounds nothing, with words made up here.
 //
 //   node tools/lyrics.mjs [--gpu] [--size 1366x768]
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { WAIT } from '../src/verses.js'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, size: { type: 'string', default: '1366x768' } } })
 const [width, height] = values.size.split('x').map(Number)
@@ -50,6 +51,8 @@ try {
       return { lit: bright.length === 1 ? bright[0].textContent : null, place: (parseFloat(roll.style.translate.split(' ')[1]) / box.offsetWidth).toFixed(2), much: Number(box.style.opacity), stands: box.style.transform }
     }
   })
+  // Said here: some machines that run this ask for less movement, and then a case that is let go does not go on.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
   await ready()
   await is('window.cds.shown()')
 
@@ -100,11 +103,18 @@ try {
   assert.deepEqual([rest.disc, rest.menu], [false, false])
   step('they are not over the disc nor the menu')
 
-  /** @param {number} dx @param {number} [dy] */
-  const drag = async (dx, dy = 0) => {
-    await page.mouse.move(width * 0.3, height / 2)
+  /** Where the mouse finds the words, and the case. */
+  const WORDS = { x: width * 0.3, y: height / 2 }
+  const CASE = await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const { x, y } = cds.stage.discAt(cds.placed()[0])
+    return { x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight }
+  })
+  /** @param {{ x: number, y: number }} from @param {number} dx @param {number} [dy] */
+  const drag = async (from, dx, dy = 0) => {
+    await page.mouse.move(from.x, from.y)
     await page.mouse.down()
-    for (let i = 1; i <= 8; i++) await page.mouse.move(width * 0.3 + (dx * i) / 8, height / 2 + (dy * i) / 8)
+    for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (dx * i) / 8, from.y + (dy * i) / 8)
     await wait(200) // it is let go still
     await page.mouse.up()
     await wait(300)
@@ -112,10 +122,10 @@ try {
   const read = () => page.evaluate(() => /** @type {any} */ (window).read())
   const turnTo = (/** @type {number} */ yaw) => page.evaluate((yaw) => {
     const { cds } = /** @type {any} */ (window)
-    Object.assign(cds.state.chosen, { yaw, pitch: 0, dyaw: 0, dpitch: 0 })
+    Object.assign(cds.state.chosen, { yaw, pitch: 0, dyaw: 0, dpitch: 0, kept: null }) // put there, and not turned by a hand that the buttons would stop
     cds.render()
   }, yaw)
-  await drag(-120)
+  await drag(CASE, -120)
   const turned = await read()
   assert.ok(turned.stands !== first.stands && turned.much > 0.95 && turned.place === first.place, JSON.stringify(turned))
   const { disc } = await over()
@@ -125,9 +135,7 @@ try {
     cds.state.chosen.dyaw = 1.5
     cds.wake()
   })
-  await wait(80)
-  const [moving, then] = [await read(), (await wait(150), await read())]
-  assert.ok(moving.stands !== then.stands, 'they go on with the case when the hand lets go')
+  await is(`window.read() && window.read().stands !== ${JSON.stringify((await read()).stands)}`) // they go on with the case when the hand lets go
   for (const [yaw, seen] of [[-1.2, true], [-0.8, true], [0.5, true], [1.4, false], [2.5, false], [-2.2, false], [Math.PI, false]]) {
     await turnTo(Number(yaw))
     const much = await page.evaluate(() => Number(/** @type {HTMLElement} */ (document.querySelector('#lyrics')).style.opacity))
@@ -135,20 +143,121 @@ try {
     if (!seen) assert.ok(much < 0.05, `turned ${yaw}: ${much}`)
   }
   await turnTo(0)
-  step('a drag over them turns the case and them together, they go on with it, and from behind they are gone')
+  step('a drag on the case turns it and them together, they go on with it, and from behind they are gone')
+
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    w.sought = []
+    w.cds.player.seek = async (/** @type {number} */ to) => void (w.sought.push(to), (w.at = to))
+    /** How far they go up, in pixels, and what else there is that the mouse could have moved, chosen or framed. */
+    w.look = () => {
+      const c = w.cds.state.chosen
+      return {
+        up: -parseFloat(/** @type {HTMLElement} */ (document.querySelector('#lyrics > div')).style.translate.split(' ')[1] ?? '0'),
+        rest: JSON.stringify([c.yaw, c.pitch, c.opening, w.cds.state.goal, w.cds.sound.level, w.sought.length]),
+        letters: String(getSelection()).length,
+        framed: [...document.querySelectorAll('#lyrics p')].filter((p) => getComputedStyle(p).outlineStyle !== 'none').length
+      }
+    }
+  })
+  const look = () => page.evaluate(() => /** @type {any} */ (window).look())
+  // After WAIT the words go back to the song, also while a busy machine keeps this script from looking at where they were
+  // left. So that wait begins only when it is what is looked at. How long it is, tools/lyrics-finger.mjs says.
+  await page.evaluate((ms) => {
+    const w = /** @type {any} */ (window)
+    const { setTimeout: begin, clearTimeout: end } = w
+    /** @type {(() => void) | null} */
+    let kept = null
+    let begun = 0
+    let keeps = false
+    w.setTimeout = (/** @type {() => void} */ f, /** @type {number} */ after, /** @type {any[]} */ ...rest) => {
+      if (!keeps || after !== ms) return begin(f, after, ...rest)
+      kept = f
+      return -1
+    }
+    w.clearTimeout = (/** @type {number} */ id) => {
+      if (id !== -1) return end(id)
+      kept = null
+      end(begun)
+    }
+    w.keepWaits = (/** @type {boolean} */ on) => {
+      keeps = on
+      if (!on && kept) begun = begin(kept, ms)
+      kept = null
+    }
+  }, WAIT * 1000)
+  const keepWaits = (/** @type {boolean} */ on) => page.evaluate((on) => void /** @type {any} */ (window).keepWaits(on), on)
+  /** They have slid to their place: fingers take them from where they are seen. */
+  const slid = () => is(`!document.querySelector('#lyrics > div').getAnimations().length`)
+  /** What the mouse did on the words, and nothing else. @param {string} what @param {() => Promise<unknown>} act @param {(by: number) => boolean} right */
+  async function moves(what, act, right) {
+    const was = await look()
+    await act()
+    const now = await look()
+    assert.ok(right(now.up - was.up), `${what}: they went ${now.up - was.up} pixels up`)
+    assert.deepEqual({ ...now, up: 0 }, { up: 0, rest: was.rest, letters: 0, framed: 0 }, what)
+  }
+  const wheel = async (/** @type {number} */ deltaY, times = 1) => {
+    await page.mouse.move(WORDS.x, WORDS.y)
+    for (let i = 0; i < times; i++) await page.mouse.wheel({ deltaY })
+    await wait(100)
+  }
+  /** The wheel goes to the end, and on: from there nothing moves, neither they nor what is behind. @param {string} what @param {number} way */
+  async function toTheEnd(what, way) {
+    await moves(what, () => wheel(way * 4000, 3), (by) => by * way > 0)
+    await moves(`${what}, and on`, () => wheel(way * 240, 3), (by) => by === 0)
+  }
+
+  await keepWaits(true)
+  await at(90)
+  await is(`window.read()?.lit === ${JSON.stringify(LINES[29])}`)
+  await slid()
+  const sung = (await look()).up
+  await moves('the wheel', () => wheel(120), (by) => by === 120)
+  await slid()
+  await moves('two fingers on a touchpad', () => wheel(7, 10), (by) => Math.abs(by - 70) <= 2)
+  await moves('a drag', () => drag(WORDS, 20, 90), (by) => Math.abs(by + 90) <= 2)
+  await at(99) // the song goes on, and they wait
+  await wait(200)
+  const waits = (await look()).up
+  assert.ok(waits > sung + 80, `they did not stay where they were taken: ${sung}, ${waits}`)
+  await keepWaits(false)
+  await page.waitForFunction((up) => Math.abs(/** @type {any} */ (window).look().up - up) > 3, { timeout: (WAIT + 6) * 1000, polling: 50 }, waits)
+  assert.equal((await read()).lit, LINES[32], 'they went back to another line')
+  await keepWaits(true)
+  await toTheEnd('up to the first line', -1)
+  await toTheEnd('down to the last line', 1)
+  await keepWaits(false)
+  step('on them the wheel, a touchpad and a drag of the mouse move them and nothing else, also at their ends; they go back to the song by themselves')
+
+  await page.keyboard.press('Escape') // nothing of them is chosen yet: it is the case that goes
+  await is('!window.cds.state.chosen')
+  await page.evaluate(() => void /** @type {any} */ (window).cds.choose(3))
+  await is('window.read()?.lit')
+  await page.keyboard.press('g')
+  assert.equal((await look()).framed, 1, 'who goes by keys sees which line it is')
+  const line = await page.evaluate(() => {
+    const p = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#lyrics p.seek-line'))].filter((p) => p.textContent && Number(p.style.opacity) > 0.3 && Number(p.style.opacity) < 0.95).at(-1)
+    const r = /** @type {HTMLElement} */ (p).getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, says: p?.textContent }
+  })
+  await page.mouse.click(line.x, line.y)
+  await is('window.sought.length === 1')
+  await is(`window.read()?.lit === ${JSON.stringify(line.says)}`)
+  assert.deepEqual([(await look()).framed, (await look()).letters], [0, 0], 'a click leaves a frame, or letters chosen')
+  step('a click plays from its line and leaves no frame; the frame is of the keys')
 
   await song('plain')
   await is(`window.read() && !window.read().lit`)
   const top = await page.evaluate(() => /** @type {any} */ (window).read().place)
-  await page.mouse.move(width / 4, height / 2)
-  await page.mouse.wheel({ deltaY: 240 })
+  await wheel(240)
   await is(`window.read().place !== ${JSON.stringify(top)}`)
-  const low = (await read()).place
-  await drag(90, 60)
-  assert.equal((await read()).place, low, 'a drag does not scroll them')
+  await slid()
+  await moves('a drag, without times', () => drag(WORDS, 20, 60), (by) => Math.abs(by + 60) <= 2)
   await page.keyboard.press('PageUp')
   await is(`window.read().place === ${JSON.stringify(top)}`)
-  step('without times they are all read, the wheel and the keys move them, and a drag only turns them')
+  await toTheEnd('down to the last line, without times', 1)
+  step('without times they are all read, and the wheel, the mouse and the keys move them')
 
   await turnTo(0)
   await song('none')
@@ -174,7 +283,7 @@ try {
   await page.evaluate(() => void /** @type {any} */ (window).cds.choose(3))
   await is('window.read()')
   await page.keyboard.press('l')
-  await is('window.cds.state.chosen.reading === 0')
+  await is('window.cds.state.chosen.reading === 0 && window.cds.state.chosen.out === 1') // the words can be gone before the case has come all the way
   assert.deepEqual(await pose(), alone)
   assert.equal(await page.evaluate(() => localStorage.getItem('lyrics')), 'off')
   step('the choice is kept for another day, and hidden they leave the case as it was')

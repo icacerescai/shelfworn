@@ -1,10 +1,13 @@
 // The checks of the page that check.yml runs, in parts that each take a runner of their own. To add one, write its command
 // in a part: one that is not too long, as what takes longest is what a pull request waits for. They run one after another
-// and stop at the first that fails. A new part is also named in the matrix of the job `page` of check.yml.
+// and stop at the first that fails.
 //
 //   node tools/page-checks.mjs keys
+import './own-folder.mjs'
 import { spawnSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** @type {Record<string, string[]>} */
@@ -19,9 +22,12 @@ export const PARTS = {
     'node tools/update-card.mjs'
   ],
   looks: [
+    // The cover on a spine keeps its shape, with one disc and with more.
+    'node tools/spine-art.mjs',
     'node tools/menu-live-video.mjs',
     'node tools/clearance.mjs',
     'node tools/still.mjs',
+    'node tools/full-screen.mjs',
     'node tools/contrast.mjs',
     'node tools/sliders.mjs',
     'node tools/fling.mjs',
@@ -30,21 +36,46 @@ export const PARTS = {
     'git fetch --depth 1 origin tag v0.3.2',
     'node tools/rim.mjs'
   ],
+  // The rule of docs/look.md, on every screen there is: PC, telephone, telephone on its side, the page of the Android app, and with large letters.
+  rule: [
+    'node tools/look.mjs --only pc --shots shots/look',
+    'node tools/look.mjs --only side --lang en --scenes shelf,menu,settings-appearance,comic,first',
+    'node tools/look.mjs --only tv --scenes shelf,menu,pad --shots shots/look',
+    'node tools/look.mjs --only android --shots shots/look'
+  ],
+  'rule-phone': [
+    'node tools/look.mjs --only phone --shots shots/look',
+    'node tools/look.mjs --only phone --letters 1.3 --scenes shelf,menu,settings,question,first',
+    'node tools/look.mjs --only phone --letters 2 --scenes shelf,menu,settings-appearance',
+    // What is heard as somebody goes about the app: it is here because this part is short.
+    'node tools/touches.mjs'
+  ],
   hand: [
     'node tools/scratch.mjs',
     'node tools/swipe.mjs',
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
-    'node tools/android.mjs --shots',
+    'node tools/signature-return.mjs',
     'node tools/android-remote.mjs'
   ],
+  // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
+  list: ['node tools/long-list.mjs --only finger,small,large,side,tablet,still'],
+  // And how the list reads, on the records of every colour.
+  ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
     'node tools/zoom.mjs',
+    'node tools/letters.mjs',
+    // The plastic of a case: the colours under it are those of the files, and one window crosses it as it turns.
+    'node tools/cases.mjs --phone --only flat --at hand,open --turn 0.35,-0.8 --theme dark,light --check',
     // Which colour format each card is given.
-    'node tools/card-formats.mjs'
+    'node tools/card-formats.mjs',
+    // The app for Android, in a browser: it is here because this part is short.
+    'node tools/android.mjs --shots',
+    // What that page asks of the screen.
+    'node tools/awake.mjs'
   ],
-  // A mouse, with the music in AIMP.
-  mouse: ['node tools/try.mjs'],
+  // A mouse, with the music in AIMP. And what there is to see while the shelf comes, with the signature over it: those are here because this part is short.
+  mouse: ['node tools/try.mjs', 'node tools/covers-come.mjs', 'node tools/signature.mjs'],
   // The window goes to another screen or loses its card, and a telephone comes from outside: the music goes on.
   // And a book opens where it was shut, and says so when it takes long: those are here because this part is short.
   away: [
@@ -57,24 +88,37 @@ export const PARTS = {
     'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
-  trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],
+  // The music's button in the bar of a comic and of a book follows the press and the music: here because this part is short.
+  trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs', 'node tools/comics/play.mjs'],
   more: [
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
     'node tools/closer.mjs --only pc',
-    // Floor goes both ways, with whatever takes it.
-    'node tools/floor.mjs',
     'node tools/first-covers.mjs --lookups',
-    'node tools/lyrics-finger.mjs'
+    'node tools/lyrics-finger.mjs',
+    'node tools/lyrics.mjs',
+    // And its button: what is chosen is read on its own pill, there and in every other one.
+    'node tools/pills.mjs --shots shots/pills'
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.
-  settings: ['node tools/settings.mjs'],
+  // And what is over a case that is out, as this part is short.
+  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs', 'node tools/menu-everywhere.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
-  shelves: ['node tools/media.mjs --only covers,looks,new'],
+  // And few of them, a series in its parts, and a jacket that is one picture.
+  shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
-  folders: ['node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
+  folders: [
+    'node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs',
+    // Floor goes both ways, with whatever takes it: it is here because this part is short.
+    'node tools/floor.mjs'
+  ],
   // What is taken at random.
-  shuffle: ['node tools/shuffle.mjs'],
+  shuffle: [
+    'node tools/shuffle.mjs',
+    // What was counted of the person's use is deleted when they ask, and nothing else: it is here because this part is short.
+    'node tools/comics/forget-uses.mjs pc',
+    'node tools/comics/forget-uses.mjs phone'
+  ],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',
@@ -88,20 +132,50 @@ export const PARTS = {
     'node tools/comics/kept.mjs',
     'node tools/comics/rest.mjs',
     'node tools/comics/apart.mjs',
-    'node tools/bare-prints.mjs'
+    // What a cover shows is what was printed on it.
+    'node tools/comics/print.mjs',
+    // The one the keys are on is lit along its edge, and with the mouse it is as it was.
+    'node tools/comics/lit.mjs',
+    // On the light page, the shadow of one that shuts goes in with its cover.
+    'node tools/comics/shade.mjs',
+    'node tools/bare-prints.mjs',
+    // It is here because this part is short.
+    'node tools/signature-short.mjs'
   ],
   // The shelf is there though the telephone was asleep while it was made, and whole though its volumes came in parts.
-  asleep: ['node tools/comics/asleep.mjs', 'node tools/comics/parts.mjs']
+  asleep: [
+    'node tools/comics/asleep.mjs',
+    'node tools/comics/parts.mjs',
+    // The light of a page as the reader takes it from the volume: it is here because this part is short, and that of the memory was full.
+    'node tools/comics/soft.mjs light soft --only comic,novel',
+    // By night the ground is the same with a volume in the hand, open and shut again: here for the same reason.
+    'node tools/comics/ground.mjs'
+  ]
+}
+
+/**
+ * Runs one check. One that failed after GitHub's machine had no room to bring something of the page (browser.mjs) says nothing of the
+ * page: it is run again whole, once, and it is said. Any other failure is one at once.
+ * @param {string} command @param {(program: string, args: string[]) => number | null} [run] @returns {number | null}
+ */
+export function check(command, run = (program, args) => spawnSync(program, args, { stdio: 'inherit' }).status) {
+  const [program, ...args] = command.split(' ')
+  const seen = process.env.NO_ROOM_SEEN = join(tmpdir(), 'no-room')
+  for (let time = 1; ; time++) {
+    rmSync(seen, { force: true })
+    const status = run(program === 'node' ? process.execPath : program, args)
+    if (status === 0 || time === 2 || !existsSync(seen)) return status
+    console.log(`run again, once, as the machine had no room to bring ${readFileSync(seen, 'utf8').trim().split('\n').join(', ')}: ${command}`)
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const part = process.argv[2] ?? ''
   if (!Object.hasOwn(PARTS, part)) throw new Error(`no part is called '${part}': there are ${Object.keys(PARTS).join(', ')}`)
   for (const command of PARTS[part]) {
-    const [program, ...args] = command.split(' ')
     console.log(`::group::${command}`)
     const from = performance.now()
-    const { status } = spawnSync(program === 'node' ? process.execPath : program, args, { stdio: 'inherit' })
+    const status = check(command)
     console.log('::endgroup::')
     const line = `${status === 0 ? 'ok' : 'FAILED'} ${((performance.now() - from) / 1000).toFixed(0)} s: ${command}`
     console.log(line)

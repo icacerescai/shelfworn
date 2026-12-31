@@ -51,13 +51,11 @@ test('nothing is taken twice until everything was, and the one that is out waits
 })
 
 test('the shelf is run along to the one taken, ends on it, and never goes far to get there', () => {
-  for (const [from, to, around] of [[0, 3, 4], [0, 0, 1], [5, 900, 1000], [40, 2, 60], [0, 7, 0], [7, 7, 0], [12, 3, 0]]) {
+  for (const [from, to, around] of [[0, 3, 4], [0, 0, 1], [5, 900, 1000], [40, 2, 60], [2, 0, 3]]) {
     const { start, stops } = runTo(from, to, around)
     const last = stops.at(-1)?.slot ?? start
-    if (around) assert.equal((((last - to) % around) + around) % around, 0, `${from} to ${to} of ${around}`)
-    else assert.equal(last, to)
-    if (around) assert.ok(stops.length >= 6 && stops.length <= 16, `${stops.length} places from ${from} to ${to}`)
-    else assert.ok(stops.length <= 16 && Math.min(start, last) >= 0 && Math.max(start, last) <= Math.max(from, to), 'within its two ends')
+    assert.equal((((last - to) % around) + around) % around, 0, `${from} to ${to} of ${around}`)
+    assert.ok(stops.length >= 6 && stops.length <= 16, `${stops.length} places from ${from} to ${to}`)
     let at = start
     for (const { slot, stays } of stops) {
       assert.equal(Math.abs(slot - at), 1, 'one by one, as a hand goes')
@@ -212,6 +210,17 @@ test('shuffling the collection: every song of every disc once, none that cannot 
     // Everything was heard: what is put on now begins another round.
     await h.play('b')
     assert.equal(h.ids().length - h.ids().indexOf(/** @type {string} */ (h.now().trackId)) - 1, 4, 'the other four are to come')
+  } finally { h.restore() }
+})
+
+test('a disc whose songs could not be asked for the first time is in the round all the same', async () => {
+  let asked = 0
+  const h = await harness({ a: ['a1'], b: ['b1', 'b2'], c: ['c1'] }, 'all', (disc) => {
+    if (disc === 'b' && ++asked === 1) throw new TypeError('Failed to fetch')
+  })
+  try {
+    await h.play('a')
+    assert.deepEqual((await h.toEnd()).sort(), ['a1', 'b1', 'b2', 'c1'])
   } finally { h.restore() }
 })
 

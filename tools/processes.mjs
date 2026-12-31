@@ -41,6 +41,10 @@ export function watchProcesses(pid) {
 export function countCard() {
   /** @type {Map<object, { mb: number, of: 'textures' | 'targets' | 'shapes', whole?: boolean }>} `whole`: its smaller sizes are counted already */
   const all = new Map()
+  /** @type {WeakMap<object, { size: string, format: number }>} */
+  const dimensions = new WeakMap()
+  /** @type {WeakSet<object>} */
+  const attached = new WeakSet()
   const P = /** @type {any} */ (WebGL2RenderingContext.prototype)
   /** Bytes of each pixel. @type {Record<number, number>} */
   const BYTES = { 0x8229: 1, 0x8d62: 2, 0x8056: 2, 0x8057: 2, 0x822b: 2, 0x822d: 2, 0x881a: 8, 0x8814: 16, 0x81a5: 2, 0x8cac: 4, 0x88f0: 4, 0x81a6: 4 }
@@ -60,14 +64,24 @@ export function countCard() {
     const [target, level, format] = a
     const [w, h] = a.length > 6 ? [a[3], a[4]] : [a[5].width ?? 0, a[5].height ?? 0]
     put(bound(gl, target), mbOf(format, w * h), 'textures', level > 0 || target !== 0x0de1)
+    const what = bound(gl, target)
+    if (what && level === 0) dimensions.set(what, { size: `${w}x${h}`, format })
   })
   over('compressedTexImage2D', (gl, a) => put(bound(gl, a[0]), (a[6]?.byteLength ?? 0) / 1e6, 'textures', a[1] > 0))
   over('texStorage2D', (gl, [target, levels, format, w, h]) => {
     const what = bound(gl, target)
     put(what, mbOf(format, w * h) * (levels > 1 ? 4 / 3 : 1) * (target === 0x8513 ? 6 : 1), 'textures')
-    if (what) Object.assign(all.get(what) ?? {}, { whole: true })
+    if (what) {
+      Object.assign(all.get(what) ?? {}, { whole: true })
+      dimensions.set(what, { size: `${w}x${h}`, format })
+    }
   })
-  over('texStorage3D', (gl, [target, levels, format, w, h, d]) => put(bound(gl, target), mbOf(format, w * h * d) * (levels > 1 ? 4 / 3 : 1), 'textures'))
+  over('texStorage3D', (gl, [target, levels, format, w, h, d]) => {
+    const what = bound(gl, target)
+    put(what, mbOf(format, w * h * d) * (levels > 1 ? 4 / 3 : 1), 'textures')
+    if (what) dimensions.set(what, { size: `${w}x${h}x${d}`, format })
+  })
+  over('framebufferTexture2D', (_gl, a) => { if (a[3]) attached.add(a[3]) })
   over('generateMipmap', (gl, [target]) => {
     const it = all.get(bound(gl, target))
     if (it && !it.whole) Object.assign(it, { mb: (it.mb * 4) / 3, whole: true })
@@ -100,6 +114,25 @@ export function countCard() {
       for (const c of drawings.map((r) => r.deref())) if (c && !c.isConnected) has.drawings += (c.width * c.height * 4) / 1e6
       for (const { mb, of } of all.values()) has[of] += mb
       return Object.fromEntries(Object.entries(has).map(([k, v]) => [k, Math.round(v)]))
+    },
+    /** Exact allocated disc textures and the dimensions of all other live textures. */
+    cardDetails() {
+      const { cds } = /** @type {any} */ (window)
+      const own = new Set()
+      for (const { skin } of cds.skins.values()) for (const t of [skin?.print, skin?.print2, skin?.front, skin?.label]) {
+        if (t) own.add(cds.stage.renderer.properties.get(t).__webglTexture)
+      }
+      /** @type {Record<string, { count: number, mb: number }>} */
+      const groups = {}
+      for (const [key, item] of all) {
+        const label = item.of !== 'textures' ? item.of : own.has(key) ? 'disc prints' : attached.has(key) ? 'texture targets' : 'other textures'
+        const dimension = dimensions.get(key)
+        const name = `${label} ${dimension?.size ?? '?'} ${dimension?.format.toString(16) ?? '?'}`
+        const group = groups[name] ??= { count: 0, mb: 0 }
+        group.count++
+        group.mb += item.mb
+      }
+      return Object.fromEntries(Object.entries(groups).map(([key, value]) => [key, { count: value.count, mb: +value.mb.toFixed(2) }]))
     },
     /** The largest, for whoever wants to know what it is. */
     cardLargest: () => [...all].sort((a, b) => b[1].mb - a[1].mb).slice(0, 20).map(([, { mb, of }]) => `${of} ${mb.toFixed(1)}`)

@@ -9,6 +9,7 @@ import { parseCue, textOf } from '../server/library/cue.mjs'
 import { cleanFolders, openLibrary } from '../server/library/library.mjs'
 import { buildModel, fromFolder } from '../server/library/model.mjs'
 import { countDiscs, farEnd, findFolders, scanFolder } from '../server/library/scan.mjs'
+import { lengthOf } from '../server/library/length.mjs'
 import { readPicture, readTags } from '../server/library/tags.mjs'
 import { programs } from '../server/programs.mjs'
 import { apeFile, dffFile, dsfFile, flacFile, id3Tag, JPEG } from '../tools/made.mjs'
@@ -119,6 +120,15 @@ test('a disc keeps its ids whatever is known of it later', () => {
   assert.equal(buildModel([audio('Ana\\Uno\\01 - First.flac', { title: 'First', year: 1990 })])[0].id, id)
 })
 
+test('a disc says what it was called until its songs were read, for what was kept by that name', () => {
+  const [first] = buildModel([audio('Ana\\Uno\\1.flac'), image('Ana\\Uno\\cover.jpg')])
+  const [read] = buildModel([audio('Ana\\Uno\\1.flac', { artist: 'Anna', album: 'One' }), image('Ana\\Uno\\cover.jpg')])
+  assert.notEqual(read.id, first.id)
+  assert.equal(read.was, first.id)
+  assert.equal(first.was, undefined)
+  assert.equal(buildModel([audio('Ana\\Uno\\1.flac', { artist: 'Ana', album: 'Uno' })])[0].was, undefined, 'it was always called so')
+})
+
 test('the cover: the file named so, the one inside the music, or any there is', () => {
   const inside = { offset: 1, length: 2 }
   const cover = (/** @type {import('../server/library/model.mjs').FileRecord[]} */ ...files) => {
@@ -180,7 +190,10 @@ test('each format says what it is', async () => {
   for (const [name, codec, rate, bits, seconds] of cases) {
     const t = await readTags(join(dir, name))
     assert.deepEqual([t.codec, t.title, t.artist, t.album, t.number, t.year, t.sampleRate, t.bits], [codec, 'Título', 'Ana', 'Uno', 3, 1999, rate, bits], name)
-    assert.ok(Math.abs((t.durationMs ?? 0) / 1000 - Number(seconds)) < 0.01, `${name} lasts ${t.durationMs}`)
+    // A bare MP3 does not say how long it is: its frames are counted apart, and nothing is made up.
+    if (codec === 'MP3') assert.equal(t.durationMs, null)
+    const ms = t.durationMs ?? await lengthOf(join(dir, name))
+    assert.ok(Math.abs((ms ?? 0) / 1000 - Number(seconds)) < 0.01, `${name} lasts ${ms}`)
     assert.ok(t.picture && (await readPicture(join(dir, name), t.picture))?.equals(JPEG), `${name}: its cover`)
   }
   for (const name of ['broken.flac', 'empty.mp3', 'odd.m4a', 'short.dsf']) assert.equal((await readTags(join(dir, name))).title, '', name)

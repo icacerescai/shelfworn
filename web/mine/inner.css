@@ -1,0 +1,8 @@
+/* In a browser there is no list of this PC's folders to walk through, and nothing is looked up outside. */
+#browse, #write, #browser, #lookups, #quit { display: none !important; }
+body.controller-connected #choose { display: inline-block; }
+.in-app p { margin: 0.75rem 0; }
+.in-app a { color: inherit; text-underline-offset: 0.2em; }
+#menu .sheet-foot { flex-wrap: wrap; }
+#menu .sheet-foot > .row-action { flex: 1 0 100%; }
+#menu a.row-action { box-sizing: border-box; min-height: 2.75rem; color: var(--cream); text-decoration: none; }

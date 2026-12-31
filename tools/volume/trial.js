@@ -1,10 +1,10 @@
-// Interactive & scriptable trial page for Shelfworn's 3D manga volumes, comics, mixed six-view placement,
+// Interactive & scriptable trial page for Shelfworn's 3D manga volumes, comics, mixed five-view placement,
 // take-out & open choreography, and 100-volume long-series group proposal.
 import { BoxGeometry, CanvasTexture, Color, Euler, Group, LinearFilter, Mesh, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
 import { lensFor, only, reachOf, windowOn } from '../../src/layouts.js'
 import { VIEWS } from '../../src/views/index.js'
 import { madeUp, SAMPLE_DISCS, SAMPLE_VOLUMES } from './artwork.js'
-import { auditSixViews } from './audit.js'
+import { auditViews } from './audit.js'
 import { createCoverMaterial } from '../../src/volume/materials.js'
 import { beginClose, beginOpen, createOpenState, evaluateOpenPose, stepOpen } from '../../src/volume/motion.js'
 import { createCompanionDisc, createVolumeStage, loadCaseGlb } from './stage.js'
@@ -297,7 +297,7 @@ function buildSixView() {
     count++
   }
 
-  const audit = auditSixViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone }).find((a) => a.viewId === view.id)
+  const audit = auditViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone }).find((a) => a.viewId === view.id)
   const note = audit && audit.issues.length ? audit.issues.slice(0, 2).join(' · ') : 'No center-slot clipping detected'
   setCaption(
     `View: ${view.id} (unmodified src/views/${view.id}.js · 1:1 cm)`,
@@ -497,9 +497,9 @@ function buildSeriesProposal() {
     const boardTex = makeBoardTex(active ? '#231428' : '#1c2f36')
     const topTex = makeBoardTex('#e6dcc8') // cream paper edges glimpsed at top of slipcase!
     const geo = new BoxGeometry(w, h, d)
-    const spineMat = createCoverMaterial({ room: stage.room, map: spineTex, gloss: 0.32, sheen: 1.0 })
-    const sideMat = createCoverMaterial({ room: stage.room, map: boardTex, gloss: 0.22, sheen: 0.8 })
-    const topMat = createCoverMaterial({ room: stage.room, map: topTex, gloss: 0.1, sheen: 0.5 })
+    const spineMat = createCoverMaterial({ map: spineTex })
+    const sideMat = createCoverMaterial({ map: boardTex })
+    const topMat = createCoverMaterial({ map: topTex })
     // BoxGeometry face order: +x, -x, +y, -y, +z (spine facing viewer), -z
     const mesh = new Mesh(geo, [sideMat, sideMat, topMat, sideMat, spineMat, sideMat])
     disposers.push(() => {
@@ -659,7 +659,7 @@ Object.assign(window, {
     },
     audit() {
       const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-      return auditSixViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone: aspect < 0.8 })
+      return auditViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone: aspect < 0.8 })
     },
     disposeAll() {
       clearScene()

@@ -1,5 +1,6 @@
 // The words of a song, beside its case and in the case's own plane: what is sung is bright, and goes by the middle.
 // They come from the person's files, and those from anywhere: they are only ever text.
+import { isLight } from './theme.js'
 import { laidOn } from './standing.js'
 import { lineTime } from './lyrics.js'
 
@@ -8,13 +9,15 @@ export const ROOM = { left: -27.6, top: 9.1, width: 18.4, height: 17.4, letters:
 const MIDDLE = 0.44 // of its height, where the line that is sung goes
 const START = 0.14 // and where the first one is, when the person moves them
 const EDGE = 0.2 // of its height, where they fade above and below
-const FAINT = 0.4
+const faintNow = () => (isLight() ? 0.68 : 0.4)
 /** And the ones not sung while the person looks for one: they are being read. */
 const BROWSED = 0.75
 /** Seconds without a finger before timed words go back to the line that is sung. */
 export const WAIT = 4
 const DOUBLE_TAP = 300 // milliseconds between the two taps that go back at once
 const SLOP = 10 // pixels a finger may stray and still be a tap
+const ROLLED = 120 // milliseconds without the wheel, or two fingers on a touchpad, before it has stopped
+const NOTCH = 40 // pixels from which it is a wheel that turns by notches, and the words go smoothly from one to the next
 const GLIDE = 325 // milliseconds in which a thrown roll loses two thirds of its speed
 
 /** How much there is of something that fades between two values. */
@@ -37,7 +40,7 @@ export const seenAt = (middle, facing) => between(0.26, 0.5, -facing.dot(middle)
  * @param {number} [faint] how much of a line that is not sung
  * @returns {{ line: number, seen: number }[]}
  */
-export function seenIn(rows, room, up, lit, faint = FAINT) {
+export function seenIn(rows, room, up, lit, faint = faintNow()) {
   /** @type {{ line: number, seen: number }[]} */
   const all = []
   // The lines go down the page: the first that is in it is found by halves.
@@ -82,8 +85,15 @@ export function createVerses(beside, seek, canSeek) {
   let up = 0 // pixels of the roll above the box, as last drawn
   let refit = 0
   let back = 0 // the wait to go back to the sung line
+  let rolled = 0 // the wait to know that the wheel has stopped
   let coast = 0 // the picture of a throw that comes next
   let tap = 0 // a first tap, waiting to know whether it is one of two
+  let tapped = 0 // when the finger gave it, which a busy page hears later
+  let turn = 0 // and the pictures it lets go by at the end, for a second one that was given in time to be heard
+  const holdTap = () => {
+    clearTimeout(tap)
+    cancelAnimationFrame(turn)
+  }
 
   /** @type {{ id: number, x: number, y: number, locked: boolean, trail: { y: number, time: number }[] } | null} */
   let drag = null
@@ -91,7 +101,8 @@ export function createVerses(beside, seek, canSeek) {
   let dragged = false
   const stop = () => {
     clearTimeout(back)
-    clearTimeout(tap)
+    clearTimeout(rolled)
+    holdTap()
     cancelAnimationFrame(coast)
     back = tap = coast = 0
     box.classList.remove('held')
@@ -113,6 +124,11 @@ export function createVerses(beside, seek, canSeek) {
     if (!scale) return
     hand = (up + by) / scale
     settle()
+  }
+  /** From where they are seen, which on the way back to the sung line is not yet where they go: from there they go with the hand. */
+  function hold() {
+    up = -parseFloat(getComputedStyle(roll).translate.split(' ')[1] ?? '0') || 0
+    box.classList.add('held')
   }
   /** What a finger leaves them with when it goes while moving. @param {number} speed pixels a millisecond, up the page */
   function throwOn(speed) {
@@ -143,16 +159,24 @@ export function createVerses(beside, seek, canSeek) {
     return Math.max(-4, Math.min(4, (first.y - last.y) / (last.time - first.time)))
   }
 
-  // A finger on the words moves them, and nothing else: not the case, the shelf nor the song.
+  // A press on them selects no letters, and leaves the frame of the line to who goes by keys or a controller.
+  box.addEventListener('mousedown', (e) => {
+    e.preventDefault()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  // A finger or the mouse on the words moves them, and nothing else: not the case, the shelf nor the song.
   box.addEventListener('pointerdown', (e) => {
-    // A mouse's click is no finger's: whatever the last touch did, it counts.
-    if (e.pointerType !== 'touch') return void (dragged = false)
-    if (drag || !shown || !box.classList.contains('on')) return
+    if (e.button) return
+    // The same one again is another press: how the last one ended was not heard.
+    if ((drag && drag.id !== e.pointerId) || !shown || !box.classList.contains('on')) return
     // A finger that catches a throw stops it, and chooses nothing.
     dragged = coast !== 0
     cancelAnimationFrame(coast)
     clearTimeout(back)
+    clearTimeout(rolled)
     coast = 0
+    // One of two, by when they were given: the first waits for this one to leave.
+    if (e.timeStamp - tapped < DOUBLE_TAP) holdTap()
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, locked: false, trail: [{ y: e.clientY, time: e.timeStamp }] }
   })
   box.addEventListener('pointermove', (e) => {
@@ -164,12 +188,10 @@ export function createVerses(beside, seek, canSeek) {
       dragged = true
       if (across > along * 1.5) return
       drag.locked = true
-      clearTimeout(tap)
+      holdTap()
       tap = 0
       box.setPointerCapture?.(e.pointerId)
-      // From where they are seen, which on the way back to the sung line is not yet where they go.
-      up = -parseFloat(getComputedStyle(roll).translate.split(' ')[1] ?? '0') || 0
-      box.classList.add('held')
+      hold()
     }
     e.stopPropagation()
     // The first move takes what the finger went before it was known to be a drag.
@@ -179,15 +201,42 @@ export function createVerses(beside, seek, canSeek) {
     take(last - e.clientY)
   })
   for (const what of /** @type {const} */ (['pointerup', 'pointercancel'])) {
-    box.addEventListener(what, (e) => {
+    // Wherever it is let go: a mouse that has not gone far enough to hold them can leave them.
+    addEventListener(what, (e) => {
       if (!drag || e.pointerId !== drag.id) return
       const { locked, trail } = drag
       drag = null
+      if (tap && trail[0].time - tapped < DOUBLE_TAP) {
+        tap = 0 // it was held for this one: if this is no tap, the next is not the second of two
+        if (!dragged && what === 'pointerup') {
+          dragged = true // its click has nothing more to say
+          return follow()
+        }
+      }
       const speed = locked && what === 'pointerup' ? speedOf(trail, e.timeStamp) : 0
       if (Math.abs(speed) > 0.3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) throwOn(speed)
       else rest()
     })
   }
+
+  // The wheel, or two fingers on a touchpad: at the first line and at the last they stop, and it is nobody else's.
+  box.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return // that is the size of the picture
+    e.preventDefault()
+    if (drag || !shown || !box.classList.contains('on')) return
+    const by = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 30 : 1)
+    if (!by) return
+    if (document.activeElement instanceof HTMLElement && box.contains(document.activeElement)) document.activeElement.blur()
+    cancelAnimationFrame(coast)
+    clearTimeout(back)
+    clearTimeout(rolled)
+    holdTap()
+    coast = tap = 0
+    if (Math.abs(by) >= NOTCH) box.classList.remove('held')
+    else if (!box.classList.contains('held')) hold()
+    take(by)
+    rolled = window.setTimeout(rest, ROLLED)
+  }, { passive: false })
 
   const lines = () => /** @type {HTMLCollectionOf<HTMLElement>} */ (roll.children)
   function settle() {
@@ -204,7 +253,7 @@ export function createVerses(beside, seek, canSeek) {
       hand = up / scale
     }
     roll.style.translate = `0 ${Math.round(-up)}px`
-    const now = new Map(seenIn(rows, room, up, shown.times ? lit : -2, hand === null ? FAINT : BROWSED).map((r) => [r.line, r.seen]))
+    const now = new Map(seenIn(rows, room, up, shown.times ? lit : -2, hand === null ? faintNow() : BROWSED).map((r) => [r.line, r.seen]))
     for (const line of seen.keys()) if (!now.has(line)) { lines()[line].style.opacity = ''; lines()[line].style.pointerEvents = ''; lines()[line].classList.remove('seen') }
     for (const [line, much] of now) if (seen.get(line) !== much) {
       lines()[line].style.opacity = much.toFixed(2)
@@ -216,7 +265,7 @@ export function createVerses(beside, seek, canSeek) {
   /** Their letters are made for a size, and the plane makes them larger or smaller. @param {number} to */
   function fit(to) {
     scale = to
-    Object.assign(box.style, { width: `${ROOM.width * scale}px`, fontSize: `${ROOM.letters * scale}px` })
+    Object.assign(box.style, { width: `${ROOM.width * scale}px`, height: `${ROOM.height * scale}px`, fontSize: `${ROOM.letters * scale}px` })
     measure()
   }
   function measure() {
@@ -246,7 +295,8 @@ export function createVerses(beside, seek, canSeek) {
             if (hand === null || !e.detail) return go()
             // While they are looked through, two taps go back to the sung line, and one goes to the tapped one.
             if (tap) return follow()
-            tap = window.setTimeout(go, DOUBLE_TAP)
+            tapped = e.timeStamp
+            tap = window.setTimeout(() => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }, DOUBLE_TAP)
           })
         }
         return line
@@ -300,7 +350,7 @@ export function createVerses(beside, seek, canSeek) {
         follow() // their sizes are others now
         clearTimeout(refit)
         box.classList.add('stacked')
-        Object.assign(box.style, { transform: '', width: '', fontSize: '' })
+        Object.assign(box.style, { transform: '', width: '', height: '', fontSize: '' })
         scale = 1
         lastWidth = box.clientWidth
         measure()

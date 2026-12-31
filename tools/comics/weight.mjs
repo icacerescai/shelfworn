@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { countCard, watchProcesses } from '../processes.mjs'
 import { addStrange, makeHeavy, unmake } from './heavy.mjs'
+import { addFolder, SEE } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { folder: { type: 'string' }, page: { type: 'string' } } })
 const VOLUMES = 25
@@ -59,21 +60,14 @@ try {
     await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
     await page.waitForSelector('#choose:enabled')
     await page.tap('#choose')
-    await page.waitForSelector('#folders input')
+    await page.waitForSelector(SEE, { timeout: 90000 })
     await page.tap('#done')
     it.phone.picks = COMICS
     await begun()
     await wait(4000)
     const music = memory.now()
     console.log('with the music only, MB:', JSON.stringify(memory.now()))
-    await page.evaluate(() => {
-      const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
-      folders.click()
-    })
-    await page.waitForSelector('#comics .choose:enabled')
-    await page.click('#comics .choose')
-    await page.waitForSelector('#comics .folders input')
-    await page.click('#comics > .row .main')
+    await addFolder(page)
     const listed = await until((s) => s.volumes === SHOWN, 'the list of volumes')
     await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
     const first = await until((s) => s.collection === 'comics' && s.objects > 0, 'the first cover')

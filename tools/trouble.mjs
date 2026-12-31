@@ -57,15 +57,18 @@ function madeUp({ discs = 12, phase = 'ready', consent = false } = {}) {
   const library = /** @type {any} */ ({
     status,
     find: async () => [{ path: 'D:\\Music', discs, more: false }],
-    refresh: async () => fail('refresh'),
-    setFolders: async () => fail('folders'),
+    setFolders: async (/** @type {string[]} */ paths) => {
+      fail('folders')
+      folders.splice(0, folders.length, ...paths.map((path) => ({ path, trouble: null, closed: 0 })))
+    },
     setOnline: async () => fail('online')
   })
   // A refresh that cannot be taken: the server answers 500 to what throws at once.
-  library.refresh = () => (fail('refresh'), Promise.resolve())
+  library.again = () => (fail('refresh'), Promise.resolve())
+  let chosen = 0
   const choose = async () => {
     fail('choose')
-    return 'D:\\More music'
+    return `D:\\More music${chosen++ || ''}`
   }
   return { collection: /** @type {any} */ (collection), library, choose, broken, quiet, folders }
 }
@@ -253,13 +256,13 @@ async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', /** @typ
   const { page, words, close } = await open(it, { language, ...size })
   try {
     it.broken.library = true
-    const press = () => page.evaluate(() => /** @type {HTMLButtonElement} */ (document.querySelector('#to-music button')).click())
+    const press = () => page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
     await press()
     await page.waitForSelector('#stuck[open]', { timeout: SOON })
     await says(page, '#stuck-says', words.failed_reading)
     await says(page, '#stuck-leave', words.back)
-    // It lies over the discs, so it needs the dark glass of the notices to be read over a bright one.
-    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgba(17, 14, 21, 0.82)', 'nothing dark behind what is said')
+    // It lies over the discs, so nothing of them is seen through it.
+    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgb(33, 28, 40)', 'something is seen through what is said')
     await shot(page, 'folders-unread')
     await page.click('#stuck-leave')
     await page.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: SOON })
@@ -280,7 +283,7 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   try {
-    await page.evaluate(() => /** @type {HTMLButtonElement} */ (document.querySelector('#to-music button')).click())
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
     await page.waitForSelector('#music[open]', { timeout: SOON })
     const press = (/** @type {string} */ selector) => page.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), selector)
     /** Makes it fail, does it, reads what is said, mends it and asks again. @param {string} name @param {string} broken @param {Key} key @param {() => Promise<unknown>} act @param {() => Promise<unknown>} [then] */
@@ -298,14 +301,16 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
       await then?.()
     }
     await fails('scan', 'refresh', 'failed_scanning', () => press('#again'))
-    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
+    await page.waitForSelector('#again[aria-disabled=false]', { timeout: SOON })
     await fails('choose', 'choose', 'failed_picker', () => press('#choose'), () => page.waitForFunction(() => document.getElementById('folders')?.textContent?.includes('More music'), { timeout: SOON }))
-    // With one folder more than the saved ones, "Show my collection" saves them.
-    await fails('save', 'folders', 'failed_saving', () => press('#done'))
+    // A folder is saved as soon as it is chosen, and one that is unticked on the way to the shelf.
+    await fails('save', 'folders', 'failed_saving', () => press('#choose'))
     // Saved, and with nothing new to show, it closes.
+    await page.waitForSelector('#done:enabled', { timeout: SOON })
+    await press('#done')
     const reopen = async () => {
-      if (!(await page.$('#music[open]'))) await press('#to-music button')
-      await page.waitForFunction(() => document.querySelector('#music[open]') && !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
+      if (!(await page.$('#music[open]'))) await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
+      await page.waitForFunction(() => document.querySelector('#music[open] #again[aria-disabled=false]'), { timeout: SOON })
     }
     await page.waitForFunction(() => !document.querySelector('#music[open]'), { timeout: SOON })
     await reopen()
@@ -541,27 +546,94 @@ async function besideGuide() {
 
 // --- 4. The keys on the collection ------------------------------------------------------------------------------
 
+/** The keys are shown on the case itself, black or white, and never by a frame round everything. */
 async function focusMark() {
   const it = madeUp()
+  const plain = await Promise.all([0, 255].map((v) => sharp({ create: { width: 400, height: 400, channels: 3, background: { r: v, g: v, b: v } } }).png().toBuffer()))
+  it.collection.cover = async (/** @type {string} */ id) => ({ bytes: plain[it.collection.albums.findIndex((/** @type {{ id: string }} */ a) => a.id === id) % 2], type: 'image/png' })
   const { page, close } = await open(it)
   try {
-    const outline = () => page.$eval('#stage', (e) => ({ visible: e.matches(':focus-visible'), style: getComputedStyle(e).outlineStyle, width: parseFloat(getComputedStyle(e).outlineWidth) }))
+    /** How much the case in front is lit, once it changes no more. */
+    const lit = async () => {
+      await wait(900)
+      // A busy machine is still changing it then: it is waited for until fifteen turns of the screen leave it as it was.
+      await page.evaluate(() => new Promise((/** @type {(value: null) => void} */ still, no) => {
+        const now = () => JSON.stringify(/** @type {any} */ (window).cds.placed().map((/** @type {{ focus?: number }} */ p) => p.focus ?? 0))
+        const until = performance.now() + 20000
+        let [was, same] = [now(), 0]
+        const turn = () => {
+          const is = now()
+          same = is === was ? same + 1 : 0
+          was = is
+          if (same >= 15) still(null)
+          else if (performance.now() > until) no(new Error('the light of the shelf does not come to rest'))
+          else requestAnimationFrame(turn)
+        }
+        requestAnimationFrame(turn)
+      }))
+      return Math.round(100 * await page.evaluate(() => {
+        const { cds } = /** @type {any} */ (window)
+        assertNoFrame()
+        return cds.state.chosen ? cds.placed()[0].focus ?? 0 : Math.max(...cds.placed().map((/** @type {{ focus?: number }} */ p) => p.focus ?? 0))
+        function assertNoFrame() {
+          if (getComputedStyle(/** @type {Element} */ (document.querySelector('#stage'))).outlineStyle !== 'none') throw new Error('there is a frame round everything')
+        }
+      })) / 100
+    }
+    const moved = () => page.evaluate(() => void dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 300, pointerType: 'mouse', isPrimary: true })))
     await page.mouse.click(30, 360)
-    await wait(200)
-    const clicked = await outline()
-    assert.equal(clicked.style, 'none', 'a click leaves a frame round the picture')
+    await page.keyboard.press('Escape')
+    for (const key of /** @type {const} */ (['PrintScreen', 'm', 'm', 'ArrowUp', 'ArrowDown', 'AudioVolumeUp', 'Shift'])) {
+      await page.keyboard.press(key)
+      assert.equal(await lit(), 0, `${key} neither moves nor acts, and lights the shelf`)
+    }
     await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
-    const edge = async () => (await sharp(await page.screenshot({ clip: { x: 0, y: 200, width: 12, height: 100 } })).stats()).channels.slice(0, 3).reduce((all, c) => all + c.max, 0)
-    const dark = await edge()
     for (let i = 0; i < 16 && (await focused(page)) !== 'stage'; i++) await page.keyboard.press('Tab')
     assert.equal(await focused(page), 'stage')
-    const keyed = await outline()
-    assert.equal(keyed.visible, true)
-    assert.equal(keyed.style, 'solid', 'no mark where the keys are')
-    assert.ok(keyed.width > 0 && keyed.width <= 3)
-    await wait(300)
-    assert.ok((await edge()) > dark + 150, 'the mark is not seen on the picture')
+    assert.ok(await lit() > 0.9, 'nothing says that Tab has come to the shelf')
     await shot(page, 'focus-stage')
+    await page.keyboard.press('Tab')
+    assert.notEqual(await focused(page), 'stage')
+    assert.equal(await lit(), 0, 'the keys went to a button, and the shelf is still lit')
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+
+    const box = { x: 180, y: 130, width: 920, height: 440 } // the case, and none of what is said below it
+    for (const [n, name] of ['black', 'white'].entries()) {
+      await page.evaluate((n) => /** @type {any} */ (window).cds.choose(n), n)
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.out === 1, { timeout: SOON })
+      await moved()
+      for (const open of [false, true]) {
+        if (open) {
+          await page.keyboard.press('Enter')
+          await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.open === 1, { timeout: SOON })
+          await moved()
+        }
+        const what = `the ${name} case, ${open ? 'open' : 'shut'}`
+        assert.equal(await lit(), 0, `${what}: the mouse does not put it out`)
+        await page.keyboard.press(' ')
+        const much = await lit()
+        assert.ok(much > 2, `${what}: lit ${much}`)
+        await page.keyboard.press(' ')
+        await lit()
+        const on = await pixels(page, box)
+        await shot(page, `focus-${name}-${open ? 'open' : 'shut'}`)
+        await moved()
+        assert.equal(await lit(), 0)
+        const off = await pixels(page, box)
+        await shot(page, `focus-${name}-${open ? 'open' : 'shut'}-off`)
+        // As the eye tells them apart: (light + 0.05) over (dark + 0.05).
+        const seen = on.light.filter((l, i) => (l + 0.05) / (off.light[i] + 0.05) > 2).length
+        console.log(`  ${what}: ${seen} pixels stand out`)
+        assert.ok(seen > 4000, `${what}: its light is not seen, ${seen} pixels`)
+      }
+      // Each one is a step back: the notice of a song without its file, when it is in sight, then the lid, then to the shelf.
+      for (let i = 0; i < 3 && await page.evaluate(() => Boolean(/** @type {any} */ (window).cds.state.chosen)); i++) {
+        await page.keyboard.press('Escape')
+        await wait(600)
+      }
+      await page.waitForFunction(() => !(/** @type {any} */ (window).cds.state.chosen), { timeout: SOON })
+      await wait(800)
+    }
   } finally {
     await close()
   }
@@ -683,7 +755,7 @@ async function smallPrint() {
         const room = await page.$eval(`#${id}`, (e) => ({ more: e.scrollHeight - e.clientHeight, how: getComputedStyle(e).overflowY, bar: getComputedStyle(e).scrollbarWidth }))
         said(room.more <= 0 || ['auto', 'scroll'].includes(room.how), `does not scroll: ${JSON.stringify(room)}`)
         said(room.more <= 0 || room.bar !== 'none', 'hides that it scrolls')
-        const last = id === 'music' ? '#done' : '#lookup-no'
+        const last = id === 'music' ? '#one-by-one summary' : '#lookup-no'
         await page.$eval(last, (e) => e.scrollIntoView({ block: 'nearest' }))
         said(await pressable(page, last), `${last} cannot be reached`)
       } finally {

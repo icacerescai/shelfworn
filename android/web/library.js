@@ -27,17 +27,16 @@ async function native(what, how) {
   throw trouble(CODES[error] ?? 'EIO', String(how.path))
 }
 const own = store('shelfworn')
-use({
-  store: own,
-  music: {
-    list: async (path) => (await (await native('list', { path })).json()).entries,
-    stat: async (path) => (await native('stat', { path })).json(),
-    async read(path, from, length) {
-      const res = await native('file', { path, from, length })
-      return { bytes: new Uint8Array(await res.arrayBuffer()), size: Number(res.headers.get('x-size')) }
-    }
+/** @type {import('./node/fs-promises.js').Music} */
+const music = {
+  list: async (path) => (await (await native('list', { path })).json()).entries,
+  stat: async (path) => (await native('stat', { path })).json(),
+  async read(path, from, length) {
+    const res = await native('file', { path, from, length })
+    return { bytes: new Uint8Array(await res.arrayBuffer()), size: Number(res.headers.get('x-size')) }
   }
-})
+}
+use({ store: own, music })
 
 /** The way out to the internet, which the Android half goes: what it brings, as `fetch` would have. @type {typeof fetch} */
 const out = async (url, { headers, signal } = {}) => {
@@ -118,11 +117,11 @@ async function ofComics(what, id, n, rest, how, search) {
     if (!page) return { status: 404, body: '{"error":"not found"}' }
     return 'bytes' in page ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (page.bytes), type: page.type } : { status: 422, body: JSON.stringify({ error: page.code }) }
   }
-  if (id === 'folders') await comics.setFolders(how.folders, how.recovered === true)
+  if (id === 'folders') await comics.setFolders(how.folders, how.recovered === true, how.only)
   else if (id === 'kind') {
     if (!(await comics.setKind(how.id, how.kind))) return { status: 400, body: '{"error":"invalid kind"}' }
   }
-  else if (id === 'refresh') void comics.refresh()
+  else if (id === 'refresh') comics.again()
   else if (!id) comics.glance()
   else return { status: 404, body: '{"error":"not found"}' }
   return { body: JSON.stringify({ ...comics.status(), ...(how.version === comics.status().version ? {} : { shelf: comics.volumes }) }) }
@@ -150,6 +149,15 @@ serve(async ({ url, body }) => {
       return { ...t, albumId: id, album, artist, path: file?.path, trouble: t.trouble ?? file?.missing ?? null }
     })))
   }
+  if (what === 'audio') {
+    // A piece of a track, for a page that makes the sound itself: on a telephone Android does, and nobody asks for this.
+    const file = await library.audio(id)
+    if (!file || file.missing) return { status: file ? 409 : 404, body: JSON.stringify({ error: file?.missing ?? 'file_gone' }) }
+    const from = Number(searchParams.get('from'))
+    if (from >= file.size) return { status: 416, body: '' }
+    const { bytes, size } = await music.read(file.path, from, Number(searchParams.get('length')))
+    return { status: 206, body: /** @type {Uint8Array<ArrayBuffer>} */ (bytes), type: file.type, headers: { 'content-range': `bytes ${from}-${from + bytes.length - 1}/${size}` } }
+  }
   if (what === 'lyrics') return say(await library.lyrics(id))
   if (what === 'cover') return picture(await library.cover(id))
   if (what === 'disc-art') return picture(await library.discArt(id, searchParams.get('disc') === '2' ? 2 : 1))
@@ -158,7 +166,7 @@ serve(async ({ url, body }) => {
   const how = body ? JSON.parse(body) : {}
   if (id === 'find') return say(await library.find())
   if (id === 'folders') await library.setFolders(how.folders, how.recovered === true)
-  else if (id === 'refresh') void library.refresh()
+  else if (id === 'refresh') library.again()
   else if (id === 'online') await library.setOnline(how.on === true)
   else if (id === 'connected') library.connected()
   else if (id === 'keep') await library.settle()

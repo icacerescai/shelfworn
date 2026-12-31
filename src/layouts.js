@@ -2,7 +2,7 @@
 // so node --test can check it.
 import { Quaternion, Vector3 } from 'three'
 import { VIEWS } from './views/index.js'
-import { DEG, easeOut, ENTER, reachOf, turn } from './views/pose.js'
+import { DEG, easeOut, ENTER, fitPair, reachOf, turn } from './views/pose.js'
 
 export { reachOf }
 
@@ -212,19 +212,32 @@ export const READ_PORTRAIT = { x: 0, y: 7, z: -36.5, pivot: 0, yaw: 6.2 * DEG, w
 
 /** In a window this much narrower than tall, the opened pair lies on its side: each half has the whole width. */
 const TALL = 0.8
+/** How a case that is out is turned: at rest, or by hand so far from there. @param {number} open from 0 to 1 @param {number} roll how far on its side it lies when it is @param {number} [pitch] @param {number} [yaw] */
+export const restTurn = (open, roll, pitch = 0, yaw = 0) => turn((pitch + REST.pitch) / DEG, (yaw + REST.yaw * (1 - open * 0.55)) / DEG, 0).multiply(turn(0, 0, (roll * open) / DEG))
+
 /**
- * How an open case is shown in a window of some width over height.
+ * How a case that is out is shown in a window of some width over height.
  * @param {number} aspect @param {boolean} [phone] held in the hand: clear of the menu's button when it is upright, and with a lens that fills its little height on its side
+ * @param {import('./views/pose.js').Free} [free] what nothing else takes of the window: the open pair is as large as that lets it, and never smaller than without saying it
+ * @param {boolean} [two] whether it is a case of two discs
+ * @param {number} [height] of the window, in pixels: the buttons do not get smaller with it, and on a phone on its side, from here down the case leaves them more of it
  */
-export function restIn(aspect, phone = false) {
+export function restIn(aspect, phone = false, free, two = false, height = 393) {
   const tall = aspect < TALL
   const pose = { tall, roll: tall ? 90 * DEG : 0, lens: CLOSE_UP, shut: 0.55, up: 0 }
-  if (!phone) return { ...pose, y: tall ? 0.8 : 0, wide: tall ? 0.5 : 0.97 }
-  // On its side the open pair gets taller as its near edge comes round. Leave
-  // space for that edge above the buttons, even on a shorter phone.
-  return tall ? { ...pose, shut: 0.62, y: 0.7, wide: Math.max(0.6, 1.32 * aspect) }
-    // There the buttons take the lowest part of so little height: shut and open, it ends over them.
-    : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5, shut: 1.08 * aspect, up: 1.05 }
+  const rest = !phone ? { ...pose, y: tall ? 0.8 : 0, wide: tall ? 0.5 : 0.97 }
+    // On its side the open pair gets taller as its near edge comes round. Leave
+    // space for that edge above the buttons, even on a shorter phone.
+    : tall ? { ...pose, shut: 0.62, y: 0.7, wide: Math.max(0.6, 1.32 * aspect) }
+      // There the buttons take the lowest part of so little height: shut and open, it ends over them.
+      : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5 * (1 + 0.55 * Math.max(0, 393 / height - 1)), shut: 1.08 * aspect, up: 1.05 }
+  if (!free) return rest
+  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x }, two)
+  const seen = (/** @type {number} */ wide) => halfTan(lensFor(rest.lens, aspect, wide))
+  if (half >= seen(rest.wide)) return rest
+  // A lens that sees no more than that; shut it is seen as it was.
+  const least = Math.min(half, seen(rest.shut))
+  return { ...rest, y, lens: (2 / DEG) * Math.atan(least), wide: (aspect * half) / least, shut: (aspect * seen(rest.shut)) / least }
 }
 /** How the case is framed while lyrics are shown: stacked vertically on portrait phones, side-by-side on wide windows. @param {number} aspect */
 export const readIn = (aspect) => (aspect < TALL ? { stacked: true, ...READ_PORTRAIT, wide: Math.max(READ_PORTRAIT.wide, 1.14 * aspect) } : { stacked: false, y: 0, ...READ })

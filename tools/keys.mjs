@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { byUse } from '../src/order.js'
 import { openPage } from './browser.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, sharp: { type: 'string' } } })
@@ -17,7 +18,7 @@ const look = () => page.evaluate(() => {
   const c = state.chosen
   return {
     view: state.view, goal: state.goal, now: { ...now }, sound: { ...sound }, gauge: { ...gauge }, keyboard: { ...keyboard }, zoom: { ...zoom }, place: player.position(),
-    loud: player.output()?.loud.gain.value, help: /** @type {HTMLDialogElement} */ (document.getElementById('help')).open, language: document.documentElement.lang,
+    loud: player.output()?.loud.gain.value, help: /** @type {any} */ (window).cds.settings.at() === 'controls', language: document.documentElement.lang,
     chosen: c && { id: c.album.id, open: c.open, opening: c.opening, yaw: c.yaw, list: c.list && { over: c.list.over, mark: c.list.mark, ids: c.list.tracks.map((/** @type {any} */ t) => t.id), sounds: c.list.lit[0].row } }
   }
 })
@@ -41,7 +42,7 @@ try {
   assert.equal((await look()).keyboard.glow, 0)
   await press('4')
   await press('ArrowRight', 'ArrowRight', 'ArrowLeft')
-  let s = await until((s) => s.goal === 1 && s.view === 'arc' && s.keyboard.glow === 1, 'one disc on, and it stands out')
+  let s = await until((s) => s.goal === 1 && s.view === 'crate' && s.keyboard.glow === 1, 'one disc on, and it stands out')
   await wait(900)
   await picture('focus')
   step('a number changes the view, the arrows walk the discs, and the one in front stands out')
@@ -109,8 +110,7 @@ try {
   await picture('help')
   await press('Space', 'ArrowDown')
   assert.ok((await look()).now.playing, 'behind the help the keys rest')
-  while ((await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.lang)) !== 'es') await press('Tab')
-  await press('Enter')
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=language] [data-key=es]')).click())
   await until((s) => s.language === 'es', 'Spanish at once')
   assert.equal(await page.$eval('#back [data-word]', (e) => e.textContent), 'Volver')
   await wait(100)
@@ -137,12 +137,15 @@ try {
   step('+ and - zoom, 0 and Escape go back to the normal size')
 
   await press('Escape')
+  s = await until((s) => s.chosen?.open === 0, 'Escape closes the lid')
+  assert.ok(s.chosen, 'and the case stays')
+  await press('Escape')
   await until((s) => !s.chosen, 'back')
   await press('ArrowRight', 'ArrowRight', 'ArrowRight')
   await until((s) => s.goal === 4, 'away')
   await press('n')
   await until((s) => s.goal === 1, 'L goes to the disc that sounds')
-  step('Escape goes back, and N finds the disc that sounds')
+  step('Escape closes the lid and then goes back, and N finds the disc that sounds')
 
   const last = (await page.evaluate(() => /** @type {any} */ (window).cds.albums.length)) - 1
   const front = (/** @type {number} */ goal) => ((goal % (last + 1)) + last + 1) % (last + 1)
@@ -163,9 +166,13 @@ try {
   })
   const first = await order()
   assert.equal(first.guides, 0, 'no letters until they are asked for')
-  for (const [by, word] of [['album', 'Álbum'], ['year', 'Año'], ['recent', 'Último escuchado'], ['artist', 'Artista']]) {
+  let { sounding } = first
+  for (const [by, word] of [['album', 'Álbum'], ['year', 'Año'], ['recent', 'Último escuchado'], ['most', 'Más escuchado'], ['artist', 'Artista']]) {
     await press('s')
-    assert.deepEqual(await order(), { ...first, by, kept: by, word })
+    const got = await order()
+    // By use, the disc that sounds comes to the front once it has been listened to.
+    if (byUse(/** @type {import('../src/order.js').Order} */ (by))) sounding = got.sounding
+    assert.deepEqual(got, { ...first, sounding, by, kept: by, word })
     await wait(250)
   }
   await wait(1100)
@@ -205,7 +212,7 @@ try {
     await until((s) => Boolean(s.chosen?.list), `${view}: it comes close`)
     await press('Enter')
     await until((s) => s.chosen?.open === 1, `${view}: it opens`)
-    await press('Escape')
+    await press('Escape', 'Escape')
     s = await until((s) => !s.chosen, `${view}: back`)
     assert.ok(s.view === view && s.goal === from + 1, `${view}: back where it was`)
     assert.ok(s.now.playing, `${view}: the music goes on`)

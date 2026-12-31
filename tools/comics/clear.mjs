@@ -10,6 +10,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const SHOTS = fileURLToPath(new URL('../../shots/clear/', import.meta.url))
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-clear-'))
@@ -41,10 +42,7 @@ try {
   await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip() })
   await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
   await wait(250)
-  for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
-    await page.waitForSelector(what, { timeout: 15000 })
-    await page.click(what)
-  }
+  await addFolder(page)
   await until('comics?.items.length === 2')
   await page.evaluate(() => { for (const d of document.querySelectorAll('dialog')) d.close() })
   for (const kind of ['Drawn', 'Written']) {
@@ -58,7 +56,7 @@ try {
       await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
       await /** @type {any} */ (app).tellPage({ event: 'insets', ...insets })
       await wait(600)
-      /** @type {{ left: number, right: number, top: number, bottom: number, out: boolean } | null} */
+      /** @type {{ left: number, right: number, top: number, bottom: number, out: boolean, ground: string } | null} */
       let r = null
       // It goes by itself: it is measured while it is there, and at rest.
       while (!r) {
@@ -70,10 +68,11 @@ try {
           const [left, top] = [Math.min(...all.map((r) => r.left)), Math.min(...all.map((r) => r.top))]
           const [right, bottom] = [Math.max(...all.map((r) => r.right)), Math.max(...all.map((r) => r.bottom))]
           const out = right > bar.getBoundingClientRect().right + 1
-          return bar.matches('.shown') && !bar.getAnimations().length ? { left, right, top, bottom, out } : null
+          return bar.matches('.shown') && !bar.getAnimations().length ? { left, right, top, bottom, out, ground: getComputedStyle(bar).backgroundColor } : null
         })
       }
       if (r.out) wrong.push(`${kind}, ${name}: a button is out of its bar`)
+      if (!/^rgb\([^/]*\)$/.test(r.ground)) wrong.push(`${kind}, ${name}: the page is seen through the bar`)
       const clear = r.left >= insets.left && r.right <= width - insets.right && r.top >= insets.top && r.bottom <= height - insets.bottom
       await page.screenshot({ path: join(SHOTS, `${kind}, ${name}.png`.toLowerCase().replace(/,? /g, '-')) })
       console.log(`  ${clear ? 'ok   ' : 'WRONG'} ${kind}, ${name}: ${Math.round(height - r.bottom)} px from the bottom and ${Math.round(width - r.right)} from the right, where Android takes ${insets.bottom} and ${insets.right}`)

@@ -1,4 +1,5 @@
 // The page: the entrance, and from there the app itself, with its tabs.
+import { isLight } from '../../src/theme.js'
 import { createIntro, loadSounds } from '../../public/brand/shelfworn-intro.js'
 import { framing } from './engine/framing.js'
 import { phone } from './engine/phone.js'
@@ -8,10 +9,9 @@ import { didTouch, handTouches } from './engine/touches.js'
 import { languageFor } from './engine/words.js'
 import { enterBy, pileOf, rehearse } from './entrance.js'
 import { frameFor, isLidPage, isPage, PAGES } from './frame.js'
-import { createPages, onSupport, write, writeThanks } from './pages.js'
+import { createPages, write } from './pages.js'
 import { showPlain } from './plain.js'
 import { keepUnderBar } from './strip.js'
-import { cleanThanks } from './thanks.js'
 import { SAYS } from './words.js'
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -37,21 +37,6 @@ let silentDoor = kept('silent') === '1'
 let language = location.pathname === '/es/' || location.pathname === '/es/index.html' ? 'es' : languageFor(kept('language') ?? navigator.language)
 /** @type {import('./pages.js').Support | null} */
 let support = null
-/** @type {import('./thanks.js').ThanksEntry[]} */
-let thanks = []
-let thanksLoaded = false
-/** Loads approved supporter names lazily after the entrance so first load stays light. */
-function loadThanksLater() {
-  if (thanksLoaded) return
-  thanksLoaded = true
-  void fetch('/api/thanks')
-    .then((res) => (res.ok ? res.json() : []))
-    .then((raw) => {
-      thanks = cleanThanks(raw)
-      writeThanks(language, thanks)
-    })
-    .catch(() => { thanksLoaded = false })
-}
 /** Whose music the samples are. @type {string[]} */
 let artists = []
 const syncDoorSound = () => {
@@ -67,7 +52,7 @@ const syncDoorSound = () => {
 }
 const speak = () => {
   document.documentElement.lang = language
-  write(language, support, artists, thanks)
+  write(language, support, artists)
   syncDoorSound()
 }
 speak()
@@ -84,9 +69,7 @@ let appFailed = false
 const showFlat = () => (flatShown ??= (async () => {
   abortDoor?.()
   for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
-  const { albums, thankNow } = await showPlain(language)
-  onSupport(thankNow)
-  name(albums)
+  name(await showPlain(language))
 })())
 void fetch('/support.json').then((res) => res.json()).then((all) => {
   support = all
@@ -132,7 +115,6 @@ const app = (async () => {
     const id = cds.state.chosen?.album.id ?? null
     if (id !== chosen) {
       chosen = id
-      if (id === 'thanks') loadThanksLater()
       queueMicrotask(() => {
         pages.follow()
         nameCases(cds)
@@ -288,7 +270,7 @@ async function enterDoor() {
     if (still.matches) {
       host = document.createElement('div')
       $('signature')?.append(host)
-      intro = createIntro(host, { version: 'stack', theme: 'dark', sound: false })
+      intro = createIntro(host, { version: 'stack', theme: isLight() ? 'light' : 'dark', sound: false })
       intro.seek(intro.duration)
       const { cds, pages, sounds } = await Promise.race([app, cancelled])
       if (aborted) return
@@ -324,7 +306,7 @@ async function enterDoor() {
     $('signature')?.append(host)
     intro = createIntro(host, {
       version: 'stack',
-      theme: 'dark',
+      theme: isLight() ? 'light' : 'dark',
       sound: !silent,
       audioContext: context,
       sounds: Object.fromEntries(Object.entries(files).map(([name, { data, start, gain }]) => [name, { src: data, start, gain }]))

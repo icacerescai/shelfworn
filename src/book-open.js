@@ -50,6 +50,8 @@ export async function openBookReader({ volume, file, openPages, options, keep, c
   // For page-image archives (including large solid CBR/CB7), surface live unpacking progress if a page read takes > 350 ms.
   const es = options.language === 'es'
   let active = 0
+  /** @type {ReturnType<typeof openPages> | null} */
+  let reader = null
   /** @type {ReturnType<typeof setTimeout> | null} */
   let delay = null
   /** @type {ReturnType<typeof setInterval> | null} */
@@ -72,13 +74,15 @@ export async function openBookReader({ volume, file, openPages, options, keep, c
       const check = async () => {
         const res = await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
         if (!active) return hideProgress()
-        if (res?.busy) showProgress(Math.round((Number(res.fraction) || 0) * 100))
+        // The pages after the one that is looked at are nobody's wait.
+        if (reader?.there()) says(null)
+        else if (res?.busy) showProgress(Math.round((Number(res.fraction) || 0) * 100))
       }
       void check()
       poll = setInterval(() => void check(), 250)
     }, 350)
   }
-  return openPages({
+  reader = openPages({
     ...options,
     async picture(id, n) {
       active++
@@ -95,4 +99,5 @@ export async function openBookReader({ volume, file, openPages, options, keep, c
       closed(last)
     }
   })
+  return reader
 }

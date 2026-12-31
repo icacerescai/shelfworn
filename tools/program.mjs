@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { openProgram } from './app.mjs'
 import { flacFile, JPEG } from './made.mjs'
+import { writeFolder } from './folders.mjs'
 
 const here = process.argv.includes('--here')
 const software = process.argv.includes('--software')
@@ -52,9 +53,7 @@ try {
   await it.page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled))
   const ready = it.page.waitForFunction(() => /** @type {any} */ (window).cds?.ready(), { timeout: 90000 })
   ready.catch(() => {}) // if something before it goes wrong, that is what is to be told
-  await it.page.type('#path', music)
-  await it.page.keyboard.press('Enter')
-  await it.page.waitForFunction((path) => [...document.querySelectorAll('#folders label')].some((l) => l.textContent?.includes(path)), {}, music)
+  await writeFolder(it.page, music)
   await it.page.click('#done')
   await ready
   for (const end = performance.now() + 20000; (await bright()) <= 5; await wait(100)) assert.ok(performance.now() < end, 'the discs are ready, and there is nothing to be seen')
@@ -139,7 +138,7 @@ try {
   step('when the card falls the discs come back')
   // At the third Chromium takes 3D away until the program is opened again.
   await fall()
-  const told = () => it?.page.waitForFunction(() => /graphics card|placa de video/.test(document.querySelector('#note.on')?.textContent ?? ''), { timeout: 30000, polling: 200 })
+  const told = () => it?.page.waitForFunction(() => /graphics card|tarjeta gráfica/.test(document.querySelector('#note.on')?.textContent ?? ''), { timeout: 30000, polling: 200 })
   await told()
   await it.page.reload()
   await told()

@@ -1,4 +1,5 @@
 // A hidden visit to web/dist: the installed Chrome, muted, with a profile of its own, as a telephone or a desk.
+import '../../tools/own-folder.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -48,7 +49,8 @@ export async function visit({ screen = 'phone', path = '/', query = '', hash = '
   page.on('pageerror', (e) => errors.push(`broke: ${e}`))
   page.on('request', (r) => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && outside.push(r.url()))
   if ('isMobile' in SCREENS[screen]) await page.setUserAgent((await browser.userAgent()).replace('HeadlessChrome', 'Chrome').replace(/\(.*?\)/, '(Linux; Android 10; K)').replace(' Safari/', ' Mobile Safari/'))
-  if (reduced) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  // Said either way: a machine can have it off for everybody, as GitHub's do.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }])
   if (before) await before(page)
   await page.goto(`${origin}${path}?${query}${hash}`, gate ? { waitUntil: 'domcontentloaded' } : undefined)
   return {

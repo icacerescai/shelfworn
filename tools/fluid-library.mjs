@@ -2,6 +2,7 @@
 //   home: 70 discs with covers of up to 3 MB, 190 comics of which six are over 300 MB, 20 books.   many: 500 discs.
 //
 //   node tools/fluid-library.mjs [home|many]
+import './own-folder.mjs'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'

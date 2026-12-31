@@ -2,7 +2,7 @@
 // leave room for words.
 
 /** The narrowest window each way of laying them out fits in, its width over its height. @type {Record<string, number>} */
-export const NEEDS = { crate: 0.6, shelf: 0.62, floor: 0.72, skewed: 0.8, wave: 0.9, arc: 0.62, pile: 0.62 }
+export const NEEDS = { crate: 0.6, shelf: 0.62, floor: 0.72, skewed: 0.8, wave: 0.9, pile: 0.62 }
 
 /**
  * Asked with each picture. `needs`: the narrowest window it fits in, or null for the app's own; `moved`: how far,

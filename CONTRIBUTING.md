@@ -39,10 +39,11 @@ It needs Node 24. The tools that use a browser look for Chrome where Windows ins
 
 ```
 npm install
+npm run changed    # while you work: types, style, tests and the page, in two minutes
 npm run check      # types, style and tests: for every change
 ```
 
-GitHub runs that for every pull request, with `node tools/reader/book-security.mjs`, and also what its files can break. To know which part that is:
+GitHub runs that for every pull request, with `node tools/reader/book-security.mjs`, and also what its files can break. The updates over a published version and the app on Android run only when their own files change, and with everything else on `main`. To know which part that is:
 
 ```
 git diff --name-only --no-renames origin/main...HEAD | node tools/what-changed.mjs
@@ -50,7 +51,7 @@ git diff --name-only --no-renames origin/main...HEAD | node tools/what-changed.m
 
 | It says | Run here before asking for a look |
 | --- | --- |
-| `page` | `node tools/page-checks.mjs` and the part you touched: `keys`, `looks`, `hand`, `zoom`, `mouse`, `away`, `trouble`, `more`, `settings`, `shelves`, `folders`, `shuffle`, `reading`, `memory` or `asleep`. What each one runs, and how to add a check, is in [that file](tools/page-checks.mjs) |
+| `page` | `node tools/page-checks.mjs` and the part you touched: `keys`, `looks`, `rule` and `rule-phone` (what is on the screen, by [how it looks](docs/look.md)), `hand`, `zoom`, `mouse`, `away`, `trouble`, `more`, `settings`, `shelves`, `folders`, `shuffle`, `reading`, `memory` or `asleep`. What each one runs, and how to add a check, is in [that file](tools/page-checks.mjs) |
 | `program` | `node tools/controller-first.mjs` and `node tools/controller-electron.mjs` |
 | `site` | `npm run web`, then `node web/tools/smoke.mjs` |
 | `upgrade` | leave it to GitHub: it installs and updates the program |

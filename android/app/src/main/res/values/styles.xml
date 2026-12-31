@@ -1,8 +1,18 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0b0910</item>
-        <item name="android:statusBarColor">#0b0910</item>
-        <item name="android:navigationBarColor">#0b0910</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">@color/ground</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="AppTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground_light</item>
+        <item name="android:statusBarColor">@color/ground_light</item>
+        <item name="android:navigationBarColor">@color/ground_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <!-- For the picture of a start, which is made before the app runs: values-night has the other. -->
+    <style name="AppTheme.System" parent="AppTheme.Light" />
+    <!-- What is there before the app can say its theme. Before Android 12 nothing is: the app comes at once in its own. -->
+    <style name="AppTheme.Start" parent="AppTheme"><item name="android:windowDisablePreview">true</item></style>
 </resources>

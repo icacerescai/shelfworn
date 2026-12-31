@@ -9,6 +9,7 @@ import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
 import { openPage } from '../browser.mjs'
 import { writeReading } from '../update-reading.mjs'
+import { SEE, writeFolder } from '../folders.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-damaged-'))
 const reading = join(root, 'reading')
@@ -64,12 +65,10 @@ const see = (/** @type {string} */ who, /** @type {unknown} */ at, /** @type {Re
   console.log(`${good ? 'ok ' : 'BAD'} ${who}: ${at}`)
   if (!good) wrong.push(who)
 }
-const ASKS = /^the panel: .*(kept aside|unavailable)/
+const ASKS = /^the panel: .*settings could not be read/
 const add = async (/** @type {import('puppeteer-core').Page} */ page) => {
-  await page.type('#path', reading)
-  await page.keyboard.press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('#folders li').length === 1)
-  await page.click('#done')
+  await writeFolder(page, reading)
+  await page.click(SEE)
 }
 try {
   for (const [who, settings] of /** @type {[string, string | null][]} */ ([
@@ -84,7 +83,7 @@ try {
 
   // Whoever chose it in the first panel has it there already, ticked: there is only one button to press.
   const ticked = await person('', [reading])
-  see('the folder is there, and is said to be right', await start(ticked, (page) => page.click('#done')), /^the shelf$/)
+  see('the folder is there, and is said to be right', await start(ticked, (page) => page.click(SEE)), /^the shelf$/)
   see('and the next day', await start(ticked), /^the shelf$/)
   assert.deepEqual(wrong, [])
 } finally {

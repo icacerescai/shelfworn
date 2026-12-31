@@ -1,7 +1,8 @@
-// node web/tools/clean-brand.mjs [--only=a,b,c,a-light,x,youtube,facebook,tiktok,readme] [--share] [--thumbs] [--gpu]
-// Renders clean 0.5.0 brand share cards (1200x630), social covers, the light brand study, and the text-free README picture
+// node web/tools/clean-brand.mjs [--only=a,b,c,a-light,x,youtube,facebook,tiktok] [--share] [--thumbs] [--gpu]
+// Renders clean 0.5.0 brand share cards (1200x630), social covers, and the light brand study
 // using Shelfworn's real 3D stage (src/stage.js), real CD jewel case model (/models/case.glb),
 // real 3D volumes (src/volume/), real wear (src/worn.js), made-up covers, and real vector wordmark.
+import '../../tools/own-folder.mjs'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -181,7 +182,7 @@ function srgbToStageLinear(hex, mul = 1) {
 
 /**
  * Exact composition of Direction A on a flat, even #e6d6ab aged-plastic cream ground
- * (#1c1722 ink, #e0568f pink), with soft shadows strictly under and beside the two objects.
+ * (#1c1722 ink, #e0568f pink), with soft shadows strictly under and beside the three objects.
  * @param {string} file @param {string} hex
  */
 function makeLightStudy(file, hex) {
@@ -200,43 +201,27 @@ function makeLightStudy(file, hex) {
       pool: [0.5, 0.5],
       radius: [1.0, 1.0],
       grain: 0,
+      // A soft shadow below and to the right of each of the three, and a tight one where it touches.
       boxes: [
-        // Soft directional lower-right cast shadow directly under & beside Solar Kiln manga
-        { x: 0.799, y: 0.514, hx: 0.126, hy: 0.365, angle: 0.022, blur: 0.034, strength: 0.24 },
-        // Tight contact shadow along Solar Kiln's bottom & spine edge
-        { x: 0.790, y: 0.502, hx: 0.124, hy: 0.364, angle: 0.022, blur: 0.010, strength: 0.14 },
-        // Soft directional lower-right cast shadow directly under & beside Take One Out CD jewel case
-        { x: 0.581, y: 0.588, hx: 0.168, hy: 0.294, angle: -0.022, blur: 0.030, strength: 0.22 },
-        // Tight perimeter contact shadow right behind the clear polystyrene case walls so edges read cleanly
-        { x: 0.570, y: 0.575, hx: 0.168, hy: 0.296, angle: -0.022, blur: 0.008, strength: 0.11 }
+        { x: 0.851, y: 0.524, hx: 0.118, hy: 0.280, angle: 0.022, blur: 0.034, strength: 0.22 },
+        { x: 0.698, y: 0.524, hx: 0.108, hy: 0.320, angle: 0.022, blur: 0.034, strength: 0.22 },
+        { x: 0.528, y: 0.575, hx: 0.140, hy: 0.250, angle: -0.022, blur: 0.030, strength: 0.22 },
+        { x: 0.516, y: 0.562, hx: 0.140, hy: 0.250, angle: -0.022, blur: 0.008, strength: 0.11 }
       ]
     },
+    // Music, comics and books, each as large as the others, in the order the line under the logo says them.
     items: [
-      {
-        kind: 'volume',
-        id: 'manga-solar-07',
-        pos: [13.2, 0.3, -49.8],
-        rot: [-0.07, -0.46, -0.02],
-        wear: 0.48,
-        open: 0
-      },
-      {
-        kind: 'cd',
-        id: 'take-one-out',
-        pos: [3.2, -1.35, -44.2],
-        rot: [-0.05, 0.24, 0.025],
-        wear: 0.48,
-        open: 0,
-        spin: 0.08
-      }
+      { kind: 'volume', id: 'book-don-quijote', pos: [18.6, 0.1, -55], rot: [-0.07, -0.34, 0.02], wear: 0.46, open: 0, scale: 0.68 },
+      { kind: 'volume', id: 'manga-solar-07', pos: [7.7, 0.2, -54], rot: [-0.07, -0.30, -0.02], wear: 0.48, open: 0 },
+      { kind: 'cd', id: 'take-one-out', pos: [0.2, -1.4, -51], rot: [-0.05, 0.22, 0.025], wear: 0.48, open: 0, spin: 0.08 }
     ],
     overlay: {
       theme: 'light-ink',
       align: 'left',
       x: 66,
-      y: 238,
+      y: 222,
       logoWidth: 344,
-      tagline: TAGLINE,
+      tagline: TAGLINE + '<br>Music · Comics and manga · Books',
       taglineGap: 18,
       taglineSize: 22.5
     }
@@ -443,57 +428,6 @@ const SHOTS = {
 
   // Light brand study: exact composition of Direction A on flat, even #e6d6ab aged-plastic cream.
   'a-light': makeLightStudy('a-light.jpg', '#e6d6ab'),
-
-  // Text-free README picture (docs/readme/comics.jpg): CD jewel case, thick bound manga, and open manga revealing inked pages.
-  readme: {
-    file: 'comics.jpg',
-    outPath: join(ROOT, 'docs', 'readme', 'comics.jpg'),
-    width: 1200,
-    height: 630,
-    fov: 27,
-    close: 0.38,
-    bend: 1.0,
-    backdrop: {
-      center: [0.0095, 0.0075, 0.0145],
-      edge: [0.0014, 0.0011, 0.0024],
-      pool: [0.50, 0.50],
-      radius: [0.64, 0.72],
-      grain: 0.003,
-      shadows: [
-        { x: 0.28, y: 0.56, rx: 0.14, ry: 0.22, strength: 0.42 },
-        { x: 0.54, y: 0.53, rx: 0.13, ry: 0.28, strength: 0.45 },
-        { x: 0.77, y: 0.53, rx: 0.14, ry: 0.28, strength: 0.44 }
-      ]
-    },
-    items: [
-      {
-        kind: 'volume',
-        id: 'manga-kiri-01',
-        pos: [14.85, -0.1, -55.8],
-        rot: [-0.07, 0.24, -0.015],
-        wear: 0.28,
-        open: 0.54
-      },
-      {
-        kind: 'volume',
-        id: 'manga-solar-07',
-        pos: [1.65, 0.05, -53.0],
-        rot: [-0.07, -0.36, -0.015],
-        wear: 0.44,
-        open: 0
-      },
-      {
-        kind: 'cd',
-        id: 'take-one-out',
-        pos: [-10.95, -0.7, -50.3],
-        rot: [-0.05, 0.30, 0.02],
-        wear: 0.46,
-        open: 0,
-        spin: 0.08
-      }
-    ],
-    overlay: null
-  },
 
   // --- Best direction (A) adapted as social covers ---
 
@@ -1565,7 +1499,6 @@ import {
 } from 'three'
 import { createStage, maskTexture, skinTexture } from '/src/stage.js'
 import { discPrint, spineLabel, trackList } from '/src/art.js'
-import { listLayout } from '/src/tracklist.js'
 import { loadFaces } from '/src/lettering.js'
 import { volumeWear, wearSeed } from '/src/worn.js'
 import { createVolumeObject } from '/src/volume/volume.js'
@@ -1582,6 +1515,7 @@ const overlay = document.getElementById('overlay')
 const menuEl = document.getElementById('menu')
 const moreBtn = document.getElementById('more')
 
+self.fonts = document.fonts // loadFaces is for a worker, which has fonts of its own
 await Promise.all([document.fonts.ready, loadFaces()])
 const stage = await createStage(canvas, { light: () => false })
 stage.look({ shine: 'full', shadows: 'off', detail: 0 })
@@ -1599,7 +1533,6 @@ function ensureMenu() {
     act: {
       before: noop, play: noop, after: noop, locate: noop, mute: noop,
       closer: noop, farther: noop, normal: noop, full: noop,
-      first: noop, groupBefore: noop, groupAfter: noop, last: noop,
       guides: noop, folders: noop, comicFolders: noop, touches: noop,
       lyrics: noop, report: noop, quit: noop, tutorial: noop
     },
@@ -1717,9 +1650,12 @@ async function getCdSkin(disc, dim = 1, tracks = null, playingTrack = -1) {
   let list = null
   if (tracks && tracks.length) {
     const made = trackList(bmp, disc, tracks, 1408)
-    const { rows } = listLayout(tracks.length)
+    const { rows } = made.layout
     list = {
       ink: maskTexture(pixelsOf(made.list, 1), stage.anisotropy),
+      layout: made.layout,
+      folds: made.folds,
+      slide: { at: 0 },
       vivid: [224, 86, 143],
       lit: [
         { rect: playingTrack >= 0 ? rows[playingTrack] ?? null : null, amount: 1 },
@@ -1740,12 +1676,20 @@ async function getCdSkin(disc, dim = 1, tracks = null, playingTrack = -1) {
   return skin
 }
 
+/** The book of the shared picture: the studio's made-up volumes are comics and manga. */
+const BOOK = { id: 'book-don-quijote', series: 'DON QUIJOTE', number: 1, title: 'Don Quijote de la Mancha', pages: 220, rtl: false, at: 0, author: 'Miguel de Cervantes', kind: 'book' }
 async function getVolume(id, dim = 1, cacheKey = '', spreadPages = null, readerSpread = null) {
   const key = \`\${id}:\${dim}:\${cacheKey}\`
   if (volCache.has(key)) return volCache.get(key)
-  const vol = SAMPLE_VOLUMES.find((v) => v.id === id)
+  const vol = SAMPLE_VOLUMES.find((v) => v.id === id) ?? (id === BOOK.id ? BOOK : null)
   if (!vol) throw new Error('Unknown sample volume: ' + id)
   const art = madeUp(vol, 1024)
+  if (vol === BOOK) { // its front is the one the site's sample has
+    const picture = new Image()
+    picture.src = '/comic-covers/' + BOOK.id + '.webp'
+    await picture.decode()
+    art.frontCover.getContext('2d').drawImage(picture, 0, 0, art.frontCover.width, art.frontCover.height)
+  }
   const marks = volumeWear(vol.id, 1, { width: 256, height: 384, rtl: vol.rtl })
   const dress = dim < 0.999
     ? {
@@ -2306,6 +2250,7 @@ function startServer() {
     else if (pathname === '/style.css' || pathname.startsWith('/models/') || pathname.startsWith('/font/')) filePath = join(ROOT, 'public', pathname.slice(1))
     else if (pathname.startsWith('/covers/')) filePath = join(ROOT, 'web', 'discs', 'covers', pathname.slice('/covers/'.length))
     else if (pathname.startsWith('/static/')) filePath = join(ROOT, 'web', 'static', pathname.slice('/static/'.length))
+    else if (pathname.startsWith('/comic-covers/')) filePath = join(ROOT, 'web', 'comics', 'covers', pathname.slice('/comic-covers/'.length))
     else filePath = join(ROOT, pathname.slice(1))
 
     const safe = resolve(filePath)
@@ -2335,7 +2280,7 @@ const requested = sheetOnly
   : onlyArg
     ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
     : writeShare
-      ? ['a', 'readme', 'discord']
+      ? ['a-light', 'discord']
       : renderWeb
         ? Object.keys(WEB_SHOTS)
         : [
@@ -2343,8 +2288,7 @@ const requested = sheetOnly
             'x', 'youtube', 'facebook', 'tiktok',
             'github', 'reddit', 'vertical-cover', 'vertical-cover-en',
             'carousel-1', 'carousel-2', 'carousel-3', 'carousel-4', 'carousel-5', 'carousel-6',
-            'carousel-en-1', 'carousel-en-2', 'carousel-en-3', 'carousel-en-4', 'carousel-en-5', 'carousel-en-6',
-            'readme'
+            'carousel-en-1', 'carousel-en-2', 'carousel-en-3', 'carousel-en-4', 'carousel-en-5', 'carousel-en-6'
           ]
 const makeThumbs = args.includes('--thumbs')
 const useGpu = args.includes('--gpu')
@@ -2423,34 +2367,12 @@ async function makeContactSheet() {
 }
 
 /**
- * Renders the updated support.webp replacement (3 solid today, 3 outlined next, 3 dotted further)
- * and updated no-WebGL launch screenshots into dist/marca/web/.
+ * Renders updated no-WebGL launch screenshots into dist/marca/web/.
  * @param {import('puppeteer-core').Browser} browser
  */
 async function renderWebExtras(browser) {
   await mkdir(WEB_OUT_DIR, { recursive: true })
-  // 1. Updated web/discs/covers/support.webp replacement: 3 today (CDs, Comics, Android), 3 next, 3 further
-  const S = 900
-  const C = S / 2
-  const polar = (/** @type {number} */ r, /** @type {number} */ deg) =>
-    [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)].map((v) => v.toFixed(1)).join(' ')
-  const wedges = Array.from({ length: 9 }, (_, i) => {
-    const [a, b] = [-87 + i * 40, -87 + i * 40 + 34]
-    const arc = (/** @type {number} */ r, /** @type {number} */ w, /** @type {string} */ c) =>
-      `<path d="M${polar(r, a)}A${r} ${r} 0 0 1 ${polar(r, b)}" fill="none" stroke="${c}" stroke-width="${w}"/>`
-    if (i < 3) return arc(300, 190, '#241A30')
-    const far = i >= 6
-    return `<g${far ? ' opacity=".45" stroke-dasharray="5 13"' : ''}>${arc(210, far ? 4 : 7, '#241A30')}${arc(390, far ? 4 : 7, '#241A30')}<path d="M${polar(210, a)}L${polar(390, a)}M${polar(210, b)}L${polar(390, b)}" stroke="#241A30" stroke-width="${far ? 4 : 7}"/></g>`
-  }).join('')
-  const paper = '<filter id="paper" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 .9 0 0 0 -.28"/></filter>'
-  const supportPage = await browser.newPage()
-  await supportPage.setViewport({ width: S, height: S, deviceScaleFactor: 1 })
-  await supportPage.setContent(`<style>body{margin:0}svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><rect width="${S}" height="${S}" fill="#F5EBDD"/>${wedges}${paper}<rect width="${S}" height="${S}" filter="url(#paper)" opacity=".2" style="mix-blend-mode:multiply"/></svg>`)
-  await supportPage.screenshot({ path: /** @type {`${string}.webp`} */ (join(WEB_OUT_DIR, 'support.webp')), type: 'webp', quality: 84 })
-  await supportPage.close()
-  console.log('dist/marca/web/support.webp (900x900)')
-
-  // 2. Updated docs/launch-screenshots/1440.png and 390.png replacements (current 0.5.0 Download page copy with comics & manga)
+  // Updated docs/launch-screenshots/1440.png and 390.png replacements (current 0.5.0 Download page copy with comics & manga)
   const { SAYS } = await import('../app/words.js')
   const supportData = JSON.parse(await readFile(join(ROOT, 'web', 'data', 'support.json'), 'utf8'))
   const w = SAYS.en
@@ -2499,7 +2421,6 @@ async function renderWebExtras(browser) {
         <p>${w.credit_idea} <a href="#">yi.xiang</a>.</p>
         <p>${w.credit_data} <a href="#">MusicBrainz</a>, <a href="#">Cover Art Archive</a>, <a href="#">LRCLIB</a>.</p>
         <p>${w.credit_ai}</p>
-        <p>${w.not_sony}</p>
       </div>
     </main>
   </body></html>`
@@ -2524,7 +2445,6 @@ async function makeWebContactSheet() {
     [join(WEB_OUT_DIR, 'readme-back.jpg'), 'README Back (replaces 6-back)'],
     [join(WEB_OUT_DIR, 'readme-menu-en.jpg'), 'README Menu EN (replaces 7-menu-en)'],
     [join(WEB_OUT_DIR, 'readme-menu-es.jpg'), 'README Menu ES (replaces 7-menu-es)'],
-    [join(WEB_OUT_DIR, 'support.webp'), 'Website Support Cover (3/3/3)'],
     [join(WEB_OUT_DIR, 'launch-1440.png'), 'Website Fallback 1440 (0.5.0 copy)'],
     [join(WEB_OUT_DIR, 'launch-390.png'), 'Website Fallback 390 (0.5.0 copy)']
   ]
@@ -2588,7 +2508,7 @@ if (requested.length || renderWeb) {
         const outPath = 'outPath' in shot && typeof shot.outPath === 'string' ? shot.outPath : join(OUT_DIR, shot.file)
         await mkdir(resolve(outPath, '..'), { recursive: true })
         await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(outPath)
-        if (writeShare && key === 'a') {
+        if (writeShare && key === 'a-light') { // the site is light: its link is shown as it looks
           await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.jpg'))
           console.log('web/static/share.jpg (1200x630)')
         }

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
-import { openPage } from '../browser.mjs'
+import { ofTheMachine, openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { flacFile } from '../made.mjs'
 import { makeComics } from './made.mjs'
@@ -33,15 +33,16 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
- * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page of the PC before it is asked for
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, playable?: boolean, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page before it is asked for
  */
-export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
+export async function openApp({ phone = false, mobile = false, discs = 24, playable = false, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   if (phone) {
     const it = await openPhone({ discs, scale, gpu, comics: places[0] })
     if (width !== 393 || height !== 851) await it.page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
+    await before(it.page)
     await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
     // Its music, chosen as a person does. A telephone starts with no folder.
     await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 15000 })
@@ -49,7 +50,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
       get('choose').click()
-      while (get('done').disabled) await new Promise((then) => setTimeout(then, 50))
+      while (get('done').hidden || get('done').disabled) await new Promise((then) => setTimeout(then, 50))
       get('done').click()
     })
     it.phone.picks = COMICS
@@ -65,7 +66,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
     })
     return { ...it, close: () => it.close().then(tidy), comics: null }
   }
-  await makeMusic(join(root, 'Music'), discs)
+  await makeMusic(join(root, 'Music'), discs, playable)
   const library = await openLibrary({ data: join(root, 'data'), before: '' })
   await library.setFolders([join(root, 'Music')])
   await library.refresh()
@@ -79,7 +80,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
     before: async (page) => {
       await before(page)
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-      page.on('console', (m) => m.type() === 'error' && wrong.push(`${m.text()} ${m.location().url ?? ''}`.trim()))
+      page.on('console', (m) => m.type() === 'error' && !ofTheMachine(m.text()) && wrong.push(`${m.text()} ${m.location().url ?? ''}`.trim()))
     }
   })
   return { ...it, wrong, phone: null, comics, close: () => it.close().then(tidy) }
@@ -87,24 +88,36 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
 /** @typedef {Awaited<ReturnType<typeof openApp>>} App */
 
 /**
- * What the library says of the comics, asked as the page asks it: on a telephone a worker is the library, and hears a channel.
- * @param {import('puppeteer-core').Page} page @param {string} [what] such as `/refresh` @returns {Promise<{ phase: string, read: number, total: number, volumes: number, version: number, folders: string[] }>}
+ * Asks the library as the page does: on a telephone a worker is the library, and hears a channel.
+ * @param {import('puppeteer-core').Page} page @param {string} url @param {object} [how] @returns {Promise<any>}
  */
-export const askComics = (page, what = '') => page.evaluate(async (url) => {
+export const askLibrary = (page, url, how = {}) => page.evaluate(async (url, sent) => {
   const body = 'android' in window ? await new Promise((/** @type {(body: string) => void} */ done) => {
     const [way, answers, name] = [new BroadcastChannel('api'), new BroadcastChannel('api check'), `check ${Math.random()}`]
     answers.onmessage = ({ data }) => {
       if (data.answer !== name) return
+      clearInterval(asking)
       way.postMessage({ came: name })
       way.close()
       answers.close()
       done(data.body)
     }
-    way.postMessage({ ask: name, url, method: 'POST', body: '{}' })
-  }) : await fetch(url, { method: 'POST', body: '{}' }).then((r) => r.text())
-  const { phase, read, total, volumes, version, folders } = JSON.parse(body)
+    // One can be lost on the way, see android/web/calls.js: it is asked again by the same name, and done once.
+    const say = () => way.postMessage({ ask: name, url, method: 'POST', body: sent })
+    const asking = setInterval(say, 1000)
+    say()
+  }) : await fetch(url, { method: 'POST', body: sent }).then((r) => r.text())
+  return JSON.parse(body)
+}, url, JSON.stringify(how))
+
+/**
+ * What it says of the comics.
+ * @param {import('puppeteer-core').Page} page @param {string} [what] such as `/refresh` @returns {Promise<{ phase: string, read: number, total: number, volumes: number, version: number, folders: string[] }>}
+ */
+export async function askComics(page, what = '') {
+  const { phase, read, total, volumes, version, folders } = await askLibrary(page, `/api/comics${what}`)
   return { phase, read, total, volumes, version, folders: folders.map((/** @type {{ path: string }} */ { path }) => path) }
-}, `/api/comics${what}`)
+}
 
 /**
  * Waits for the comics to be on the shelf, and says how long they took. If they do not come, what the library and the page say
@@ -117,7 +130,7 @@ export async function comicsCome(page, where, least, ms = 60000) {
   await page.waitForFunction((/** @type {number} */ least) => /** @type {any} */ (window).cds.comics?.items.length >= least, { timeout: ms, polling: 50 }, least).catch(async (error) => {
     const inTime = (/** @type {Promise<unknown>} */ asked) => Promise.race([asked, wait(5000).then(() => 'no answer in 5 s')]).catch(String)
     const [library, shown] = await Promise.all([inTime(askComics(page)), inTime(page.evaluate(() => ({
-      volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.querySelector('#comics .says')?.textContent,
+      volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.getElementById('music-says')?.textContent, folders: document.getElementById('folders')?.textContent,
       open: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), hidden: document.hidden
     })))])
     throw new Error(`${where}: of ${least} volumes, these came in ${ms / 1000} s: ${JSON.stringify({ library, page: shown })}`, { cause: error })
@@ -125,10 +138,10 @@ export async function comicsCome(page, where, least, ms = 60000) {
   console.log(`  ${where}: the comics came in ${((performance.now() - from) / 1000).toFixed(1)} s`)
 }
 
-/** Waits for the page to be there, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
+/** Waits for the page to be there with nothing on its way to it, as another shelf that was asked for, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
 export async function settled({ page }, most = 40000) {
   await page.waitForFunction(() => {
     const w = /** @type {any} */ (window)
-    return w.cds?.begun && w.cds.shown()
+    return w.cds?.begun && !w.cds.state.then && w.cds.shown()
   }, { timeout: most })
 }

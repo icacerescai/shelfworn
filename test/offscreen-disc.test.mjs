@@ -71,7 +71,7 @@ function installPage() {
       this.id = id
       this.attrs = new Map()
       this.dataset = {}
-      this.style = { setProperty() {}, removeProperty() {}, transform: '' }
+      this.style = { setProperty() {}, getPropertyValue: () => '', removeProperty() {}, transform: '' }
       this.children = /** @type {any[]} */ ([])
       /** @type {any} */
       this.parentElement = null
@@ -152,15 +152,14 @@ function installPage() {
   for (const [id, tag] of [
     ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
     ['views', 'nav'], ['media', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['read', 'button'], ['disc-pad-hint', 'span'],
-    ['about', 'p'], ['keys', 'div'], ['languages', 'p'], ['to-music', 'p'],
-    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
+    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['first-themes', 'p'], ['music-says', 'p'], ['music-begin', 'p'],
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
-    ['done', 'button'], ['look', 'button'], ['reading', 'progress'], ['asking', 'small'],
+    ['done', 'button'], ['one-by-one', 'details'], ['write', 'form'], ['lookups', 'section'], ['from-music', 'small'], ['from-comics', 'small'], ['from-books', 'small'], ['pick-music', 'button'], ['pick-comics', 'button'], ['pick-books', 'button'], ['reading', 'progress'], ['asking', 'small'],
     ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'], ['browse-add', 'button'],
-    ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 
@@ -200,7 +199,7 @@ function installPage() {
         // Nothing is kept from another day: that is answered at once, without the made-up clock, as the page starts with it.
         if (!data.album) return void queueMicrotask(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job } })))
         const px = { data: new Uint8ClampedArray(4), width: 1, height: 1 }
-        setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false } })), 0)
+        setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false, ink: px, lengths: [], inks: { paper: [20, 20, 20], ink: [180, 180, 180], on: [220, 220, 220], soft: [140, 140, 140] }, layout: { rows: [], heads: [], title: { x: 0, y: 0, width: 1, height: 1 }, artist: { x: 0, y: 1, width: 1, height: 1 }, size: 0.5, first: 0.7, more: 0.6, high: 12.1 }, folds: { n: 1, tall: 12.1, pad: 0, width: 1, height: 1 } } })), 0)
       }
     },
     location: win.location, screen: win.screen,
@@ -324,10 +323,11 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
                   renderer: { getContext: () => ({}), domElement: globalThis.__A2_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => globalThis.__A2_HOOKS.pick, onDisc: () => false, onList: () => null,
                   extent: () => ({ left: 100, right: 1180, top: 80, bottom: 640 }),
                   planeOf: () => null, roundDisc: () => ({ turn: 0.25, radius: 0.6, near: false }),
+                  printsLast: () => false,
                   draw(cases) { globalThis.__A2_HOOKS.onStageDraw(cases) }
                 }
               }

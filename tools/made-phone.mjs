@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { buildPage, version } from '../android/web/build.mjs'
-import { CHROME, FAST_CARD, onlyHere, waitFromOutside } from './browser.mjs'
+import { CHROME, FAST_CARD, ofTheMachine, onlyHere, waitFromOutside, wasThere, withoutPads } from './browser.mjs'
 import { flacFile, wordsFile } from './made.mjs'
 
 export const FOLDER = '/Internal storage/Music'
@@ -17,6 +17,9 @@ export const COMICS = '/Internal storage/Books'
 /** And a third one, when its books are apart. */
 export const NOVELS = '/Internal storage/Novels'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
+
+/** What Chrome itself writes when its sound fails. It has come with no device in use, and this telephone's music does not go through the page. */
+const SOUND_FAILED = 'The AudioContext encountered an error from the audio device or the WebAudio renderer.'
 
 /** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, books?: string, songs?: string, beside?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`, `books`: folders of this PC that the telephone has too; `songs`: one that is its music, instead of a made-up one; `beside`: one whose contents are put beside the discs, inside the music's folder; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
 export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, books, songs, beside, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
@@ -73,7 +76,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
         if (reading) await new Promise((resolve) => setTimeout(resolve, reading))
         if (pathname === '/native/list') return send(200, JSON.stringify({ entries: await Promise.all((await readdir(file)).map(async (name) => ({ name, ...await says(join(file, name)) }))) }))
         if (pathname === '/native/stat') return send(200, JSON.stringify(await says(file)))
-        if (comics && path.startsWith(`${COMICS}/`)) await phone.files
+        if ((comics && path.startsWith(`${COMICS}/`)) || /\.(?:cb[rz7]|epub|pdf)$/i.test(path)) await phone.files
         const handle = await open(file)
         try {
           const { size } = await handle.stat()
@@ -110,14 +113,21 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     heard: [],
     /** Whether the next page is there because Android ended the last one. */
     returned: false,
+    full: false,
+    /** What the page last asked of the screen. */
+    awake: { reading: false, disc: false },
     /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
     ready: null,
     /** While set, what is asked of the comics' files is only given once it is done: a slow telephone, or a large file. @type {Promise<unknown> | null} */
     files: null,
+    /** Milliseconds until the page is told of what changed: the real one answers an order first. */
+    late: 0,
     /** The sound is on its way: what Android says between taking an order and being heard. */
     loading: false,
     /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */
     fails: null,
+    /** How long the person takes to choose a folder in Android's window, in ms. */
+    choosing: 0,
     kept: /** @type {string[]} */ ([]), picker: true, picks: FOLDER, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
     albumId: /** @type {string | null} */ (null), songs: /** @type {Song[]} */ ([]), index: 0, playing: false, at: 0, since: 0,
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
@@ -126,14 +136,18 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.songs[phone.index]?.albumId ?? phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
     move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
-      void tellPage({ event: 'now', ...phone.now() })
+      const says = { event: 'now', ...phone.now() }
+      if (phone.late) setTimeout(() => void tellPage(says), phone.late)
+      else void tellPage(says)
     }
   }
   /** @param {any} how @returns {unknown} */
   function obey(how) {
     phone.heard.push(how.do)
-    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, returned: phone.returned }
-    if (how.do === 'choose') return phone.picker ? { path: phone.picks } : { path: null, picker: false }
+    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, full: phone.full, returned: phone.returned }
+    if (how.do === 'full') phone.full = how.on
+    if (how.do === 'awake') phone.awake = { reading: how.reading, disc: how.disc }
+    if (how.do === 'choose') return new Promise((resolve) => setTimeout(resolve, phone.choosing, phone.picker ? { path: phone.picks } : { path: null, picker: false }))
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
       const start = () => {
@@ -181,10 +195,16 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   })
   const page = await browser.newPage()
   waitFromOutside(page)
+  await withoutPads(page)
+  await wasThere(page)
   /** @type {string[]} */
   const wrong = []
   page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-  page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  page.on('console', (m) => {
+    if (m.type() !== 'error' || ofTheMachine(m.text())) return
+    if (m.text() === SOUND_FAILED) console.log(`let pass, as it is of the browser's sound and not of the page: ${m.text()}`)
+    else wrong.push(m.text())
+  })
   await page.exposeFunction('orderOfThePage', async (/** @type {string} */ text) => {
     const how = JSON.parse(text)
     // As a trial one, it does not update from inside.

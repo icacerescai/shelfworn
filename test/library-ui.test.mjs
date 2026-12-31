@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { WORDS } from '../src/words.js'
 
@@ -59,6 +60,7 @@ function installDom() {
         return on
       },
       append(/** @type {any[]} */ ...nodes) {
+        for (const node of nodes) if (node && typeof node === 'object') node.remove = () => this.children.splice(this.children.indexOf(node), 1)
         this.children.push(...nodes)
       },
       replaceChildren(/** @type {any[]} */ ...nodes) {
@@ -77,23 +79,22 @@ function installDom() {
   }
 
   for (const [id, tag] of [
-    ['music', 'dialog'], ['path', 'input'], ['online', 'input'], ['first-languages', 'p'],
-    ['music-says', 'p'], ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'],
-    ['again', 'button'], ['done', 'button'], ['look', 'button'], ['reading', 'progress'],
+    ['music', 'dialog'], ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['first-themes', 'p'],
+    ['music-says', 'p'], ['music-begin', 'p'], ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'],
+    ['again', 'button'], ['done', 'button'], ['reading', 'progress'],
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
-    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'],
-    ['music-title', 'h1'], ['only-reads', 'p'], ['comics-part', 'section']
+    ['music-title', 'h1'], ['one-by-one', 'details'], ['write', 'form'], ['lookups', 'section'],
+    ...['music', 'comics', 'books'].flatMap((what) => [[`from-${what}`, 'small'], [`pick-${what}`, 'button']])
   ]) makeEl(tag, id)
-  // As in index.html: the part for comics shows only when the page says there are comics.
-  byId.get('comics-part').hidden = true
 
   const g = /** @type {any} */ (globalThis)
   g.HTMLButtonElement = class {}
   g.HTMLInputElement = class {}
   g.HTMLElement = class {}
   g.Event = class { constructor(/** @type {string} */ type) { this.type = type } }
-  g.window = { shelfworn: {} }
+  g.window = { shelfworn: { quit() {} } }
   g.location = { reload() {} }
   g.requestAnimationFrame = () => 0
   g.document = {
@@ -109,229 +110,270 @@ function installDom() {
 
 const byId = installDom()
 let reloads = 0
+/** @type {Map<string, string>} */
+const store = new Map()
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (/** @type {string} */ k) => store.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => store.set(k, v) } })
 ;/** @type {any} */ (globalThis).location = { reload() { reloads++ } }
 
-test('folder dialog disables #browse and hides #browser while busy, and recovers cleanly on request errors', async (t) => {
+/**
+ * A server with made-up folders, as the real one answers. `has`: what there is in each; `lost`: folders nobody can go into; `reads`: how many
+ * times it is asked while it reads. @param {{ music?: string[], comics?: string[], only?: Record<string, string>, has?: Record<string, { discs?: number, volumes?: number, books?: number }>, lost?: string[], reads?: number, picks?: (string | null)[], version?: number, more?: object }} [how]
+ */
+function madeUp({ music = [], comics = [], only, has = {}, lost = [], reads = 0, picks = [], version = 1, more = {} } = {}) {
+  /** @type {[string, any][]} */
+  const asked = []
+  const it = { music, comics, only, has, lost, version, asked, left: 0, volumes: 1 }
+  const phase = (/** @type {string[]} */ of) => (it.left > 0 ? 'reading' : of.length ? 'ready' : 'new')
+  const sum = (/** @type {string[]} */ of, /** @type {'discs' | 'volumes'} */ what) => of.reduce((n, path) => n + (it.has[path]?.[what] ?? 0), 0)
+  const troubled = (/** @type {string} */ path, /** @type {unknown} */ some) => (it.lost.includes(path) ? 'away' : some ? null : 'empty')
+  const going = { ...(reads ? { reading: { read: 2, total: 10 } } : {}) }
+  const begin = () => void ([it.left, it.version] = [reads, it.version + 1])
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init) => {
+    const said = JSON.parse(init?.body ?? '{}')
+    if (!['/api/library', '/api/comics'].includes(url)) it.asked.push([url, said])
+    if (url === '/api/library/choose') return new Response(JSON.stringify({ path: picks.shift() ?? null }))
+    if (url === '/api/library/folders') { it.music = said.folders; begin() }
+    if (url === '/api/comics/folders') { [it.comics, it.only] = [said.folders, said.only]; begin(); it.volumes++ }
+    if (url === '/api/library/refresh') it.left = reads
+    if (url.startsWith('/api/comics')) {
+      return new Response(JSON.stringify({ phase: phase(it.comics), read: 0, total: 0, volumes: sum(it.comics, 'volumes'), version: it.volumes, recovering: /** @type {any} */ (more).recovering, only: it.only,
+        folders: it.comics.map((path) => ({ path, trouble: troubled(path, it.has[path]?.volumes || it.has[path]?.discs), others: 0, broken: 0, cloud: 0, ...it.has[path] })) }))
+    }
+    const status = { phase: phase(it.music), files: 0, read: 0, total: 0, discs: sum(it.music, 'discs'), version: it.version, online: false, asking: 0, ...more,
+      folders: it.music.map((path) => ({ path, trouble: troubled(path, it.has[path]?.discs), closed: 0, discs: it.has[path]?.discs ?? 0, ...(it.left > 0 ? going : {}) })) }
+    if (url === '/api/library' && it.left > 0) it.left--
+    return new Response(JSON.stringify(status))
+  })
+  return it
+}
+const saved = (/** @type {ReturnType<typeof madeUp>} */ it) => it.asked.filter(([url]) => url.endsWith('/folders')).map(([url, { folders, only }]) => [url, folders, ...(only && Object.keys(only).length ? [only] : [])])
+const $ = (/** @type {string} */ id) => byId.get(id)
+/** @returns {{ box: any, path: string, says: string, wrong: boolean, again: any }[]} */
+const lines = () => $('folders').children.map((/** @type {any} */ { children: [label, again] }) => ({ box: label.children[0], path: label.children[1].children.map((/** @type {any} */ part) => part.textContent).join(''), says: label.children[2].textContent, wrong: label.children[2].classList.contains('wrong'), again }))
+const later = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
+const { openCollection } = await import('../src/library.js')
+/** @param {number | null} version @param {any} [inside] */
+async function opened(version, inside) {
+  $('music').close()
+  reloads = 0
+  store.clear()
+  await openCollection(WORDS.en, version, inside)
+}
+
+test('what was asked and failed is said, with Retry, and nothing is left shut', async (t) => {
   /** @type {unknown[]} */
   const unhandled = []
   const onRejection = (/** @type {unknown} */ err) => unhandled.push(err)
   process.on('unhandledRejection', onRejection)
   t.after(() => process.off('unhandledRejection', onRejection))
-
-  /** @type {(url: string, init?: any) => Promise<any>} */
-  let handler = async () => new Response(JSON.stringify({ phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 1, files: 1, read: 1, total: 1, version: 1, online: false, asking: 0 }))
-  globalThis.fetch = /** @type {any} */ ((/** @type {string} */ url, /** @type {any} */ init) => handler(url, init))
-
-  const { openMusic } = await import('../src/library.js')
-
-  // 1. While scanning (busy), #browse must be disabled and #browser must be hidden.
-  let pollCount = 0
-  handler = async (url) => {
-    if (url === '/api/library') {
-      pollCount++
-      if (pollCount <= 2) return new Response(JSON.stringify({ phase: 'reading', folders: [{ path: 'D:\\Music' }], discs: 0, files: 10, read: 2, total: 10, version: 1, online: false, asking: 0 }))
-      if (pollCount === 3) return new Response(null, { status: 500 })
-    }
-    return new Response('{}')
-  }
-  byId.get('browser').hidden = false
-  const opening = openMusic(WORDS.en, 1)
-  await new Promise((r) => setTimeout(r, 20))
-  assert.equal(byId.get('browse').disabled, true, '#browse must be disabled while scanning')
-  assert.equal(byId.get('browser').hidden, true, '#browser must be hidden while scanning')
-  // Wait for second poll (HTTP 500) inside follow(): must recover out of busy instead of deadlocking.
-  await opening
-  assert.equal(byId.get('choose').disabled, false, 'dialog recovers from busy after a failed poll')
-  assert.equal(byId.get('browse').disabled, false)
-  assert.equal(byId.get('reading').hidden, true)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_reading)
-  assert.equal(byId.get('music-retry').hidden, false, 'with what failed comes Retry')
-
-  // 2. Online toggle failure must revert checkbox and show failed without unhandled rejection.
-  handler = async () => new Response(null, { status: 500 })
-  byId.get('online').checked = true
-  byId.get('online').dispatchEvent({ type: 'change' })
-  await new Promise((r) => setTimeout(r, 30))
-  assert.equal(byId.get('online').checked, false, 'failed online toggle reverts checkbox')
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_choice)
-
-  // 3. #done and #again failures say which it was, keep controls usable, and never reject unhandled.
-  byId.get('music-says').textContent = ''
-  byId.get('done').click()
-  await new Promise((r) => setTimeout(r, 30))
-  assert.equal(byId.get('done').disabled, false)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_reading)
-
-  byId.get('music-says').textContent = ''
-  byId.get('again').click()
-  await new Promise((r) => setTimeout(r, 30))
-  assert.equal(byId.get('again').disabled, false)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_scanning)
-
+  madeUp({ music: ['D:\\Music'], has: { 'D:\\Music': { discs: 1 } } })
+  await opened(1)
+  const answers = globalThis.fetch
+  const down = () => { globalThis.fetch = /** @type {any} */ (async () => new Response(null, { status: 500 })) }
+  down()
+  $('online').checked = true
+  $('online').dispatchEvent({ type: 'change' })
+  await later()
+  assert.equal($('online').checked, false)
+  assert.equal($('music-says').textContent, WORDS.en.failed_choice)
+  $('done').click()
+  await later()
+  assert.deepEqual([$('done').disabled, $('music-says').textContent], [false, WORDS.en.failed_reading])
+  $('choose').click()
+  await later()
+  assert.deepEqual([$('choose').disabled, $('music-says').textContent], [false, WORDS.en.failed_picker])
+  assert.equal($('one-by-one').open, true, 'where a folder can be written is seen')
+  $('again').click()
+  await later()
+  assert.deepEqual([$('again').getAttribute('aria-disabled'), $('music-says').textContent, $('music-retry').hidden], ['false', WORDS.en.failed_scanning, false])
   // Retry asks for the same again, and what failed goes with it.
-  /** @type {string[]} */
-  const asked = []
-  handler = async (url) => (asked.push(url), new Response(JSON.stringify({ phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 1, files: 1, read: 1, total: 1, version: 1, online: false, asking: 0 })))
-  byId.get('music-retry').click()
-  await new Promise((r) => setTimeout(r, 30))
-  assert.equal(asked[0], '/api/library/refresh')
-  assert.equal(byId.get('music-retry').hidden, true)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.nothing_new)
-
-  assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join(', ')}`)
+  globalThis.fetch = answers
+  $('music-retry').click()
+  await later()
+  assert.deepEqual([$('music-says').textContent, $('music-retry').hidden], [WORDS.en.nothing_new, true])
+  assert.deepEqual(unhandled, [])
 })
 
-test('Music folders -> Show my collection does not reload or stop playback when nothing changed', async () => {
-  reloads = 0
-  byId.get('music').close()
-  /** @type {string[]} */
-  const calls = []
-  let serverVersion = 1
-  let serverPhase = 'ready'
-  let serverDiscs = 3
-  let serverFolders = [{ path: 'D:\\Music' }]
-  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init) => {
-    calls.push(url)
-    if (url === '/api/library/find') return new Response(JSON.stringify([]))
-    if (url === '/api/library/folders') {
-      const { folders } = JSON.parse(init.body)
-      serverFolders = folders.map((/** @type {string} */ p) => ({ path: p }))
-      if (serverPhase === 'new') {
-        serverPhase = 'ready'
-        serverDiscs = 1
-        serverVersion++
-      } else if (folders.some((/** @type {string} */ p) => p.includes('NewMusic'))) serverVersion++
-      return new Response(JSON.stringify({ ok: true }))
-    }
-    return new Response(JSON.stringify({
-      phase: serverPhase,
-      folders: serverFolders,
-      discs: serverDiscs,
-      files: 30,
-      read: 30,
-      total: 30,
-      version: serverVersion,
-      online: false,
-      asking: 0
-    }))
-  })
-
-  const { openMusic } = await import('../src/library.js')
-
-  // 1. Open Music folders while a collection (version 1) is on screen, change nothing, click Show my collection.
-  await openMusic(WORDS.en, 1)
-  assert.equal(byId.get('music').open, true)
-  calls.length = 0
-  byId.get('done').click()
-  await new Promise((r) => setTimeout(r, 30))
-  assert.equal(reloads, 0, 'Show my collection must not reload when folders and version did not change')
-  assert.equal(byId.get('music').open, false, 'dialog closes to return to the playing collection')
-  assert.ok(!calls.includes('/api/library/folders'), 'unchanged folders should not trigger a rescan')
-
-  // 2. Add a folder that adds no new discs (version stays 1): must close without reloading.
-  await openMusic(WORDS.en, 1)
-  byId.get('path').value = 'D:\\Empty'
-  byId.get('path').dispatchEvent({ type: 'change' })
-  byId.get('done').click()
-  await new Promise((r) => setTimeout(r, 40))
-  assert.equal(reloads, 0, 'adding an empty folder with unchanged version must not reload')
-  assert.equal(byId.get('music').open, false)
-
-  // 3. Add a folder with new discs (version becomes 2): must reload to show them.
-  await openMusic(WORDS.en, 1)
-  byId.get('path').value = 'D:\\NewMusic'
-  byId.get('path').dispatchEvent({ type: 'change' })
-  byId.get('done').click()
-  await new Promise((r) => setTimeout(r, 40))
-  assert.equal(reloads, 1, 'real collection changes still reload')
-
-  // 4. First run (version === null) with discs found after choosing a folder: must reload to enter the collection.
-  reloads = 0
-  serverPhase = 'new'
-  serverDiscs = 0
-  serverFolders = []
-  await openMusic(WORDS.en, null)
-  byId.get('path').value = 'D:\\Music'
-  byId.get('path').dispatchEvent({ type: 'change' })
-  byId.get('done').click()
-  await new Promise((r) => setTimeout(r, 40))
-  assert.equal(reloads, 1, 'first run reloads once discs are ready')
+test('the first time a folder is all there is to choose, and once there is something the collection is', async () => {
+  const it = madeUp({ picks: ['D:\\Mixed'], has: { 'D:\\Mixed': { discs: 2, volumes: 5, books: 1 } }, reads: 1 })
+  await opened(null)
+  const main = () => [$('choose').classList.contains('main'), $('done').hidden, $('music').classList.contains('new')]
+  assert.deepEqual([...main(), $('music-begin').hidden, $('quit').hidden, $('one-by-one').open], [true, true, true, false, false, false])
+  $('choose').click()
+  await later(500)
+  assert.deepEqual(saved(it), [['/api/library/folders', ['D:\\Mixed']], ['/api/comics/folders', ['D:\\Mixed']]])
+  assert.deepEqual(lines().map((l) => [l.path, l.says, l.wrong]), [['D:\\Mixed', '2 discs · 4 comics · 1 book', false]])
+  assert.deepEqual([...main(), $('music-begin').hidden], [false, false, false, true])
+  assert.equal(reloads, 0, 'nobody is taken away from the folders while choosing them')
+  $('done').click()
+  await later()
+  assert.deepEqual([reloads, store.get('collection')], [1, 'all'])
 })
 
-test('the first folders chosen are searched for comics and books too, beside theirs when those were chosen apart', async () => {
-  const { openMusic } = await import('../src/library.js')
-  for (const [theirs, shared] of /** @type {const} */ ([[[], [['D:\\Collection']]], [[{ path: 'E:\\Comics' }], [['E:\\Comics', 'D:\\Collection']]]])) {
-    byId.get('music').close()
-    /** @type {string[][]} */
-    const given = []
-    let phase = 'new'
-    globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => {
-      const said = JSON.parse(options?.body ?? '{}')
-      if (url === '/api/comics') return new Response(JSON.stringify({ phase: 'ready', volumes: 0, folders: theirs }))
-      if (url === '/api/comics/folders') given.push(said.folders)
-      if (url === '/api/library/find') return new Response('[]')
-      if (url === '/api/library/folders') phase = 'ready'
-      return new Response(JSON.stringify({ phase, folders: phase === 'ready' ? [{ path: 'D:\\Collection' }] : [], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }))
-    })
-    await openMusic(WORDS.en, null)
-    byId.get('path').value = 'D:\\Collection'
-    byId.get('path').dispatchEvent({ type: 'change' })
-    byId.get('done').click()
-    await new Promise((r) => setTimeout(r, 40))
-    assert.deepEqual(given, shared)
+// On a telephone the comics are looked at again when they are asked for over a minute after the last time, and Done asks.
+test('a look that begins as Done is pressed ends first, and then the shelf comes by itself', async (t) => {
+  const { shelfworn } = /** @type {any} */ (globalThis.window)
+  shelfworn.inPage = true
+  t.after(() => { delete shelfworn.inPage })
+  const it = madeUp({ picks: ['D:\\Music'], has: { 'D:\\Music': { discs: 2 } } })
+  await opened(null)
+  $('choose').click()
+  await later()
+  assert.equal($('done').hidden, false)
+  it.left = 2
+  $('done').click()
+  await later()
+  assert.equal(reloads, 0, 'what it reads would begin again with the page')
+  await later(900)
+  assert.equal(reloads, 1)
+})
+
+test('an empty folder says so, and a folder is still what is wanted', async () => {
+  madeUp({ picks: ['D:\\Empty'] })
+  await opened(null)
+  $('choose').click()
+  await later()
+  assert.deepEqual(lines().map((l) => [l.says, l.wrong]), [[WORDS.en.nothing_there, false]])
+  assert.deepEqual([$('music-says').textContent, $('choose').classList.contains('main'), $('done').hidden, $('choose').textContent], [WORDS.en.no_music, true, true, WORDS.en.add_folder])
+})
+
+/** What is said of where a kind comes from: a line for each folder. @param {string} what @returns {string[]} */
+const pathsOf = (what) => $(`from-${what}`).children.map((/** @type {any} */ line) => line.children.map((/** @type {any} */ part) => part.textContent).join(''))
+
+test('one by one there is a line for each folder, and the last folder of a long one is apart, to be always read', async () => {
+  const long = 'D:\\Everything that was kept from the old house\\Comics and manga'
+  madeUp({ music: ['D:\\M', long], has: { 'D:\\M': { discs: 1 }, [long]: { discs: 1 } } })
+  await opened(1)
+  assert.deepEqual(pathsOf('music'), ['D:\\M', long])
+  assert.equal($('from-music').children[1].children[1].textContent, '\\Comics and manga')
+})
+
+test('the folders of before are there, each for what it was, and one more does not change them', async () => {
+  const has = { 'D:\\Music': { discs: 3 }, 'E:\\Comics': { volumes: 4 }, 'F:\\New': { discs: 1 } }
+  const it = madeUp({ music: ['D:\\Music'], comics: ['E:\\Comics'], has, picks: ['F:\\New'] })
+  await opened(1)
+  assert.deepEqual(lines().map((l) => [l.path, l.says]), [['D:\\Music', '3 discs'], ['E:\\Comics', '4 comics']])
+  assert.deepEqual(['music', 'comics', 'books'].map((what) => pathsOf(what)), [['D:\\Music'], ['E:\\Comics'], ['E:\\Comics']])
+  assert.deepEqual(saved(it), [], 'only looking asks for nothing')
+  $('choose').click()
+  await later()
+  assert.deepEqual(saved(it), [['/api/library/folders', ['D:\\Music', 'F:\\New']], ['/api/comics/folders', ['E:\\Comics', 'F:\\New']]])
+  assert.deepEqual(it.comics.includes('D:\\Music') || it.music.includes('E:\\Comics'), false)
+})
+
+test('one by one, a folder is only for what was asked', async () => {
+  const it = madeUp({ music: ['D:\\Music'], has: { 'D:\\Music': { discs: 3 } }, picks: ['E:\\Novels', 'F:\\Songs'] })
+  await opened(1)
+  $('pick-books').click()
+  await later()
+  $('pick-music').click()
+  await later()
+  assert.deepEqual(saved(it), [['/api/comics/folders', ['E:\\Novels'], { 'E:\\Novels': 'book' }], ['/api/library/folders', ['D:\\Music', 'F:\\Songs']]])
+  assert.deepEqual(lines().map((l) => [l.path, l.says]), [['D:\\Music', '3 discs'], ['E:\\Novels', WORDS.en.comics_empty], ['F:\\Songs', WORDS.en.folder_empty]], 'the last one chosen is the last')
+})
+
+test('one that is not there says so and is chosen again, for the same as before', async () => {
+  const it = madeUp({ music: ['D:\\Music'], comics: ['E:\\Lost'], only: { 'E:\\Lost': 'comic' }, has: { 'D:\\Music': { discs: 3 }, 'G:\\Found': { volumes: 2 } }, lost: ['E:\\Lost'], picks: ['G:\\Found'] })
+  await opened(1)
+  assert.deepEqual(lines().map((l) => [l.says, l.wrong, l.again.hidden]), [['3 discs', false, true], [WORDS.en.folder_away, true, false]])
+  lines()[1].again.click()
+  await later()
+  assert.deepEqual(saved(it), [['/api/comics/folders', ['G:\\Found'], { 'G:\\Found': 'comic' }]])
+  assert.deepEqual(lines().map((l) => [l.path, l.says, l.again.hidden]), [['D:\\Music', '3 discs', true], ['G:\\Found', '2 comics', true]])
+})
+
+test('Refresh reads once, however many times it is pressed, and says so; the rest can be used meanwhile', async () => {
+  const it = madeUp({ music: ['D:\\Music'], has: { 'D:\\Music': { discs: 3 } }, reads: 3 })
+  await opened(1)
+  $('again').click()
+  $('again').click()
+  await later(60)
+  $('again').click()
+  assert.deepEqual([$('music-says').textContent, $('reading').hidden, $('again').getAttribute('aria-disabled'), $('again').disabled], [WORDS.en.reading_folders, false, 'true', false])
+  assert.deepEqual([lines()[0].says, $('choose').disabled, $('done').disabled], ['Reading 2 of 10 files', false, false])
+  await later(1100)
+  assert.deepEqual(it.asked.map(([url]) => url), ['/api/library/refresh', '/api/comics/refresh'])
+  assert.deepEqual([$('music-says').textContent, $('reading').hidden, $('again').getAttribute('aria-disabled')], [WORDS.en.nothing_new, true, 'false'])
+})
+
+test('a folder that is there already, chosen once more, is read again', async () => {
+  const it = madeUp({ music: ['D:\\Music'], comics: ['D:\\Music'], has: { 'D:\\Music': { discs: 3 } }, picks: ['D:\\Music'] })
+  await opened(1)
+  $('choose').click()
+  await later()
+  assert.deepEqual([lines().length, it.asked.map(([url]) => url)], [1, ['/api/library/choose', '/api/library/refresh', '/api/comics/refresh']])
+})
+
+test('one that is unticked goes only on the way to the collection', async () => {
+  const it = madeUp({ music: ['D:\\Music', 'D:\\Old'], comics: ['D:\\Old'], has: { 'D:\\Music': { discs: 3 }, 'D:\\Old': { discs: 1 } } })
+  await opened(1)
+  const untick = (/** @type {number} */ i, on = false) => { lines()[i].box.checked = on; lines()[i].box.dispatchEvent({ type: 'change' }) }
+  untick(1)
+  assert.deepEqual([saved(it), lines().length], [[], 2])
+  untick(0)
+  assert.equal($('done').disabled, true, 'with none left there is nothing to see')
+  untick(0, true)
+  $('done').click()
+  await later()
+  assert.deepEqual(saved(it), [['/api/library/folders', ['D:\\Music']], ['/api/comics/folders', []]])
+  assert.equal(reloads, 1)
+})
+
+test('with nothing new it only closes, and the music goes on; with something new it starts again', async () => {
+  const it = madeUp({ music: ['D:\\Music'], has: { 'D:\\Music': { discs: 3 } }, picks: ['D:\\New'] })
+  let shelf = 0
+  const inside = { put: (/** @type {any} */ dialog) => { dialog.open = true }, shown: () => shelf++ }
+  await opened(1, inside)
+  $('done').click()
+  await later()
+  assert.deepEqual([reloads, shelf, $('music').open, saved(it)], [0, 1, false, []])
+  await opened(1, inside)
+  $('choose').click()
+  await later()
+  $('done').click()
+  await later()
+  assert.deepEqual([reloads, shelf], [1, 1])
+})
+
+test('with the list of the comics lost, the folders of the music are for them too, once the person says so', async () => {
+  const it = madeUp({ music: ['D:\\All'], has: { 'D:\\All': { discs: 3, volumes: 2 } }, more: { recovering: true } })
+  await opened(null)
+  $('done').click()
+  await later()
+  assert.deepEqual(saved(it), [['/api/library/folders', ['D:\\All']], ['/api/comics/folders', ['D:\\All']]])
+})
+
+test('after the list was damaged nothing is saved until the person goes on, seeing it whole', async () => {
+  const it = madeUp({ comics: ['E:\\Comics'], has: { 'D:\\Music': { discs: 3 }, 'E:\\Comics': { volumes: 1 } }, picks: ['D:\\Music'], more: { recovering: true } })
+  await opened(null)
+  assert.equal($('music-says').textContent, WORDS.en.comics_recovered)
+  $('choose').click()
+  await later()
+  assert.deepEqual([saved(it), lines().map((l) => l.path)], [[], ['E:\\Comics', 'D:\\Music']])
+  $('done').click()
+  await later()
+  assert.deepEqual(saved(it), [['/api/library/folders', ['D:\\Music']], ['/api/comics/folders', ['E:\\Comics', 'D:\\Music']]])
+  assert.ok(it.asked.filter(([url]) => url.endsWith('/folders')).every(([, said]) => said.recovered === true))
+})
+
+test('the program is left from the first panel only: later it is a page of Settings', async () => {
+  madeUp({ music: ['D:\\Music'] })
+  await opened(null)
+  assert.equal($('quit').hidden, false, 'the first time there is nothing behind it')
+  /** @type {any[]} */
+  const put = []
+  await opened(1, { put: (/** @type {any} */ dialog) => put.push(dialog), shown() {} })
+  assert.equal($('quit').hidden, true)
+  assert.deepEqual([put, $('music').open], [[$('music')], false], 'who asked for it says where it goes')
+})
+
+test('the panel names each service that docs/privacy.md names, and what goes to it', () => {
+  const privacy = readFileSync(new URL('../docs/privacy.md', import.meta.url), 'utf8')
+  for (const words of [WORDS.en, WORDS.es]) {
+    const said = [words.look_up_discs, words.look_up_lyrics, words.look_up_all].join(' ')
+    for (const who of ['MusicBrainz', 'Cover Art Archive', 'archive.org', 'LRCLIB']) assert.ok(privacy.includes(who) && said.includes(who), who)
+    for (const what of [/artista?/, /t[ií]t(le|ulo)/, /[aá]lbum/, /how many tracks|cuántos temas/, /release ID|identificador de edición/, /how long|cuánto dura/, /IP/, /version|versión/]) assert.match(said, what)
   }
-})
-
-test('a folder of books added later among those of music is searched for books, and the panel says what it has', async () => {
-  const { openMusic } = await import('../src/library.js')
-  byId.get('music').close()
-  /** @type {string[][]} */
-  const given = []
-  let music = ['D:\\Music']
-  let comics = ['D:\\Music']
-  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => {
-    const said = JSON.parse(options?.body ?? '{}')
-    if (url === '/api/comics/folders') given.push(comics = said.folders)
-    if (url === '/api/library/folders') music = said.folders
-    if (url.startsWith('/api/comics')) return new Response(JSON.stringify({ phase: 'ready', volumes: 0, folders: comics.map((path) => ({ path, trouble: null, ...(path.endsWith('Books') ? { volumes: 3, broken: 1, left: [{ name: 'Hurt.pdf', why: 'broken' }] } : {}) })) }))
-    return new Response(JSON.stringify({ phase: 'ready', folders: music.map((path) => ({ path, trouble: path.endsWith('Books') ? 'empty' : null, closed: 0 })), discs: 2, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }))
-  })
-  await openMusic(WORDS.en, 1)
-  byId.get('path').value = 'D:\\Books'
-  byId.get('path').dispatchEvent({ type: 'change' })
-  byId.get('done').click()
-  await new Promise((r) => setTimeout(r, 40))
-  assert.deepEqual([music, given], [['D:\\Music', 'D:\\Books'], [['D:\\Music', 'D:\\Books']]])
-
-  await openMusic(WORDS.en, 1)
-  await new Promise((r) => setTimeout(r, 20))
-  const says = byId.get('folders').children.map((/** @type {any} */ item) => item.children[0].children[2])
-  assert.deepEqual(says.map((/** @type {any} */ e) => [e.textContent, e.classList.contains('wrong')]), [['', false], ['3 volumes. Could not be read: 1 (Hurt.pdf).', false]])
-
-  byId.get('music').close()
-})
-
-test('the first time, with comics too, the panel is for the whole collection; later it is for the music', async () => {
-  byId.get('music').close()
-  const status = { phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }
-  globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(status)))
-  const { openMusic } = await import('../src/library.js')
-  const parts = () => [byId.get('music-title').dataset.word, byId.get('only-reads').dataset.word]
-
-  byId.get('comics-part').hidden = false
-  await openMusic(WORDS.es, null)
-  assert.deepEqual(parts(), ['where_collection', 'all_only_read'])
-  byId.get('music').close()
-
-  await openMusic(WORDS.es, 1)
-  assert.deepEqual(parts(), ['where_music', 'only_reads'], 'from the menu it is the music\'s folders only')
-  byId.get('music').close()
-
-  byId.get('comics-part').hidden = true
-  await openMusic(WORDS.es, null)
-  assert.deepEqual(parts(), ['where_music', 'only_reads'], 'without comics nothing of them is said')
-  byId.get('music').close()
-  for (const words of [WORDS.en, WORDS.es]) for (const key of /** @type {const} */ (['where_collection', 'comics_apart', 'add_comics', 'all_only_read'])) assert.ok(words[key])
 })
 
 test('the panel says what is left, that it waits for a connection, and when all is done', async () => {
@@ -339,12 +381,15 @@ test('the panel says what is left, that it waits for a connection, and when all 
   const status = /** @type {any} */ ({ online: true, phase: 'ready', discs: 45, asking: 45, left: { names: 1, art: 44, lyrics: 45 }, lookups: 'going' })
   assert.equal(lookupsSay(WORDS.en, status), 'Still to look up: names and covers (1 disc), disc art (44 discs), lyrics (45 discs).')
   assert.equal(lookupsSay(WORDS.es, status), 'Falta buscar: nombres y tapas (1 disco), arte de los discos (44 discos), letras (45 discos).')
-  assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'waiting' }), /^Waiting for a connection/)
-  assert.match(lookupsSay(WORDS.es, { ...status, lookups: 'waiting' }), /^Esperando conexión/)
+  assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'waiting' }), /^No connection/)
+  assert.match(lookupsSay(WORDS.es, { ...status, lookups: 'waiting' }), /^Sin conexión/)
   assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'later' }), /tried again/)
+  const art = { ...status, left: { names: 0, art: 44, lyrics: 0 }, lookups: 'busy' }
+  assert.equal(lookupsSay(WORDS.en, art), 'MusicBrainz is busy. Still to look up: disc art (44 discs).')
+  assert.equal(lookupsSay(WORDS.es, art), 'MusicBrainz está ocupado. Falta buscar: arte de los discos (44 discos).')
   assert.equal(lookupsSay(WORDS.en, { ...status, asking: 0 }), WORDS.en.asked_all)
   assert.equal(lookupsSay(WORDS.en, { ...status, online: false }), '')
-  for (const words of [WORDS.en, WORDS.es]) for (const text of [words.look_up, words.consent_detail]) assert.match(text, /disc art|arte de los discos/)
+  for (const words of [WORDS.en, WORDS.es]) for (const text of [words.look_up_discs, words.consent_detail]) assert.match(text, /disc art|arte de los discos/)
 })
 
 test('while the panel is open, what is left to look up moves by itself, and it stops asking once closed', async (t) => {
@@ -353,9 +398,8 @@ test('while the panel is open, what is left to look up moves by itself, and it s
   const status = { online: true, phase: 'ready', discs: 45, version: 1, folders: [{ path: 'D:\\Music' }], asking: 45, left: { names: 0, art: 45, lyrics: 0 }, lookups: 'going' }
   let polls = 0
   globalThis.fetch = /** @type {any} */ (async () => (polls++, new Response(JSON.stringify(status))))
-  const { openMusic } = await import('../src/library.js')
-  const settle = () => new Promise((resolve) => setImmediate(resolve))
-  await openMusic(WORDS.en, 1)
+    const settle = () => new Promise((resolve) => setImmediate(resolve))
+  await openCollection(WORDS.en, 1)
   assert.equal(byId.get('asking').textContent, 'Still to look up: disc art (45 discs).')
   Object.assign(status, { asking: 44, left: { names: 0, art: 44, lyrics: 0 } })
   t.mock.timers.tick(2000)
@@ -375,31 +419,12 @@ test('the panel asked for again right after it closed opens, though the word tha
   const music = byId.get('music')
   const status = { online: false, phase: 'ready', discs: 1, version: 1, folders: [{ path: 'D:\\Music' }], asking: 0 }
   globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(status)))
-  const { openMusic } = await import('../src/library.js')
-  await openMusic(WORDS.en, 1)
+    await openCollection(WORDS.en, 1)
   assert.equal(music.open, true)
   music.open = false
-  const again = openMusic(WORDS.en, 1)
+  const again = openCollection(WORDS.en, 1)
   music.dispatchEvent({ type: 'close' })
   await again
   assert.equal(music.open, true)
   music.close()
-})
-
-test('the comics\' panel opened again right after it closed can be used, though the word that it closed comes later', async () => {
-  const told = { phase: 'ready', folders: [], volumes: 0, read: 0, total: 0, version: 1 }
-  globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(told)))
-  const { openComicFolders } = await import('../src/comics-folders.js')
-  const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((resolve) => setImmediate(resolve)) }
-  const open = () => openComicFolders(WORDS.en, { told() {}, shown() {} })
-  open()
-  await settle()
-  const dialog = /** @type {any} */ (document.body.children[document.body.children.length - 1])
-  const says = dialog.children.find((/** @type {any} */ e) => e.className === 'says')
-  assert.equal(says.textContent, WORDS.en.comics_first)
-  dialog.open = false
-  open()
-  dialog.dispatchEvent({ type: 'close' })
-  await settle()
-  assert.equal(says.textContent, WORDS.en.comics_first)
 })

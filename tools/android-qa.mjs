@@ -1,9 +1,10 @@
 // What goes wrong on a telephone when things are not as they should be: a large collection shuffled, a PDF of 300 MB, folders
 // that come and go, an app that Android ends behind the picker, no memory and no space, and Android's own buttons over the
-// app's. It says what it saw and takes
+// app's, and the whole screen on one with its camera in it. It says what it saw and takes
 // pictures; only what is sure to be wrong makes it fail. On an emulator with root, with nothing of value on it.
 //
-//   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound | bars
+//   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound | bars | full
+import './own-folder.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
+import { canSee } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
 
@@ -72,9 +74,10 @@ async function page(what, ...args) {
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 500))
   return result.result.value
 }
+// `shown`: and the signature has left, which takes every press while it is over the shelf.
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
-  return { shown: Boolean(cds?.shown()), dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
+  return { shown: Boolean(cds?.shown()) && !document.getElementById('signature'), dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
 })
 const tap = async (/** @type {{ x: number, y: number }} */ { x, y }) => { const k = await page('devicePixelRatio'); await shell(`input tap ${Math.round(x * k)} ${Math.round(y * k)}`) }
 const middle = (/** @type {string} */ selector) => until(() => page((/** @type {string} */ s) => {
@@ -200,6 +203,7 @@ async function first(name = 'QA') {
     if (!again) throw lost
   }
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
+  await until(() => page(canSee), 'what the folder has', 420000)
   await page(() => document.getElementById('done')?.click())
   await until(async () => { await connect(); return (await state()).shown }, 'the shelf', 420000)
   await wait(2500)
@@ -309,8 +313,18 @@ try {
     await push(join(root, 'More'), 'More')
     await first()
     const panel = async () => {
-      await page(() => document.getElementById('to-music')?.click())
-      await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
+      const pressed = await page(() => {
+        const w = /** @type {any} */ (window)
+        w.failures = []
+        for (const type of ['error', 'unhandledrejection']) addEventListener(type, (e) => w.failures.push(String(/** @type {any} */ (e).reason?.stack ?? /** @type {any} */ (e).message)))
+        ;/** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()
+        return { page: performance.timeOrigin, begun: w.cds.begun }
+      })
+      await until(async () => (await state()).dialog === 'music', 'the panel of the folders').catch(async (error) => {
+        say(`pressed in ${JSON.stringify(pressed)}, and now ${JSON.stringify(await page(() => ({ page: performance.timeOrigin, begun: /** @type {any} */ (window).cds?.begun, failures: /** @type {any} */ (window).failures, open: [...document.querySelectorAll('dialog[open]')].map((e) => e.id) })))}, ${JSON.stringify(await state())}`)
+        for (const url of ['/api/library', '/api/comics']) say(`${url}: ${JSON.stringify(await Promise.race([library(url), wait(5000).then(() => 'no answer')])).slice(0, 600)}`)
+        throw error
+      })
       await wait(1200)
     }
     const lines = () => page(() => [...document.querySelectorAll('#folders li')].map((e) => e.textContent))
@@ -319,6 +333,7 @@ try {
     await tap(await middle('#choose'))
     await pick('Books')
     await until(async () => (await lines()).length === 2, 'both folders')
+    await until(() => page(canSee), 'what they have', 60000)
     await page(() => document.getElementById('done')?.click())
     await wait(5000)
     const books = await until(async () => { const c = await library('/api/comics'); return c.phase === 'ready' && c }, 'the books')
@@ -353,7 +368,6 @@ try {
 
     // One is taken away, and then all.
     await panel()
-    // The list is made again at each tick.
     const untick = (/** @type {string} */ which) => page((/** @type {string} */ which) => {
       const next = () => /** @type {HTMLInputElement | undefined} */ ([...document.querySelectorAll('#folders li')].find((li) => li.textContent?.includes(which) && li.querySelector('input')?.checked)?.querySelector('input'))
       for (let box = next(); box; box = next()) box.click()
@@ -432,7 +446,8 @@ try {
 
   // Android draws its three buttons, or the line of the gestures, over the app and takes the finger there: nothing to press is
   // to be under them. Where they are is asked of Android, and not of the page, which is what can be wrong.
-  if (PART === 'bars') {
+  if (PART === 'bars' || PART === 'full') {
+    const whole = PART === 'full'
     await discs(2)
     await Promise.all((await readdir(music, { recursive: true })).filter((name) => /\.(flac|wav)$/.test(name)).map((name) => writeFile(join(music, name.replace(/\w+$/, 'lrc')), wordsFile(true))))
     const read = join(music, 'Read')
@@ -452,8 +467,20 @@ try {
     assert.equal(books.volumes, 3, `a comic, a PDF and a book: ${JSON.stringify(books.folders)}`)
     await page(() => localStorage.setItem('tutorial', 'done'))
 
-    /** Where Android's own are, in the page's pixels. */
+    /** Whether Android shows its bars now: the one of the hour, and the one of its buttons. */
+    const bars = async () => [...(await shell('dumpsys window displays')).matchAll(/type=(?:ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR|statusBars|navigationBars)\b[^\n]*?visible=(true|false)/g)].some((m) => m[1] === 'true')
+    /** The hole of the camera with the telephone upright, in its own pixels. @type {number[]} */
+    let hole = []
+    /** Where it is now, in the page's pixels. */
+    const camera = async () => {
+      const [side, k, tall] = [Number(await shell('settings get system user_rotation')), await page('devicePixelRatio'), await page('Math.max(innerWidth, innerHeight)')]
+      const [a, b, c, d] = hole.map((n) => n / k)
+      const wide = 720 / k
+      return side === 1 ? [b, wide - c, d, wide - a] : side === 3 ? [tall - d, a, tall - b, c] : [a, b, c, d]
+    }
+    /** Where Android's own are, in the page's pixels: its bar, or its camera in the whole screen. */
     const taken = async () => {
+      if (whole) return camera()
       const all = await shell('dumpsys window displays; dumpsys window windows')
       const found = [
         ...all.matchAll(/type=(?:ITYPE_NAVIGATION_BAR|navigationBars)\b[^\n]*?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\][^\n]*?visible=true/g),
@@ -482,24 +509,109 @@ try {
         }
         return { seen: seen.length, under }
       }, what, bar)
-      holds(seen > 0 && !under.length, `${where}: ${seen ? `${seen} to press` : 'there is nothing to press'}${under.length ? `, and Android's bar is over ${under.join(', ')}` : ''}`)
+      holds(seen > 0 && !under.length, `${where}: ${seen ? `${seen} to press` : 'there is nothing to press'}${under.length ? `, and ${whole ? 'the camera' : "Android's bar"} is over ${under.join(', ')}` : ''}`)
     }
-    const turn = async (/** @type {0 | 1} */ side) => {
+    const turn = async (/** @type {0 | 1 | 3} */ side) => {
       await shell(`settings put system user_rotation ${side}`)
       await until(async () => (await page('innerWidth > innerHeight')) === Boolean(side), 'it turned')
       await wait(2500)
     }
+    /** The switch of Settings, as a finger finds it. @param {boolean} on */
+    const wants = async (on) => {
+      await page(() => /** @type {any} */ (window).cds.settings.open('appearance'))
+      await page(() => document.querySelector('#settings [data-set=full]')?.scrollIntoView({ block: 'center' }))
+      await wait(700)
+      await tap(await middle('#settings [data-set=full]'))
+      await until(async () => (await page('shelfworn.full.on')) === on && (await bars()) !== on, `the bars, ${on ? 'away' : 'back'}`, 15000)
+        .then(() => holds(true, `the switch of Settings ${on ? 'takes the bars away' : 'brings them back'}`), async (error) => { await shot(`full-switch-${on}`); holds(false, `the switch of Settings: ${error}`) })
+      await page(() => /** @type {any} */ (window).cds.settings.close())
+      await wait(500)
+    }
+    /** What Android does with it: the switch, a swipe, going back, the keyboard, another window and the next start. */
+    async function fullScreen() {
+      // A notch in the middle of the edge: what is over it is what comes nearest to a case. `hole` has it in a corner.
+      const way = 'tall'
+      await shell(`cmd overlay disable com.android.internal.systemui.navbar.threebutton; cmd overlay enable com.android.internal.systemui.navbar.gestural; cmd overlay enable com.android.internal.display.cutout.emulation.${way}; settings put secure show_ime_with_hard_keyboard 1; settings put secure immersive_mode_confirmations confirmed`)
+      await wait(5000)
+      await again()
+      await page(() => /** @type {any} */ (window).cds.tutorial?.skip())
+      const cut = [...(await shell('dumpsys window displays')).matchAll(/boundingRect=\{Bounds=\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)/g)].map((r) => r.slice(1).map(Number))).find(([a, b, c, d]) => c > a && d > b)
+      assert.ok(cut, 'the telephone has a camera in its screen')
+      hole = cut
+      say(`the camera is at ${hole.join(', ')} of 720 by 1600`)
+      holds(await bars(), 'who never asked has the bars as always')
+      /** How much of the page the keyboard leaves, with a box of ours: the app has none on a telephone. */
+      const typed = async () => {
+        await page(() => {
+          const box = document.body.appendChild(document.createElement('input'))
+          box.id = 'qa-box'
+          box.style.cssText = 'position:fixed;left:10%;top:40%;width:60%;height:48px;z-index:99'
+        })
+        await tap(await middle('#qa-box'))
+        const there = await until(async () => /mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard', 15000).catch(() => false)
+        await wait(1500)
+        await shell('input text shelf')
+        await wait(800)
+        const got = await page(() => ({ left: Math.round(visualViewport?.height ?? 0), of: innerHeight, value: /** @type {HTMLInputElement} */ (document.getElementById('qa-box')).value }))
+        await shot(`full-keyboard-${await page('shelfworn.full.on') ? 'whole' : 'bars'}`)
+        await shell('input keyevent 4')
+        await until(async () => !/mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard, gone', 10000).catch(() => {})
+        await page(() => document.getElementById('qa-box')?.remove())
+        await wait(1000)
+        return { there: Boolean(there), ...got }
+      }
+      const before = await typed()
+      await wants(true)
+      const tall = await page('innerHeight * devicePixelRatio')
+      holds(Math.abs(tall - 1600) < 4, `the page has the whole screen: ${tall} of 1600`)
+      const inset = () => page("['top', 'right', 'bottom', 'left'].map((side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--android-inset-${side}`)))")
+      const clear = await inset()
+      holds(clear[0] * (await page('devicePixelRatio')) >= hole[3] - 1 && clear[2] === 0, `the page knows of the camera, and of no bar: ${clear}`)
+      await shell('input swipe 360 2 360 140 150')
+      const came = await until(bars, 'the bars', 2500).catch(() => false)
+      await shot('full-swipe')
+      const moved = await inset()
+      const went = await until(async () => !(await bars()), 'them gone', 9000).then(() => true, () => false)
+      holds(came && went && String(moved) === String(clear), `a swipe from the top shows the bars (${Boolean(came)}), over a page that does not move (${moved}), and they go by themselves (${went})`)
+      await shell('cmd statusbar collapse')
+      // One swipe goes back, as with the bars: from the disc to the shelf.
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music'); cds.choose(Math.round(cds.state.goal)) })
+      await until(async () => (await state()).out, 'a disc out')
+      await wait(1500)
+      await shell('input swipe 1 900 420 900 180')
+      holds(await until(async () => !(await state()).out, 'it back', 6000).catch(() => false), 'one swipe from the side goes back')
+      const after = await typed()
+      holds(before.there && after.there && after.value === 'shelf' && before.value === 'shelf', `the keyboard writes: ${JSON.stringify([before, after])}`)
+      holds(after.of - after.left > 0 === before.of - before.left > 0, 'and leaves the page as much room as with the bars')
+      await until(async () => !(await bars()), 'them gone after the keyboard', 9000).then(() => holds(true, 'after the keyboard there are no bars'), () => holds(false, 'the bars stay after the keyboard'))
+      // Another window, and back.
+      await shell('input keyevent 3')
+      await wait(1500)
+      await start()
+      await wait(2500)
+      holds(!(await bars()), 'back from the home screen it is as it was')
+      await again()
+      await wait(1500)
+      holds(!(await bars()) && (await page('shelfworn.full.on')), 'and so is the next start')
+      await wants(false)
+      holds((await inset())[2] > 0, 'off, the page keeps clear of the bars again')
+      await again()
+      holds(await bars(), 'and off it stays')
+      await wants(true)
+    }
     const ways = /** @type {const} */ ([['threebutton', 'three buttons'], ['gestural', 'gestures']])
-    for (const [mode, name] of ways) {
+    if (whole) await fullScreen()
+    for (const [mode, name] of whole ? ways.slice(1) : ways) {
       await turn(0)
       for (const [other] of ways) await shell(`cmd overlay ${other === mode ? 'enable' : 'disable'} com.android.internal.systemui.navbar.${other}`)
       await wait(4000)
       await again()
       await page(() => /** @type {any} */ (window).cds.tutorial?.skip())
       say(`${name}: Android's bar is at ${JSON.stringify(await taken())}, and the page was told ${await page("getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')")}, by ${await page("matchMedia('(pointer: coarse)').matches") ? 'a finger' : 'a mouse'}, in Chrome ${await page("/Chrome.(\\d+)/.exec(navigator.userAgent)?.[1]")}`)
-      for (const side of /** @type {const} */ ([0, 1])) {
-        const where = `${name}, ${side ? 'sideways' : 'upright'}`
-        const file = `bars-${mode}-${side ? 'sideways' : 'upright'}`
+      for (const side of /** @type {(0 | 1 | 3)[]} */ (whole ? [0, 1, 3] : [0, 1])) {
+        const lies = ['upright', 'sideways', '', 'sideways, the other way'][side]
+        const where = `${name}, ${lies}`
+        const file = `${PART}-${mode}-${lies.replaceAll(/[^a-z]+/g, '-')}`
         await turn(side)
         await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music') })
         await until(async () => (await state()).collection === 'music' && (await state()).shown, 'the discs', 60000)
@@ -508,7 +620,7 @@ try {
         await page('cds.hud.come(1)')
         await until(async () => !(await page('cds.hud.shown()')), 'the shelf by itself')
         const [a, b, c, d] = await taken()
-        await tap(await page((/** @type {number} */ low) => ({ x: innerWidth / 2, y: low - 6 }), c - a > d - b ? b : (await page('innerHeight'))))
+        await tap(await page((/** @type {number} */ low) => ({ x: innerWidth / 2, y: low - 6 }), !whole && c - a > d - b ? b : (await page('innerHeight'))))
         await wait(700)
         holds(await page('cds.hud.shown()'), `${where}, a finger at the lowest edge brings the buttons`)
         await page('cds.hud.come(9000)')
@@ -530,11 +642,10 @@ try {
           await page(() => /** @type {any} */ (window).cds.settings.close())
           await until(async () => !(await state()).dialog, 'Settings, shut')
         }
-        for (const at of ['to-music', 'comic-folders']) {
+        for (const at of ['folders']) {
           await page((/** @type {string} */ at) => {
-            if (at === 'to-music') return document.getElementById(at)?.click()
-            ;/** @type {any} */ (window).cds.settings.open('general')
-            const row = /** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=comicFolders]'))
+            /** @type {any} */ (window).cds.settings.open('general')
+            const row = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set=${at}]`))
             row?.click()
           }, at)
           await until(async () => !['', 'settings'].includes((await state()).dialog), at)
@@ -561,12 +672,26 @@ try {
         if (words) {
           const [a, b, c, d] = await taken()
           const low = await page(() => Math.max(...[...document.querySelectorAll('#lyrics p.seen, #lyrics.stacked')].map((e) => e.getBoundingClientRect().bottom)))
-          holds(c - a < d - b || low <= b + 1, `${where}, the lyrics end at ${Math.round(low)}`)
+          holds(whole || c - a < d - b || low <= b + 1, `${where}, the lyrics end at ${Math.round(low)}`)
         } else say(`${where}: the lyrics did not come`)
         await page('cds.hud.come(9000)')
         await wait(500)
         await clear(`${where}, a disc in front`, '#close-up, #views, #media, #more')
         await shot(`${file}-lyrics`)
+        if (whole) {
+          await page(() => { const { cds } = /** @type {any} */ (window); if (localStorage.getItem('lyrics') === 'on') cds.toggleLyrics() })
+          for (const open of [false, true]) {
+            if (open) await page(() => /** @type {any} */ (window).cds.toggleLid())
+            await wait(4000)
+            const on = await page((/** @type {number[]} */ [a, b, c, d]) => {
+              const { cds } = /** @type {any} */ (window)
+              return [a, (a + c) / 2, c].some((x) => [b, (b + d) / 2, d].some((y) => cds.stage.pick(cds.placed().slice(0, 1), x, y) === 0))
+            }, await camera())
+            holds(!on, `${where}: the case, ${open ? 'open' : 'shut'}, is clear of the camera`)
+            await shot(`${file}-case-${open ? 'open' : 'shut'}`)
+          }
+          holds(!(await bars()), `${where}: there are no bars`)
+        }
         await page(() => { const { cds } = /** @type {any} */ (window); cds.player.pause(); cds.leave() })
         await until(async () => !(await state()).out, 'the disc, put back')
 

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { FOLDER, openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -37,6 +38,16 @@ async function heard(order, ms = 10000) {
 }
 /** Until the page has heard whether music sounds: a key goes by what the page knows, not by what the phone does. */
 const knows = (/** @type {boolean} */ playing) => page.waitForFunction((p) => /** @type {any} */ (window).cds.now.playing === p, {}, playing)
+/** What the button of the open case shows, and whether the word that something is on its way is there. */
+const button = () => page.evaluate(() => ({ says: document.querySelector('#play span')?.textContent, waits: document.querySelector('#waits.on')?.textContent ?? '' }))
+/** @param {'Play' | 'Pause'} says @param {string} waits @param {string} when */
+async function shows(says, waits, when, ms = 3000) {
+  for (const end = performance.now() + ms; ; await wait(40)) {
+    const got = await button()
+    if (got.says === says && got.waits === waits) return
+    if (performance.now() > end) assert.deepEqual(got, { says, waits }, when)
+  }
+}
 const press = async (/** @type {Parameters<typeof page.keyboard.press>[0]} */ key) => {
   await page.keyboard.press(key)
   await wait(120)
@@ -71,7 +82,7 @@ try {
 
   phone.picker = true
   await press('Enter')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   // The folder can be left out and taken again with OK.
   const box = () => page.$eval('#folders input', (e) => /** @type {HTMLInputElement} */ (e).checked)
   await walk('ArrowUp', FOLDER)
@@ -94,7 +105,7 @@ try {
   const from = (await state()).goal
   await press('ArrowRight')
   await until((s) => s.goal === from + 1, 'the next disc')
-  await guided(/Press OK .* case/)
+  await guided(/Press OK, and again to open it/)
   await press('Enter')
   await until((s) => s.out, 'the disc comes out')
   await press('Enter')
@@ -113,9 +124,20 @@ try {
   phone.ready = new Promise((resolve) => (go = () => resolve(null)))
   phone.heard.length = 0
   await press('Enter')
+  assert.equal((await button()).says, 'Pause', 'asked for, the button does not stop it at once')
   await heard('play')
+  await shows('Pause', 'Opening…', 'a song that takes long is not said to')
+  await wait(300) // it is whole by now
+  await shot('song-coming')
+  const apart = await page.evaluate(() => {
+    const [word, buttons] = ['waits', 'close-up'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect())
+    return Math.round(buttons.top - word.bottom)
+  })
+  assert.ok(apart >= 4 && apart < 40, `the word is not just over the buttons: ${apart} px`)
   await press('MediaPlayPause')
+  assert.equal((await button()).says, 'Play', 'stopped before it came, the button does not play again')
   await heard('pause')
+  await shows('Play', '', 'the word stays with the start stopped')
   phone.ready = null
   go()
   await heard('pause') // once more: the first came before the songs were there
@@ -124,6 +146,7 @@ try {
   await press('MediaPlayPause')
   await heard('resume')
   await knows(true)
+  await shows('Pause', '', 'the song sounds')
   await guided(/Hold OK/)
   ok('a disc is taken out and opened; paused before its second track sounds, it stays quiet, and then plays it')
 
@@ -175,6 +198,8 @@ try {
     await until(() => !phone.loading, 'the start has failed')
     await wait(200)
     await knows(false)
+    await shows('Play', '', `${fails}: the button does not go back to play`)
+    if (fails === 'unreadable') assert.match(await page.$eval('#note.on.wrong', (e) => e.textContent ?? ''), /did not respond/)
     phone.fails = null
     await press('MediaPlayPause')
     await heard('resume')
@@ -228,7 +253,7 @@ try {
   await until((s) => s.dialog === 'menu' && s.focus !== '', 'the menu, with the remote in it')
   await shot('menu')
   assert.equal(await guide(), '', 'opening the menu does not end the guide')
-  for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await press('ArrowDown')
+  for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await press(await page.evaluate(() => document.activeElement?.classList.contains('look-btn')) ? 'ArrowRight' : 'ArrowDown') // it is beside light and dark
   await press('Enter')
   await until((s) => s.dialog === 'settings', 'the last row of the menu opens Settings')
   // The arrows and OK alone: to a section, further in, and Back goes one step each time with the app in front.

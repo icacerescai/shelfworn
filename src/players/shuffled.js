@@ -52,7 +52,9 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
     if (heard.length > KEPT) heard.shift()
   }
 
-  const playable = async (/** @type {string} */ albumId) => (await player.songs?.(albumId).catch(() => null))?.filter((s) => !s.trouble) ?? []
+  const asks = (/** @type {string} */ albumId) => player.songs?.(albumId).catch(() => null)
+  /** Asked for once more when it fails: a connection that is lost for a moment would leave the disc out of the whole round. @param {string} albumId */
+  const playable = async (albumId) => (await asks(albumId) ?? await asks(albumId))?.filter((s) => !s.trouble) ?? []
 
   async function gather() {
     const ids = albums()

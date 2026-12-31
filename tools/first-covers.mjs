@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' }, stages: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, skin: { type: 'string', default: 'translucent' }, undrawn: { type: 'boolean' }, lookups: { type: 'boolean' }, each: { type: 'boolean' } } })
 if (values.stages) process.env.STAGES = '1' // before the page is built, so that it has its log
@@ -23,7 +24,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   if (values.lookups) await page.$eval('#online', (box) => /** @type {HTMLInputElement} */ (box).click())
   await page.tap('#done')
   await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds), { timeout: 60000 })
@@ -68,7 +69,7 @@ try {
     if (!values.undrawn) await new Promise((resolve) => setTimeout(resolve, 1500)) // what it keeps is kept once it rests
     return page.evaluate(() => {
       const { seen, stages } = /** @type {any} */ (window)
-      return { ...seen, kept: [...seen.kept], worn: undefined, stages }
+      return { ...seen, kept: [...seen.kept], worn: undefined, stages, early: /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature')[0])?.detail.early ?? null }
     }).then(async (said) => ({ ...said, again: await madeAgain() }))
   }
   /**
@@ -97,11 +98,14 @@ try {
   const spoil = () => page.evaluate(async () => {
     const db = await new Promise((resolve) => { const asked = indexedDB.open('prints'); asked.onsuccess = () => resolve(asked.result) })
     const answer = (/** @type {IDBRequest} */ asked) => new Promise((resolve) => { asked.onsuccess = () => resolve(asked.result) })
-    const from = db.transaction('prints', 'readwrite').objectStore('prints')
+    const change = db.transaction('prints', 'readwrite')
+    const from = change.objectStore('prints')
     const id = (await answer(from.getAllKeys())).find((/** @type {string} */ id) => /** @type {any} */ (window).cds.placed().some((/** @type {any} */ p) => p.seen && p.album === id))
     const kept = await answer(from.get(id))
     kept.print.data.fill(0)
-    await answer(from.put({ ...kept, sum: 1 }, id))
+    from.put({ ...kept, sum: 1 }, id)
+    // Until it is kept, and not only taken: the page is left right after, and what was not kept yet is undone.
+    await new Promise((resolve, reject) => { change.oncomplete = resolve; change.onabort = () => reject(change.error) })
     db.close()
     return id
   })
@@ -127,6 +131,8 @@ try {
   assert.equal(lookups.length > 0, Boolean(values.lookups), 'lookups')
   assert.deepEqual(wrong, [], 'the page complained')
   assert.ok(all.second.every((r) => r.cases > 4), 'nothing in sight')
+  // One that plays whole has given them all the time there is.
+  if (!values.stages) assert.deepEqual(all.first.filter((r) => r.early !== null && r.waiting), [], 'on the first start the signature ended early with cases waiting for their covers')
   if (!values.stages) assert.deepEqual(all.second.map((r) => r.waiting), all.second.map(() => 0), 'on the second start there are cases waiting for their covers')
   if (!values.stages) {
     assert.deepEqual(all.second.map((r) => r.again), all.second.map(() => []), 'prints that were right were made again')

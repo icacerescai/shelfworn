@@ -1,10 +1,20 @@
 # Privacy
 
+This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 31 December 2026.
+
 Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
 On a PC, what it knows of your collection is kept in one folder, called *Shelfworn's folder* from here on. For the installed Shelfworn it is `%LOCALAPPDATA%\Shelfworn`. For the portable, `Shelfworn-Portable.exe`, it is `Shelfworn-data`, beside that file: if it is on a USB stick, it goes with the stick. The two share nothing.
 
-The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage (on a PC, inside Shelfworn's folder), so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted. On a phone, a small picture of each disc is kept there too, up to 2,000 of them, and deleted once the disc is no longer in your collection.
+What you play and read is counted on your device, and the count is sent nowhere. For each of the 500 discs, comics and books you used last, it keeps when you last used it, how many seconds you listened and how many pages you read. Each one is written down under a code, not its name. The count is kept in the app's own storage (on a PC, inside Shelfworn's folder). It is used to draw the wear of the shelf and to sort it, and Shelfworn keeps counting when the wear is turned off.
+
+To delete the count, open *Settings*, then *General*, and press *Delete listening and reading history*. It asks once. The wear goes at once, and sorting by use starts again from zero. Your files, your collection and the pages where you left off stay. The moment you deleted it is kept until a later start of Shelfworn finds nothing older, so that an old count cannot come back. What you play and read from then on is counted again.
+
+The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage (on a PC, inside Shelfworn's folder), so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted. On a phone, a small picture of each disc is kept there too, up to 2,000 of them.
+
+Other small pictures are kept there too, on a PC and on a phone: of some of the covers of your music, comics and books, to show them while the shelf opens, and of the covers and pages of your comics and books.
+
+All these pictures are deleted after what they show leaves your collection, at the latest the next time Shelfworn opens. Some stay longer. Those of discs stay if you take out all your music and keep comics or books, until there is music again or nothing at all is left. Those of comics and books stay while one of their folders cannot be reached. Those shown while the shelf opens stay if nothing that is left has a cover.
 
 Some comics are packed in a way that no page can be read without the ones before it. When you read a large one, its pages are unpacked once into `%TEMP%\shelfworn-volume-cache`, up to 512 MiB in all, or more for a moment while you change from one to another. The portable does this too, on the PC where you read and not beside itself. They are deleted when Shelfworn closes. If it could not close as it should, because the PC was turned off for example, they are deleted the next time Shelfworn, installed or portable, opens on that PC. Uninstalling deletes them too, without asking. Up to version 0.5.1 they stayed after closing: installing a later version deletes those.
 
@@ -39,7 +49,7 @@ These three services receive these requests as any website would, and what they 
 
 ### Turn them on, or off again
 
-Open *Music folders* (the first time you use Shelfworn it opens by itself, and later it is in *Settings*, in *General*) and tick *Add missing names, covers, disc art and lyrics from the internet, if you want*. It is a normal checkbox: the keyboard, the mouse and the gamepad can all reach it. It is saved in `settings.json` inside Shelfworn's folder as `"online": true`; untick it and it is `false`, and nothing is asked after that. While the panel is open it says what is left to look up, whether it is waiting for a connection, and when all is done. What was kept stays there until you delete it. When you uninstall Shelfworn interactively, it asks whether to delete its saved library data, including cached covers, disc artwork and lyrics. The default is to keep it; upgrades and silent uninstalls also keep it. Other files and linked folders are left in place. The portable has nothing to uninstall: close it and delete `Shelfworn-data`, and what it knew is gone.
+Open *Where is your collection?* (the first time you use Shelfworn it opens by itself, and later it is in *Settings*, in *General*) and tick *Look up what is missing on the internet*. The first time it is there once you have chosen a folder. It is a normal checkbox: the keyboard, the mouse and the gamepad can all reach it. It is saved in `settings.json` inside Shelfworn's folder as `"online": true`; untick it and it is `false`, and nothing is asked after that. While the panel is open it says what is left to look up, whether it is waiting for a connection, and when all is done. What was kept stays there until you delete it. When you uninstall Shelfworn interactively, it asks whether to delete its saved library data, including cached covers, disc artwork and lyrics. The default is to keep it; upgrades and silent uninstalls also keep it. Other files and linked folders are left in place. The portable has nothing to uninstall: close it and delete `Shelfworn-data`, and what it knew is gone.
 
 With it off, the covers and the lyrics that are in your files or next to them keep working as always, and no lyrics are looked for on the internet.
 
@@ -62,8 +72,14 @@ What is above holds for the app for Android too, with these differences:
 
 *Settings* has *Report a problem*, in *About*. It opens, in your browser, a new GitHub issue with a text already written for you to read, change and send, or not. Nothing leaves until you press the button on GitHub's page, and then GitHub gets what you see there under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). What is in the text: the version of Shelfworn, the version of Windows, the name of your graphics card, whether it draws light or full, how many discs there are and, if a track did not play, its format and why. No folder, file name, disc or anything that says whose PC it is.
 
+## Your own shelf on the site
+
+At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for.
+
+What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; when you last used each disc and volume, and how much; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Delete listening and reading history*, in *Settings*, in *General*, deletes only when and how much you used each one. *Forget this shelf*, in *Settings*, in *About*, deletes all of it but the language. Clearing the site's data in the browser deletes it too. None of these touches your files.
+
 ## This site and downloads
 
-[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. The shelf you can try there keeps your choices in your browser, and which of its samples you used, when and how much, where you left each one, and small pictures of their covers and pages. It sends none of that. Clearing the site's data in the browser deletes it. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 [Code signing policy](code-signing-policy.md)

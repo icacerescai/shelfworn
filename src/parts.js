@@ -3,9 +3,10 @@ import { focusNext } from './controller-input.js'
 
 /** @param {string} id */
 export function controllerLabels(id) {
-  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', accept: '✕', back: '○', extra: '□ △', menu: 'Options', view: 'Create', stickLeft: 'L3', stickRight: 'R3' }
-  if (/045e/i.test(id)) return { left: 'LB', right: 'RB', accept: 'A', back: 'B', extra: 'X Y', menu: '≡', view: 'View', stickLeft: 'LS', stickRight: 'RS' }
-  return { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu', view: '9', stickLeft: 'L3', stickRight: 'R3' }
+  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', menu: 'Options' }
+  // Windows says of an Xbox pad that it is one, or how it speaks, and not who made it.
+  if (/045e|xbox|xinput/i.test(id)) return { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', menu: '≡' }
+  return { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', menu: 'Menu' }
 }
 
 /** Drawn here, in a square of 24. @type {Record<string, string>} */
@@ -16,15 +17,14 @@ const ICONS = {
   before: 'M18 6v12l-9-6zM6 6v12', after: 'M6 6v12l9-6zM18 6v12', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8.5 5.5v13M15.5 5.5v13',
   locate: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM12 2v3M12 19v3M2 12h3M19 12h3',
   loud: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11', mute: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4',
+  moon: 'M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z',
   closer: 'M12 6v12M6 12h12', farther: 'M6 12h12',
   normal: 'M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3M9.5 9.5h5v5h-5z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', small: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
-  first: 'M19 6l-7 6 7 6M12 12H20M6 5v14', groupBefore: 'M17 6l-6 6 6 6M10 6l-6 6 6 6',
-  groupAfter: 'M7 6l6 6-6 6M14 6l6 6-6 6', last: 'M5 6l7 6-7 6M12 12H4M18 5v14',
   quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
-  comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
   unopened: 'M6 3.5h8l4 4V20.5H6zM14 3.5v4h4M12 11v4M12 17.6h.01',
   // Two ways: from one shelf to the other.
   move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
@@ -39,7 +39,6 @@ const ICONS = {
   outside: 'M8 16L17 7M9.5 7H17v7.5',
   sliders: 'M4 7h10M18 7h2M14 5v4M4 12h4M12 12h8M8 10v4M4 17h12M20 17h0M16 15v4',
   update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
-  daily: 'M5 6.5h14V20H5zM5 10.5h14M8.5 4v4M15.5 4v4M9 15l2 2 4-4',
   support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
   chevL: 'M15 6l-6 6 6 6',
@@ -57,7 +56,11 @@ export function icon(name) {
   svg.classList.toggle('solid-icon', SOLID.includes(name))
   return svg
 }
-export const clock = (/** @type {number} */ s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** Minutes and seconds, and hours from one on: 3:45, 1:02:33. @param {number} s in seconds */
+export const clock = (s) => {
+  const [hours, minutes, seconds] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, String(Math.floor(s % 60)).padStart(2, '0')]
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`
+}
 export const pct = (/** @type {number} */ v, /** @type {string} */ lang) => `${Math.round(v * 100)}${lang === 'es' ? ' %' : '%'}`
 
 /** Pixels a finger goes before it is known where to. */
@@ -152,10 +155,12 @@ export const mark = (e, name, value) => {
 export const setDisabled = (e, off) => {
   if (e.disabled !== off) e.toggleAttribute('disabled', off)
 }
+/** How much of a slider is behind its knob: that part is drawn full. @param {HTMLInputElement} input */
+export const filled = (input) => input.style.setProperty('--part', `${((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min) || 1)) * 100}%`)
 /** Where a slider from 0 to 1 is, unless a hand has it. @param {HTMLInputElement} input @param {Element} says @param {number} value @param {string} text */
 export const sits = (input, says, value, text) => {
   if (document.activeElement !== input || !input.matches(':active')) input.value = String(value)
-  input.style.setProperty('--part', `${Number(input.value) * 100}%`)
+  filled(input)
   say(says, text)
   mark(input, 'aria-valuetext', text)
 }

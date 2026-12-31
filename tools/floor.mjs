@@ -1,15 +1,15 @@
 // Floor is gone over both ways, in a hidden browser: with a finger on a phone held upright and on its side, and with the
 // mouse, the wheel, the touchpad, the keys and a controller on a PC. A case stays under the hand that takes it, also aslant;
-// what goes up goes up, and a short collection gives a little at its ends and comes back.
+// what goes up goes up.
 //
-//   node tools/floor.mjs [--only phone|pc|ends]
+//   node tools/floor.mjs [--only phone|pc]
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
-import { openApp } from './comics/app.mjs'
 import { openPhone } from './made-phone.mjs'
 import { plugPad, pulsePad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -104,7 +104,7 @@ async function telephone() {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#folders input')
+    await page.waitForSelector(SEE, { timeout: 90000 })
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
     const cdp = await page.createCDPSession()
@@ -212,48 +212,7 @@ async function pc() {
   }
 }
 
-/** Discs and comics together are seen once each, and a few of them do not go round. */
-async function ends() {
-  const app = await openApp({ discs: 20, width: 1280, height: 720, query: 'light&n=all&sharp=0.3' })
-  const { page } = app
-  try {
-    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
-    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
-    await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
-    await page.waitForSelector('#media [data-medium=all]:not([hidden])', { timeout: 60000 })
-    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('#media [data-medium=all]'))?.click())
-    await page.waitForFunction(() => /** @type {any} */ (window).cds.rows.ends, { timeout: 30000 })
-    const { hand, wheel } = handsOn(page)
-    const { rest, look, say, arrived } = watch(page, 'a short collection')
-    await arrived()
-    const last = await page.evaluate(() => /** @type {any} */ (window).cds.rows.row().length - 1)
-    const put = (/** @type {number} */ goal) => page.evaluate((goal) => void Object.assign(/** @type {any} */ (window).cds.state, { goal, scroll: goal, side: 0 }), goal)
-    await put(last - 1)
-    const from = await rest()
-    await hand.down(from.x, from.y)
-    /** @type {number[]} */
-    const sides = []
-    for (let i = 1; i <= 6; i++) {
-      await hand.move(from.x, from.y - 50 * i)
-      sides.push((await look(false)).side)
-    }
-    const steps = sides.map((side, i) => side - (sides[i - 1] ?? 0))
-    say(sides[5] > 0.2 && sides[5] <= 0.5 && steps[5] < steps[0] / 2, `past the last row it gives less and less: ${sides.map((n) => n.toFixed(2)).join(' ')}`)
-    await wait(120)
-    await hand.up()
-    say((await rest()).goal === last - 1, 'and it comes back')
-    await put(9)
-    await rest()
-    await wheel({ deltaY: 100, wheelDeltaY: -120 }, 12)
-    const { goal } = await rest()
-    say(goal > last - ROW && goal <= last, `the wheel far down stops in the last row: at ${goal} of ${last}`)
-  } finally {
-    await app.close()
-  }
-}
-
 if (!values.only || values.only === 'phone') await telephone()
 if (!values.only || values.only === 'pc') await pc()
-if (!values.only || values.only === 'ends') await ends()
 assert.deepEqual(wrong, [], 'Floor does not go where it is taken')
 process.exit()

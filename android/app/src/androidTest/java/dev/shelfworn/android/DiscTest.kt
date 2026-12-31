@@ -263,7 +263,7 @@ class DiscTest {
     @Test fun aSongThatIsAskedForTakesTheDiscFromTheHand() {
         val songs = (0..2).map { song("flac", "part$it") }
         val wrong = ArrayList<String>()
-        for (moment in listOf(Deck.State.HELD, Deck.State.LOOSE, Deck.State.SEEKING, Deck.State.NUDGING)) {
+        for (moment in listOf(Deck.State.HELD, Deck.State.LOOSE, Deck.State.SEEKING, Deck.State.MEETING)) {
             play(songs, 0, 3000)
             warm()
             assertTrue(main { deck.grab() })
@@ -332,11 +332,10 @@ class DiscTest {
         }
     }
     /**
-     * `steady` and `after`: frames of the recording, with the disc back at speed and with the player long back. `nudged`: seconds
-     * the disc moved in between, to meet the player. `mixed`: the frame at which one began to give way to the other, or 0 if there was no time for that.
+     * `steady` and `after`: frames of the recording, with the disc back at speed and with the player long back. `mixed`: the frame at which one began to give way to the other, or 0 if there was no time for that.
      * `stood`: seconds the sound of the whole phone stood still meanwhile.
      */
-    private class Given(val steady: Int, val after: Int, val nudged: Double, val mixed: Int, val told: Double, val toldAt: Int, val stood: Double)
+    private class Given(val steady: Int, val after: Int, val mixed: Int, val told: Double, val toldAt: Int, val stood: Double)
     /** From when the hand let go until the player has it. */
     private fun giveBack(ear: Ear): Given {
         waitUntil("the disc is back at speed") { deck.state >= Deck.State.SEEKING }
@@ -345,13 +344,9 @@ class DiscTest {
         val out = deck.output!!
         val frame = out.frames()
         val due = out.heardAt(frame)!!
-        val from = ahead()
-        var to = from
         var mixed = 0
         waitUntil("the player has it back", BACK) {
             val now = main { deck.state }
-            // By the time it gives way to the player it has met it: what it does after that is to go silent.
-            if (now == Deck.State.SEEKING || now == Deck.State.NUDGING) { val seen = ahead(); if (main { deck.state } in Deck.State.SEEKING..Deck.State.NUDGING) to = seen }
             if (now == Deck.State.MIXING && mixed == 0) mixed = ear.heard()
             now == Deck.State.WARM
         }
@@ -361,7 +356,7 @@ class DiscTest {
         val toldAt = ear.heard()
         main { told = controller.currentMediaItemIndex * 9 + controller.currentPosition / 1000.0 }
         Thread.sleep(500)
-        return Given(steady, ear.heard() - 14400, to - from, mixed, told, toldAt, (out.heardAt(frame)!! - due) / 1e9)
+        return Given(steady, ear.heard() - 14400, mixed, told, toldAt, (out.heardAt(frame)!! - due) / 1e9)
     }
     /**
      * What is heard from when the hand lets go until long after the player has it. The machine these tests run on has moments of
@@ -380,9 +375,9 @@ class DiscTest {
         val left = Tones.side(sound, 0)
         val right = Tones.side(sound, 1)
         fun at(frame: Int) = Tones.place(left.copyOfRange(frame, frame + 9600), right.copyOfRange(frame, frame + 9600))
-        val jump = at(given.after) - at(given.steady) - (given.after - given.steady) / 48000.0 - given.nudged
+        val jump = at(given.after) - at(given.steady) - (given.after - given.steady) / 48000.0
         val told = given.told - at(given.toldAt - 4800)
-        say("$what: at ${"%.2f".format(at(given.steady))} s, and ${"%.2f".format((given.after - given.steady) / 48000.0)} s later at ${"%.2f".format(at(given.after))}, nudged by ${"%.1f".format(given.nudged * 1000)} ms: a jump of ${"%.1f".format(jump * 1000)} ms, with the phone standing still for ${"%.1f".format(given.stood * 1000)}${if (given.mixed > 0) "" else ", in a hurry"}; the player says ${"%.0f".format(told * 1000)} ms more")
+        say("$what: at ${"%.2f".format(at(given.steady))} s, and ${"%.2f".format((given.after - given.steady) / 48000.0)} s later at ${"%.2f".format(at(given.after))}: a jump of ${"%.1f".format(jump * 1000)} ms, with the phone standing still for ${"%.1f".format(given.stood * 1000)}${if (given.mixed > 0) "" else ", in a hurry"}; the player says ${"%.0f".format(told * 1000)} ms more")
         if (given.mixed == 0 || abs(jump) > most) {
             keep("${what.replace(' ', '-')}.wav", wav(sound))
             say("$what: kept what was heard. Of its ${left.size} frames, compared at ${given.steady} and ${given.after}, handed over from ${given.mixed}; ${deck.output?.underruns} underruns")
@@ -581,6 +576,57 @@ class DiscTest {
         assertTrue("it stops where it had got to: $wrong", wrong.isEmpty())
     }
 
+    /**
+     * Once let go, the music comes back to its speed and stays there: nobody hears it look for the player. Ten ways of turning it, each
+     * from another place; `turns` asks for more of them. The held note on the left says how fast it goes, every tenth of a second.
+     */
+    @Test fun isBackAtItsSpeedAndStaysThere() {
+        val ways = listOf<Triple<String, Double, (Double) -> Double>>(
+            Triple("thrown on", 0.85) { 6.5 }, Triple("thrown back", 0.85) { -6.5 }, Triple("slowly on", 3.1) { 0.7 }, Triple("slowly back", 3.1) { -0.7 },
+            Triple("fast on", 0.4) { 8.0 }, Triple("fast back", 0.4) { -8.0 }, Triple("on and held", 1.2) { t -> if (t < 0.6) 1.0 else 0.0 }, Triple("back and held", 1.2) { t -> if (t < 0.6) -1.0 else 0.0 },
+            Triple("a flick on", 0.6) { 3.3 }, Triple("a flick back", 0.6) { -3.3 })
+        val turns = InstrumentationRegistry.getArguments().getString("turns")?.toInt() ?: ways.size
+        val wrong = ArrayList<String>()
+        val soon = ArrayList<Double>()
+        val worst = ArrayList<Double>()
+        val settled = ArrayList<Double>()
+        for (n in 0 until turns) {
+            val (name, seconds, speed) = ways[n % ways.size]
+            // The machine these tests run on has moments of its own: what is wrong with the disc is wrong each time.
+            for (take in 1..3) {
+                val ear = listen()
+                play(song("flac"), 10000L + n % 7 * 137)
+                warm()
+                read(0, 10.0)
+                assertTrue(main { deck.grab() })
+                waitUntil("the disc is held") { deck.state == Deck.State.HELD }
+                hand(seconds, speed)
+                val dropped = ear.heard()
+                main { deck.release() }
+                waitUntil("the player has it back", BACK) { deck.state == Deck.State.WARM }
+                val back = ear.heard()
+                Thread.sleep(900)
+                val left = Tones.side(ear.end(), 0)
+                main { controller.pause(); deck.ready(false) }
+                // Five tenths together: what gives way at one moment is not a speed.
+                val tenths = (dropped until left.size - 9600 step 4800).map { at -> Tones.pitch(left.copyOfRange(at, at + 4800), 48000) / Tones.NOTE - 1 }
+                val off = (0 until tenths.size - 4).map { i -> tenths.subList(i, i + 5).sorted()[2] }
+                val at = off.indices.firstOrNull { i -> (i until minOf(off.size, i + 3)).all { abs(off[it]) < 0.003 } }?.let { it / 10.0 + 0.2 } ?: 99.0
+                val after = off.drop(SETTLED).maxOfOrNull { abs(it) } ?: 1.0
+                val last = (off.indexOfLast { abs(it) > 0.003 } + 1) / 10.0 + 0.2
+                say("speed, ${n + 1}, $name: near in ${"%.1f".format(at)} s, for good in ${"%.1f".format(last)} s, then off by up to ${"%.2f".format(after * 100)} %, the player has it in ${"%.1f".format((back - dropped) / 48000.0)} s")
+                if (after < 0.003 || take == 3) {
+                    soon.add(at); worst.add(after); settled.add(last)
+                    if (after >= 0.003) wrong.add("$name: ${"%.2f".format(after * 100)} %")
+                    break
+                }
+                if (turns > ways.size) { soon.add(at); worst.add(after); settled.add(last); wrong.add("$name: ${"%.2f".format(after * 100)} %"); break }
+            }
+        }
+        fun middle(all: List<Double>) = all.sorted()[all.size / 2]
+        say("speed, $turns turns: near in ${middle(soon)} s (${soon.max()} at most), for good in ${middle(settled)} s (${settled.max()} at most), off by ${"%.2f".format(middle(worst) * 100)} % (${"%.2f".format(worst.max() * 100)} at most)")
+        assertTrue("the speed moves after it is back: $wrong", wrong.isEmpty())
+    }
     @Test fun canBeTakenAgainBeforeItIsBack() {
         play(song("flac"), 8000)
         warm()
@@ -670,8 +716,8 @@ class DiscTest {
         main { deck.release() }
         waitUntil("the player has it back", BACK) { !deck.sounds }
         warm()
-        began = System.nanoTime()
-        main { deck.grab() }
+        // When the player was not found in time the disc gives way at once, and for a moment there is nothing that plays to be taken.
+        waitUntil("the hand takes it") { began = System.nanoTime(); main { deck.grab() } }
         waitUntil("the disc is held") { deck.state == Deck.State.HELD }
         say("warm grab: ${(System.nanoTime() - began) / 1_000_000} ms until the disc has it")
         Thread.sleep(300)
@@ -724,5 +770,7 @@ class DiscTest {
     private companion object {
         /** Seconds the app gives itself at most to give the disc back: it looks for the player's place, and is then up to 40 s meeting it. */
         const val BACK = 60
+        /** Tenths of a second after which nobody hears its speed move: thrown as hard as it goes, it needs a little more than one. */
+        const val SETTLED = 14
     }
 }

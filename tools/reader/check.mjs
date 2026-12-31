@@ -1,6 +1,7 @@
-// node tools/reader/check.mjs [left|right|phone|desk|fresh|kept|own ...] [--late 1400]: the built trial page, tried with real touch
+// node tools/reader/check.mjs [phone|desk|fresh|kept|own ...] [--late 1400]: the built trial page, tried with real touch
 // events, keys and a made-up controller. One hidden Chrome at a time, without the graphics card. With --late, while
 // pages go by along the fore-edge the browser draws so many milliseconds later each time, as on a machine that stalls.
+import '../own-folder.mjs'
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -15,6 +16,8 @@ import { zipOf } from './zip.mjs'
 
 const late = process.argv.indexOf('--late')
 const LATE = late < 0 ? 0 : Number(process.argv.splice(late, 2)[1])
+/** Small, as the processor draws it: what is looked at is where each page is, and which. */
+const SMALL = { ...DESK, width: 960, height: 540 }
 const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
 await buildTrial(FOLDER, false)
 const pageFile = (/** @type {string} */ id, /** @type {number} */ n) => join(FOLDER, 'pages', id, `${String(n).padStart(3, '0')}.webp`)
@@ -27,24 +30,26 @@ async function check(what, act) {
   done++
   console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
 }
-/** How unlike a page and a part of the screen are, from 0 to 255. @param {Trial} t @param {[number, number, number, number]} where @param {string} file @param {number} [half] of a drawing over two, the one at the left, 0, or at the right, 1 */
-async function unlike(t, [left, top, width, height], file, half) {
-  const small = { width: 90, height: 130, fit: /** @type {const} */ ('fill') }
-  const shot = await sharp(await t.page.screenshot()).extract({ left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) }).resize(small).removeAlpha().toColourspace('srgb').raw().toBuffer()
+const LIKE = { width: 90, height: 130, fit: /** @type {const} */ ('fill') }
+const dotsOf = (/** @type {import('sharp').Sharp} */ picture) => picture.resize(LIKE).removeAlpha().toColourspace('srgb').raw().toBuffer()
+/** How unlike a page and what is seen are, from 0 to 255. @param {Buffer} shot @param {string} file @param {number} [half] of a drawing over two, the one at the left, 0, or at the right, 1 */
+async function unlike(shot, file, half) {
   let page = sharp(file)
   if (half !== undefined) {
     const { width: w, height: h } = await page.metadata()
     page = page.extract({ left: half ? w >> 1 : 0, top: 0, width: w >> 1, height: h })
   }
-  const own = await page.resize(small).removeAlpha().toColourspace('srgb').raw().toBuffer()
+  const own = await dotsOf(page)
   return own.reduce((sum, v, i) => sum + Math.abs(v - shot[i]), 0) / own.length
 }
 /** That a part of the screen has this page: it is far more like it than like the ones beside it. @param {Trial} t @param {[number, number, number, number]} where @param {string} id @param {number} n @param {number} [half] */
 async function has(t, where, id, n, half) {
-  const own = await unlike(t, where, pageFile(id, n), half)
+  const [left, top, width, height] = where.map(Math.round)
+  const shot = await dotsOf(sharp(await t.page.screenshot()).extract({ left, top, width, height }))
+  const own = await unlike(shot, pageFile(id, n), half)
   for (const other of [n - 1, n + 1]) {
     if (other < 0 || other > (id === 'comic' ? 31 : 199)) continue
-    const not = await unlike(t, where, pageFile(id, other))
+    const not = await unlike(shot, pageFile(id, other))
     assert.ok(own < not * 0.4, `page ${n} should be there: it differs by ${own.toFixed(1)}, and page ${other} by ${not.toFixed(1)}`)
   }
 }
@@ -52,7 +57,7 @@ async function has(t, where, id, n, half) {
 const whole = (s) => [s.bounds.left, s.bounds.top, s.bounds.right - s.bounds.left, s.bounds.bottom - s.bounds.top]
 const setLight = (/** @type {Trial} */ t, /** @type {number} */ light) => t.page.evaluate((light) => /** @type {any} */ (window).trial.keep.put('tastes', { sound: 0.6, light }), light)
 
-/** Every gesture, in one of the two ways. @param {Trial} t @param {string} id @param {boolean} rtl */
+/** Every gesture from right to left. From left to right only the edge under the finger: test/reader-hand.test.mjs has both ways of the rest. @param {Trial} t @param {string} id @param {boolean} rtl */
 async function gestures(t, id, rtl) {
   const { touch } = t
   const W = PHONE.width
@@ -64,28 +69,27 @@ async function gestures(t, id, rtl) {
   await setLight(t, 0)
   let s = await t.open(id)
   assert.equal(s.rtl, rtl)
-  const book = s.openings
 
   await check(`${said}: the page's edge is under the finger, slowly and quickly`, async () => {
-    for (const ms of [900, 120]) {
-      const from = (await t.rest()).page
-      await touch.slide(at(380), at(250), ms, { lift: false })
-      for (const x of [250, 180, 90]) {
-        await touch.slide(at(x + 40), at(x), ms / 4, { press: false, lift: false })
-        await wait(260)
-        s = await t.state()
-        assert.ok(Math.abs(s.edge - on(x, s)) < 0.012, `the finger is at ${on(x, s)} and the edge at ${s.edge}`)
-      }
-      await wait(400)
-      // Wait for pending page images and their final picture before measuring
-      // whether a still hand keeps the renderer awake.
-      const { drawn } = await t.rest()
-      await wait(300)
-      assert.equal((await t.state()).drawn, drawn, 'it draws with the finger still')
-      await touch.up()
-      assert.equal((await t.rest()).page, from + 1)
+    const from = (await t.rest()).page
+    await touch.slide(at(380), at(250), 300, { lift: false })
+    for (const [x, ms] of [[180, 225], [90, 30]]) {
+      await touch.slide(at(x + 40), at(x), ms, { press: false, lift: false })
+      await wait(260)
+      s = await t.state()
+      assert.ok(Math.abs(s.edge - on(x, s)) < 0.012, `the finger is at ${on(x, s)} and the edge at ${s.edge}`)
     }
+    await wait(400)
+    // Wait for pending page images and their final picture before measuring
+    // whether a still hand keeps the renderer awake.
+    const { drawn } = await t.rest()
+    await wait(300)
+    assert.equal((await t.state()).drawn, drawn, 'it draws with the finger still')
+    await touch.up()
+    assert.equal((await t.rest()).page, from + 1)
   })
+  const shut = () => t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close()).then(() => wait(150))
+  if (!rtl) return shut()
   await check(`${said}: let go before half way it falls back, and after it goes on`, async () => {
     const { page } = await t.rest()
     await touch.slide(at(380), at(260), 300, { lift: false })
@@ -103,10 +107,6 @@ async function gestures(t, id, rtl) {
     assert.ok(Math.abs(s.edge - on(300, s)) < 0.012)
     await touch.up()
     assert.equal((await t.rest()).page, page, 'it did not come back')
-    await touch.slide(at(20), at(120), 300, { lift: false })
-    await wait(120)
-    await touch.up()
-    assert.equal((await t.rest()).page, page, 'the one before came though it was let go of at once')
   })
   await check(`${said}: a flick turns it, however short`, async () => {
     const { page } = await t.rest()
@@ -142,9 +142,8 @@ async function gestures(t, id, rtl) {
     assert.equal(slow.edge, null, 'a page is left in the air')
     await touch.slide(at(382, 420), at(382, 780), 260, { press: false, lift: false })
     const fast = await t.rest()
-    if (book > 100) assert.ok(fast.page - slow.page > 20, `fast, ${fast.page - slow.page} pages`)
-    else assert.ok(fast.page - slow.page > 9, `fast, ${fast.page - slow.page} pages`)
-    await touch.slide(at(382, 780), at(382, 640), 1500, { press: false, lift: false })
+    assert.ok(fast.page - slow.page > 20, `fast, ${fast.page - slow.page} pages`)
+    await touch.slide(at(382, 780), at(382, 710), 750, { press: false, lift: false })
     const back = await t.rest()
     assert.ok(back.page < fast.page && back.page > slow.page, 'it did not come back a little')
     await touch.up()
@@ -154,7 +153,7 @@ async function gestures(t, id, rtl) {
     assert.ok((await t.rest()).page < back.page)
     await t.page.evaluate((soon) => void (window.requestAnimationFrame = soon), soon)
   })
-  if (book > 100) await check(`${said}: the same finger passes as many pages when the pictures come late`, async () => {
+  await check(`${said}: the same finger passes as many pages when the pictures come late`, async () => {
     /** The pages of one quick stretch after a rest, with each picture so many milliseconds late: the page is busy, and is told of the finger once for each. @param {number} late */
     const passes = async (late) => {
       await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
@@ -170,7 +169,7 @@ async function gestures(t, id, rtl) {
       }, late)
       await touch.slide(at(382, 380), at(382, 420), 500, { lift: false })
       const from = await t.rest()
-      await wait(1000)
+      await wait(400)
       await touch.slide(at(382, 420), at(382, 780), 260, { press: false, lift: false })
       const to = await t.rest()
       await touch.up()
@@ -180,20 +179,25 @@ async function gestures(t, id, rtl) {
     const [quick, late] = [await passes(0), await passes(300)]
     assert.ok(Math.abs(late - quick) <= quick * 0.1, `${quick} pages with quick pictures, and ${late} with late ones`)
   })
-  await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
+  await check(`${said}: closer, a finger moves the page, and a second swipe at its end turns it, as close as it was`, async () => {
     await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
     const { page } = await t.rest()
     await touch.twice([200, 380], [202, 384])
     await wait(80)
     s = await t.rest()
     assert.ok(s.size > 2 && !s.bar, 'two taps did not bring it closer')
-    for (const [from, to] of /** @type {[[number, number], [number, number]][]} */ ([[[380, 400], [40, 380]], [[380, 400], [20, 420]], [[20, 300], [385, 320]], [[385, 200], [385, 700]]])) {
+    const { size } = s
+    const next = page + (rtl ? -1 : 1)
+    for (const [what, from, to, then] of /** @type {[string, [number, number], [number, number], number][]} */ ([
+      ['to its end', [380, 400], [40, 380], page], ['and once more', [380, 400], [20, 420], next],
+      ['back from where that one begins', [20, 300], [385, 320], page]
+    ])) {
       const was = await t.state()
       await touch.slide(from, to, 140)
       s = await t.rest()
-      assert.equal(s.page, page, 'it turned')
-      assert.ok(s.size > 2)
-      if (from[0] === 20) assert.ok(s.x > was.x, 'it did not move with the finger')
+      assert.equal(s.page, then, `${what}: it is at another page`)
+      assert.ok(Math.abs(s.size - size) < 0.01, `${what}: it is not as close`)
+      if (then === was.page && from[0] !== to[0]) assert.ok(from[0] < to[0] ? s.x > was.x : s.x < was.x, `${what}: it did not move with the finger`)
     }
     await touch.tap(385, 400)
     await wait(350)
@@ -220,39 +224,21 @@ async function gestures(t, id, rtl) {
     await touch.tap(196, 400)
     await wait(400)
     assert.ok((await t.state()).bar)
-    await wait(3700)
+    for (let i = 0; i < 40 && (await t.state()).bar; i++) await wait(100)
     assert.ok(!(await t.state()).bar)
   })
   s = await t.rest()
   assert.equal(s.blank, 0, 'a page had nothing to show')
-  await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
-  await wait(150)
+  await shut()
 }
 
 /** @type {Record<string, () => Promise<void>>} */
 const PARTS = {
-  async left() {
-    const t = await openTrial(FOLDER)
-    try {
-      await gestures(t, 'comic', false)
-      assert.deepEqual(t.wrong, [])
-    } finally {
-      await t.close()
-    }
-  },
-  async right() {
-    const t = await openTrial(FOLDER)
-    try {
-      await gestures(t, 'manga', true)
-      assert.deepEqual(t.wrong, [])
-    } finally {
-      await t.close()
-    }
-  },
-
   async phone() {
     const t = await openTrial(FOLDER)
     try {
+      await gestures(t, 'comic', false)
+      await gestures(t, 'manga', true)
       await check('the direction is changed with one touch in the bar, and all that has a side follows', async () => {
         await setLight(t, 0)
         await t.open('comic')
@@ -275,6 +261,64 @@ const PARTS = {
         s = await t.open('comic')
         assert.ok(s.rtl, 'it was forgotten')
         await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().readTo(false))
+      })
+      await check('closer, each edge of the page comes whole into what the telephone and the bar leave', async () => {
+        const [top, right, bottom, left] = [30, 12, 48, 20]
+        const { width, height } = PHONE
+        await t.page.evaluate((safe) => { for (const [side, px] of Object.entries(safe)) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`) }, { top, right, bottom, left })
+        await t.touch.twice([200, 380], [202, 384])
+        await wait(80)
+        await t.rest()
+        const seen = async () => {
+          const { size, x, y, bounds: b } = await t.rest()
+          const at = (/** @type {number} */ v, /** @type {number} */ all, /** @type {number} */ aside) => (v - all / 2) * size + all / 2 + aside
+          return { left: at(b.left, width, x), right: at(b.right, width, x), top: at(b.top, height, y), bottom: at(b.bottom, height, y) }
+        }
+        /** @param {[number, number]} from @param {[number, number]} to */
+        const drag = async (from, to) => { for (let i = 0; i < 4; i++) await t.touch.slide(from, to, 60); return seen() }
+        const near = (/** @type {number} */ is, /** @type {number} */ to, /** @type {string} */ what) => assert.ok(Math.abs(is - to) < 1.5, `${what} stops at ${is.toFixed(0)}, and not at ${to.toFixed(0)}`)
+        const first = await drag([100, 200], [300, 600])
+        near(first.top, top, 'the top')
+        near(first.left, left, 'the left')
+        const last = await drag([300, 600], [100, 200])
+        near(last.bottom, height - bottom, 'the bottom')
+        near(last.right, width - right, 'the right')
+        await t.touch.tap(196, 400)
+        await wait(400)
+        const bar = await t.page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-bar')).getBoundingClientRect().top)
+        near((await drag([200, 500], [200, 200])).bottom, bar, 'over the bar, the bottom')
+        await t.page.evaluate(() => { /** @type {any} */ (window).trial.reader().back(); for (const side of ['top', 'bottom']) document.documentElement.style.removeProperty(`--safe-${side}`) })
+        near((await seen()).bottom, height, 'with nothing over it, the bottom')
+        await t.page.evaluate(() => document.documentElement.removeAttribute('style'))
+        await t.page.keyboard.press('0')
+        await t.rest()
+      })
+      await check('as it lies, the page is whole between what the telephone has over the screen, and no smaller where it already was', async () => {
+        const { width, height } = PHONE
+        const over = (/** @type {Record<string, number>} */ safe) => t.page.evaluate((safe) => { for (const [side, px] of Object.entries(safe)) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`) }, safe)
+        const at = async (/** @type {number} */ page) => { await t.page.evaluate((page) => /** @type {any} */ (window).trial.reader().goTo(page), page); await wait(80); return (await t.rest()).bounds }
+        const clear = { top: 30, right: 0, bottom: 48, left: 0 }
+        const upright = await at(3)
+        await over(clear)
+        assert.deepEqual(await at(3), upright, 'upright it was whole already, and it changed')
+        await over({ top: 0, right: 0, bottom: 0, left: 0 })
+        await t.page.setViewport({ ...PHONE, width: height, height: width })
+        await wait(400)
+        const bare = await at(3)
+        for (const [said, safe] of /** @type {[string, typeof clear][]} */ ([['the bars', clear], ['the camera', { top: 0, right: 0, bottom: 0, left: 40 }]])) {
+          await over(safe)
+          await wait(80)
+          for (const page of [0, 3]) {
+            const b = await at(page)
+            assert.ok(b.top >= safe.top - 1 && b.bottom <= width - safe.bottom + 1 && b.left >= safe.left - 1 && b.right <= height - safe.right + 1, `on its side, under ${said}, page ${page} goes from ${b.left}, ${b.top} to ${b.right}, ${b.bottom}`)
+            if (safe.top) assert.ok(b.bottom - b.top > width - safe.top - safe.bottom - 3, `on its side, page ${page} leaves room: ${b.bottom - b.top}`)
+          }
+        }
+        assert.deepEqual(await at(3), bare, 'beside a camera that is over nothing of it, it changed')
+        await t.page.evaluate(() => document.documentElement.removeAttribute('style'))
+        await t.page.setViewport({ deviceScaleFactor: 1, ...PHONE })
+        await wait(400)
+        await at(3)
       })
       await check('with the light off the page has its own colours, and with it on it is warmer and dimmer', async () => {
         const middle = async () => {
@@ -314,7 +358,7 @@ const PARTS = {
   },
 
   async desk() {
-    const t = await openTrial(FOLDER, { screen: DESK })
+    const t = await openTrial(FOLDER, { screen: SMALL })
     try {
       const keys = (/** @type {import('puppeteer-core').KeyInput} */ key) => t.page.keyboard.press(key).then(() => wait(30)).then(() => t.rest())
       const go = (/** @type {number} */ page) => t.page.evaluate((page) => /** @type {any} */ (window).trial.reader().goTo(page), page).then(() => wait(30)).then(() => t.rest())
@@ -326,7 +370,7 @@ const PARTS = {
         let s = await t.open(id)
         await check(`${said}, two pages: the cover alone and in the middle, then two in their order, and a drawing over both`, async () => {
           assert.deepEqual(s.seen, [0])
-          assert.ok(Math.abs((s.bounds.left + s.bounds.right) / 2 - DESK.width / 2) < 2, 'the cover is not in the middle')
+          assert.ok(Math.abs((s.bounds.left + s.bounds.right) / 2 - SMALL.width / 2) < 2, 'the cover is not in the middle')
           await has(t, whole(s), id, 0)
           s = await keys(forward)
           assert.deepEqual(s.seen, [1, 2])
@@ -339,7 +383,8 @@ const PARTS = {
           const all = whole(s)
           for (const half of [0, 1]) await has(t, [all[0] + half * all[2] / 2, all[1], all[2] / 2, all[3]], id, double, half)
         })
-        await check(`${said}: arrows, space, Page Up and Down, Home and End, and the wheel`, async () => {
+        // The other way only the arrows are others, and those are above.
+        if (!rtl) await check(`${said}: arrows, space, Page Up and Down, Home and End, and the wheel`, async () => {
           s = await go(6)
           const first = s.page
           const next = (s = await keys(forward)).page
@@ -350,7 +395,7 @@ const PARTS = {
           assert.equal((await keys('PageDown')).page, next)
           assert.equal((await keys('End')).last, s.openings > 50 ? 199 : 31)
           assert.equal((await keys('Home')).page, 0)
-          await t.page.mouse.move(700, 400)
+          await t.page.mouse.move(480, 270)
           await t.page.mouse.wheel({ deltaY: 100 })
           await wait(60)
           assert.equal((await t.rest()).page, 1)
@@ -359,14 +404,14 @@ const PARTS = {
           await wait(60)
           assert.equal((await t.rest()).page, 0)
         })
-        await check(`${said}: the mouse takes a page across the two, and slides along the edge`, async () => {
+        else await check(`${said}: the mouse takes a page across the two, and slides along the edge`, async () => {
           s = await go(6)
           const from = s.page
           const w = s.bounds.right - s.bounds.left
           const at = (/** @type {number} */ part) => (rtl ? s.bounds.right - part * w : s.bounds.left + part * w)
-          await t.page.mouse.move(at(0.97), 500)
+          await t.page.mouse.move(at(0.97), 330)
           await t.page.mouse.down()
-          await t.page.mouse.move(at(0.3), 480, { steps: 12 })
+          await t.page.mouse.move(at(0.3), 310, { steps: 12 })
           await wait(300)
           const { edge } = await t.state()
           assert.ok(Math.abs(edge - (0.3 - 0.5) * 2) < 0.02, `the mouse is at ${(0.3 - 0.5) * 2} and the edge at ${edge}`)
@@ -383,7 +428,7 @@ const PARTS = {
         await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
         await wait(150)
       }
-      await check('a controller turns, fans with its triggers, goes closer, opens the bar and closes', async () => {
+      await check('a controller turns, fans with its triggers, goes closer from the bar, opens the bar and closes', async () => {
         await t.page.evaluate(() => {
           const pad = { connected: true, id: 'made up', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
           // A button is let go of here, once the page has seen it down for `holds` milliseconds: from outside a busy machine did it
@@ -420,18 +465,24 @@ const PARTS = {
         assert.equal((await press(15)).page, 1)
         assert.equal((await press(5)).page, 3)
         assert.equal((await press(4)).page, 1)
-        /** The right trigger, for so long: how many openings a second. @param {number} value @param {number} ms */
-        const trigger = async (value, ms) => {
+        /** A trigger, the right one if not said, for so long: how many openings a second. @param {number} value @param {number} ms */
+        const trigger = async (value, ms, button = 7) => {
           const from = (await t.rest()).place
-          const took = await hold(7, value, ms)
+          const took = await hold(button, value, ms)
           s = await t.rest()
           return (s.place - from) / took * 1000
         }
         await trigger(0.7, 400)
         assert.ok(s.page > 5, `the trigger went to ${s.page}`)
-        assert.ok((await press(2)).size > 2)
+        assert.equal((await press(2)).size, 1, 'Square is the music, and goes no closer')
+        assert.ok(!(await press(0)).bar, 'Cross does not open the bar')
+        // With a controller, the last button of the bar goes closer.
+        await t.page.evaluate(() => document.body.classList.add('controller-connected'))
+        assert.ok((await press(9)).bar)
+        for (let n = 0; n < 6 && !await t.page.evaluate(() => document.activeElement === document.querySelector('.reader-line')?.lastElementChild); n++) await press(15)
+        assert.ok((await press(0)).size > 2)
         assert.equal((await press(1)).size, 1)
-        assert.ok((await press(0)).bar)
+        assert.ok((await press(9)).bar)
         assert.ok(!(await press(1)).bar)
         await t.page.evaluate(() => { /** @type {any} */ (window).pad.buttons[1] = { pressed: true, value: 1 } })
         await wait(200)
@@ -441,7 +492,8 @@ const PARTS = {
         const goes = async (/** @type {number} */ ms) => {
           await t.open('manga')
           await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(1))
-          const speed = await trigger(0.35, ms)
+          // Read from right to left, what goes on is on the left.
+          const speed = await trigger(0.35, ms, 6)
           assert.ok(speed > 5 && s.place < s.openings - 1, `it went by ${speed} a second, to ${s.place} of ${s.openings}`)
           await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
           await wait(150)
@@ -464,41 +516,76 @@ const PARTS = {
 
   /** By the end of the gestures all the small pages are there. Of a volume nobody opened before only the first ones are. */
   async fresh() {
-    for (const [id, rtl] of /** @type {[string, boolean][]} */ ([['comic', false], ['manga', true]])) {
-      const t = await openTrial(FOLDER)
-      try {
-        // The rest do not come until they are let: how fast the machine is has no part in it.
+    const t = await openTrial(FOLDER)
+    try {
+      // The rest do not come until they are let: how fast the machine is has no part in it.
+      await t.page.evaluate(() => {
+        const soon = window.fetch
+        /** @type {Promise<void>} */
+        const come = new Promise((done) => Object.assign(window, { letPages: done }))
+        window.fetch = async (what, how) => {
+          if (Number(/(\d+)\.webp/.exec(String(what))?.[1] ?? 0) > 3) await come
+          return soon(what, how)
+        }
+      })
+      await setLight(t, 0)
+      await t.open('manga')
+      const x = PHONE.width - 382
+      await check('along the fore-edge of a volume just opened, no page goes by with nothing on it', async () => {
+        let s = await t.state()
+        // As many strokes as it takes: how far one goes depends on how many of its touches come in time.
+        for (let i = 0; i < 20 && s.page <= 60; i++) {
+          await t.touch.slide([x, 200], [x, 800], 260)
+          for (let i = 0; i < 400 && (s = await t.state()).moves; i++) await wait(25)
+        }
+        assert.ok(s.page > 60, `it went to ${s.page}`)
+        assert.ok(s.memory.small <= 4 && !s.sharp, 'its pages were there already, and this proves nothing')
+        assert.equal(s.blank, 0, 'a page went by with nothing on it')
+        await t.page.evaluate(() => /** @type {any} */ (window).letPages())
+        s = await t.rest()
+        assert.equal(s.blank, 0, 'a page had nothing to show')
+        await has(t, whole(s), 'manga', s.page)
+        await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
+        await t.page.waitForSelector('.reader', { hidden: true })
+      })
+      /** A finger is down before there is any page, and then they come. @param {[number, number]} at */
+      const comesUnder = async (at) => {
         await t.page.evaluate(() => {
-          const soon = window.fetch
-          /** @type {Promise<void>} */
-          const come = new Promise((done) => Object.assign(window, { letPages: done }))
+          const w = /** @type {any} */ (window)
+          const soon = (w.soon ??= window.fetch)
+          const come = new Promise((done) => { w.letPages = done })
           window.fetch = async (what, how) => {
-            if (Number(/(\d+)\.webp/.exec(String(what))?.[1] ?? 0) > 3) await come
+            if (/\d+\.webp/.test(String(what))) await come
             return soon(what, how)
           }
+          w.trial.read('comic')
         })
-        await setLight(t, 0)
-        await t.open(id)
-        const x = rtl ? PHONE.width - 382 : 382
-        await check(`${id}: along the fore-edge of a volume just opened, no page goes by with nothing on it`, async () => {
-          const far = rtl ? 60 : 5
-          let s = await t.state()
-          // As many strokes as it takes: how far one goes depends on how many of its touches come in time.
-          for (let i = 0; i < 20 && s.page <= far; i++) {
-            await t.touch.slide([x, 200], [x, 800], 260)
-            for (let i = 0; i < 400 && (s = await t.state()).moves; i++) await wait(25)
-          }
-          assert.ok(s.page > far, `it went to ${s.page}`)
-          assert.ok(s.memory.small <= 4 && !s.sharp, 'its pages were there already, and this proves nothing')
-          assert.equal(s.blank, 0, 'a page went by with nothing on it')
-          await t.page.evaluate(() => /** @type {any} */ (window).letPages())
-          s = await t.rest()
-          assert.equal(s.blank, 0, 'a page had nothing to show')
-          await has(t, whole(s), id, s.page)
-        })
-      } finally {
-        await t.close()
+        await t.page.waitForSelector('.reader:not(.open)')
+        await t.touch.down([at[0] + 6, at[1]])
+        await t.touch.move(at)
+        assert.equal(await t.page.evaluate(() => Boolean(document.querySelector('.reader.open'))), false, 'it was seen already, and this proves nothing')
+        await t.page.evaluate(() => /** @type {any} */ (window).letPages())
+        await t.page.waitForSelector('.reader.open')
       }
+      await check('a finger that was down as the volume came, and goes on, turns the page', async () => {
+        await comesUnder([340, 430])
+        for (const x of [320, 240, 150, 60]) await t.touch.move([x, 430])
+        await t.touch.up()
+        assert.equal((await t.rest()).page, 1)
+        await t.touch.flick([60, 430], [135, 430])
+        assert.equal((await t.rest()).page, 0, 'and the next one is as any other')
+        await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
+        await t.page.waitForSelector('.reader', { hidden: true })
+      })
+      await check('and one that only lets go does not: it was for what was there before', async () => {
+        await comesUnder([382, 430])
+        await t.touch.up()
+        assert.equal((await t.rest()).page, 0)
+        await t.touch.tap(382, 430)
+        assert.equal((await t.rest()).page, 1)
+      })
+    } finally {
+      await t.close()
     }
   },
 

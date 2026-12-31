@@ -2,28 +2,31 @@
 // src/settings.js draws whatever is here. A new setting is one more row, and a section is seen when one of its rows is.
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { SKINS, getSkin } from './skin.js'
-import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
+import { THEMES } from './theme.js'
+import { CREDIT, DISCORD, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
 import { pct } from './parts.js'
+import { sideFrom, SIDES } from './reading-side.js'
 
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
  * `fingers`: it is used without a mouse; `keyboard`: there is one.
- * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: string, updates: boolean, fingers: boolean, keyboard: boolean }} At
+ * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: boolean, updates: boolean, fingers: boolean, keyboard: boolean }} At
  * @typedef {(at: At) => string} Says
  * @typedef {{ id: string, name: Says, hint?: Says, shown?: (at: At) => boolean }} Named `hint`: a smaller line under its name
  * @typedef {Named & { kind: 'choice', options: readonly string[], says: (at: At, option: string) => string, value: (at: At) => string, set: (at: At, option: string) => void }} Choice one of a few
- * @typedef {Named & { kind: 'switch', value: (at: At) => boolean, set: (at: At, on: boolean) => void }} Switch
+ * @typedef {Named & { kind: 'switch', value: (at: At) => boolean, set: (at: At, on: boolean) => void, off?: (at: At) => boolean }} Switch `off`: it waits for something else to be on
  * @typedef {Named & { kind: 'slider', step: number, says: Says, value: (at: At) => number, set: (at: At, level: number) => void, off?: (at: At) => boolean }} Slider from 0 to 1; `off`: it waits for something else to be on
  * @typedef {Named & { kind: 'steps', says: Says, less: (at: At) => void, more: (at: At) => void, canLess: (at: At) => boolean, canMore: (at: At) => boolean, lessSays: Says, moreSays: Says, reset?: (at: At) => void, canReset?: (at: At) => boolean, resetSays?: Says }} Steps
  * @typedef {Named & { kind: 'action', act: (at: At) => void }} Action
  * @typedef {Named & { kind: 'link', href: (at: At) => string }} Link a page outside, in the browser
- * @typedef {Named & { kind: 'page', rows: Row[] }} Deeper more rows, one step further in
+ * @typedef {Named & { kind: 'page', rows: Row[], title?: Says }} Deeper more rows, one step further in; `title`: what it is called there, when it is not its name
+ * @typedef {Named & { kind: 'held', act: (at: At) => void }} Held a page that is a panel of others: `act` asks for it
  * @typedef {Named & { kind: 'text' }} Text only to be read
  * @typedef {Named & { kind: 'fact', says: Says }} Fact a name and what it is
  * @typedef {{ kind: 'own', id: string, shown?: (at: At) => boolean }} Own drawn by whoever makes it
- * @typedef {Choice | Switch | Slider | Steps | Action | Link | Deeper | Text | Fact | Own} Row
+ * @typedef {Choice | Switch | Slider | Steps | Action | Link | Deeper | Text | Fact | Held | Own} Row
  * @typedef {{ title?: Says, rows: Row[] }} Group
  * @typedef {{ id: 'general' | 'appearance' | 'sound' | 'reading' | 'controls' | 'updates' | 'support' | 'about', icon: string, groups: Group[] }} Section
  */
@@ -45,7 +48,7 @@ const VIDEO_SAYS = {
 }
 
 const video = KEYS.map(/** @returns {Choice} */ (key) => ({
-  kind: 'choice', id: key, name: word(`video_${key}`), hint: word(`video_${key}_hint`),
+  kind: 'choice', id: key, name: word(`video_${key}`),
   options: CHOICES[key].map(String), says: (at, v) => (VIDEO_SAYS[key] ?? ((at, v) => word(`video_${v}`)(at)))(at, v),
   value: ({ now }) => String(now.video.values[key]),
   set: ({ page }, v) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(v) : v),
@@ -62,20 +65,27 @@ const letters = /** @type {const} */ (['font', 'margin', 'theme']).map(/** @retu
   value: (at) => text(at)[key], set: ({ page }, option) => page.text?.({ [key]: option }), shown: has('books')
 }))
 
+/** The website has one look, and offers none. @type {Choice} */
+const theme = {
+  kind: 'choice', id: 'look_theme', name: word('look_theme'), options: THEMES, says: (at, option) => word(`look_theme_${option}`)(at),
+  value: ({ page }) => page.looks?.look_theme.now() ?? '', set: ({ page }, option) => page.looks?.look_theme.set(option), shown: ({ page }) => Boolean(page.looks)
+}
+
 /** @type {Section[]} */
 export const SECTIONS = [
   { id: 'general', icon: 'sliders', groups: [
     { rows: [{ kind: 'choice', id: 'language', name: word('language'), options: ['en', 'es'], says: (_, to) => (to === 'en' ? 'English' : 'Español'), value: ({ now }) => now.language, set: ({ page }, to) => page.speak(to), shown: ({ now }) => now.speaks !== false }] },
     { rows: [
-      { kind: 'action', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), act: ({ page }) => page.act.unopened(), shown: ({ now }) => Boolean(now.unopened) },
-      { kind: 'action', id: 'folders', name: (at) => (has('music')(at) ? at.words.menu_folders : at.words.add_music), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders },
-      { kind: 'action', id: 'comicFolders', name: (at) => (has('comics', 'books')(at) ? at.words.menu_comic_folders : at.words.add_comics), act: ({ page }) => page.act.comicFolders(), shown: ({ now }) => Boolean(now.comics) }
-    ] }
+      { kind: 'page', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), title: word('unopened_title'), rows: [{ kind: 'own', id: 'left' }], shown: ({ now }) => Boolean(now.unopened) },
+      { kind: 'held', id: 'folders', name: word('where_collection'), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders }
+    ] },
+    { rows: [{ kind: 'action', id: 'forgetUses', name: word('forget_uses'), hint: word('forget_uses_hint'), act: ({ page }) => page.act.forgetUses() }] }
   ] },
   { id: 'appearance', icon: 'look', groups: [
+    { rows: [theme] },
     { rows: [
       { kind: 'choice', id: 'skin', name: word('menu_case_style'), options: SKINS, says: ({ words }, skin) => /** @type {Record<string, string>} */ (words)[`skin_${skin}`], value: getSkin, set: ({ page }, skin) => page.skin?.(skin), shown: has('music') },
-      { kind: 'switch', id: 'worn', name: word('set_worn'), hint: word('set_worn_hint'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
+      { kind: 'switch', id: 'worn', name: word('set_worn'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
       { kind: 'slider', id: 'wornLevel', step: 0.5, name: word('menu_worn_level'), value: (at) => worn(at).level, set: (at, level) => at.page.wear?.({ ...worn(at), level }), says: (at) => word(`worn_${worn(at).level * 2}`)(at), off: (at) => !worn(at).on }
     ] },
     { rows: [
@@ -86,23 +96,30 @@ export const SECTIONS = [
         lessSays: word('menu_farther'), moreSays: word('menu_closer'), resetSays: word('menu_normal')
       },
       { kind: 'switch', id: 'full', name: word('menu_full'), value: ({ now }) => now.full, set: ({ page }) => page.act.full(), shown: ({ now }) => now.canFill },
+      { kind: 'switch', id: 'awake', name: word('set_awake'), value: ({ now }) => Boolean(now.awake), set: ({ page }, on) => page.awake?.(on), shown: ({ page }) => Boolean(page.awake) },
       { kind: 'switch', id: 'guides', name: word('menu_guides'), value: ({ now }) => now.guides, set: ({ page }) => page.act.guides() }
     ] },
     { rows: [
       {
         kind: 'choice', id: 'preset', name: word('menu_video_quality'), options: ['auto', ...NAMES], says: ({ words }, preset) => /** @type {Record<string, string>} */ (words)[`video_${preset}`],
         value: ({ now }) => now.video.preset, set: ({ page }, preset) => page.video.choose(/** @type {'auto'} */ (preset)),
-        hint: ({ now: { video }, words }) => (video.preset === 'custom' ? words.video_custom : video.preset !== 'auto' || !video.shape ? '' : video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${video.picked}`)]) : words.video_waiting)
+        hint: ({ now: { video }, words }) => (video.preset === 'custom' ? words.video_custom : video.preset !== 'auto' || !video.shape ? '' : video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${video.picked}`)]) : '')
       },
-      { kind: 'page', id: 'fine', name: word('menu_fine_video'), hint: word('menu_fine_video_sub'), rows: video }
+      { kind: 'page', id: 'fine', name: word('menu_fine_video'), rows: video }
     ] }
   ] },
   { id: 'sound', icon: 'loud', groups: [{ rows: [
-    { kind: 'switch', id: 'touches', name: word('menu_touches'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
+    { kind: 'switch', id: 'touches', name: word('menu_touches'), hint: word('menu_touches_sub'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
+    { kind: 'switch', id: 'opening', name: word('menu_opening'), value: ({ now }) => now.opening !== false, set: ({ page }, on) => page.openingSound?.(on), off: ({ now }) => !now.touches, shown: ({ page }) => Boolean(page.openingSound) },
     { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
   ] }] },
   { id: 'reading', icon: 'book', groups: [
-    { rows: tastes.map((r) => ({ ...r, shown: has('comics', 'books') })) },
+    { rows: [
+      { kind: 'choice', id: 'side', name: word('set_side'), hint: word('set_side_hint'), options: SIDES, says: (at, to) => word(`side_${to}`)(at), value: ({ now }) => now.side ?? 'auto', set: ({ page }, to) => page.side?.(sideFrom(to)), shown: has('comics', 'books') }
+    ] },
+    { rows: [
+      ...tastes.map((r) => ({ ...r, shown: has('comics', 'books') }))
+    ] },
     { title: word('show_books'), rows: [
       {
         kind: 'steps', id: 'textSize', name: (at) => TEXT_WORDS[tongue(at)].size, says: (at) => `${text(at).size} px`, shown: has('books'),
@@ -113,18 +130,15 @@ export const SECTIONS = [
     ] }
   ] },
   { id: 'controls', icon: 'keys', groups: [
-    { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), hint: word('menu_guide_sub'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
-    { rows: [
-      { kind: 'text', id: 'how', name: word('help_how') },
-      { kind: 'text', id: 'pad', name: ({ pad }) => pad, shown: ({ pad }) => Boolean(pad) },
-      { kind: 'text', id: 'views', name: word('help_view_descriptions') }
-    ] },
+    { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
+    // The gestures have it among them; the website says something else here.
+    { rows: [{ kind: 'text', id: 'how', name: word('help_how'), shown: ({ fingers, page }) => !fingers || !page.looks }] },
+    { rows: [{ kind: 'own', id: 'pad', shown: ({ pad }) => pad }] },
     { rows: [{ kind: 'own', id: 'gestures', shown: ({ fingers }) => fingers }] },
     { rows: [{ kind: 'own', id: 'keys', shown: ({ keyboard }) => keyboard }] }
   ] },
   { id: 'updates', icon: 'update', groups: [{ rows: [{ kind: 'own', id: 'updates', shown: ({ updates }) => updates }] }] },
   { id: 'support', icon: 'support', groups: [{ rows: [
-    { kind: 'text', id: 'supportSays', name: word('set_support_says') },
     { kind: 'link', id: 'support', name: word('menu_support_row'), href: () => SUPPORT }
   ] }] },
   { id: 'about', icon: 'about', groups: [
@@ -139,6 +153,7 @@ export const SECTIONS = [
       { kind: 'link', id: 'credit', name: word('menu_credit'), href: () => CREDIT }
     ] },
     { rows: [
+      { kind: 'link', id: 'discord', name: () => 'Discord', href: () => DISCORD },
       { kind: 'link', id: 'github', name: () => 'GitHub', href: () => GITHUB },
       { kind: 'link', id: 'privacy', name: word('menu_privacy'), href: () => PRIVACY },
       { kind: 'action', id: 'report', name: word('menu_report'), act: ({ page }) => page.act.report(), shown: ({ now }) => now.reports }

@@ -154,15 +154,14 @@ function installPage() {
   for (const [id, tag] of [
     ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
     ['views', 'nav'], ['media', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['read', 'button'], ['disc-pad-hint', 'span'],
-    ['about', 'p'], ['keys', 'div'], ['languages', 'p'], ['to-music', 'p'],
-    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
+    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['first-themes', 'p'], ['music-says', 'p'], ['music-begin', 'p'],
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
-    ['done', 'button'], ['look', 'button'], ['reading', 'progress'], ['asking', 'small'],
+    ['done', 'button'], ['one-by-one', 'details'], ['write', 'form'], ['lookups', 'section'], ['from-music', 'small'], ['from-comics', 'small'], ['from-books', 'small'], ['pick-music', 'button'], ['pick-comics', 'button'], ['pick-books', 'button'], ['reading', 'progress'], ['asking', 'small'],
     ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'], ['browse-add', 'button'],
-    ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 
@@ -178,14 +177,18 @@ function installPage() {
     querySelector: () => null,
     querySelectorAll: () => []
   })
+  const scenario = process.env.SHELFWORN_VIEW_CASE ?? 'kept'
+  const privateWindow = scenario === 'private'
+  const savedView = scenario === 'unknown' ? 'removed-view' : scenario === 'first' || privateWindow ? null : 'wave'
+  const storage = new Map(savedView ? [['view', savedView]] : [])
   const win = Object.assign(new EventTarget(), {
     setTimeout: setTimer, clearTimeout: clearTimer, setInterval: setRepeat, clearInterval: clearTimer,
     requestAnimationFrame: reqRaf, cancelAnimationFrame: cancelRaf,
     innerWidth: 1280, innerHeight: 720, outerWidth: 1280, outerHeight: 720, screenX: 0, screenY: 0,
-    devicePixelRatio: 1, location: { search: '?light', reload() {} }, screen: { width: 1920, height: 1080 },
+    devicePixelRatio: 1, location: { search: scenario === 'query' ? '?view=crate&light' : scenario === 'empty-query' ? '?view=&light' : '?light', reload() {} }, screen: { width: 1920, height: 1080 },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     getComputedStyle: () => ({ opacity: '0', borderTopLeftRadius: '0px', fontSize: '16px' }),
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: (/** @type {string} */ key) => { if (privateWindow) throw new Error('storage unavailable'); return storage.get(key) ?? null }, setItem: (/** @type {string} */ key, /** @type {string} */ value) => { if (privateWindow) throw new Error('storage unavailable'); storage.set(key, value) } },
     sessionStorage: { getItem: () => '1', setItem() {} },
     navigator: { language: 'en-US', getGamepads: () => [] }
   })
@@ -278,7 +281,7 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
                   renderer: { getContext: () => ({}), domElement: globalThis.__A3_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,
                   draw(cases, _view, turned) { globalThis.__A3_HOOKS.onStageDraw(cases, turned) }
@@ -311,6 +314,11 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
     await import('../src/main.js')
     const { cds } = g.window
     await env.advance(2000)
+    const scenario = process.env.SHELFWORN_VIEW_CASE ?? 'kept'
+    assert.equal(cds.state.view, scenario === 'query' ? 'crate' : scenario === 'kept' ? 'wave' : 'skewed')
+    cds.show('shelf')
+    assert.equal(cds.state.view, 'shelf')
+    if (scenario !== 'private') assert.equal(env.win.localStorage.getItem('view'), 'shelf')
 
     // 1. Play track t1 while visible: follows lyrics immediately and spins.
     emitChanged({ playing: true, albumId: 'a1', trackId: 't1' })

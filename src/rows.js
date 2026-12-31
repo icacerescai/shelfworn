@@ -12,17 +12,12 @@ import { pull } from './spring.js'
  */
 /** Each layer's share, by its id. @typedef {Record<number, number>} Shares */
 
-/** More than are ever drawn at once, seen from as far as it goes: a row this long goes round and nobody sees one twice. */
-export const ENDLESS = 72
-
 /**
  * @template {import('./order.js').Named} T @param {T[]} albums @param {import('./order.js').Order} first
- * @param {boolean} [once] each is seen once: a row that is not long enough to go round has two ends
- * @param {(id: string) => number} [used] when each was last used: it is asked as a row is put in order, and not again until the next
+ * @param {(id: string, by: import('./order.js').Order) => number} [used] what each is worth in an order by use: it is asked as a row is put in order, and not again until the next
  */
-export function createRows(albums, first, once = false, used = () => 0) {
+export function createRows(albums, first, used = () => 0) {
   const n = albums.length
-  const ends = once && n < ENDLESS
   const half = Math.floor(n / 2)
   let made = 0
   /** @returns {Layer<T>} */
@@ -35,9 +30,9 @@ export function createRows(albums, first, once = false, used = () => 0) {
   let centre = layers[0].row[0]?.id ?? ''
   const now = () => layers[layers.length - 1]
 
-  // The row goes round, so a disc is in it many times. Which one it is, is the same in every layer. With ends it is there once.
+  // The row goes round, so a disc is in it many times. Which one it is, is the same in every layer.
   const which = (/** @type {Layer<T>} */ l, /** @type {number} */ slot) => ({ album: l.row[albumAt(slot, n)], round: Math.floor((slot - l.base + half) / n) })
-  const slotOf = (/** @type {Layer<T>} */ l, /** @type {{ album: T, round: number }} */ { album, round }) => ends ? Number(l.at.get(album.id)) :
+  const slotOf = (/** @type {Layer<T>} */ l, /** @type {{ album: T, round: number }} */ { album, round }) =>
     l.base + albumAt(Number(l.at.get(album.id)) - Number(l.at.get(centre)) + half, n) - half + round * n
 
   return {
@@ -45,10 +40,6 @@ export function createRows(albums, first, once = false, used = () => 0) {
     /** Whether putting them in their order again would move any: something was used since. */
     outdated: () => ordered(albums, now().by, used).some((a, i) => a !== now().row[i]),
     row: () => now().row,
-    /** Whether it has two ends, and does not go round. */
-    ends,
-    /** The nearest place there is to one: the same, where it goes round. @param {number} slot @param {number} [give] how far past its ends */
-    hold: (slot, give = 0) => (ends ? Math.max(0 - give, Math.min(Math.max(0, n - 1) + give, slot)) : slot),
     /** @param {number} slot */
     album: (slot) => now().row[albumAt(slot, n)],
     /** An album's place in the row, or -1. @param {string | null} id */
@@ -101,9 +92,8 @@ export function createRows(albums, first, once = false, used = () => 0) {
       /** @type {Map<string, { album: T, round: number }>} */
       const found = new Map()
       const add = (/** @type {Layer<T>} */ l, /** @type {number} */ from, /** @type {number} */ to) => {
-        if (ends) [from, to] = [Math.max(0, from), Math.min(n - 1, to)]
         for (let slot = Math.ceil(from); slot <= to; slot++) {
-          const w = ends ? { album: l.row[slot], round: 0 } : which(l, slot)
+          const w = which(l, slot)
           found.set(`${w.album.id} ${w.round}`, w)
         }
       }

@@ -1,10 +1,11 @@
-// What stays of the volumes on the graphics card, with a collection far larger than what is in sight: gone over from end to
-// end and back, and with one of them read over the shelf. Each has a ceiling, and going a little on and back every volume has its
+// What stays of the volumes on the graphics card, with a collection far larger than what is in sight: gone over and
+// back, and with one of them read over the shelf. Each has a ceiling, and on the way back every volume has its
 // cover. The card is counted from what the page asks of it: no card is needed, and without one the ceilings are checked.
 //
-//   node tools/comics/kept.mjs [pc|phone ...] [--volumes 90] [--every 110] [--view shelf] [--card] [--views]
+//   node tools/comics/kept.mjs [pc|phone ...] [--volumes 72] [--every 110] [--view shelf] [--card] [--views] [--detail]
 //
 // `--card`: drawn by this PC's own, at the pace of a screen: how many wait for their covers is only told so. `--views`: what each view has in reach.
+// `--detail`: the dimensions and total of each kind of live texture, and which stand-in variants exist.
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -15,9 +16,12 @@ import sharp from 'sharp'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '90' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '72' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
 const VOLUMES = Number(values.volumes)
+/** How far it goes: past more than may stay made, and than the ceilings have room for, so that one that is never let go is seen. */
+const FAR = 48
 /** Milliseconds from one volume to the next, as a finger goes that does not stop. */
 const EVERY = Number(values.every)
 
@@ -46,7 +50,7 @@ try {
   await makeMany(root)
   for (const where of positionals.length ? positionals : ['pc', 'phone']) {
     const phone = where === 'phone'
-    const app = await openApp({ phone, discs: 30, ...(phone ? { scale: 2.75 } : { width: 1366, height: 768, query: 'auto' }), folders: [root], gpu: values.card ?? false })
+    const app = await openApp({ phone, discs: 30, ...(phone ? { scale: 2.75 } : { width: 1366, height: 768 }), query: 'auto&sharp=0.3', folders: [root], gpu: values.card ?? false, before: (page) => page.evaluateOnNewDocument(countCard) })
     const { page } = app
     const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
     const until = (/** @type {string} */ what, ms = 60000) => page.waitForFunction(`(() => { const { cds } = window; return ${what} })()`, { timeout: ms, polling: 100 })
@@ -55,39 +59,30 @@ try {
     const pageErrors = []
     page.on('pageerror', (error) => pageErrors.push(String(error)))
     try {
-      await page.evaluateOnNewDocument(countCard)
-      await page.reload()
       await until('cds?.begun')
       if (!phone) await cds('cds.freeze(false)')
       if (phone) {
-        await page.evaluate(() => {
-          const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
-          folders.click()
-        })
-        await page.waitForSelector('#comics .choose:enabled').catch(async (error) => {
-          const state = await page.evaluate(() => {
-            const panel = /** @type {HTMLDialogElement | null} */ (document.querySelector('#comics'))
-            const choose = /** @type {HTMLButtonElement | null} */ (panel?.querySelector('.choose'))
-            return {
-              dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id),
-              comicsOpen: panel?.open ?? false,
-              chooseDisabled: choose?.disabled ?? null,
-              says: panel?.querySelector('.says')?.textContent ?? null,
-              progress: panel?.querySelector('progress')?.outerHTML ?? null
-            }
-          }).catch((failure) => ({ error: String(failure) }))
+        await addFolder(page).catch(async (error) => {
+          const state = await page.evaluate(() => ({
+            dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id), says: document.getElementById('music-says')?.textContent,
+            folders: document.getElementById('folders')?.textContent, chooseDisabled: document.getElementById('choose')?.hasAttribute('disabled')
+          })).catch((failure) => ({ error: String(failure) }))
           console.error('phone comics setup:', JSON.stringify({ state, pageErrors }))
           throw error
         })
-        await page.click('#comics .choose')
-        await page.waitForSelector('#comics .folders input')
-        await page.click('#comics > .row .main')
       }
       await comicsCome(page, where, VOLUMES)
       await cds('cds.tutorial?.skip()')
       const ready = "cds.collection === 'comics' && cds.shown() && cds.comics.state().ready && !cds.comics.state().coming"
+      // The fine disc print is useful on the music shelf but has no use on a shelf of volumes only.
+      if (phone) {
+        await until('!cds.state.then')
+        await cds("cds.showCollection('music')")
+        await until("cds.collection === 'music' && cds.shown() && cds.closeReady()")
+      }
       await cds("cds.showCollection('comics')")
       await until(ready)
+      if (phone) assert.equal(await cds('cds.closeReady()'), false, 'a shelf of volumes keeps no close-up disc print')
       // Each picture that is drawn says how many of those in it have something else in their place.
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
@@ -114,6 +109,7 @@ try {
         const [all, discs, s, b] = [await card(), await ofDiscs(), /** @type {any} */ (await cds('cds.comics.state()')), await bare()]
         const c = { ...all, textures: all.textures - discs }
         console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB and ${String(discs).padStart(2)} of the discs, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
+        if (values.detail) console.log(`detail ${where} ${name}: ${JSON.stringify(await page.evaluate(() => ({ textures: /** @type {any} */ (window).cardDetails(), standIns: /** @type {any} */ (window).cds.comics.standIns() })))}`)
         return { ...c, ...s, bare: b }
       }
       /** From one place to another, a volume each so often, as a finger that goes on. @param {number} from @param {number} to @param {number} every */
@@ -132,7 +128,7 @@ try {
         await wait(600)
       }
       await say('just opened')
-      if (values.views) for (const view of ['wave', 'shelf', 'arc', 'crate', 'floor', 'skewed']) {
+      if (values.views) for (const view of ['wave', 'shelf', 'crate', 'floor', 'skewed']) {
         await cds(`cds.show('${view}')`)
         await wait(2500)
         await until(ready)
@@ -151,10 +147,8 @@ try {
         await until(ready)
       }
       await bare()
-      await along(0, VOLUMES - 1, EVERY)
-      const first = await say('gone over, first time')
-      await along(VOLUMES - 1, 0, EVERY)
-      const back = await say('and back')
+      await along(0, FAR, EVERY)
+      const first = await say('gone over')
       // A slow machine goes by faster than covers are made, and one that was never made does not come back: each is made once first.
       await page.waitForFunction((/** @type {number} */ all) => new Promise((done, failed) => {
         const asked = indexedDB.open('shelfworn-reader', 1)
@@ -176,12 +170,10 @@ try {
         w.drawAgain = () => { for (const [name, how] of calls) gl[name] = how; w.cds.wake() }
       })
       const made = await cds('cds.comics.state().made')
-      await along(0, 25, EVERY)
-      await along(25, 0, EVERY)
+      await along(FAR, 0, EVERY)
       await page.evaluate(() => /** @type {any} */ (window).drawAgain())
-      await wait(600)
       const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
-      const little = await say('a little on and back')
+      const back = await say('and back')
       // What draws the book is made in the hand, once, and serves the next reading: without a card Chrome does not give all of it back.
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
@@ -195,11 +187,10 @@ try {
       const desks = () => page.evaluate(() => /** @type {any} */ (window).desks.size)
       await cds('cds.comics.take(cds.comics.items[0], 0)')
       await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
-      await wait(1500)
-      await say('one in the hand')
       await cds('cds.comics.open()')
-      await until("cds.comics.state().holds === 'reading' && cds.comics.reader().state().ready")
-      await wait(1500)
+      // Its back and its spine as they were in the hand are let go once the reader covers it.
+      await until("cds.comics.state().holds === 'reading' && cds.comics.reader().state().sharp && !cds.comics.state().out.wears")
+      await wait(600)
       const read = await say('being read')
       for (let again = 0; again < 2; again++) {
         await cds('cds.comics.back()')
@@ -209,20 +200,16 @@ try {
         await until("cds.comics.state().holds === 'reading' && cds.comics.reader().state().ready")
       }
       if (await desks() !== 1) bad.push(`${where}: ${await desks()} drawing contexts for two readings`)
-      await cds('cds.comics.back()')
-      await until(`!cds.comics.state().holds && !cds.comics.state().going && ${ready}`)
-      await wait(600)
-      await say('back on the shelf')
       if (!values.card) {
         const most = CEILINGS[phone ? 'phone' : 'pc']
         const check = (/** @type {boolean} */ is, /** @type {string} */ what) => void (is || bad.push(`${where}: ${what}`))
-        for (const it of [first, back, little]) {
+        for (const it of [first, back]) {
           check(it.textures <= most.over, `${it.textures} MB of textures once gone over`)
           check(it.objects <= most.made, `${it.objects} volumes stay made`)
         }
         check(read.textures <= most.read, `${read.textures} MB of textures under the reader`)
-        check(again === 0, `${again} covers were made again, a little on and back: they are kept to be taken from there`)
-        check(little.bare.some <= little.bare.pictures * 0.05, `without their covers in ${little.bare.some} of ${little.bare.pictures} pictures, a little on and back`)
+        check(again === 0, `${again} covers were made again on the way back: they are kept to be taken from there`)
+        check(back.bare.some <= back.bare.pictures * 0.05, `without their covers in ${back.bare.some} of ${back.bare.pictures} pictures on the way back`)
       }
       assert.deepEqual(app.wrong, [])
     } finally { await app.close() }

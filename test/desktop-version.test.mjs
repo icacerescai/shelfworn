@@ -7,19 +7,20 @@ import { appVersion, buildIdentity, sameOrigin, testDataName } from '../desktop/
 test('the preload exposes the version Electron reports for the app', () => {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const reported = appVersion({ getVersion: () => version })
-  /** @type {{version?: string, build?: string}} */
+  /** @type {{version?: string, build?: string, theme?: string}} */
   let exposed = {}
   runInNewContext(readFileSync(new URL('../desktop/preload.cjs', import.meta.url), 'utf8'), {
     require: (/** @type {string} */ name) => {
       assert.equal(name, 'electron')
       return {
         contextBridge: { exposeInMainWorld: (/** @type {string} */ key, /** @type {{version: string}} */ value) => { assert.equal(key, 'shelfworn'); exposed = value } },
-        ipcRenderer: { sendSync: (/** @type {string} */ channel) => channel === 'shelfworn:version' ? reported : channel === 'shelfworn:build' ? buildIdentity('abcdef123456') : channel === 'shelfworn:updates' ? false : assert.fail(channel) }
+        ipcRenderer: { sendSync: (/** @type {string} */ channel) => channel === 'shelfworn:version' ? reported : channel === 'shelfworn:build' ? buildIdentity('abcdef123456') : channel === 'shelfworn:updates' ? false : channel === 'shelfworn:theme:now' ? 'light' : assert.fail(channel) }
       }
     }
   })
   assert.equal(exposed.version, version)
   assert.equal(exposed.build, 'abcdef123456')
+  assert.equal(exposed.theme, 'light')
   assert.ok(!('updates' in exposed), 'one that does not update itself says nothing of it')
   assert.equal(buildIdentity('abcdef123456'), 'abcdef123456')
   assert.equal(buildIdentity('invented'), null)

@@ -28,7 +28,7 @@ const node = {
   }
 }
 /** @type {import('esbuild').BuildOptions} */
-const shared = { bundle: true, format: 'esm', target: 'chrome111', minify: true, legalComments: 'none', metafile: true, absWorkingDir: ROOT, logLevel: 'warning', define: { SHELFWORN_VERSION: JSON.stringify(version), SHELFWORN_STAGES: String(process.env.STAGES === '1') } }
+export const shared = { bundle: true, format: 'esm', target: 'chrome111', minify: true, legalComments: 'none', metafile: true, absWorkingDir: ROOT, logLevel: 'warning', define: { SHELFWORN_VERSION: JSON.stringify(version), SHELFWORN_STAGES: String(process.env.STAGES === '1') } }
 
 /** server/library/ and whatever asks for it, as one file for a worker. @param {string} entry @param {string} outfile */
 export const bundleLibrary = (entry, outfile) => build({ ...shared, entryPoints: [entry], outfile, plugins: [node], inject: [join(HERE, 'node/globals.js')] })
@@ -115,6 +115,7 @@ export async function buildPage(to) {
     build({ ...page, entryPoints: [join(ROOT, 'src/painter.js')], outfile: join(to, 'src/painter.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/signature-painter.js')], outfile: join(to, 'src/signature-painter.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/reader/decode.js')], outfile: join(to, 'src/reader/decode.js') }),
+    build({ ...page, external: ['/vendor/*'], entryPoints: [join(ROOT, 'src/reader/pdf-worker.js')], outfile: join(to, 'src/reader/pdf-worker.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/volume/wear-worker.js')], outfile: join(to, 'src/volume/wear-worker.js') }),
     bundleLibrary(join(HERE, 'library.js'), join(to, 'library.js'))
   ])

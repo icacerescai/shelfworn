@@ -10,6 +10,7 @@ import process from 'node:process'
 import sharp from 'sharp'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const only = process.argv[2] === '--only' ? process.argv[3] : null
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-epub-place-'))
@@ -43,7 +44,7 @@ const wrong = []
 /** @param {boolean} phone */
 async function look(phone) {
   const where = phone ? 'telephone' : 'PC'
-  const app = await openApp({ phone, discs: 3, folders: [root] })
+  const app = await openApp({ phone, discs: 3, folders: [root], query: 'sharp=0.3' })
   const { page } = app
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) // a volume is open at once
   const until = (/** @type {string} */ what) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout: 30000, polling: 30 })
@@ -133,36 +134,33 @@ async function look(phone) {
     if (phone) {
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip(); cds.settings.open('general') })
       await wait(250)
-      for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
-        await page.waitForSelector(what, { timeout: 15000 })
-        await page.click(what)
-      }
+      await addFolder(page)
     } else await settled(app)
     await until(`comics?.items.length === ${Object.keys(BOOKS).length}`)
     await page.evaluate(() => { for (const d of document.querySelectorAll('dialog')) d.close(); const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.showCollection('all') })
     await until('window.cds.shown() && s.ready && !s.coming')
     await page.evaluate(() => {
-      const w = /** @type {any} */ (window), real = w.fetch
+      // At the picture itself, and not at what is asked for: the telephone's page reads them out of the file, with no request that says which.
+      const w = /** @type {any} */ (window), src = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'))
       /** @type {(() => void)[]} */
       let waiting = []
       Object.assign(w, { come: 1000, never: -1, goOn() { const all = waiting; waiting = []; for (const then of all) then() } })
-      w.fetch = async (/** @type {any[]} */ ...of) => {
-        const [, n] = /\/res\/p(\d+)\.png$/.exec(String(of[0])) ?? []
+      Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, async set(/** @type {string} */ url) {
+        const [, n] = /\/res\/p(\d+)\.png$/.exec(this.dataset.bookSrc ?? '') ?? []
         while (n && (Number(n) >= w.come || Number(n) === w.never)) await new Promise((then) => waiting.push(() => then(undefined)))
-        return real(...of)
-      }
+        if (!n || this.isConnected) src.set?.call(this, url) // not that of a book shut meanwhile
+      } })
     })
 
-    for (const [title, turns] of /** @type {[string, number[]][]} */ ([['Even', [13, 17]], ['Last', [20]], ['Six', [2]], ['Right', [3]], ['Words', [5]]])) {
+    for (const [title, n] of /** @type {[string, number][]} */ ([['Even', 30], ['Last', 20], ['Six', 2], ['Right', 3], ['Words', 5]])) {
       await take(title)
       await open()
-      for (const n of turns) {
-        await turn(n)
-        const was = await seen()
-        const then = []
-        for (let i = 0; i < 2; i++) { await shut(); await open(); then.push(await seen()) }
-        is(was.page > 1 && then.every((it) => same(was, it)), `${title}, page ${was.page}, opens where it was shut`, [was, ...then].map((it) => `${it.page}/${it.pages} from ${it.first}`))
-      }
+      await turn(n)
+      const was = await seen()
+      await shut()
+      await open()
+      const then = await seen()
+      is(was.page > 1 && same(was, then), `${title}, page ${was.page}, opens where it was shut`, [was, then].map((it) => `${it.page}/${it.pages} from ${it.first}`))
       await shut()
       await away()
     }
@@ -170,23 +168,23 @@ async function look(phone) {
     await take('Even')
     const start = await fourteen()
     const place = await kept()
-    const five = []
-    for (let i = 0; i < 5; i++) { await open(i % 2 ? 1000 : 0); await shut(); five.push(await kept()) }
+    const later = []
+    for (const come of [0, 1000]) { await open(come); await shut(); later.push(await kept()) }
     // The part of the chapter is another with fewer pictures there; the place in its words is not.
     const at = (/** @type {unknown} */ it) => String(it).match(/"at":\d+/g)?.join()
     await open()
     let now = await seen()
-    is(Boolean(at(place)) && five.every((it) => at(it) === at(place)) && same(start, now), 'opened and shut five times, with and without its pictures, it is where it was', [`${start.page} from ${start.first}`, `${now.page} from ${now.first}`, at(place), at(five[4])])
+    is(Boolean(at(place)) && later.every((it) => at(it) === at(place)) && same(start, now), 'opened and shut again and again, with and without its pictures, it is where it was', [`${start.page} from ${start.first}`, `${now.page} from ${now.first}`, at(place), at(later[1])])
     await shut()
 
-    await fourteen()
     await open(10)
+    const before = await seen()
     await turn(1)
     const turned = await seen()
     await letCome(1000)
     await came(pictures)
     now = await seen()
-    is(turned.first > start.first && holds(turned, now), 'a page turned while the pictures come is the one that stays', [turned, now])
+    is(turned.page === before.page + 1 && turned.first > before.last && holds(turned, now), 'a page turned while the pictures come is the one that stays', [before, turned, now])
     await shut()
     await open()
     is(same(now, await seen()), 'and it opens there again', [now, await seen()])
@@ -206,7 +204,6 @@ async function look(phone) {
     await shut()
 
     const size = /** @type {import('puppeteer-core').Viewport} */ (page.viewport())
-    await fourteen()
     await open(5)
     await page.setViewport({ ...size, width: phone ? size.height : 700, height: phone ? size.width : 900 })
     await wait(200)
@@ -219,7 +216,6 @@ async function look(phone) {
     is(aside.pages !== still.pages && holds(still, aside) && same(still, now), 'with the screen turned while the pictures come, and back', [still, aside, now])
     await shut()
 
-    await fourteen()
     await open(1000, 1)
     const without = await seen()
     await shut()

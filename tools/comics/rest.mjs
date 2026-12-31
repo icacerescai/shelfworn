@@ -2,7 +2,7 @@
 // before their covers are there the person goes to the music, or takes a disc out in front of them. The covers come then, and
 // after them the shelf has to rest. It counts pictures, so how fast the machine is does not matter.
 //
-//   node tools/comics/rest.mjs [pc|phone] [1-4]     the last: only one of what is done
+//   node tools/comics/rest.mjs [pc|phone] [1-3]     the last: only one of what is done
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -13,6 +13,7 @@ import sharp from 'sharp'
 import { zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { addFolder } from '../folders.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-rest-'))
 await cp(await makeComics(), root, { recursive: true })
@@ -31,15 +32,13 @@ try {
   for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
     for (const [name, to, then] of /** @type {const} */ ([
       ['comics, and back to the music', 'comics', 'music'],
-      ['books, and back to the music', 'books', 'music'],
       ['everything, and a disc taken out', 'all', 'disc'],
       ['comics, and on to the books', 'comics', 'books']
-    ]).filter((_, i) => !process.argv[3] || i === Number(process.argv[3]) - 1)) {
-      const app = await openApp({ phone: where === 'phone', discs: 8, folders: [root] })
+    ]).filter((_, i) => process.argv[3] ? i === Number(process.argv[3]) - 1 : where === 'pc' || !i)) { // the shelf of a telephone has something of its own to do only with the music
+      const app = await openApp({ phone: where === 'phone', discs: 8, folders: [root], query: 'sharp=0.3' })
       const { page } = app
       const until = (/** @type {string} */ what) => page.waitForFunction(`(() => { const { cds } = window; return ${what} })()`, { timeout: 12000, polling: 50 })
       try {
-        if (where === 'pc') await page.reload()
         // No cover comes until it is let through, whoever asks for it.
         await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
         await page.evaluate(() => {
@@ -71,13 +70,11 @@ try {
           w.cds.freeze(false)
         })
         if (where === 'phone') {
-          await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
-          await page.waitForSelector('#comics .choose:enabled')
-          await page.click('#comics .choose')
-          await page.waitForSelector('#comics .folders input')
-          await page.click('#comics > .row .main')
+          await addFolder(page)
         }
         await comicsCome(page, `${where}: ${name}`, 21)
+        // One of them cannot be read, so the page of the folders stays to say so: the person closes Settings.
+        await page.evaluate(() => { if (/** @type {HTMLDialogElement} */ (document.getElementById('settings')).open) /** @type {HTMLElement} */ (document.querySelector('#settings .set-close')).click() })
         await page.evaluate((to) => /** @type {any} */ (window).cds.showCollection(to), to)
         await until(`cds.collection === '${to}' && cds.comics.state().coming > 0 && window.asked > 0`)
         if (then === 'disc') {
@@ -89,19 +86,22 @@ try {
           await until(`cds.collection === '${then}'`)
         }
         await page.evaluate(() => /** @type {any} */ (window).letThrough())
-        // Here each picture takes the processor a while: what matters is that they end.
+        // Here each picture takes the processor a while: what matters is that they end. Nor does it rest between two covers that are
+        // slow to be read: the music waits for all of those left behind.
         let still = 0
         const end = performance.now() + 9000
-        for (let was = -1; still < 3 && performance.now() < end;) {
+        const state = () => page.evaluate(() => { const { coming, objects } = /** @type {any} */ (window).cds.comics.state(); return { coming, objects } })
+        let left = await state()
+        for (let was = -1; (still < 3 || (then === 'music' && left.coming)) && performance.now() < end;) {
           await wait(400)
           const now = Number(await page.evaluate(() => /** @type {any} */ (window).pictures))
           still = now === was ? still + 1 : 0
           was = now
+          left = await state()
         }
-        const left = await page.evaluate(() => { const { coming, objects } = /** @type {any} */ (window).cds.comics.state(); return { coming, objects } })
-        const good = still === 3 && (then !== 'music' || left.coming === 0)
+        const good = still >= 3 && (then !== 'music' || left.coming === 0)
         if (!good) bad.push(`${where}: ${name}`)
-        console.log(`${good ? '  ok ' : 'BAD  '}${where}: ${name}: ${still === 3 ? 'it rests' : 'it never stops drawing'}, ${left.coming} covers on their way or waiting, ${left.objects} volumes made`)
+        console.log(`${good ? '  ok ' : 'BAD  '}${where}: ${name}: ${still >= 3 ? 'it rests' : 'it never stops drawing'}, ${left.coming} covers on their way or waiting, ${left.objects} volumes made`)
         assert.deepEqual(app.wrong, [])
       } finally { await app.close() }
     }

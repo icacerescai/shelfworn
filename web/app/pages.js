@@ -5,11 +5,10 @@ import { phone } from './engine/phone.js'
 import { isLidPage, isPage } from './frame.js'
 import { SAYS } from './words.js'
 
-/** What works today, what comes next and what is further on, by name: moving one is moving its name. @typedef {Record<'today' | 'next' | 'further', string[]>} Goals */
+/** What works today, by name: each has its words and its drawing. @typedef {{ today: string[] }} Goals */
 /** @typedef {{ provider?: string, needsAccount?: boolean, amounts?: number[] }} Give */
 /** @typedef {{ sponsors: string | null, give?: Give, goals: Goals, links: Record<'windows' | 'portable' | 'releases' | 'android' | 'source', string | null> & { issues?: string | null, sponsors?: string | null, fourthwall?: string | null } }} Support */
 /** @typedef {import('./words.js').Language} Language */
-/** @typedef {import('./thanks.js').ThanksEntry} ThanksEntry */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 /** @param {string} tag @param {Record<string, string>} [more] @param {(Node | string)[]} inside */
@@ -62,44 +61,11 @@ async function copyAddress(value) {
   input.remove()
   return copied
 }
-/** Remember download-prompt and immediate-thanks state across language switches during this visit. */
+/** Remember the download prompt across language switches during this visit. */
 let downloaded = false
 let downloadDismissed = false
-let immediateThanks = false
-/** @type {(() => void) | null} */
-let supportHandler = null
-/** @type {ThanksEntry[]} */
-let latestThanks = []
-
-/** Renders the Thank You / Gracias disc's keepsake tracklist strictly as plain text (never HTML). @param {Language} language @param {ThanksEntry[]} entries */
-export function writeThanks(language, entries = latestThanks) {
-  latestThanks = entries
-  const says = SAYS[language]
-  const list = document.getElementById('thanks-list')
-  const welcome = document.getElementById('thanks-welcome')
-  const licence = document.getElementById('thanks-licence')
-  if (welcome) welcome.hidden = !immediateThanks
-  if (licence) licence.textContent = says.music_from.replace('{licence}', 'CC0 1.0')
-  if (!list) return
-  /** @param {string} label @param {boolean} dedication */
-  const row = (label, dedication) => {
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.className = 'thanks-row'
-    btn.textContent = label // strictly plain text, never HTML
-    const li = document.createElement('li')
-    li.className = dedication ? 'thanks-track thanks-dedication' : 'thanks-track'
-    li.append(btn)
-    return li
-  }
-  list.replaceChildren(
-    row(says.thanks_first, true),
-    ...entries.map((entry) => row(entry.name, false))
-  )
-}
-
-/** Writes every text of the page. @param {Language} language @param {Support | null} support @param {string[]} artists @param {ThanksEntry[]} [thanks] */
-export function write(language, support, artists, thanks = latestThanks) {
+/** Writes every text of the page. @param {Language} language @param {Support | null} support @param {string[]} artists */
+export function write(language, support, artists) {
   const says = SAYS[language]
   const named = new Intl.ListFormat(language).format(artists)
   for (const e of document.querySelectorAll('[data-say]')) {
@@ -107,29 +73,26 @@ export function write(language, support, artists, thanks = latestThanks) {
     e.textContent = says[key].replace('{artists}', named)
   }
   $('other').setAttribute('lang', language === 'en' ? 'es' : 'en')
+  // A person's own shelf has an address for each language, and here the language can change without going anywhere.
+  for (const a of document.querySelectorAll('[data-say^="own_shelf"]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
   $('tabs').setAttribute('aria-label', says.tabs)
-  writeThanks(language, thanks)
+  $('thanks-licence').textContent = says.music_from.replace('{licence}', 'CC0 1.0')
   if (!support) return
   const fourthwallUrl = support.links.fourthwall?.trim() || null
   const sponsorsUrl = support.links.sponsors?.trim() || support.sponsors?.trim() || null
   const primarySupportUrl = fourthwallUrl ?? sponsorsUrl
   const amounts = support.give?.amounts?.length ? support.give.amounts : [5, 15, 30]
   const text = (/** @type {string} */ key) => says[/** @type {keyof typeof says} */ (key)]
-  for (const when of /** @type {const} */ (['today', 'next'])) $(when).replaceChildren(...support.goals[when].map((id) => {
+  $('today').replaceChildren(...support.goals.today.map((id) => {
     const li = make('li', {}, drawing(id, '0 0 96 96'), make('h4', {}, text(`goal_${id}`), ...(id === 'books' ? [' ', make('b', {}, says.fresh)] : [])), make('p', {}, text(`goal_${id}_is`)))
     inSight?.observe(li)
     return li
   }))
-  $('further').replaceChildren(...support.goals.further.map((id) => make('li', {}, drawing(id, '0 0 64 68'), make('span', {}, text(`goal_${id}`)))))
-  const extSupport = (/** @type {string} */ href, /** @type {string} */ label, /** @type {string} */ cls) => {
-    const a = make('a', { href, class: cls, target: '_blank', rel: 'noopener' }, label)
-    a.addEventListener('click', () => supportHandler?.())
-    return a
-  }
+  const extSupport = (/** @type {string} */ href, /** @type {string} */ label, /** @type {string} */ cls) => make('a', { href, class: cls, target: '_blank', rel: 'noopener' }, label)
   const give = primarySupportUrl
     ? extSupport(primarySupportUrl, fourthwallUrl ? says.support_card_paypal : says.donate, 'main')
     : main(null, says.donate, says.soon)
-  // Everything goes to the one place that asks for no account; the other is there for who already has one.
+  // Everything goes to Fourthwall; GitHub Sponsors is there for who prefers it.
   const alsoGithub = fourthwallUrl && sponsorsUrl ? extSupport(sponsorsUrl, says.support_github, 'act') : null
   const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
   const discord = (/** @type {string} */ label, /** @type {string} */ cls) => make('a', { href: '/discord/', class: cls, target: '_blank', rel: 'noopener' }, label)
@@ -206,10 +169,7 @@ export function write(language, support, artists, thanks = latestThanks) {
   }
   const chip = (/** @type {string} */ label, /** @type {string} */ cls = 'after-chip side') => {
     const a = make('a', { href: primarySupportUrl ?? '', class: cls, target: '_blank', rel: 'noopener' }, label)
-    a.addEventListener('click', () => {
-      dismissCard()
-      supportHandler?.()
-    })
+    a.addEventListener('click', dismissCard)
     return a
   }
   const dismiss = make('button', { type: 'button', class: 'after-dismiss' }, says.after_download_no)
@@ -256,7 +216,6 @@ export function write(language, support, artists, thanks = latestThanks) {
     footSupport.hidden = !primarySupportUrl
     if (primarySupportUrl) {
       const footLink = make('a', { href: primarySupportUrl, class: 'act', target: '_blank', rel: 'noopener' }, says.foot_support_link)
-      footLink.addEventListener('click', () => supportHandler?.())
       footSupport.replaceChildren(says.foot_support_before, footLink, '.')
     }
   }
@@ -271,18 +230,12 @@ export function write(language, support, artists, thanks = latestThanks) {
   $('ways').replaceChildren(...ways.map(([name, what]) => make('li', {}, make('span', {}, name), typeof what === 'string' ? make('span', { class: 'how' }, what) : what)))
 }
 
-/** Registers the handler invoked whenever the visitor clicks any support link (3D or flat mode). @param {(() => void) | null} fn */
-export function onSupport(fn) {
-  supportHandler = fn
-}
-
 /** @param {any} cds */
 export function createPages(cds) {
   const { state } = cds
   /** @type {string | null} */
   let here = null
   let opening = 0
-  let autoOpenThanks = false
   let thanksOpenNow = false
   let lastThanksPlaying = false
   /** Whose the music of the open case is, one touch away. */
@@ -293,7 +246,9 @@ export function createPages(cds) {
     a.hidden = !page
     if (!page) return
     a.setAttribute('href', page)
-    a.textContent = licence ? says.music_from.replace('{licence}', licence.replace('Public Domain Mark 1.0', 'PDM 1.0')) : says.music_many
+    const short = licence?.replace('Public Domain Mark 1.0', 'PDM 1.0')
+    a.textContent = short ? says.music_from.replace('{licence}', short) : says.music_many
+    a.dataset.short = short ?? a.textContent // all that fits in the row of a narrow telephone
   }
 
   /** The tab asked for while a case was on its way: the last one wins. @type {string | null} */
@@ -327,38 +282,21 @@ export function createPages(cds) {
         btn.textContent = playing ? says.thanks_pause : says.thanks_play
         btn.setAttribute('aria-pressed', String(playing))
       }
-      for (const row of document.querySelectorAll('#thanks-list .thanks-track')) row.classList.toggle('playing', playing && row.classList.contains('picked'))
+      document.querySelector('#thanks-list .thanks-track')?.classList.toggle('playing', playing)
     }
   }
 
-  /** Toggles playback of the Thank You lofi disc. @param {Element | null} [pickedRow] */
-  function toggleThanksPlay(pickedRow = null) {
-    const playing = Boolean(cds.now?.playing && cds.now?.albumId === 'thanks')
-    if (pickedRow) {
-      for (const row of document.querySelectorAll('#thanks-list .thanks-track')) row.classList.remove('picked', 'playing')
-      pickedRow.classList.add('picked')
-    }
-    if (playing) {
-      void cds.player.pause()
-    } else {
-      if (!document.querySelector('#thanks-list .thanks-track.picked')) {
-        document.querySelector('#thanks-list .thanks-dedication')?.classList.add('picked')
-      }
-      void cds.player.play('thanks')
-    }
+  /** Toggles playback of the Thank You lofi disc. */
+  function toggleThanksPlay() {
+    if (cds.now?.playing && cds.now?.albumId === 'thanks') void cds.player.pause()
+    else void cds.player.play('thanks')
   }
 
   /** Follows what the app has close up. */
   function follow() {
     const id = state.chosen?.album.id ?? null
     if (id === here) return
-    const prev = here
     here = id
-    if (prev === 'thanks' && here !== 'thanks') {
-      immediateThanks = false
-      const welcome = document.getElementById('thanks-welcome')
-      if (welcome) welcome.hidden = true
-    }
     const page = isPage(here ?? undefined) ? here : null
     const lidPage = isLidPage(here ?? undefined) ? here : null
     credit()
@@ -377,11 +315,7 @@ export function createPages(cds) {
     thanksOpenNow = here === 'thanks' && state.chosen?.open > 0.5
     document.body.classList.toggle('thanks-open', thanksOpenNow)
     clearTimeout(opening)
-    if (page || (here === 'thanks' && autoOpenThanks)) {
-      const shouldAuto = here === 'thanks'
-      autoOpenThanks = false
-      opening = window.setTimeout(() => state.chosen?.album.id === (shouldAuto ? 'thanks' : page) && !state.chosen.opening && cds.toggleLid(), shouldAuto ? 420 : 620)
-    }
+    if (page) opening = window.setTimeout(() => state.chosen?.album.id === page && !state.chosen.opening && cds.toggleLid(), 620)
     if (here) history[history.state?.out ? 'replaceState' : 'pushState']({ out: true }, '', page ? `#${page}` : location.pathname + location.search)
     else setTimeout(() => !state.chosen && !state.then && history.state?.out && history.back(), 80)
   }
@@ -404,13 +338,7 @@ export function createPages(cds) {
       return
     }
     if (tab === 'collection') return cds.leave()
-    if (state.chosen?.album.id === tab) {
-      if (tab === 'thanks' && autoOpenThanks && !state.chosen.opening) {
-        autoOpenThanks = false
-        cds.toggleLid()
-      }
-      return
-    }
+    if (state.chosen?.album.id === tab) return
     const at = cds.rows.placeOf(tab)
     if (at < 0) return cds.showCollection('all', tab, true)
     const n = cds.rows.row().length
@@ -419,31 +347,12 @@ export function createPages(cds) {
     cds.choose(from + (ahead > n / 2 ? ahead - n : ahead))
   }
 
-  /** Immediate honest thank-you when someone clicks to support Shelfworn: opens and plays the lofi disc right away. */
-  function thankNow() {
-    immediateThanks = true
-    const welcome = document.getElementById('thanks-welcome')
-    if (welcome) welcome.hidden = false
-    autoOpenThanks = true
-    go('thanks')
-    // Start the tender lofi track right inside the click gesture (unless muted) so the visitor hears the thanks at once.
-    if (!cds.sound?.muted && !(cds.now?.playing && cds.now?.albumId === 'thanks')) {
-      document.querySelector('#thanks-list .thanks-dedication')?.classList.add('picked')
-      void cds.player.play('thanks')
-    }
-  }
-  onSupport(thankNow)
-
   $('tabs').addEventListener('click', (e) => {
     const tab = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-tab]'))?.dataset.tab
     if (tab) go(tab)
   })
-  document.getElementById('thanks-play')?.addEventListener('click', () => toggleThanksPlay())
+  for (const id of ['thanks-play', 'thanks-list']) document.getElementById(id)?.addEventListener('click', toggleThanksPlay)
   document.getElementById('thanks-close')?.addEventListener('click', () => cds.leave())
-  document.getElementById('thanks-list')?.addEventListener('click', (e) => {
-    const row = e.target instanceof Element ? e.target.closest('.thanks-track') : null
-    if (row) toggleThanksPlay(row)
-  })
   // In a page's words the keys are the browser's, not the app's.
   addEventListener('keydown', (e) => {
     const inWords = e.target instanceof Element && e.target.closest('#tabs, .page')
@@ -523,5 +432,5 @@ export function createPages(cds) {
     words.addEventListener('pointerdown', stopFling, { passive: true })
     words.addEventListener('scroll', () => cds.wake(), { passive: true })
   }
-  return { follow, settle, go, credit, syncThanks, thankNow }
+  return { follow, settle, go, credit, syncThanks }
 }

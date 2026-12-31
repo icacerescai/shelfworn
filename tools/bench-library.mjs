@@ -1,4 +1,5 @@
 // Repeatable scan benchmark: generated files contain tags but no copyrighted audio.
+import './own-folder.mjs'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -1,4 +1,4 @@
-// Going through the discs with the picture brought closer, in each of the six views, in a hidden browser: with a finger on
+// Going through the discs with the picture brought closer, in each of the five views, in a hidden browser: with a finger on
 // a phone of 360x800, and with the mouse, the wheel, the touchpad and the keys on a PC. At any size each takes the discs
 // along, and the one in front stays in sight, near the middle. Two fingers, or Ctrl and the mouse, move the picture.
 //
@@ -11,6 +11,7 @@ import { VIEWS } from '../src/views/index.js'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, views: { type: 'string' }, shots: { type: 'boolean' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -97,7 +98,7 @@ async function telephone() {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#folders input')
+    await page.waitForSelector(SEE, { timeout: 90000 })
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
     const cdp = await page.createCDPSession()

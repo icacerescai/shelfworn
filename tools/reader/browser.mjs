@@ -1,4 +1,5 @@
 // The trial page in the installed Chrome, hidden and without the graphics card, with fingers that Chrome takes for real.
+import '../own-folder.mjs'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -32,7 +33,13 @@ async function released(folder) {
 }
 
 /** @param {string} folder the built page @param {{ screen?: Screen, still?: boolean, lang?: string, profile?: string }} [how] */
-export async function openTrial(folder, { screen = PHONE, still = false, lang = 'en-US', profile: given } = {}) {
+export async function openTrial(folder, how = {}) {
+  const trial = await begin(folder, how) ?? await begin(folder, how, true)
+  if (!trial) throw new Error('The browser never opened what the page keeps, and neither did another one')
+  return trial
+}
+/** @param {string} folder @param {{ screen?: Screen, still?: boolean, lang?: string, profile?: string }} how @param {boolean} [again] @returns null when Chrome does not open what the page keeps */
+async function begin(folder, { screen = PHONE, still = false, lang = 'en-US', profile: given }, again = false) {
   const profile = given ?? await mkdtemp(join(tmpdir(), 'shelfworn-reader-'))
   const server = serve(resolve(folder))
   // The same port each time: what the page kept belongs to its address.
@@ -68,8 +75,13 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
   if (!await kept()) {
     for (const until = Date.now() + 10000; !await kept(); await wait(100)) {
       if (Date.now() < until) continue
+      // Seen on GitHub on 2026-12-29, twice, both in a run where page (away) failed too: it may be the storage of those machines.
+      // A Chrome that cannot open it may not do so for as long as it runs, so another one is started, once.
+      console.log(`slow: Chrome did not open what the page keeps in 10 s${again ? ', nor when started again' : ', and is started again'}`)
       await browser.close()
-      throw new Error('The browser never opened what the page keeps')
+      await new Promise((done) => { server.close(done); server.closeAllConnections() })
+      if (!given) await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {})
+      return null
     }
     await page.reload()
     await page.waitForSelector('#books button', { timeout: 10000 })
@@ -136,6 +148,8 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
       throw new Error(`It does not rest: ${JSON.stringify(await state())}`)
     },
     async open(/** @type {string} */ id) {
+      // And every time: a book opened while that does not answer has forgotten its place and its direction, as it should.
+      for (const until = Date.now() + 20000; !await kept() && Date.now() < until;) await wait(100)
       await page.evaluate((id) => /** @type {any} */ (window).trial.read(id), id)
       await this.rest()
       await wait(220) // it comes out of the dark

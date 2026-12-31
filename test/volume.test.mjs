@@ -5,16 +5,50 @@ import { createVolumeObject } from '../src/volume/volume.js'
 import { volumeWear } from '../src/worn.js'
 import { depthsFor, lensFor, only, standBack, windowOn } from '../src/layouts.js'
 import { VIEWS } from '../src/views/index.js'
-import { auditSixViews } from '../tools/volume/audit.js'
+import { auditViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { bindingOf, effectivePages, hasSpineName, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
-import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
+import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
 import { shelfTurn, standing, stepThickness } from '../src/volume/stand.js'
 
 const mangaRtl = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns', pages: 192, rtl: true, at: 0 }
 const mangaLtr = { id: 'm-2', series: 'PAPER HARBOR', number: 3, title: 'Tide', pages: 192, rtl: false, at: 4 }
 const comic32 = { id: 'c-1', series: 'ORBITAL DRIFT', number: 14, title: 'Burn', pages: 32, rtl: false, at: 0 }
 const comic60 = { id: 'c-2', series: 'STATIC GARDEN', number: 1, title: 'Bloom', pages: 60, rtl: false, at: 0 }
+
+test('page edges shared by volumes stay alive until the last one is disposed', () => {
+  const owner = {}
+  const block = { data: new Uint8Array(32 * 32 * 4), width: 32, height: 32 }
+  const other = /** @type {any} */ ({ width: 4, height: 4 })
+  const options = (/** @type {object} */ share) => /** @type {any} */ ({ room: new Texture(), frontCover: other, dress: { spine: other, back: other, inside: other, block }, share })
+  const first = createVolumeObject(mangaRtl, options(owner))
+  const second = createVolumeObject(mangaLtr, options(owner))
+  const separate = createVolumeObject(mangaLtr, options({}))
+  const edge = (/** @type {ReturnType<typeof createVolumeObject>} */ volume) => {
+    /** @type {import('three').Texture | null} */
+    let found = null
+    volume.group.traverse((part) => {
+      const material = /** @type {any} */ (part).material
+      const texture = material?.uniforms?.uMap?.value
+      if (texture?.image?.data === block.data) found = texture
+    })
+    assert.ok(found)
+    return /** @type {import('three').Texture} */ (/** @type {unknown} */ (found))
+  }
+  const shared = edge(first)
+  assert.equal(edge(second), shared, 'the same page edges use one texture')
+  assert.notEqual(edge(separate), shared, 'another drawing context has its own texture')
+  let released = 0
+  shared.addEventListener('dispose', () => released++)
+  first.dispose()
+  assert.equal(released, 0, 'the other volume still needs it')
+  second.dispose()
+  assert.equal(released, 1, 'the last volume releases it')
+  const later = createVolumeObject(mangaRtl, options(owner))
+  assert.notEqual(edge(later), shared, 'a later volume gets a fresh texture after the last release')
+  later.dispose()
+  separate.dispose()
+})
 
 test('manga and comic dimensions match physical targets and thickness follows real sheet count', () => {
   const m = metricsOf(mangaRtl)
@@ -348,11 +382,11 @@ test('a volume is as wide as its cover, within what books are', () => {
   assert.ok(metricsOf({ ...comic32, shape: 9 }).width > 13)
 })
 
-test('six-view audit runs against unmodified src/views/ and detects real mixed-size issues', () => {
-  const desktop = auditSixViews({ width: 1280, height: 720, phone: false })
-  const phone = auditSixViews({ width: 360, height: 800, phone: true })
-  assert.equal(desktop.length, 6)
-  assert.equal(phone.length, 6)
+test('five-view audit runs against unmodified src/views/ and detects real mixed-size issues', () => {
+  const desktop = auditViews({ width: 1280, height: 720, phone: false })
+  const phone = auditViews({ width: 360, height: 800, phone: true })
+  assert.equal(desktop.length, 5)
+  assert.equal(phone.length, 5)
   const shelfAudit = desktop.find((a) => a.viewId === 'shelf')
   assert.ok(shelfAudit?.rtlSpineHidden, 'shelf view hides RTL spine unless rotated 180 deg')
   const crateAudit = desktop.find((a) => a.viewId === 'crate')
@@ -533,7 +567,7 @@ test('a volume uploads its textures at once and restores its shelf cover and bla
   assert.equal(blockTex.generateMipmaps, true)
 
   const frontMeshes = /** @type {any[]} */ (book.frontPivot.getObjectsByProperty('isMesh', true))
-  const frontMat = frontMeshes.find((m) => m.material.uniforms?.uRim)?.material
+  const frontMat = frontMeshes.find((m) => m.material.uniforms?.uFinish)?.material
   assert.ok(frontMat)
   const shelfFront = frontMat.uniforms.uMap.value
 
@@ -557,4 +591,12 @@ test('a volume uploads its textures at once and restores its shelf cover and bla
   assert.equal(uploaded.length, beforeNull, 'restoring blank page and inside reuses GPU textures')
 
   book.dispose()
+})
+
+test('a volume goes as far to each side as its cover is, whichever side its spine is on', () => {
+  const near = (/** @type {[number, number]} */ all) => all.map((v) => Math.round(v * 100) / 100)
+  assert.deepEqual(near(acrossOf(5, -1, 0)), [-5, 5], 'shut')
+  assert.deepEqual(near(acrossOf(5, -1, -0.3)), [-5, 5], 'nearly shut, the cover is still over it')
+  assert.deepEqual(near(acrossOf(5, -1, -Math.PI)), [-15, 5], 'open, it is at the other side of the spine')
+  assert.deepEqual(near(acrossOf(5, 1, Math.PI)), [-5, 15], 'and of a manga, at the right')
 })

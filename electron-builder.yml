@@ -6,6 +6,7 @@ directories: { output: dist, buildResources: desktop }
 files:
   - desktop/main.mjs
   - desktop/fallen.mjs
+  - desktop/ground.mjs
   - desktop/portable.mjs
   - desktop/update-list.mjs
   - desktop/updater.mjs

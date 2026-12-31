@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { openApp, settled } from './comics/app.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { addFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, integrated: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = values.integrated ? /** @type {const} */ ('integrated') : Boolean(values.gpu)
@@ -100,6 +101,30 @@ function hands(page) {
     shot: async (/** @type {string} */ name) => {
       if (values.shots) await page.screenshot({ path: join(values.shots, `${name}.png`) })
     },
+    /**
+     * Presses these keys one after another, each just after a song begins: the first when `nth` songs have sounded, the others at the
+     * next one. They are pressed from the page: past the first 3 s of a song "previous" begins it again, as it should, and on a
+     * slow machine a key that this process sends after it has seen the song arrives later than that. Gives what had sounded at each key.
+     */
+    pressAsTheyBegin: (/** @type {string[]} */ keys, /** @type {number} */ nth) => page.evaluate((keys, nth) => /** @type {Promise<string[][]>} */ (new Promise((done, failed) => {
+      const { cds, sounded } = /** @type {any} */ (window)
+      /** @type {string[][]} */
+      const had = []
+      let end = performance.now() + 20000
+      const each = setInterval(() => {
+        const into = cds.now.playing ? cds.player.position()?.at ?? 0 : 0
+        if (sounded.length >= nth && into > 0.3 && into < 2) {
+          had.push([...sounded])
+          nth = sounded.length + 1
+          end = performance.now() + 20000
+          for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { key: keys[had.length - 1], bubbles: true, cancelable: true }))
+        }
+        if (had.length < keys.length && performance.now() < end) return
+        clearInterval(each)
+        if (had.length === keys.length) done(had)
+        else failed(new Error(`no song began for the key ${keys[had.length]}: ${sounded}`))
+      }, 25)
+    })), keys, nth),
     awake: async () => {
       await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
       await wait(500)
@@ -177,16 +202,12 @@ try {
       step('the menu shuffles all the music while a song sounds')
 
       // The songs end by themselves. After the third, back and on again.
-      await page.waitForFunction((n) => /** @type {any} */ (window).sounded.length >= n, { timeout: 20000 }, before.length + 2)
-      const [two, three] = (await at.sounded()).slice(-2)
-      const beforeBack = (await at.sounded()).length
-      await page.keyboard.press(',')
-      await at.until((s) => s.playing && s.track === two, 'previous goes back to what really played', 5000)
-      await page.waitForFunction((n, track) => { const a = /** @type {any} */ (window).sounded; return a.length > n && a[n] === track }, { timeout: 5000 }, beforeBack, two)
-      const beforeNext = (await at.sounded()).length
-      await page.keyboard.press('.')
-      await at.until((s) => s.playing && s.track === three, 'next goes on along the same order', 5000)
-      await page.waitForFunction((n, track) => { const a = /** @type {any} */ (window).sounded; return a.length > n && a[n] === track }, { timeout: 5000 }, beforeNext, three)
+      const [atBack, atNext] = await at.pressAsTheyBegin([',', '.'], before.length + 2)
+      const [two, three] = atBack.slice(-2)
+      const [beforeBack, beforeNext] = [atBack.length, atNext.length]
+      assert.deepEqual(atNext.slice(beforeBack), [two], `previous goes back to what really played, ${two}, from ${three}`)
+      await page.waitForFunction((n) => /** @type {any} */ (window).sounded.length > n, { timeout: 5000 }, beforeNext)
+      assert.equal((await at.sounded())[beforeNext], three, 'next goes on along the same order')
       step(`previous and next: ${three} → ${two} → ${three}`)
 
       // Each time the disc changes by itself, the case that is out follows the music.
@@ -194,7 +215,7 @@ try {
       let last = (await at.look()).album
       for (let end = Date.now() + 15 * SECONDS * 1000 + 30000; ; await wait(40)) {
         const s = await at.look()
-        if (!s.playing && (await at.sounded()).length > before.length + 3) break
+        if (!s.track) break // between two songs it is quiet too, and there is one to come
         if (s.album !== last && s.playing) {
           last = s.album
           await at.until((now) => now.album !== s.album || (now.out === s.album && now.opening), 'the case that is out is the one that sounds', 1600)
@@ -365,7 +386,7 @@ try {
   })
 
   await part('phone', async () => {
-    const { page, close } = await openPage({ width: 412, height: 915, scale: 2.625, gpu, mobile: true, collection: collection(24, 3), query: 'auto' })
+    const { page, close } = await openPage({ width: 412, height: 915, scale: 2.625, gpu, mobile: true, collection: collection(24, 1, [], true), query: 'auto' })
     const at = hands(page)
     try {
       await page.evaluate(() => {
@@ -398,8 +419,16 @@ try {
       const got = await at.until((s) => s.playing && s.opening && !s.picking, 'a finger takes a disc')
       assert.equal(got.album, got.out)
       await at.awake()
-      await clear('with a disc out and sounding')
+      assert.equal(await page.$eval('#surprise', (e) => e.checkVisibility()), false, 'with a disc out there is nothing to choose')
       await at.shot('phone-surprise-playing')
+      // The menu is over the shelf, and not over a disc in the hand.
+      await page.evaluate(() => /** @type {any} */ (window).cds.leave())
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen && document.getElementById('more')?.checkVisibility(), { timeout: 20000 })
+      // Without the clock it is drawn by while a song sounds: that one can stop between the song that ends and the one that is gone, and the menu has to be told.
+      await page.evaluate(() => {
+        const { setInterval } = window
+        Object.assign(window, { setInterval: (/** @type {() => void} */ act, /** @type {number} */ ms) => (ms === 250 ? 0 : setInterval(act, ms)) })
+      })
       await page.tap('#more')
       await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
       const row = await page.evaluateHandle(() => {
@@ -408,12 +437,32 @@ try {
         return e
       })
       await wait(400)
-      await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).tap()
-      assert.equal((await at.look()).mode, 'all')
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        w.tapped = []
+        for (const what of ['touchstart', 'touchend', 'touchcancel', 'click', 'scroll']) addEventListener(what, (e) => w.tapped.push([what, Math.round(e.timeStamp), e.target instanceof Element ? e.target.outerHTML.slice(0, 60) : '']), { capture: true, passive: true })
+      })
+      // The song ends with the finger on its way: what it aims at stays there.
+      const { x, y } = await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).clickablePoint()
+      assert.ok((await at.look()).playing, 'it sounds until then')
+      await page.evaluate(() => void /** @type {any} */ (window).cds.player.seek(179.5))
+      // The player says it ended only after it has read what is around the end, and a runner that stops has held one read for 13 s.
+      await at.until((s) => !s.track, 'the song ends', 60000)
+      await page.waitForFunction(() => !document.querySelector('#menu .now-row')?.checkVisibility({ visibilityProperty: true })) // and the menu has shown it
+      await page.touchscreen.tap(x, y)
+      await at.until((s) => s.mode === 'all', 'a finger chooses all the music').catch(async (error) => {
+        console.error('what the finger did', JSON.stringify(await page.evaluate(() => {
+          const row = document.querySelector('#menu .shuffle-row')
+          return { events: /** @type {any} */ (window).tapped, open: /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open, box: row?.getBoundingClientRect(), pressed: row?.querySelector('[aria-pressed=true]')?.textContent }
+        })))
+        throw error
+      })
       await wait(300)
       await at.shot('phone-menu')
       step('telephone: a finger takes a disc and shuffles all the music; the button covers no other control')
-      await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
+      // It is for the shelf: the disc goes back first.
+      await page.evaluate(() => { /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close(); /** @type {any} */ (window).cds.leave() })
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen && document.getElementById('surprise')?.checkVisibility(), { timeout: 20000 })
       await page.setViewport({ width: 915, height: 412, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true })
       await wait(1200)
       await at.awake()
@@ -442,13 +491,8 @@ try {
               .catch(() => assert.fail(`${on} could not be pressed in 20 s`))
             await page.click(on)
           }
-          await press('[data-set=comicFolders]')
-          await wait(300)
-          await press('#comics .choose')
-          await wait(300)
-          await press('#comics > .row .main')
-          await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 30000 })
-          await press('#comics > .row .main')
+          await press('[data-set=folders]')
+          await addFolder(page)
         } else {
           await settled(it)
           await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0, { timeout: 60000 })
@@ -481,7 +525,10 @@ try {
         await wait(1500)
         assert.equal((await holds()).holds, 'hand', 'still closed, in the hand')
         await at.shot(`${where}-comic`)
+        // The button is of the shelf, and comes back with it; the key takes another from wherever one is.
         if (phone) {
+          await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
+          await page.waitForFunction(() => !/** @type {any} */ (window).cds.comics.holds(), { timeout: 20000 })
           await at.awake()
           await page.tap('#surprise')
         } else await page.keyboard.press('r')

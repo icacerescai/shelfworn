@@ -29,6 +29,9 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   let pendingError = 0
   let lastSamples = 0
   let card = 'Test GPU'
+  let drawsWide = true
+  /** The formats that buffers were made in. @type {Set<number>} */
+  const formats = new Set()
 
   const gl = {
     RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
@@ -45,7 +48,10 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     deleteRenderbuffer() {},
     bindRenderbuffer() {},
     renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ samples, /** @type {number} */ format) {
-      if (format === R11F_G11F_B10F || format === RGBA16F) lastSamples = samples
+      if (format === R11F_G11F_B10F || format === RGBA16F) {
+        lastSamples = samples
+        formats.add(format)
+      }
       if (format === R11F_G11F_B10F) {
         quickAttempts++
         if (failQuick) pendingError = OUT_OF_MEMORY
@@ -53,7 +59,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     },
     getRenderbufferParameter: () => lastSamples,
     framebufferRenderbuffer() {},
-    checkFramebufferStatus: () => (pendingError ? 0 : FRAMEBUFFER_COMPLETE),
+    checkFramebufferStatus: () => (pendingError || !drawsWide ? 0 : FRAMEBUFFER_COMPLETE),
     getError() { const e = pendingError; pendingError = 0; return e },
     blitFramebuffer() {},
     invalidateFramebuffer() {},
@@ -153,7 +159,8 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   try {
     const { createStage } = await import(`../src/stage.js?test=${Date.now()}`)
     const { Quaternion, Vector3 } = await import('three')
-    const canvas = /** @type {any} */ (Object.assign(new EventTarget(), { clientWidth: 1280, clientHeight: 720, width: 1280, height: 720 }))
+    const newCanvas = () => /** @type {any} */ (Object.assign(new EventTarget(), { clientWidth: 1280, clientHeight: 720, width: 1280, height: 720 }))
+    const canvas = newCanvas()
     const stage = await createStage(canvas, { light: () => false })
     assert.equal(stage.resize({ sharp: 1, samples: 4 }), true)
     assert.equal(stage.hasQuick(), true)
@@ -271,7 +278,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     let lastSoftPad = -1
     const fakeBook = {
       scene: new Scene(), group: new Group(), shadow: new Scene(), shade: new Group(),
-      box: new Box3(new Vector3(-6, -9, -1), new Vector3(6, 9, 1)), top: 2, out: true,
+      across: /** @type {[number, number]} */ ([-1, 1]), box: new Box3(new Vector3(-6, -9, -1), new Vector3(6, 9, 1)), top: 2, out: true,
       setWear() {}, setFocus() {},
       setView(/** @type {import('three').Vector3} */ _eye, /** @type {number} */ softPad) { lastSoftPad = softPad }
     }
@@ -314,6 +321,37 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(phone.videoState().solo, false)
     assert.equal(phone.videoState().soloSamples, 0)
 
+    // A shelf on a PC is drawn with the pixels of the level while it moves, and with all of them once it has stood still.
+    card = 'Test GPU'
+    const pc = await createStage(canvas, { light: () => false })
+    assert.equal(pc.resize({ sharp: 0.62, samples: 2 }), true)
+    assert.equal(pc.canRest(), true)
+    let wide = 0
+    let cases = 0
+    const shelf = (/** @type {number} */ x, /** @type {boolean} */ rests, /** @type {any[] | undefined} */ turned = undefined) => {
+      cases = 0
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
+        const m = /** @type {any} */ (/** @type {import('three').Mesh} */ (o).material)
+        if (m?.uniforms?.uSize) [wide, cases] = [m.uniforms.uSize.value.x, cases + 1]
+      })
+      pc.draw(moved(x), { ...view, rests }, turned)
+      delete g.__STAGE_HOOKS.onRender
+      return { wide, solo: pc.videoState().solo }
+    }
+    shelf(0, false)
+    assert.deepEqual(shelf(1, false), { wide: 794, solo: false }, 'it moves with the pixels of its level')
+    assert.deepEqual(shelf(1, true, []), { wide: 1280, solo: true }, 'and stands still with all of them, drawn whole though no disc turned')
+    assert.ok(cases > 0)
+    assert.equal(pc.light(), false, 'nothing more is asked for')
+    shelf(1, true, [])
+    assert.equal(cases, 0, 'when only discs turn, only they are drawn again')
+    assert.deepEqual(shelf(2, false), { wide: 794, solo: false }, 'it moves again as before')
+    assert.equal(pc.videoState().soloSamples, 0, 'and gives back what the still picture took')
+    pc.resize({ sharp: 1, samples: 8 })
+    assert.equal(pc.canRest(), false, 'at a fine level there is nothing to gain')
+    phone.resize({ sharp: 0.42, samples: 0, clear: true })
+    assert.equal(phone.canRest(), false, 'a phone keeps its memory')
+
     // Without a card Chrome never gives back what a canvas took before it changed its size: from the first volume in the hand on, it keeps one.
     for (const [name, sizes] of /** @type {const} */ ([['Test GPU', 3], ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 1]])) {
       card = name
@@ -332,6 +370,21 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
       delete g.__STAGE_HOOKS.onScale
       assert.ok(scales.size <= sizes, `${name}: the canvas had ${scales.size} sizes`)
       if (sizes > 1) assert.ok(scales.size > 1, 'with a card the page stretches the picture of the shelf')
+    }
+
+    // A PowerVR may draw the cases red in the light format: it gets the wide one, unless it cannot draw into it. Every other card, and one that hides its name, get the light one.
+    for (const [name, can, own] of /** @type {const} */ ([['PowerVR Rogue GE8320', true, RGBA16F], ['PowerVR Rogue GE8320', false, R11F_G11F_B10F], ['Adreno (TM) 610', true, R11F_G11F_B10F], [null, true, R11F_G11F_B10F]])) {
+      card = /** @type {string} */ (name)
+      drawsWide = can
+      const made = await Promise.all([true, false].map((light) => createStage(newCanvas(), { light: () => light })))
+      drawsWide = true
+      const [low, high] = made.map((stage) => {
+        formats.clear()
+        stage.resize({ sharp: 1, samples: 4 })
+        return [...formats].sort()
+      })
+      assert.deepEqual(low, [own], `${name}, light`)
+      assert.deepEqual(high, [...new Set([RGBA16F, own])].sort(), `${name}, at rest and moving`)
     }
   } finally {
     hooks.deregister()

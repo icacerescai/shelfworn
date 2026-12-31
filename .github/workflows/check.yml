@@ -1,7 +1,9 @@
 name: checks
 
-# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, and once more for a
-# version's tag, where installer.yml asks for it.
+# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, for a version's tag,
+# where installer.yml asks for it, and once on the branch of a version, when somebody asks for it:
+#
+#   gh workflow run check.yml --ref icacerescai/shelfworn-053
 on:
   pull_request:
   push:
@@ -12,10 +14,10 @@ on:
 permissions:
   contents: read
 
-# Of a pull request only its last state counts.
+# Only the last state counts, but on main every one.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   plan:
@@ -27,6 +29,7 @@ jobs:
       site: ${{ steps.plan.outputs.site }}
       upgrade: ${{ steps.plan.outputs.upgrade }}
       android: ${{ steps.plan.outputs.android }}
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       # A pull request is checked as it would be once merged: the commit before that one is what it goes on top of.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -34,6 +37,7 @@ jobs:
       # With a shell named, a failure before the pipe counts too.
       - id: plan
         shell: bash
+        env: { BASE: '${{ github.base_ref }}', HEAD: '${{ github.head_ref }}' }
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
@@ -69,6 +73,16 @@ jobs:
       - run: npm run web
       - run: node web/tools/smoke.mjs
         env: { SOFT: '1' }
+      # A person's own folder on the site's shelf, with a made-up one.
+      - run: node web/mine/check.mjs
+        env: { SOFT: '1' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: own-shelf-captures
+          path: shots/mine/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # What a person does with a keyboard, with a pad and with a finger, with made-up discs and no graphics card. What each
   # part runs, and how to add a check, is in tools/page-checks.mjs.
@@ -78,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, looks, hand, zoom, mouse, away, trouble, more, settings, shelves, folders, shuffle, reading, memory, asleep]
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -86,7 +100,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/drawn
-        if: contains(fromJSON('["settings", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
+        if: contains(fromJSON('["away", "rule", "rule-phone", "settings", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
@@ -111,6 +125,7 @@ jobs:
       - run: node tools/fallen.mjs
       - run: node tools/controller-first.mjs
       - run: node tools/controller-electron.mjs
+      - run: node tools/escape-electron.mjs
       - run: node tools/video-electron-all.mjs --software
 
   upgrade:
@@ -119,7 +134,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['0.1.0', '0.3.0', '0.3.2', '0.5.0', '0.5.1']
+        from: ['0.1.0', '0.3.2', '0.5.0', '0.5.1', '0.5.2']
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -150,6 +165,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The portable is built and tested only on a clean Windows runner, with its own made-up data.
+  portable:
+    needs: plan
+    if: needs.plan.outputs.upgrade == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { electron: true }
+      - run: npm run installer
+      - run: npm run portable
+      - run: node tools/portable-transaction.mjs
+      - run: node tools/portable-corrupt.mjs
+
   android:
     needs: plan
     if: needs.plan.outputs.android == 'true'
@@ -157,7 +188,7 @@ jobs:
 
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, page, program, upgrade, android]
+    needs: [plan, quick, site, page, program, upgrade, portable, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -167,6 +198,57 @@ jobs:
       - run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
+
+  # To try 0.5.3 before it is one: only once its complete run is right.
+  trial-windows:
+    needs: all
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { electron: true }
+      - run: npm run installer
+      - run: npm run portable
+      - name: Mark the files as trials
+        shell: pwsh
+        run: |
+          Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-0.5.3-trial-Setup.exe
+          Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-0.5.3-trial-Portable.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-0.5.3-trial-Windows
+          path: |
+            dist/Shelfworn-0.5.3-trial-Setup.exe
+            dist/Shelfworn-0.5.3-trial-Portable.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  trial-android:
+    needs: all
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Android tools
+        run: (yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' > /dev/null
+      # Android refuses a lower code, and keeps what a trial knows only under one that is not lower: above that of the last.
+      - name: Unsigned trial package
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=12
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-0.5.3-trial-Android-unsigned
+          path: android/app/build/outputs/apk/trial/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
 
   # The APK that somebody signs and publishes has its name only here: on main, once all the rest is right.
   apk:

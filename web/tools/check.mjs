@@ -57,7 +57,7 @@ async function watched(v) {
         for (let n = /** @type {Element | null} */ (e); n; n = n.parentElement) seen *= getComputedStyle(n).display === 'none' ? 0 : Number(getComputedStyle(n).opacity)
         const { left, top, right, bottom } = e.getBoundingClientRect()
         const where = e.matches('.box') ? 'door' : e.closest('#pieces') ? 'pieces' : 'signature'
-        return seen > 0.02 && right > left && !e.closest('defs') ? [{ where, pink: where === 'door' || getComputedStyle(e).fill === 'rgb(224, 86, 143)', seen, box: [left, top, right, bottom].map(Math.round) }] : []
+        return seen > 0.02 && right > left && !e.closest('defs') ? [{ where, pink: where === 'door' || ['rgb(224, 86, 143)', 'rgb(194, 49, 111)'].includes(getComputedStyle(e).fill) /* the brand draws it deeper in the light */, seen, box: [left, top, right, bottom].map(Math.round) }] : []
       })
       frames.push({ ms: tap && Math.round(performance.now() - tap), pieces })
       requestAnimationFrame(look)
@@ -225,7 +225,7 @@ const VISITS = {
       const { data, info } = await sharp(await page.screenshot({ type: 'png' })).greyscale().raw().toBuffer({ resolveWithObject: true })
       let [beside, pile] = [0, 0]
       for (let i = 0; i < data.length; i += info.channels) {
-        if (data[i] < 14) continue
+        if (Math.abs(data[i] - data[0]) < 14) continue // the ground, as the corner has it, light or dark
         const x = (i / info.channels) % info.width / info.width
         if (Math.abs(x - 0.5) * width > Math.max(0.3 * width, 0.24 * height)) beside++
         else pile++
@@ -257,8 +257,7 @@ const VISITS = {
     assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoyar')
     assert.doesNotMatch(said, /undefined|null/, 'a word is missing')
     assert.doesNotMatch(said.replace(/US\$(?:5|15|30)\b/g, ''), /[$€%]|\d{2}/, 'an unexpected amount or number')
-    const { today, next, further } = support.goals
-    assert.equal(await v.page.$$eval('#support-words li', (all) => all.length), [...today, ...next, ...further].length)
+    assert.equal(await v.page.$$eval('#support-words .cases li', (all) => all.length), support.goals.today.length)
     assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.fourthwall).href)
     assert.ok(await v.page.$eval('#giving .actions a[href="/discord/"]', (e) => e.getBoundingClientRect().bottom < /** @type {HTMLElement} */ (document.getElementById('support-words')).getBoundingClientRect().bottom), 'the Discord has to be looked for')
     assert.deepEqual(await v.page.$$eval('#giving a[href*=sponsors]', (all) => all.map((e) => [/** @type {HTMLAnchorElement} */ (e).href, e.className])), [[support.links.sponsors, 'act']], 'GitHub Sponsors is one small link')
@@ -276,10 +275,10 @@ const VISITS = {
     await v.page.waitForFunction(() => document.querySelector('#support-words .free-note')?.textContent === 'Dirección copiada', { timeout: 5000 })
     assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).__copied), 'https://shelfworn.dev/es/')
     await v.page.keyboard.press('?')
-    await v.page.waitForSelector('#help[open]')
-    assert.equal(await v.page.$$eval('#keys section', (all) => all.length), 5, 'the keys screen is in five groups')
+    await v.page.waitForSelector('#settings[open]')
+    assert.equal(await v.page.$$eval('#settings .set-own.keys section', (all) => all.length), 5, 'the keys screen is in five groups')
     await v.page.keyboard.press('?')
-    await v.page.waitForSelector('#help:not([open])')
+    await v.page.waitForSelector('#settings:not([open])')
     return 'takes a case out, puts it back, opens Support with the amounts and both ways to give, and shows the grouped keys'
   }],
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {
@@ -309,7 +308,7 @@ const VISITS = {
     assert.match(es, /Windows\s+10 u 11, de 64 bits/i)
     assert.match(es, /instalador y el portable[^.]*no tienen firma[\s\S]*Más información[\s\S]*Ejecutar de todas formas/i)
     assert.match(es, /volver a solicitar la firma[\s\S]*Code signing policy/i)
-    assert.match(es, /pocos teléfonos reales[\s\S]*permití que tu navegador/i)
+    assert.match(es, /pocos teléfonos reales[\s\S]*permite que tu navegador/i)
     assert.match(es, /Android\s+8 o posterior/i)
     await cds(v, 'state.chosen?.open > 0.9 && window.cds.placed().length === 1')
     await v.page.goBack()
@@ -399,6 +398,8 @@ const VISITS = {
     await v.wait(400)
     await mkdir('shots', { recursive: true })
     await v.page.screenshot({ path: 'shots/phone-menu.jpg', type: 'jpeg', quality: 82 })
+    await v.page.tap('#menu .shows [data-key=music]') // the player and its mute are there with the music, as in the app
+    await v.page.waitForSelector('#menu .round', { visible: true })
     await v.page.tap('#menu .round')
     // The taller menu now reaches the old (60, 770) tap; use the visible backdrop.
     await touchscreen.tap(5, 390)

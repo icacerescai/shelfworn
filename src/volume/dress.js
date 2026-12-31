@@ -1,5 +1,6 @@
 // What a real volume wears: its own cover, and for what no file has, such as a spine, plain paper in the cover's colours
 // with its series and its number. Nothing is made up: no text that the person's volume does not have.
+import { volumeFamilies } from '../lettering.js'
 import { seeded, spineColours } from '../art.js'
 import { effectivePages, hasSpineName, wearOf } from './metrics.js'
 
@@ -26,7 +27,7 @@ function plain(colour) {
 }
 
 /** Whether a first page is the whole jacket, front and back in one picture. @param {{ width: number, height: number }} picture */
-const isJacket = (picture) => picture.width > picture.height
+export const isJacket = (picture) => picture.width > picture.height
 /** How much taller than wide the front is that a first page shows. @param {{ width: number, height: number }} picture */
 export const shapeOf = (picture) => picture.height / (isJacket(picture) ? picture.width / 2 : picture.width)
 
@@ -40,12 +41,12 @@ function filling(picture, from, width, tall) {
   return c
 }
 /**
- * The part of a first page that is the front of the volume, as large as asked. Of a whole jacket, it is the side the volume opens to.
- * @param {CanvasImageSource & { width: number, height: number }} picture @param {number} width @param {number} tall its height by its width @param {boolean} rtl
+ * The part of a first page that is the front of the volume, as large as asked.
+ * @param {CanvasImageSource & { width: number, height: number }} picture @param {number} width @param {number} tall its height by its width @param {boolean} left which half it is, of a whole jacket
  */
-export function frontOf(picture, width, tall, rtl) {
+export function frontOf(picture, width, tall, left) {
   const half = picture.width / 2
-  return filling(picture, isJacket(picture) ? { x: rtl ? 0 : half, w: half } : { x: 0, w: picture.width }, width, tall)
+  return filling(picture, isJacket(picture) ? { x: left ? 0 : half, w: half } : { x: 0, w: picture.width }, width, tall)
 }
 
 /**
@@ -54,17 +55,16 @@ export function frontOf(picture, width, tall, rtl) {
  */
 export const spineLayout = (number, stapled = false) => ({ number: number === null ? null : 0.085, name: stapled ? [0.29, 0.71] : [number === null ? 0.08 : 0.17, 0.92] })
 
-const FACE = '"Schibsted Grotesk", system-ui, sans-serif'
 /** The colours of a volume's plain paper and its ink, from its cover. @param {HTMLCanvasElement} front */
 function coloursOf(front) {
   const { g } = sheet(48, 48)
   g.drawImage(front, 0, 0, 48, 48)
-  return spineColours(g.getImageData(0, 0, 48, 48).data)
+  return spineColours(g.getImageData(0, 0, 48, 48).data, true)
 }
 /** A text as large as it may be to fit, or cut short. @param {CanvasRenderingContext2D} g @param {string} says @param {{ weight: number, size: number, room: number, least: number }} how */
 function fitted(g, says, { weight, size, room, least }) {
   const fits = (/** @type {string} */ text) => {
-    g.font = `${weight} ${size}px ${FACE}`
+    g.font = `${weight} ${size}px ${volumeFamilies()}`
     return g.measureText(text).width <= room
   }
   while (size > least && !fits(says)) size--
@@ -97,7 +97,7 @@ function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) 
   g.textBaseline = 'middle'
   if (number !== null) {
     g.fillStyle = css(ink)
-    g.font = `800 ${Math.max(6, Math.round(Math.min(wide * 0.66, pixels * 0.07)))}px ${FACE}`
+    g.font = `800 ${Math.max(6, Math.round(Math.min(wide * 0.66, pixels * 0.07)))}px ${volumeFamilies()}`
     g.fillText(String(volume.number), wide / 2, pixels * number, wide * 0.86)
   }
   g.translate(wide / 2, (pixels * (name[0] + name[1])) / 2)
@@ -126,7 +126,7 @@ function backOf(volume, front, { paper, ink, second }, { width, height }, pixels
   g.fillText(text, c.width / 2, y + h + c.width * 0.095)
   if (volume.number !== null) {
     g.fillStyle = css(ink)
-    g.font = `800 ${Math.round(c.width * 0.062)}px ${FACE}`
+    g.font = `800 ${Math.round(c.width * 0.062)}px ${volumeFamilies()}`
     g.fillText(String(volume.number), c.width / 2, y + h + c.width * 0.18)
   }
   return c
@@ -212,12 +212,13 @@ function blockOf(volume) {
  */
 export function outsideOf(volume, picture, size, pixels, stapled = size.binding === 'stapled') {
   const tall = size.height / size.width
-  const front = frontOf(picture, pixels, tall, volume.rtl)
+  const { left = volume.rtl } = volume
+  const front = frontOf(picture, pixels, tall, left)
   const colours = coloursOf(front)
   const half = picture.width / 2
   return {
     front, spine: spineOf(volume, colours, size, Math.round(pixels * tall), stapled),
-    back: isJacket(picture) ? filling(picture, { x: volume.rtl ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
+    back: isJacket(picture) ? filling(picture, { x: left ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
   }
 }
 /** What stands for the cover of a volume that has none to show: its name on a colour of its series. @param {{ series: string, title: string }} volume @param {number} wide */
@@ -227,7 +228,7 @@ export function nameCover({ series, title }, wide) {
   g.fillRect(0, 0, c.width, c.height)
   g.fillStyle = 'rgb(236 229 214)'
   const size = Math.round(wide * 0.095)
-  g.font = `700 ${size}px ${FACE}`
+  g.font = `700 ${size}px ${volumeFamilies()}`
   /** @type {string[]} */
   const lines = ['']
   for (const word of title.split(/\s+/)) {

@@ -4,15 +4,39 @@ import { ComicError, fail } from './common.mjs'
 import { isStrippableExtension, openSource } from './formats.mjs'
 import { pictureInfo } from './picture.mjs'
 
-/** Series and number out of `Series v01.cbz`, `Series 012.cbz` or `Series/Volume 3.cbz`. @param {string} path */
-export function namesOf(path) {
+const MARK = '(?:v|vol|volume|volumen|tomo|ch|chapter|cap|cap[ií]tulo)\\.?\\s*#?|#'
+const [AT_END, BEFORE_TITLE, MARKED] = [
+  new RegExp(`^(.*?)(?:[\\s-]+|^)(?:(?:${MARK})\\s*)?(\\d+(?:\\.\\d+)?)$`, 'i'),
+  // `Series 2 - Its title`. Not a number alone, that may be a song's, nor what may be a year.
+  new RegExp(`^(?:(?:${MARK})\\s*|(.+?)[\\s-]+(?:(?:${MARK})\\s*)?)((?!(?:19|20)\\d\\d)\\d+(?:\\.\\d+)?)\\s+-\\s+\\D.*$`, 'i'),
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:${MARK})\\s*(\\d+(?:\\.\\d+)?)`, 'giu')
+]
+/** The name of a file without what is not of the volume. @param {string} path */
+function bareName(path) {
   const file = basename(path), ext = extname(file)
   const whole = isStrippableExtension(ext) ? file.slice(0, -ext.length) : file
   // What follows in brackets says who scanned it and when.
   const name = whole.replaceAll('_', ' ').replace(/(?:\s*[([][^()[\]]*[)\]])+\s*$/, '').trim() || whole
-  const found = /^(.*?)(?:[\s-]+|^)(?:(?:(?:v|vol|volume)\.?|#)\s*)?(\d+(?:\.\d+)?)$/i.exec(name)
+  // `Vol. 1 - Chapters 1 - 10` is volume 1, and `2 of 12` is the second.
+  return name.replace(/((?:v|vol|volume|volumen|tomo)\.?\s*#?\s*\d+)[\s,-]+(?:ch|chapters?|caps?|cap[ií]tulos?)\.?\s*[\d.]+\s*-\s*[\d.]+$/i, '$1').replace(/(\d)\s+of\s+\d+$/i, '$1')
+}
+
+/**
+ * Series and number out of `Series v01.cbz`, `Series 012.cbz`, `Series 2 - Its title.cbz` or `Series/Volume 3.cbz`.
+ * @param {string} path @param {boolean} [titled] whether what follows a number may be left out: of a book it is its name
+ */
+export function namesOf(path, titled = true) {
+  const name = bareName(path)
+  const found = AT_END.exec(name) ?? (titled ? BEFORE_TITLE.exec(name) : null)
   if (!found) return { series: name, number: null }
-  return { series: found[1].replace(/[\s,-]+$/, '') || basename(dirname(path)), number: Number(found[2]) }
+  return { series: (found[1] ?? '').replace(/[\s,-]+$/, '') || basename(dirname(path)), number: Number(found[2]) }
+}
+
+/** The number in the name of a file that does say its series: the last that is said to be one, or else the first that is no year. @param {string} path @returns {number | null} */
+function numberIn(path) {
+  const name = bareName(path)
+  const found = [...name.matchAll(MARKED)].at(-1)?.[1] ?? /(?<!\d)(?!(?:19|20)\d\d(?!\d))\d+(?:\.\d+)?/.exec(name)?.[0]
+  return found === undefined ? null : Number(found)
 }
 
 /**
@@ -126,7 +150,7 @@ function defaultKindOf(source, info, path) {
  * @param {string} path @param {string} id @param {number} [at]
  */
 export async function openBook(path, id, at = 0) {
-  const source = await openSource(path), names = namesOf(path)
+  const source = await openSource(path)
   /** @type {import('./common.mjs').BookMetadata | null} */
   let info = null
   /** @type {string | null} */
@@ -144,8 +168,9 @@ export async function openBook(path, id, at = 0) {
   const pages = source.pages
   const kind = defaultKindOf(source, info, path)
   const isBook = kind === 'book'
+  const names = namesOf(path, !isBook)
   const series = info?.series ?? (isBook ? (info?.title || names.series) : names.series)
-  const number = isBook ? (info?.number ?? null) : (info?.number ?? names.number)
+  const number = isBook ? (info?.number ?? null) : (info?.number ?? names.number ?? (info?.series ? numberIn(path) : null))
   const title = info?.title ?? ''
   const rtl = info?.rtl !== undefined && info?.rtl !== null ? info.rtl : (isBook ? false : folderSays(path))
   /** @type {Volume} */

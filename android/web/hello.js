@@ -2,7 +2,7 @@
 import { ask } from './calls.js'
 import { answerHere } from './fetch.js'
 import { listen, tell } from './native.js'
-import { WORDS } from './words.js'
+import { systemSays } from '../../src/theme.js'
 
 export const hello = await tell('hello')
 
@@ -11,14 +11,10 @@ answerHere('/api/config', async () => ({ output: 'android', away: false, library
 answerHere('/api/library/known', async () => tell('roots'))
 /** Chosen and not saved by either yet: a panel may still have it ticked, so it is not given back. @type {Set<string>} */
 const chosen = new Set()
-answerHere('/api/library/choose', async () => {
-  const got = await tell('choose')
+// One chosen again, because Android forgot its permission, keeps its path, and with it all that is known of what it has.
+answerHere('/api/library/choose', async ({ at }) => {
+  const got = await tell('choose', at ? { at } : {})
   if (got.path) chosen.add(got.path)
-  const says = document.getElementById('music-says')
-  // Said where the page says how the folders are: it would otherwise seem that the button does nothing.
-  if (got.picker === false && says) {
-    says.textContent = WORDS[/** @type {'en' | 'es'} */ (document.documentElement.lang)].no_picker
-  }
   return got
 })
 /** @param {string} url @param {unknown} how */
@@ -41,23 +37,6 @@ const BOTH = ['/api/library', '/api/comics']
 const keepBoth = async () => {
   return keep(...await Promise.all(BOTH.map((url) => toLibrary(url, {}))))
 }
-/**
- * A folder chosen again, because Android forgot its permission or it has another place now. The same one keeps its path, and
- * with it all that is known of what it has; another one takes its place among the music's and the comics'.
- */
-answerHere('/api/library/again', async ({ path }) => {
-  const got = await tell('choose', { at: path })
-  if (!got.path) return got
-  chosen.add(got.path)
-  for (const url of BOTH) {
-    const paths = pathsOf(await toLibrary(url, {}))
-    if (!paths.includes(path)) continue
-    if (got.path === path) await toLibrary(`${url}/refresh`, {})
-    else await toLibrary(`${url}/folders`, { folders: paths.map((p) => (p === path ? got.path : p)) })
-  }
-  await keepBoth()
-  return got
-})
 /** Chosen when whoever asked was gone, with the list it had: it joins the music's and the comics', as one that is added does. @param {string} path */
 async function takeIn(path) {
   chosen.add(path)
@@ -88,6 +67,24 @@ function keepClear(insets) {
 }
 keepClear(hello.insets)
 listen((told) => told.event === 'insets' && keepClear(told))
+systemSays(hello.night)
+listen((told) => told.event === 'night' && systemSays(told.on))
+/** The whole screen, which a WebView cannot ask for as a browser does. */
+const full = {
+  on: hello.full === true,
+  turn() {
+    full.on = !full.on
+    void tell('full', { on: full.on }).catch(console.error)
+  }
+}
+/** What keeps the screen on. Android is told of a change only: each telling starts a reader's ten minutes again. */
+let wanted = String([false, false])
+function awake(/** @type {boolean} */ reading, /** @type {boolean} */ disc) {
+  if (wanted === String([reading, disc])) return
+  wanted = String([reading, disc])
+  void tell('awake', { reading, disc }).catch(console.error)
+}
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, version: hello.version, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full, returned: hello.returned, awake } })
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
 // Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.

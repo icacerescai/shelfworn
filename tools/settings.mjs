@@ -122,6 +122,9 @@ async function everything(page, at) {
   }
   const pick = (/** @type {string} */ id, /** @type {string} */ option) => press(`${row(id)} [data-key="${option}"]`)
   await section('appearance')
+  await pick('look_theme', 'light')
+  assert.equal(await kept('theme'), 'light')
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light', 'the page changes at once')
   await pick('skin', 'classic')
   assert.equal(await kept('skin'), 'classic')
   await slide('wornLevel', 1)
@@ -149,8 +152,11 @@ async function everything(page, at) {
   assert.equal((await at.look()).place, 'appearance', 'and back is one step')
   await section('sound')
   await slide('touchLevel', 0.4)
+  await press(row('opening'))
+  assert.deepEqual([await kept('opening-sound'), await kept('touches')], ['off', null], 'the opening alone is silent')
   await press(row('touches'))
   assert.deepEqual([await kept('touches'), await kept('touch-volume')], ['off', '0.4'])
+  assert.equal(await page.$eval(row('opening'), (e) => /** @type {HTMLButtonElement} */ (e).disabled), true, 'with all of them off, that of the opening waits')
   await section('reading')
   await slide('light', 0.2)
   await slide('sound', 0)
@@ -172,11 +178,38 @@ async function everything(page, at) {
   await section('general')
   await pick('language', 'es')
   assert.deepEqual([await kept('language'), await page.evaluate(() => document.documentElement.lang)], ['es', 'es'])
-  for (const [id, dialog] of [['folders', '#music'], ['comicFolders', '#comics']]) {
+  // `rgb(` and not `rgba(` or `rgb( / `: a colour that lets nothing through.
+  const thin = await page.evaluate(() => [...document.querySelectorAll('body > dialog, #note, #tutorial')].filter((e) => {
+    const { backgroundColor, backgroundImage, backdropFilter } = getComputedStyle(e)
+    return !/^rgb\([^/]*\)$/.test(backgroundColor) || backgroundImage !== 'none' || backdropFilter !== 'none'
+  }).map((e) => e.id || e.className))
+  assert.deepEqual(thin, [], 'nothing is seen through what is read or asked')
+  for (const [id, dialog] of [['folders', '#music']]) {
     await press(row(id))
     await page.waitForSelector(`${dialog}[open]`)
-    await page.$eval(dialog, (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await wait(500)
+    await at.shot(`${page.viewport()?.isMobile ? 'phone' : 'pc'}-${id}`)
+    const panel = await page.$eval(dialog, (e) => {
+      const shows = (/** @type {Element} */ one) => one.getClientRects().length > 0
+      return {
+        page: e.parentElement?.closest('[data-place]')?.getAttribute('data-place'), open: document.querySelectorAll('dialog:modal').length, back: shows(/** @type {Element} */ (document.querySelector('#settings .set-back'))),
+        quit: [...e.querySelectorAll('button')].some((b) => shows(b) && ['Quit', 'Salir'].includes(b.textContent.trim())),
+        pickers: [...e.querySelectorAll('#choose, #browse')].filter(shows).length,
+        wide: e.scrollWidth - e.clientWidth
+      }
+    })
+    assert.deepEqual(panel, { page: id, open: 1, back: true, quit: false, pickers: 1, wide: 0 }, `${id}: it is a page of Settings with its way back, there is one way to choose a folder, and none to quit`)
+    if (id === 'folders') {
+      const more = '#lookups summary'
+      const ticked = () => page.$eval('#online', (e) => /** @type {HTMLInputElement} */ (e).checked)
+      const was = await ticked()
+      await press(more)
+      assert.deepEqual([await page.$eval('#lookups details', (e) => /** @type {HTMLDetailsElement} */ (e).open), await ticked()], [true, was], 'what is sent is one tap away, and the tap turns nothing on')
+      await at.shot(`${page.viewport()?.isMobile ? 'phone' : 'pc'}-${id}-more`)
+    }
+    await press('#settings .set-back')
     await wait(200)
+    assert.equal(await page.$eval(dialog, (e) => /** @type {HTMLDialogElement} */ (e).open), false, `${id}: it is closed`)
     assert.equal((await at.look()).place, 'general', `${id}: closing its own window leaves Settings where it was`)
   }
   await pick('language', 'en')
@@ -187,15 +220,15 @@ async function seen(page, at, name) {
   /** @type {string[]} */
   const wrong = []
   for (const language of ['en', 'es']) {
-    for (const [i, id] of ['list', ...SECTIONS, 'fine'].entries()) {
+    for (const [i, id] of ['list', ...SECTIONS, 'fine', 'unopened'].entries()) {
       await page.evaluate((language, id) => {
         const { cds } = /** @type {any} */ (window)
         const panel = /** @type {HTMLElement} */ (document.querySelector('#settings'))
         const press = (/** @type {string} */ what) => /** @type {HTMLElement} */ (panel.querySelector(what)).click()
         cds.speak(language)
         while (panel.classList.contains('narrow') && !panel.classList.contains('listed')) press('.set-back')
-        if (id !== 'list') press(`[data-section="${id === 'fine' ? 'appearance' : id}"]`)
-        if (id === 'fine') press('[data-set="fine"]')
+        if (id !== 'list') press(`[data-section="${id === 'fine' ? 'appearance' : id === 'unopened' ? 'general' : id}"]`)
+        if (id === 'fine' || id === 'unopened') press(`[data-set="${id}"]`)
         for (const moves of panel.getAnimations({ subtree: true })) moves.finish()
       }, language, id)
       wrong.push(...(await at.cut()).map((w) => `${language} ${id}: ${w}`))
@@ -277,6 +310,20 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   step(`${name}: the menu leads to Settings, all its sections are there, and the shelf rests`)
   await seen(page, at, name)
   step(`${name}: nothing is cut nor too small, in both languages`)
+  // The files that could not be opened: only which and why, with a way back; where the collection is, is another row.
+  await at.section('general')
+  await at.press(at.row('unopened'))
+  await wait(400)
+  const files = await page.evaluate(() => ({
+    place: /** @type {HTMLElement | null} */ (document.querySelector('#settings .set-place:not([hidden])'))?.dataset.place, folders: Boolean(document.querySelector('#music[open]')), back: Boolean(document.querySelector('#settings .set-back')?.getClientRects().length),
+    says: [...document.querySelectorAll('#settings [data-set="left"] section')].map((e) => [e.querySelector('h3')?.textContent, [...e.querySelectorAll('li .row-title')].map((f) => f.textContent)]),
+    more: document.querySelectorAll('#settings [data-place="unopened"] :is(button, input, a)').length
+  }))
+  assert.deepEqual(files, { place: 'unopened', folders: false, back: true, says: [['Could not be read. They may be damaged.', ['Paper Boats 04.cbr']]], more: 0 }, 'it is a notice, and not the panel of the folders')
+  await at.press('#settings .set-back')
+  await wait(300)
+  assert.equal((await at.look()).place, 'general', 'and back is one step')
+  step(`${name}: the files that could not be opened are told, each with its reason, and nothing else`)
   await at.section('controls')
   const lists = () => page.$$eval('#settings [data-place="controls"] .set-own', (all) => all.filter((e) => e.getClientRects().length).map((e) => e.getAttribute('data-set')))
   assert.deepEqual(await lists(), [finger ? 'gestures' : 'keys'], 'what is used here')
@@ -312,6 +359,7 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   await wait(300)
   assert.equal((await at.look()).open, false, 'Escape closes it')
   // Once more from the beginning: it is as it was left.
+  await page.evaluate(() => localStorage.setItem('background', 'room')) // as a trial of 0.5.3 left it
   await page.reload()
   await settled(app)
   await at.openIt()
@@ -319,6 +367,8 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   const on = (/** @type {string} */ id) => page.$eval(`${at.row(id)} [aria-pressed="true"]`, (e) => /** @type {HTMLElement} */ (e).dataset.key)
   assert.deepEqual([await on('font'), await on('margin'), await on('theme'), await page.$eval(`${at.row('light')} input`, (e) => /** @type {HTMLInputElement} */ (e).value)], ['sans', 'wide', 'dark', '0.2'])
   await at.section('appearance')
+  assert.equal(await on('look_theme'), 'light')
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.backdrop.get()), 'plain', 'who had chosen the room has the plain one')
   assert.deepEqual([await on('skin'), await page.$eval(at.row('worn'), (e) => e.getAttribute('aria-checked')), await page.$eval(at.row('guides'), (e) => e.getAttribute('aria-checked'))], ['classic', 'false', 'true'])
   step('pc: the next time everything is as it was left')
 })
@@ -333,9 +383,9 @@ const keys = () => over(false, async (page, at) => {
   await page.keyboard.press('ArrowDown')
   assert.deepEqual([(await at.look()).place, (await at.look()).focus], ['appearance', 'appearance'], 'the section follows the list')
   await page.keyboard.press('ArrowRight')
-  assert.equal((await at.look()).focus, 'skin')
+  assert.equal((await at.look()).focus, 'look_theme')
   await page.keyboard.press('ArrowDown')
-  assert.equal((await at.look()).focus, 'worn')
+  assert.equal((await at.look()).focus, 'skin')
   // Down goes by every row that can be set, one after another.
   for (const id of ['appearance', 'reading', 'about']) {
     await page.focus(`#settings [data-section="${id}"]`)

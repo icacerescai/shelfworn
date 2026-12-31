@@ -1,4 +1,4 @@
-// The six views on a phone held upright beside the PC's: the same discs, and the PC's picture through a tall window.
+// The five views on a phone held upright beside the PC's: the same discs, and the PC's picture through a tall window.
 //
 //   node tools/views-beside.mjs [--gpu]     shots/beside-<view>.png
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
