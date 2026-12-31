@@ -60,7 +60,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     // What stands in a corner, and the die, are circles of one size. At the foot of a telephone there is no room for two of
     // them: what they open is in the menu.
     const round = await v.page.$$eval('#other, #help-button, #more, #surprise, #github, #discord', (all) => all.map((e) => ({ id: e.id, shown: e.checkVisibility(), size: `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}` })))
-    assert.deepEqual(round.filter((e) => e.shown).map((e) => e.id), ['other', 'help-button', 'more', 'surprise', ...(screen === 'desk' ? ['github', 'discord'] : [])])
+    assert.deepEqual(round.filter((e) => e.shown).map((e) => e.id), ['other', 'more', 'help-button', 'surprise', ...(screen === 'desk' ? ['github', 'discord'] : [])])
     assert.equal(new Set(round.filter((e) => e.shown).map((e) => e.size)).size, 1, `the circles differ: ${JSON.stringify(round)}`)
     assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), 'GitHub https://github.com/icacerescai/shelfworn,Discord /discord/')
     assert.deepEqual(await v.page.$eval('#other', (e) => [e.textContent, e.getAttribute('lang')]), path === '/' ? ['EN', 'en'] : ['ES', 'es'])
