@@ -422,6 +422,11 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 @media (max-width: 600px) { #search-panel .order-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); } }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
 #menu .mini-row .now-title { padding-left: 0.25em; }
+/* Between the words of the tabs and the first box, as between the last box and the buttons: the room the tabs already
+   leave under their letters for a finger, and no more. `--tab`: how high a tab is. */
+#menu { --tab: max(2.5em, var(--hit)); --under: calc((var(--tab) - 1.25em) / 2 - 0.2em); }
+#menu .shows { margin-bottom: 0; }
+#menu .menu-pages { padding-bottom: var(--under); }
 /* It goes with the hand; let go, it leaves or goes back. */
 #menu.returning { transition: translate 0.26s var(--slide); }
 #menu.leaving { transition: translate 0.26s var(--slide); pointer-events: none; }
@@ -822,7 +827,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu .sheet-bar { display: grid; place-items: center; height: 24px; margin: -8px 0 4px; }
   #menu .sheet-bar::before { content: ""; width: 40px; height: 5px; border-radius: var(--pill); background: rgb(var(--ink) / 0.46); }
   /* What goes on under its lower edge fades there: no line is cut in two. */
-  #menu .menu-pages { padding-bottom: 24px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+  #menu .menu-pages { -webkit-mask-image: linear-gradient(#000 calc(100% - var(--under)), transparent); mask-image: linear-gradient(#000 calc(100% - var(--under)), transparent); }
   /* A hand that begins on the head is the sheet's. */
   #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
@@ -852,7 +857,8 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
     transform-origin: 100% 0;
   }
   #menu .sheet-bar { height: 12px; margin: -4px 0 4px; }
-  #menu .shows { margin-bottom: 4px; padding: 4px 4px 0; }
+  #menu { --tab: 44px; }
+  #menu .shows { padding: 4px 4px 0; }
   #menu .shows button { min-height: 44px; padding: 8px 8px; }
   #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
   #music .logo { width: 1.5em; height: 1.5em; margin-bottom: 0.25em; }
