@@ -397,15 +397,19 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
   scrollbar-width: none;
 }
 body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #surprise), body:has(:is(#settings, #music, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial), body:has(#search-panel[open]) :is(#views, #media, #close-up, #fresh, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
-#music { scrollbar-width: none; }
-/* The first one is long: that there is more of it has to show. */
-/* Its bar begins and ends with the straight part of the side, clear of the round corners. */
-#music { scrollbar-width: auto; }
-#music::-webkit-scrollbar-track { margin-block: 1.5em; }
-/* Every bar that says how far one is, is the same: thin, of the palette and with no arrows, inside its card. */
+/*
+ * Every bar that says how far one is, in every panel and list: a thin line of the palette with no arrows, faint until
+ * the pointer is over what it slides. Only these rules draw it: `scrollbar-width: thin` or `scrollbar-color` on a box
+ * gives that box the one of the system instead. `--bar-ink`: where the ground is not the theme's (a book's page).
+ */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
-::-webkit-scrollbar-thumb { border-radius: var(--pill); background: rgb(var(--ink) / 0.4); }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--pill); background: rgb(var(--bar-ink, var(--ink)) / 0.16) padding-box; }
+:hover::-webkit-scrollbar-thumb { background-color: rgb(var(--bar-ink, var(--ink)) / 0.32); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 1px; background-color: rgb(var(--bar-ink, var(--ink)) / 0.5); }
+/* It begins and ends with the straight part of the side, clear of the round corners. */
+dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
+#folders::-webkit-scrollbar-track, #browse-list::-webkit-scrollbar-track { margin-block: 12px; }
 #stuck, #forget-uses { width: min(26rem, 92vw); }
 #stuck-says { margin: 0; text-align: center; }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
@@ -934,7 +938,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu { --tab: 44px; }
   #menu .shows { padding: 4px 4px 0; }
   #menu .shows button { min-height: 44px; padding: 8px 8px; }
-  #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
+  #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); }
   #music .logo { width: 1.5em; height: 1.5em; margin-bottom: 0.25em; }
   .first-looks { flex-wrap: nowrap; gap: 0; margin: 4px 0; }
   .first-looks button { padding: 0 8px; border-width: 8px 4px; }
