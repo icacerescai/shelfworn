@@ -3,6 +3,7 @@ import { fetch } from './fetch.js'
 import { listen, tell } from './native.js'
 import { hello } from './hello.js'
 import { createScratch } from './scratch.js'
+import { levelsOf } from '../../src/players/even.js'
 
 /** @typedef {import('../../src/players/direct.js').Song & { path: string, album: string, artist: string }} Track */
 const ARTWORK = 512 // pixels
@@ -32,7 +33,7 @@ async function jpegOf(albumId) {
 export function createPlayer(_kind, { changed, waits, heard, trouble }) {
   let now = hello.now
   let since = performance.now()
-  /** What Android goes along, the whole of it, where in it the music is, and the part Android holds. @type {{ songs: Track[], index: number, from: number, end: number } | null} */
+  /** What Android goes along, the whole of it, where in it the music is, the part Android holds, and what it is told of a song. @type {{ songs: Track[], index: number, from: number, end: number, wire: (song: Track) => import('./bridge.js').Song } | null} */
   let line = null
   /** The discs whose cover Android was given for what it holds. @type {Set<string>} */
   const covered = new Set()
@@ -51,7 +52,11 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
   let needsHold = false
   /** @type {Promise<void> | null} */
   let filling = null
-  const around = (/** @type {Track[]} */ songs, /** @type {number} */ index) => ({ songs, index, from: Math.max(0, index - BEHIND), end: Math.min(songs.length, index + 1 + AHEAD) })
+  const around = (/** @type {Track[]} */ songs, /** @type {number} */ index) => {
+    // How loud each is to be goes with it. Android's player only makes quieter.
+    const level = levelsOf(songs, index)
+    return { songs, index, from: Math.max(0, index - BEHIND), end: Math.min(songs.length, index + 1 + AHEAD), wire: (/** @type {Track} */ song) => ({ ...wire(song), level: level(song) }) }
+  }
   function cancelFill() {
     generation++
     suspended = true
@@ -72,7 +77,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
         const start = before ? Math.max(0, mine.from - PIECE) : mine.end
         const end = before ? mine.from : Math.min(limit, mine.end + PIECE)
         const edge = mine.songs[before ? mine.from : mine.end - 1].id
-        await tell('extend', { before, edge, tracks: mine.songs.slice(start, end).map(wire) })
+        await tell('extend', { before, edge, tracks: mine.songs.slice(start, end).map(mine.wire) })
         if (line !== mine || version !== generation) return
         if (before) mine.from = start
         else mine.end = end
@@ -92,7 +97,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
     const mine = line = around(line.songs, line.index)
     const version = generation
     covered.clear()
-    await tell('line', { tracks: mine.songs.slice(mine.from, mine.end).map(wire), index: mine.index - mine.from }).catch((e) => {
+    await tell('line', { tracks: mine.songs.slice(mine.from, mine.end).map(mine.wire), index: mine.index - mine.from }).catch((e) => {
       // Another song may have started while Android was resolving the line.
       if (line === mine && version === generation) needsHold = true
       throw e
@@ -240,7 +245,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
         const first = next.songs[next.index]
         await tell('play', {
           album: { id: first.albumId, title: first.album, artist: first.artist }, index: next.index - next.from, at: first.id === trackId ? start : 0, paused,
-          tracks: next.songs.slice(next.from, next.end).map(wire)
+          tracks: next.songs.slice(next.from, next.end).map(next.wire)
         })
         if (mine !== turn) { answered(); return }
         line = next
@@ -270,6 +275,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
     resume: () => press(false),
     skip: (by) => tell('skip', { by }).then(() => {}, fails),
     volume: (level) => void tell('volume', { level }).catch(() => {}),
+    even: (on) => void tell('even', { on }).catch(() => {}),
     seek: (at) => tell('seek', { at }).then(() => {}, fails),
     position: () => (now.trackId ? { at: at(), rate: now.playing ? 1 : 0, scratching: false, ...place(), of: now.of } : null)
   }

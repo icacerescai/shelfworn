@@ -9,7 +9,7 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 const THERE = {
   general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
   appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'size', 'full', 'awake', 'guides', 'preset', 'fine', ...KEYS],
-  sound: ['touches', 'opening', 'touchLevel'],
+  sound: ['even', 'touches', 'opening', 'touchLevel'],
   reading: ['side', 'light', 'sound', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), openingSound: note('openingSound'), awake: note('awake'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
+  const page = /** @type {any} */ ({ act, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), openingSound: note('openingSound'), awake: note('awake'), even: note('even'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
   return { page, asked, at: (/** @type {'en' | 'es'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -76,7 +76,8 @@ test('a section with nothing real in it does not appear', () => {
     const at = { ...pretend().at(), fingers, keyboard }
     assert.deepEqual([row('gestures').shown(at), row('keys').shown(at)], [fingers, keyboard], 'a telephone lists what the fingers do, and keys only with a keyboard')
   }
-  for (const id of ['look_theme', 'opening', 'awake']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has an opening of its own, a page without themes offers none, and only Android keeps a screen on')
+  for (const id of ['look_theme', 'opening', 'awake', 'even']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has an opening of its own, a page without themes offers none, only Android keeps a screen on, and AIMP evens the volume itself')
+  assert.equal(seen({ media: ['comics'] }, 'even'), false, 'with no songs there is nothing to even')
   assert.equal(seen({ reports: false }, 'report'), false)
   assert.equal(seen({ guide: false }, 'tutorial'), false)
   assert.equal(seen({ canFill: false }, 'full'), false)
@@ -98,6 +99,7 @@ test('each row says how it is, and asks the page for the change', () => {
     ['preset', 'low', 'auto', ['preset', 'low']],
     ['touches', false, true, ['act.touches']],
     ['opening', false, true, ['openingSound', false]],
+    ['even', false, true, ['even', false]],
     ['touchLevel', 0.2, 0.7, ['touchVolume', 0.2]],
     ['light', 0.1, 0.35, ['taste', 'light', 0.1]],
     ['sound', 0, 0.6, ['taste', 'sound', 0]],

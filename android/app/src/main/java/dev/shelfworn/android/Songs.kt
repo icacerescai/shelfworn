@@ -15,6 +15,9 @@ import java.util.concurrent.ConcurrentHashMap
 /** Where each song lies, by its id: for this app alone, the page's half and the service, which share a process. */
 internal val songPaths = ConcurrentHashMap<String, String>()
 
+/** Whether songs are made as loud as each other, as the person chose in Settings; the page says it when it starts. */
+@Volatile internal var evenVolume = true
+
 /** A failure to read, without its words. A file that is not there is still told apart, as the player does not try that again. */
 @OptIn(UnstableApi::class)
 internal fun quietly(e: Exception): IOException {

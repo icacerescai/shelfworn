@@ -93,7 +93,8 @@ class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private va
         } finally { ahead?.source?.close(); behind?.source?.close() }
     }
 
-    private fun reading(index: Int, zero: Long) = Reading(index, open(songs[index], window?.rate)).also { it.zero = zero - offset(index, it.source.rate) }
+    private fun source(song: Song) = open(song, window?.rate).let { if (song.level == 1f) it else Quieter(it, song.level) }
+    private fun reading(index: Int, zero: Long) = Reading(index, source(songs[index])).also { it.zero = zero - offset(index, it.source.rate) }
     /** Frames of the file before the song. */
     private fun offset(index: Int, rate: Int) = (songs[index].first * rate).toLong()
     private fun end(index: Int, zero: Long, rate: Int) = songs[index].last?.let { zero - offset(index, rate) + (it * rate).toLong() } ?: Long.MAX_VALUE

@@ -3537,6 +3537,7 @@ const BUSY_FOR = 7000
 let lastDid = -BUSY_FOR
 const did = () => { lastDid = performance.now() }
 for (const what of ['keydown', 'pointerdown', 'pointerup', 'pointercancel', 'wheel']) addEventListener(what, did, { capture: true, passive: true })
+player.even?.(remember('even-volume') !== 'off')
 /** What the menu and Settings show, and what they ask for. @type {Parameters<typeof createSettings>[1]} */
 const panels = {
   changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
@@ -3653,6 +3654,10 @@ const panels = {
     remember('awake', on ? 'on' : 'off')
     screenOn()
   }),
+  even: player.even && ((on) => {
+    remember('even-volume', on ? 'on' : 'off')
+    player.even?.(on)
+  }),
   left: () => leftFiles,
   touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
@@ -3677,6 +3682,7 @@ const panels = {
     const album = albums.find((a) => a.id === now.albumId)
     return {
       light: themed ? isLight() : undefined,
+      even: remember('even-volume') !== 'off',
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
       zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used

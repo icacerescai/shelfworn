@@ -12,7 +12,8 @@ import { sideFrom, SIDES } from './reading-side.js'
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
  * `fingers`: it is used without a mouse; `keyboard`: there is one.
- * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: boolean, updates: boolean, fingers: boolean, keyboard: boolean }} At
+ * @typedef {import('./menu.js').Page & { even?: (on: boolean) => void }} Page `even`: not there where whoever makes the sound does it itself
+ * @typedef {{ now: import('./menu.js').Now & { even?: boolean }, words: import('./menu.js').Words, page: Page, pad: boolean, updates: boolean, fingers: boolean, keyboard: boolean }} At
  * @typedef {(at: At) => string} Says
  * @typedef {{ id: string, name: Says, hint?: Says, shown?: (at: At) => boolean }} Named `hint`: a smaller line under its name
  * @typedef {Named & { kind: 'choice', options: readonly string[], says: (at: At, option: string) => string, value: (at: At) => string, set: (at: At, option: string) => void }} Choice one of a few
@@ -109,6 +110,8 @@ export const SECTIONS = [
     ] }
   ] },
   { id: 'sound', icon: 'loud', groups: [{ rows: [
+    { kind: 'switch', id: 'even', name: word('set_even'), hint: word('set_even_hint'), value: ({ now }) => now.even !== false, set: ({ page }, on) => page.even?.(on), shown: (at) => Boolean(at.page.even) && has('music')(at) }
+  ] }, { rows: [
     { kind: 'switch', id: 'touches', name: word('menu_touches'), hint: word('menu_touches_sub'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
     { kind: 'switch', id: 'opening', name: word('menu_opening'), value: ({ now }) => now.opening !== false, set: ({ page }, on) => page.openingSound?.(on), off: ({ now }) => !now.touches, shown: ({ page }) => Boolean(page.openingSound) },
     { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }

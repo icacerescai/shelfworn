@@ -22,7 +22,7 @@ import { KEYS as HELP_KEYS } from './words.js'
 const NARROW = '(max-width: 719px), (max-height: 459px)'
 let names = 0
 
-/** @param {HTMLDialogElement} panel @param {import('./menu.js').Page & { onSettings?: (open: 'all' | 'some' | null) => void }} page `onSettings`: whether it is there, and covers all of the shelf or some */
+/** @param {HTMLDialogElement} panel @param {import('./settings-list.js').Page & { onSettings?: (open: 'all' | 'some' | null) => void }} page `onSettings`: whether it is there, and covers all of the shelf or some */
 export function createSettings(panel, page) {
   /** @type {import('./menu.js').Words} */
   let words

@@ -8,11 +8,13 @@ import { bestOf, MOST, syltOf, usltOf } from './lyrics.mjs'
 
 /**
  * @typedef {{ offset: number, length: number } | { packed: true, index?: number }} Picture where an image lies in its file; `packed`: written as text among the tags
+ * @typedef {{ track?: number, trackPeak?: number, album?: number, albumPeak?: number }} Gain how loud the file says it is: decibels
+ *   to add, and its highest sample, where 1 is full scale
  * @typedef {{
  *   codec: string, title: string, artist: string, albumArtist: string, album: string,
  *   number: number | null, disc: number | null, year: number | null, compilation: boolean,
  *   sampleRate: number | null, channels: number | null, bits: number | null, durationMs: number | null,
- *   picture: Picture | null, discPicture?: Picture | null, cue: string, releaseId?: string, broken?: true, words?: (import('./lyrics.mjs').Said | { sylt: Buffer })[]
+ *   picture: Picture | null, discPicture?: Picture | null, cue: string, releaseId?: string, gain?: Gain, broken?: true, words?: (import('./lyrics.mjs').Said | { sylt: Buffer })[]
  * }} Tags `broken`: nothing in it says there is sound; `words`: only where they are asked for, what it brings of the song's; `cue`: a whole disc in one file can say where its tracks begin
  * @typedef {(pos: number, len: number) => Promise<Buffer>} Read
  */
@@ -42,6 +44,35 @@ export const yearIn = (v) => Number(/(\d{4})/.exec(v)?.[1]) || null
 
 /** Puts on `out` what says something. @param {Tags} out @param {Partial<Tags>} more */
 const add = (out, more) => Object.assign(out, Object.fromEntries(Object.entries(more).filter(([, v]) => v !== '' && v !== null && v !== undefined && v !== false)))
+
+// --- How loud it is: ReplayGain, under the same names everywhere, and Opus's own -----------------------
+
+/** What of it can be believed. A peak goes only with its own gain. @param {any} said @returns {Gain | undefined} */
+export function cleanGain(said) {
+  /** @type {Gain} */
+  const out = {}
+  for (const which of /** @type {const} */ (['track', 'album'])) {
+    const [db, peak] = [said?.[which], said?.[`${which}Peak`]]
+    if (!Number.isFinite(db) || Math.abs(db) > 60) continue
+    out[which] = db
+    if (Number.isFinite(peak) && peak > 0 && peak <= 16) out[`${which}Peak`] = peak
+  }
+  return out.track === undefined && out.album === undefined ? undefined : out
+}
+const numberOf = (/** @type {string | undefined} */ text) => (text?.trim() ? Number(text) : NaN)
+/** @param {(name: string) => string | undefined} said */
+function replayGain(said) {
+  const db = (/** @type {string} */ name) => numberOf(said(name)?.replace(/\s*dB\s*$/i, ''))
+  return cleanGain({ track: db('REPLAYGAIN_TRACK_GAIN'), trackPeak: numberOf(said('REPLAYGAIN_TRACK_PEAK')), album: db('REPLAYGAIN_ALBUM_GAIN'), albumPeak: numberOf(said('REPLAYGAIN_ALBUM_PEAK')) })
+}
+/** Opus's: whole 256ths of a decibel, towards -23 LUFS, and ReplayGain aims 5 dB above that. No peak. @param {(name: string) => string | undefined} said */
+function r128(said) {
+  const db = (/** @type {string} */ name) => {
+    const text = said(name)?.trim() ?? ''
+    return /^[+-]?\d{1,5}$/.test(text) && Math.abs(Number(text)) <= 32768 ? Number(text) / 256 + 5 : NaN
+  }
+  return cleanGain({ track: db('R128_TRACK_GAIN'), album: db('R128_ALBUM_GAIN') })
+}
 
 // --- Vorbis comments: FLAC, Ogg, Opus; and the same names in APE tags ---------------------------------
 
@@ -81,7 +112,8 @@ function named(tags) {
     albumArtist: first('ALBUMARTIST', 'ALBUM ARTIST', 'ALBUM_ARTIST'),
     number: numberIn(first('TRACKNUMBER', 'TRACK')), disc: numberIn(first('DISCNUMBER', 'DISC')),
     year: yearIn(first('DATE', 'YEAR', 'ORIGINALDATE')), compilation: first('COMPILATION') === '1',
-    cue: (tags.CUESHEET?.[0] ?? '').slice(0, 1 << 16), releaseId: first('MUSICBRAINZ_ALBUMID', 'MUSICBRAINZ_RELEASEID')
+    cue: (tags.CUESHEET?.[0] ?? '').slice(0, 1 << 16), releaseId: first('MUSICBRAINZ_ALBUMID', 'MUSICBRAINZ_RELEASEID'),
+    gain: replayGain((name) => tags[name]?.[0])
   }
 }
 
@@ -205,6 +237,8 @@ async function id3(read, at, out) {
   }
   /** @type {Record<string, string>} */
   const text = {}
+  /** What has a name of its own making. @type {Record<string, string>} */
+  const own = {}
   /** @type {{ type: number, offset: number, length: number }[]} */
   const pictures = []
   for (let n = 0; p + head <= limit && n < PARTS; n++) {
@@ -232,10 +266,11 @@ async function id3(read, at, out) {
         while (at + 1 < plain.length && (plain[at] || plain[at + 1])) at += 2
         at += 2
       } else at = plain.indexOf(0, 1) + 1
-      if (/^MusicBrainz (?:Album|Release) Id$/i.test(description) && at > 1 && at < plain.length) {
+      if (at > 1 && at < plain.length) {
         const hasBom = (plain[at] === 0xff && plain[at + 1] === 0xfe) || (plain[at] === 0xfe && plain[at + 1] === 0xff)
         const bom = wide && plain[0] === 1 && !hasBom ? plain.subarray(1, 3) : Buffer.alloc(0)
-        out.releaseId = id3Text(Buffer.concat([plain.subarray(0, 1), bom, plain.subarray(at)]))
+        own[description.toUpperCase()] = id3Text(Buffer.concat([plain.subarray(0, 1), bom, plain.subarray(at)]))
+        if (/^MusicBrainz (?:Album|Release) Id$/i.test(description)) out.releaseId = own[description.toUpperCase()]
       }
     } else if (out.words && (id === 'USLT' || id === 'SYLT') && !packed && length <= MOST.bytes) {
       const body = (await part(p, length)).subarray(extra)
@@ -251,7 +286,8 @@ async function id3(read, at, out) {
   const t = (/** @type {string} */ k) => text[k] ?? ''
   add(out, {
     title: t('TIT2'), artist: t('TPE1'), albumArtist: t('TPE2'), album: t('TALB'), number: numberIn(t('TRCK')), disc: numberIn(t('TPOS')),
-    year: yearIn(t('TDRC') || t('TYER') || t('TDOR') || t('TORY')), compilation: t('TCMP') === '1'
+    year: yearIn(t('TDRC') || t('TYER') || t('TDOR') || t('TORY')), compilation: t('TCMP') === '1',
+    gain: replayGain((name) => own[name])
   })
   const pic = coverOf(pictures)
   if (pic) out.picture = { offset: pic.offset, length: pic.length }
@@ -360,19 +396,25 @@ async function mp4(read, size, out) {
   const list = meta && (boxes(b, meta.start + 4, meta.end).find((c) => c.type === 'ilst') ?? inside(b, meta, 'ilst'))
   /** @type {Record<string, { start: number, end: number }>} */
   const tags = {}
+  /** iTunes' own names. @type {Record<string, string>} */
+  const own = {}
   for (const item of list ? boxes(b, list.start, list.end) : []) {
     const data = inside(b, item, 'data')
     if (item.type === '----' && data && data.end - data.start >= 8) {
       const mean = inside(b, item, 'mean')
       const name = inside(b, item, 'name')
       const text = (/** @type {{ start: number, end: number } | undefined} */ part) => part && part.end - part.start >= 4 ? b.toString('utf8', part.start + 4, Math.min(part.end, part.start + 4 + TEXT)) : ''
-      if (text(mean) === 'com.apple.iTunes' && /^MusicBrainz (?:Album|Release) Id$/i.test(text(name))) out.releaseId = clip(b.toString('utf8', data.start + 8, Math.min(data.end, data.start + 8 + TEXT)))
+      if (text(mean) === 'com.apple.iTunes') {
+        const value = clip(b.toString('utf8', data.start + 8, Math.min(data.end, data.start + 8 + TEXT)))
+        own[text(name).toUpperCase()] = value
+        if (/^MusicBrainz (?:Album|Release) Id$/i.test(text(name))) out.releaseId = value
+      }
     }
     if (data && data.end - data.start >= 8) tags[item.type] = { start: data.start + 8, end: data.end }
   }
   const t = (/** @type {string} */ k) => (tags[k] ? clip(b.toString('utf8', tags[k].start, Math.min(tags[k].end, tags[k].start + TEXT))) : '')
   const n = (/** @type {string} */ k) => (tags[k] && tags[k].end - tags[k].start >= 4 ? b.readUInt16BE(tags[k].start + 2) || null : null)
-  add(out, { title: t('\xa9nam'), artist: t('\xa9ART'), albumArtist: t('aART'), album: t('\xa9alb'), number: n('trkn'), disc: n('disk'), year: yearIn(t('\xa9day')), compilation: Boolean(tags.cpil && b[tags.cpil.start]) })
+  add(out, { title: t('\xa9nam'), artist: t('\xa9ART'), albumArtist: t('aART'), album: t('\xa9alb'), number: n('trkn'), disc: n('disk'), year: yearIn(t('\xa9day')), compilation: Boolean(tags.cpil && b[tags.cpil.start]), gain: replayGain((name) => own[name]) })
   const lyr = tags['\xa9lyr']
   if (lyr) out.words?.push({ text: b.toString('utf8', lyr.start, Math.min(lyr.end, lyr.start + MOST.bytes)) })
   if (tags.covr && tags.covr.end > tags.covr.start) out.picture = { offset: at + tags.covr.start, length: tags.covr.end - tags.covr.start }
@@ -421,6 +463,7 @@ async function ogg(read, size, out) {
   if (second) {
     const tags = comments(second.subarray(commentsAt(first)))
     add(out, named(tags))
+    if (out.codec === 'Opus') add(out, { gain: r128((name) => tags[name]?.[0]) })
     sung(out, tags)
     const pictures = (tags.METADATA_BLOCK_PICTURE ?? []).map((text) => pictureHead(Buffer.from(text.slice(0, 4096), 'base64')))
     const cover = coverOf(pictures)
