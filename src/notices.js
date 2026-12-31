@@ -1,11 +1,10 @@
 // What is said over the discs. A confirmation leaves by itself. What is wrong stays until the person closes it or
-// its cause is gone: one for each cause, the newest in sight and the ones before it kept under it. An offer is under all of them.
+// its cause is gone: one for each cause, the newest in sight and the ones before it kept under it.
 
 /**
  * @typedef {{ says: () => string, act: () => void }} Remedy what puts it right, for a button
- * @typedef {{ text: () => string, kind: 'word' | 'done' | 'wrong' | 'stays' | 'offer', remedy?: Remedy | null, declined?: () => void }} Notice `word`: a short one, with no time to
- * close it; `wrong`: something is, and the person can close it; `stays`: nothing but its cause going takes it away; `offer`: nothing is wrong,
- * and the person can take it or close it; `declined`: they closed it by its cross
+ * @typedef {{ text: () => string, kind: 'word' | 'done' | 'wrong' | 'stays', remedy?: Remedy | null }} Notice `word`: a short one, with no time to
+ * close it; `wrong`: something is, and the person can close it; `stays`: nothing but its cause going takes it away
  */
 
 const WORD = 4200 // milliseconds under which what is said is only a word
@@ -19,11 +18,9 @@ export function createNotices(show, { later = setTimeout, forget = clearTimeout 
   const wrong = new Map()
   /** A confirmation, over what is wrong while it lasts. @type {Notice | null} */
   let passing = null
-  /** @type {Notice | null} */
-  let offered = null
   /** @type {unknown} */
   let timer
-  const top = () => [...wrong.values()].find((n) => n.kind === 'stays') ?? passing ?? [...wrong.values()].at(-1) ?? offered
+  const top = () => [...wrong.values()].find((n) => n.kind === 'stays') ?? passing ?? [...wrong.values()].at(-1) ?? null
   const draw = () => show(top())
   function pass(/** @type {Notice | null} */ next) {
     forget(timer)
@@ -47,33 +44,13 @@ export function createNotices(show, { later = setTimeout, forget = clearTimeout 
       wrong.set(cause, { text, kind: stays ? 'stays' : 'wrong', ...(remedy ? { remedy } : {}) })
       draw()
     },
-    /** @param {() => string} text @param {Remedy} remedy its button @param {() => void} declined */
-    offer(text, remedy, declined) {
-      offered = { text, kind: 'offer', remedy, declined }
-      draw()
-    },
-    /** There is nothing to offer any more. */
-    withdraw() {
-      if (!offered) return
-      offered = null
-      draw()
-    },
     /** Its cause is gone. @param {string} cause */
     gone(cause) {
       if (wrong.delete(cause)) draw()
     },
-    /**
-     * The person closes what is in sight. @param {boolean} [byCross] by its cross, and not only stepping back
-     * @returns {boolean} whether there was something to close
-     */
-    close(byCross = false) {
+    /** The person closes what is in sight. @returns {boolean} whether there was something to close */
+    close() {
       const seen = top()
-      if (seen && seen === offered) {
-        offered = null
-        if (byCross) seen.declined?.()
-        draw()
-        return true
-      }
       const cause = [...wrong].find(([, n]) => n === seen)?.[0]
       if (cause === undefined || seen?.kind !== 'wrong') return false
       wrong.delete(cause)

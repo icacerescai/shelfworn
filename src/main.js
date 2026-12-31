@@ -194,6 +194,8 @@ let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
 /** Where the music was left, to go on from there the next time: src/resume.js. */
 const resume = createResume({ read: () => remember('resume'), write: (record) => void remember('resume', record) })
+/** What the bar offers to go on with. @type {{ album: Album, track: string, title: string, at: number, of: number } | null} */
+let offer = null
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
 const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
@@ -223,8 +225,7 @@ const notices = createNotices((notice) => {
   }
   note.classList.toggle('on', Boolean(notice))
   note.classList.toggle('wrong', notice?.kind === 'wrong')
-  note.classList.toggle('offer', notice?.kind === 'offer')
-  $('note-close').hidden = notice?.kind !== 'wrong' && notice?.kind !== 'offer'
+  $('note-close').hidden = notice?.kind !== 'wrong'
   // It keeps its place while the notice fades, as the words do.
   if (notice) {
     $('note-act').hidden = !notice.remedy
@@ -250,7 +251,7 @@ function placeSaid() {
 }
 new MutationObserver(placeSaid).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 $('note-close').append(icon('close'))
-$('note-close').addEventListener('click', () => void notices.close(true))
+$('note-close').addEventListener('click', () => void notices.close())
 /** Without the card there is nothing but black: it is said, and stays said. */
 const noCard = () => {
   document.body.classList.remove('bare')
@@ -2117,12 +2118,14 @@ function controls() {
   const volume = inHand()
   const out = isOut()
   // Others came: they are shown, whatever brought them.
-  if ($('close-up').hidden && (c || volume)) hud.come(FIRST)
+  const left = offered()
+  if ($('close-up').hidden && (c || volume || left)) hud.come(FIRST)
   else if ($('views').hidden !== out || wasOpen !== Boolean(c?.opening)) hud.come()
   wasOpen = Boolean(c?.opening)
   $('views').hidden = out
-  $('close-up').hidden = !(c || volume)
+  $('close-up').hidden = !(c || volume || left)
   $('read').hidden = !volume
+  bar?.draw() // before anybody asks how much room it takes
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
   buttonsAway()
   if (c) seeRoom()
@@ -2133,7 +2136,6 @@ function controls() {
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
   die?.toggleAttribute('hidden', out || !things().length)
-  bar?.draw()
   caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? OWN_TITLE
   if (!running) document.title = caption
 }
@@ -2533,7 +2535,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   },
   waits() {
     const coming = player.coming?.()
-    if (coming) notices.withdraw()
+    if (coming) withdrawOffer()
     songWaits.wait(Boolean(coming && !coming.held))
     comics?.sings()
     controls()
@@ -2549,7 +2551,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     const was = now.albumId
     if (began) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
-    if (albumId) notices.withdraw()
+    if (albumId) withdrawOffer()
     tally()
     noteLeft()
     const album = albums.find((a) => a.id === albumId)
@@ -2735,6 +2737,7 @@ function takeOut() {
 
 /** With a case close up, its album; anywhere else whatever was sounding, or else the album in front. */
 function playOrPause() {
+  if (offered()) return goOn()
   // A disc asked for and not heard yet: the press is about it, not about what the page was last told sounds.
   const coming = player.coming?.()
   const front = rows.album(Math.round(state.goal))
@@ -3399,9 +3402,9 @@ const browse = (/** @type {1 | -1} */ by) => {
     checkBrowseTutorial()
   }
 }
-/** One step back: what is wrong and in sight is closed, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
+/** One step back: what is wrong and in sight is closed, then what the bar offers is put away, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
-  if (stopPick() || comics?.back() || notices.close()) return true
+  if (stopPick() || comics?.back() || notices.close() || putAway()) return true
   if (zoom.toZ > 1) zoomRest()
   else if (state.chosen?.opening) toggleLid()
   else if (state.chosen) leave()
@@ -3725,7 +3728,10 @@ bar = createBar($('close-up'), {
     const album = state.chosen?.album
     const volume = inHand()
     if (volume) return volumeSaid(volume)
-    if (!album) return null
+    if (!album) {
+      const left = offered()
+      return left && { of: 'left', title: `${left.title} · ${left.album.artist}`, place: { at: left.at, of: left.of } }
+    }
     const mine = album.id === now.albumId
     const tracks = songsOf(album.id)
     const song = mine ? tracks.find((t) => t.id === now.trackId) : undefined
@@ -3939,7 +3945,13 @@ $('views').addEventListener('click', (e) => {
 $('guides').addEventListener('click', (e) => {
   for (const guide of guides.shown.values()) if (guide.e === e.target) goToSlot(guide.slot)
 })
-$('back').addEventListener('click', () => (inHand() ? void comics?.back() : leave()))
+$('back').addEventListener('click', () => {
+  if (inHand()) return void comics?.back()
+  if (!offered()) return leave()
+  // Where back is, what the bar offers has a cross: it forgets it.
+  resume.forget()
+  withdrawOffer()
+})
 $('read').addEventListener('click', () => comics?.open())
 $('play').addEventListener('click', playOrPause)
 
@@ -4489,7 +4501,7 @@ const pagesRead = createReading(uses)
 function forgetUses(/** @type {number | undefined} */ until = undefined) {
   listening.forget()
   pagesRead.forget()
-  notices.withdraw() // what is offered is of what is deleted
+  withdrawOffer() // what is offered is of what is deleted
   const gone = uses.forget(until)
   if (gone) wake()
   return gone + resume.forget(until)
@@ -4531,7 +4543,7 @@ function noteLeft(atOnce = false) {
     noting = 0
   }
 }
-/** The disc that was left halfway, offered over the shelf: only with its song known to be there, and nothing loaded. */
+/** The disc that was left halfway, offered in the bar: only with its song known to be there, and nothing loaded. */
 async function offerResume() {
   await forgotten // what was deleted just before the app was closed may still be there until this
   const left = resume.left()
@@ -4543,14 +4555,30 @@ async function offerResume() {
   if (output !== 'android' && !(await fetch(`/api/audio/${left.track}`, { headers: { range: 'bytes=0-0' } }).then((res) => res.ok, () => false))) return
   // Meanwhile something was asked for, or the record was deleted.
   if (now.albumId || player.coming?.() || resume.left()?.when !== left.when) return
-  notices.offer(() => `${song.title} · ${album.artist}`, {
-    says: () => words.resume,
-    act() {
-      notices.withdraw()
-      touches.did('play')
-      void player.play(left.album, left.track, undefined, left.at)
-    }
-  }, () => void resume.forget())
+  offer = { album, track: song.id, title: song.title, at: left.at, of: song.seconds ?? 0 }
+  controls()
+}
+/** What the bar offers now: it is of the shelf, with nothing in the hand. */
+function offered() {
+  return offer && !isOut() ? offer : null
+}
+function withdrawOffer() {
+  if (!offer) return
+  offer = null
+  controls()
+}
+function goOn() {
+  const left = offered()
+  if (!left) return
+  withdrawOffer()
+  touches.did('play')
+  void player.play(left.album.id, left.track, undefined, left.at)
+}
+/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight: with a controller nothing goes away */
+function putAway() {
+  if (!offered() || !(hud.shown() || document.body.classList.contains('controller-connected'))) return false
+  withdrawOffer()
+  return true
 }
 /** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
 function reorder() {

@@ -1,5 +1,6 @@
 // The bar under what is in the hand: back at its left, what is its own in the middle, the menu at its right. It is one piece on
 // every screen, and only its middle changes: of a disc, what sounds and what is done with it; of a volume, how far it is read, and those beside it.
+// With nothing in the hand it can offer to go on with what was left: play, and a cross where back is, to forget it.
 import { clock, icon, mark, say, setDisabled, underFinger } from './parts.js'
 
 /**
@@ -8,7 +9,9 @@ import { clock, icon, mark, say, setDisabled, underFinger } from './parts.js'
  * @typedef {{ of: 'disc', title: string, quality: string, playing: boolean, place: { at: number, of: number } | null, seeks: boolean, lyrics: boolean | null }} Heard
  * `part`: how much of it is read, from 0 to 1, and `said`, in words; `before` and `after`: whether its series has another at that side.
  * @typedef {{ of: 'volume', title: string, said: string, part: number, before: boolean, after: boolean }} Held
- * @typedef {{ now: () => Heard | Held | null, before: () => void, after: () => void, lyrics: () => void, seek: (at: number) => void, move: (seconds: number) => void, volume: (by: -1 | 1) => void }} Page `now`: null with nothing in the hand
+ * `left`: a song that was left halfway: `place`, the second it was left at and how long it is, 0 if that is not known.
+ * @typedef {{ of: 'left', title: string, place: { at: number, of: number } }} Left
+ * @typedef {{ now: () => Heard | Held | Left | null, before: () => void, after: () => void, lyrics: () => void, seek: (at: number) => void, move: (seconds: number) => void, volume: (by: -1 | 1) => void }} Page `now`: null where there is nothing to say
  */
 
 const EVERY = 250 // milliseconds from one look at the time to the next
@@ -36,7 +39,9 @@ export function createBar(root, page) {
   volumeAfter.addEventListener('click', () => page.volume(1))
   root.classList.add('bar')
   root.setAttribute('role', 'group')
-  part('back').prepend(icon('back'))
+  const back = part('back')
+  const [arrow, cross] = [icon('back'), icon('close')]
+  back.prepend(arrow)
   before.append(icon('before'))
   after.append(icon('after'))
   before.addEventListener('click', page.before)
@@ -74,20 +79,45 @@ export function createBar(root, page) {
     mark(place, 'aria-label', words.bar_read)
   }
 
+  /** @param {'play' | 'pause'} to @param {string} label */
+  function drawPlay(to, label) {
+    if (shape !== to) play.replaceChildren(icon(shape = to))
+    mark(play, 'aria-label', label)
+  }
+
+  /** @param {Left} now */
+  function drawLeft({ place: { at, of } }) {
+    const said = of ? `${clock(at)} / ${clock(of)}` : clock(at)
+    const part = of ? Math.min(1, at / of) : 0
+    quality.hidden = true
+    drawPlay('play', words.resume)
+    say(time, said)
+    setDisabled(place, true)
+    place.value = String(part)
+    place.style.setProperty('--part', `${part * 100}%`)
+    mark(place, 'aria-valuetext', said)
+    mark(place, 'aria-label', words.bar_place)
+  }
+
   function draw() {
     clearTimeout(timer)
     const now = page.now()
-    for (const what of ['disc', 'volume']) root.classList.toggle(`of-${what}`, now?.of === what)
-    volumeBefore.hidden = !(now?.of === 'volume' && now.before)
-    volumeAfter.hidden = !(now?.of === 'volume' && now.after)
-    if (!now || !words) return
+    // As it goes it keeps what it had, and its place.
+    if (!now) return
+    for (const what of ['disc', 'volume', 'left']) root.classList.toggle(`of-${what}`, now.of === what)
+    volumeBefore.hidden = !(now.of === 'volume' && now.before)
+    volumeAfter.hidden = !(now.of === 'volume' && now.after)
+    const sign = now.of === 'left' ? cross : arrow
+    if (!sign.isConnected) (sign === cross ? arrow : cross).replaceWith(sign)
+    if (!words) return
+    mark(back, 'aria-label', now.of === 'left' ? words.resume_forget : words.back)
     say(name, now.title)
     if (now.of === 'volume') return drawVolume(now)
+    if (now.of === 'left') return drawLeft(now)
     say(quality, now.quality)
     quality.hidden = !now.quality
     const to = now.playing ? 'pause' : 'play'
-    if (shape !== to) play.replaceChildren(icon(shape = to))
-    mark(play, 'aria-label', words[to])
+    drawPlay(to, words[to])
     const still = !now.place
     setDisabled(/** @type {HTMLButtonElement} */ (before), still)
     setDisabled(/** @type {HTMLButtonElement} */ (after), still)
