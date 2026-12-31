@@ -297,7 +297,7 @@ async function everywhere(where) {
       await wait(500)
       ok(`${where}, ${kind}: the bar fits in both languages, down to 360 px`)
     }
-    /** The button of the reading options: the same place, the same name and the same end of the panel in a comic and in a book. @param {string} kind */
+    /** The button of the reading options: the same name and the same end of the panel in a comic and in a book, where only the chapters come before it. @param {string} kind */
     async function options(kind) {
       // The bar goes by itself after a while, and what is out of sight cannot take the focus.
       for (let i = 0; i < 4 && !(await button(page)).there; i++) {
@@ -320,7 +320,7 @@ async function everywhere(where) {
       })
       await wait(300)
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
-      assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      assert.deepEqual(got, { margins: [24], at: kind === 'a comic' ? 2 : 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
       if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
