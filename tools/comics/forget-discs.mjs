@@ -94,8 +94,9 @@ for (const where of ['pc', 'phone'].filter((one) => !only || one === only)) {
     await comicsCome(page, where, 3) // the comics are still there
     await until((now) => !now.finished && !now.small, 'pictures of discs stay though all the music was taken out')
     console.log(`ok  ${where}: with all the music taken out and the comics kept, no picture of a disc stays`)
-    // A cover that cannot be had while the folder is away is said by the browser, and is as it should be.
-    assert.deepEqual(it.wrong.filter((line) => !line.startsWith('Failed to load resource')), [])
+    // A cover that cannot be had while the folder is away is said by the browser, or on a telephone by its library, and is as
+    // it should be.
+    assert.deepEqual(it.wrong.filter((line) => !line.startsWith('Failed to load resource') && !/^Error: ENOENT: .*\/cover\./.test(line)), [])
   } finally {
     if (moved) await move(`${moved}-unplugged`, moved).catch(() => {})
     await it.close()
