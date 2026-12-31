@@ -119,6 +119,18 @@ try {
     await hears({ state: 'playing', title: 'Silence One' })
     assert.equal(await page.evaluate(() => /** @type {any} */ (window).told.player.paused), false)
     ok('then the key is the page’s own again, and puts a disc on, and the system has a player again')
+
+    // Started again, the bar offers the song that was left halfway. The system has no player yet, so the key is the page's.
+    await page.evaluate(() => void /** @type {any} */ (window).cds.player.seek(15))
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.player.position()?.at > 16, { timeout: 20000 })
+    await page.reload()
+    await page.waitForSelector('#close-up.of-left', { timeout: 30000 })
+    await hears({ state: 'none', title: null, plays: 0 })
+    await page.keyboard.press('MediaPlayPause')
+    await hears({ state: 'playing', title: 'Silence One' })
+    const at = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
+    assert.ok(at > 15, `it did not go on from where it was left, but from second ${at}`)
+    ok('started again, the key goes on with the song that was left halfway')
   } finally { await close() }
 
   const aimp = await open('aimp')
