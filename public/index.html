@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#15111a" />
+<meta name="theme-color" content="#3b3435" />
 <title>Shelfworn</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="preload" href="font/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
@@ -17,16 +17,23 @@
 <p id="note"><span id="note-says" role="status"></span><button id="note-act" type="button" hidden></button><button id="note-close" type="button" data-label="note_close" hidden></button></p>
 <p id="hint" data-word="bring_controls" hidden></p>
 <button id="fresh" hidden></button>
-<button id="surprise" type="button" hidden></button>
-<button id="help-button" data-label="set_controls" aria-haspopup="dialog"></button>
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 <aside id="tutorial" role="region" data-label="tutorial_label" hidden></aside>
-<nav id="views" data-label="views"></nav>
+<div id="foot"><nav id="views" data-label="views"></nav><button id="surprise" type="button" hidden></button></div>
 <nav id="media" data-label="menu_show" hidden></nav>
 <div id="close-up" hidden>
-  <button id="back"><span aria-hidden="true">←</span> <span data-word="back"></span></button>
-  <button id="play"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z" /></svg><span data-word="play"></span></button>
-  <button id="read" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5.6 2.7C4.3 1.9 2.7 1.6.8 1.7v7.6c1.9-.1 3.5.2 4.8 1zM6.4 2.7c1.3-.8 2.9-1.1 4.8-1v7.6c-1.9-.1-3.5.2-4.8 1z" /></svg><span data-word="read"></span></button>
+  <button id="back" data-label="back"></button>
+  <p id="bar-head"><span id="bar-name"></span><span id="bar-quality" hidden></span><span id="bar-time"></span></p>
+  <button id="volume-before" data-label="volume_before" hidden></button>
+  <div id="bar-moves">
+    <button id="before" data-label="menu_before"></button>
+    <button id="play"></button>
+    <button id="after" data-label="menu_after"></button>
+  </div>
+  <input id="place" type="range" min="0" max="1" step="0.001" value="0" data-label="bar_place" />
+  <button id="words" data-word="menu_lyrics"></button>
+  <button id="read" data-word="read" hidden></button>
+  <button id="volume-after" data-label="volume_after" hidden></button>
   <button id="row-menu" data-label="menu" aria-haspopup="dialog"></button>
   <span id="disc-pad-hint" hidden aria-hidden="true"></span>
 </div>

@@ -420,7 +420,7 @@ try {
     assert.equal((await toLibrary(`/api/cover/${looked}`)).status, 200, 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
-    assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
+    assert.equal(await page(() => Boolean(document.querySelector('#menu [data-act=help]'))), true, 'existing users still have the controls in the menu')
     assert.equal(await page('document.documentElement.lang'), 'es')
     if (comics) {
       // Android forgets the permission, as when Files renames the folder: nothing of what the app knows is lost, it says what

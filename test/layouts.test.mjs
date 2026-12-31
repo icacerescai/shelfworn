@@ -235,10 +235,11 @@ test('an open case is as large as the buttons let it on a phone held upright, an
 })
 
 test('with little room an open case is never smaller than it was, and in a wide window it keeps a table round it', () => {
-  for (const aspect of [16 / 9, 20 / 9]) assert.deepEqual(restIn(aspect, true, { top: 0.21, bottom: 0.8, across: 0.9, air: 0.02 }), restIn(aspect, true))
+  const open = (/** @type {ReturnType<typeof restIn>} */ { lens, wide, y, roll, tall }) => ({ lens, wide, y, roll, tall })
+  for (const aspect of [16 / 9, 20 / 9]) assert.deepEqual(open(restIn(aspect, true, { top: 0.21, bottom: 0.8, across: 0.9, air: 0.02 })), open(restIn(aspect, true)))
   // Nor larger than a low telephone's buttons, which do not get smaller with it, let it be.
   const low = restIn(20 / 9, true, { top: 0.26, bottom: 0.76, across: 0.9, air: 0.025 }, false, 320)
-  assert.deepEqual(low, restIn(20 / 9, true, undefined, false, 320))
+  assert.deepEqual(open(low), open(restIn(20 / 9, true, undefined, false, 320)))
   assert.ok(low.lens > restIn(20 / 9, true).lens)
   for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
     const [at, was] = [pairIn(aspect, false, { top: 0.1, bottom: 0.9, across: 0.72, air: 0.04 }), pairIn(aspect, false)]
@@ -246,6 +247,17 @@ test('with little room an open case is never smaller than it was, and in a wide 
     // The lid opens without the case in the hand having changed.
     const [a, b] = [restIn(aspect, false, { top: 0.1, bottom: 0.9, across: 0.72, air: 0.04 }), restIn(aspect)]
     near(lensFor(a.lens, aspect, a.shut), lensFor(b.lens, aspect, b.shut), 1e-9, 'shut it is as large as it was')
+  }
+})
+
+test('on a phone on its side a shut case has the air of an open one over the bar, and is in the middle of what is free', () => {
+  for (const [width, height, bar] of [[800, 360, 74], [851, 393, 60], [568, 320, 60], [915, 412, 60]]) {
+    const aspect = width / height
+    const { lens, shut, up } = restIn(aspect, true, { top: 0, bottom: (height - bar) / height, across: 0.9, air: 16 / height }, false, height)
+    const half = Math.tan((lensFor(lens, aspect, shut) * Math.PI) / 360)
+    const ys = [-7.1, 7.1].flatMap((a) => [-6.25, 6.25].flatMap((b) => [-0.63, 0.63].map((c) => new Vector3(a, b, c).applyQuaternion(restTurn(0, 0)).add(new Vector3(REST.shut.x, up, REST.shut.z))))).map((p) => ((1 - p.y / -p.z / half) / 2) * height)
+    const [over, under] = [Math.min(...ys), height - bar - Math.max(...ys)]
+    assert.ok(over > 15.5 && Math.abs(over - under) < 0.5, `${width}x${height}: ${over} over it and ${under} under it`)
   }
 })
 

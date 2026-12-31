@@ -197,7 +197,7 @@ async function open(which) {
   }
   const hold = async () => {
     // The controls are not what is looked at, and the glass under them stays for a while once they are gone.
-    if (what !== 'cost') await ev(() => { for (const e of document.querySelectorAll('#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, #hint')) /** @type {HTMLElement} */ (e).style.display = 'none' })
+    if (what !== 'cost') await ev(() => { for (const e of document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise, #note, #hint')) /** @type {HTMLElement} */ (e).style.display = 'none' })
     await ev(holdClock)
     // What the style sheet moves waits as well: one that begins between two moments would go on by itself until the next.
     await rate(0)

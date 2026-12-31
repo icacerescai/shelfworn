@@ -399,7 +399,7 @@ try {
         const over = await page.evaluate(() => {
           const box = (/** @type {Element} */ e) => e.getBoundingClientRect()
           const mine = box(/** @type {Element} */ (document.getElementById('surprise')))
-          const hit = ['views', 'media', 'close-up', 'fresh', 'more', 'help-button', 'notice', 'note'].filter((id) => {
+          const hit = ['views', 'media', 'close-up', 'fresh', 'more', 'notice', 'note'].filter((id) => {
             const e = document.getElementById(id)
             if (!e || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
             const r = box(e)

@@ -31,13 +31,13 @@ El resto de esta guía es sobre la PC.
 
 ## El menú
 
-Presiona `O`, u Options en un gamepad (o toca el botón del menú en la pantalla: arriba en el estante, al lado de *Volver* con algo en la mano, y en la barra del lector). El menú tiene lo que tocas mientras miras el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista, el orden y el modo oscuro o claro. Ordena la música por artista, álbum, año, último escuchado o más escuchado, y los cómics y libros por serie, autor, título, último leído o más leído. *Salir de Shelfworn* aparece en la app de escritorio.
+Presiona `O`, u Options en un gamepad (o toca el botón del menú en la pantalla: arriba en el estante, a la derecha de la barra con algo en la mano y mientras lees). El menú tiene lo que tocas mientras miras el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista, el orden y el modo oscuro o claro. Ordena la música por artista, álbum, año, último escuchado o más escuchado, y los cómics y libros por serie, autor, título, último leído o más leído. *Salir de Shelfworn* aparece en la app de escritorio.
 
 Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
 ### Ajustes
 
-*Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` vuelve un paso, como la flecha de arriba. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorre sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. El botón `?` de la pantalla lo abre en *Controles*. También se abre sobre la página que estás leyendo: lo que cambias se ve en esa página, y al cerrarlo sigues ahí.
+*Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` vuelve un paso, como la flecha de arriba. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorre sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. *Controles*, en el menú, lo abre en las teclas. También se abre sobre la página que estás leyendo: lo que cambias se ve en esa página, y al cerrarlo sigues ahí.
 
 | Sección | Qué tiene |
 | --- | --- |
@@ -52,7 +52,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que haces cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ajustes*, en *Controles*, la empieza de nuevo.
 
-**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. El dado está en la pantalla mientras está el estante: con algo afuera, `R` saca otro. `Esc` lo frena mientras el estante todavía está pasando.
+**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. El dado está al lado de las vistas, mientras está el estante: con algo afuera, `R` saca otro. `Esc` lo frena mientras el estante todavía está pasando.
 
 **Aleatorio.** En el menú, debajo de los controles de reproducción, o con `X`: *No*, *Este disco* o *Toda la música*. Ningún tema se repite hasta que sonaron todos, contando los que ya habías escuchado, y ahí para. Atrás recorre lo que sonó de verdad. Cuando el tema siguiente es de otro disco, la caja que sacaste cambia con él. Shelfworn recuerda la elección. Con el sonido saliendo por AIMP aquí no hay aleatorio: usa el de AIMP.
 
@@ -78,7 +78,9 @@ Elige *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambias cualquiera de
 
 **Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Toca un disco o un tema de cualquiera, o, con un gamepad, baja por la lista de temas hasta el segundo disco.
 
-**La letra.** Presiona `L` mientras suena un disco, y la letra aparece junto a su caja cerrada, con el verso que se canta encendido. Con la tapa abierta, espera hasta que la cierres. Sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado.
+**La barra.** Con un disco en la mano, la barra de abajo tiene la canción, el tipo de archivo, anterior, reproducir, siguiente, el punto de la canción, que puedes arrastrar, y *Letra*. Con un cómic o un libro tiene cuánto leíste, *Leer* y los tomos anterior y siguiente, y se queda en el mismo lugar mientras lees.
+
+**La letra.** Presiona `L` mientras suena un disco, o *Letra* en la barra, y la letra aparece junto a su caja cerrada, con el verso que se canta encendido. Con la tapa abierta, espera hasta que la cierres. Sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado.
 
 ## Controles
 
@@ -166,7 +168,7 @@ El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
 **Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Un EPUB sin tapa recibe una hecha para él. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
 
-**De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usa el botón de la flecha en la barra del lector, o *Lado de lectura* en las opciones de lectura (**Aa**) de un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
+**De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usa *Lado de lectura* en las opciones de lectura, el sol en la barra de un cómic o **Aa** en la de un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
 
 <details>
 <summary><b>Cómo sabe qué disco es cada uno</b></summary>

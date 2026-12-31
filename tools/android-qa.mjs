@@ -625,7 +625,7 @@ try {
         holds(await page('cds.hud.shown()'), `${where}, a finger at the lowest edge brings the buttons`)
         await page('cds.hud.come(9000)')
         await wait(500)
-        await clear(`${where}, the shelf`, '#views, #media, #surprise, #more, #help-button')
+        await clear(`${where}, the shelf`, '#views, #media, #surprise, #more')
         await shot(`${file}-shelf`)
         await page(() => document.getElementById('more')?.click())
         await until(async () => (await state()).dialog === 'menu', 'the menu')

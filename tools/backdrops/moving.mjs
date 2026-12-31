@@ -33,7 +33,7 @@ try {
     window.cancelAnimationFrame = () => void (waiting = [])
     const quiet = new CSSStyleSheet()
     document.adoptedStyleSheets.push(quiet)
-    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides, #hint) { opacity: 0 !important; transition: none !important }')
+    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #surprise, #note, #guides, #hint) { opacity: 0 !important; transition: none !important }')
     Object.assign(window, {
       tick(/** @type {number} */ ms) {
         clock += ms

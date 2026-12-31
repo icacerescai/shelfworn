@@ -362,6 +362,7 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   await page.evaluate(() => localStorage.setItem('background', 'room')) // as a trial of 0.5.3 left it
   await page.reload()
   await settled(app)
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0) // Reading is there once there is something to read
   await at.openIt()
   await at.section('reading')
   const on = (/** @type {string} */ id) => page.$eval(`${at.row(id)} [aria-pressed="true"]`, (e) => /** @type {HTMLElement} */ (e).dataset.key)

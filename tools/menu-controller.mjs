@@ -56,9 +56,10 @@ try {
   assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), true, 'Escape skips tutorial')
   assert.equal(await page.evaluate(() => localStorage.getItem('tutorial')), 'skipped')
 
-  // "?" button opens Settings at Controls; Interactive guide repeats the 4-step tutorial from step 1.
+  // Controls, in the menu, opens Settings there; Interactive guide repeats the 4-step tutorial from step 1.
   await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
-  await page.$eval('#help-button', (e) => /** @type {HTMLElement} */ (e).click())
+  await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
+  await page.$eval('#menu [data-act=help]', (e) => /** @type {HTMLElement} */ (e).click())
   assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
   assert.equal(await page.$eval('#settings h2', (e) => e.textContent), 'Controls')
   await page.click('#settings [data-set=tutorial]')

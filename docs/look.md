@@ -6,11 +6,11 @@ The shelf is what is looked at. What is over it is little, quiet and always the 
 
 | | Dark | Light |
 |---|---|---|
-| Page, round the shelf and round a book | `#15111a` | `#e6d6ab` |
-| Panels | `#211c28` | `#f2e8cb` |
+| Page, round the shelf and round a book | `#3b3435` | `#e6d6ab` |
+| Panels | `#4a4242` | `#f2e8cb` |
 | What is read, and what is chosen | `#f5ebdd` | `#1c1722` |
-| What matters less | `#cbc1b7` | `#4d4146` |
-| Line round what floats | the cream, at 14 % | `#c9b683` |
+| What matters less | `#cfc6bc` | `#4d4146` |
+| Line round what floats | `#7e7272` | `#c9b683` |
 | The block | `#e0568f` | `#e0568f` |
 
 There is no other colour: not for a warning, not for a wait. What went wrong is said with words and more weight. The colours have their names at the top of `public/style.css`, and everywhere else only the names are written. The paper of a book, the covers and the 3D are not the page's, and this does not speak of them.
@@ -18,8 +18,8 @@ There is no other colour: not for a warning, not for a wait. What went wrong is 
 ## Three shapes
 
 - **Pill**: everything that is pressed or chosen, whatever its size. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
-- **Sheet**, 28 px: a panel, a notice, a question, the bar of a reader.
-- **Card**, 20 px: what goes together inside a panel, a shade darker or lighter than it. No lines between.
+- **Sheet**, 28 px: a panel, a notice, a question, the bar.
+- **Card**, 20 px: what goes together inside a panel, a shade darker than it. No lines between.
 
 The bar of what is on its way is a thin pill. It fills as what is read is counted, and before that it stays still: a bar that moves without end takes from a slow telephone what it reads with. The words beside it say what is happening.
 
@@ -27,7 +27,25 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for the bars and round buttons over the shelf: the media, the views, the menu, help, surprise, what is new, and the buttons under what is in the hand. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, and the bar. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar of a reader is that same bar, solid. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+
+## One bar
+
+With something in the hand, open or being read, there is one bar at the foot, always the same piece: **back at the left, what is its own in the middle, the menu at the right**. From one screen to another it keeps its place and its size, and only the middle changes.
+
+| | In the middle |
+|---|---|
+| A disc | the song and its artist, the file, the time, before, play, after, how far it is, which can be moved, and the lyrics, always |
+| A comic or a book in the hand | its name, how much is read, the volume before, Read, the volume after |
+| Being read | its name, the page, which can be moved, the reading options, the music, the volumes beside it |
+
+- Its measures are three names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`. The reader (`src/reader/reader.css`) takes them from there.
+- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed. On its side it is one line.
+- What is before and after has one sign, of songs and of volumes. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
+- A name that does not fit is cut, and never pushes out the file or the time.
+- Over the shelf there is no bar and no player: what sounds is governed from the menu. There, the media are at the top left, the menu at the top right, and the views and the die at the foot, the two of them in the middle as one.
+- What is at the foot is as far from the edge as what is at the top.
+- All of it goes together when nothing is touched, and comes back together with the first touch. It stays while a menu or a panel is open, and for whoever goes about with the keys or a controller.
 
 ## The block and the pill
 

@@ -2,7 +2,7 @@
 // so node --test can check it.
 import { Quaternion, Vector3 } from 'three'
 import { VIEWS } from './views/index.js'
-import { DEG, easeOut, ENTER, fitPair, reachOf, turn } from './views/pose.js'
+import { DEG, easeOut, ENTER, CASE, fitPair, reachOf, turn } from './views/pose.js'
 
 export { reachOf }
 
@@ -232,9 +232,15 @@ export function restIn(aspect, phone = false, free, two = false, height = 393) {
       // There the buttons take the lowest part of so little height: shut and open, it ends over them.
       : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5 * (1 + 0.55 * Math.max(0, 393 / height - 1)), shut: 1.08 * aspect, up: 1.05 }
   if (!free) return rest
-  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x }, two)
   const seen = (/** @type {number} */ wide) => halfTan(lensFor(rest.lens, aspect, wide))
-  if (half >= seen(rest.wide)) return rest
+  // On its side a phone has so little height that shut, too, it goes by what is free: whole, and in the middle of it.
+  if (phone && !tall) {
+    const shut = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.shut.z], quaternion: restTurn(0, 0), pivot: 0 }, { box: CASE, least: seen(rest.shut) })
+    Object.assign(rest, { up: shut.y, shut: (aspect * shut.half) / halfTan(rest.lens) })
+  }
+  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x }, { two })
+  // Upright it is always in the middle of what is free, larger or smaller.
+  if (half >= seen(rest.wide) && !tall) return rest
   // A lens that sees no more than that; shut it is seen as it was.
   const least = Math.min(half, seen(rest.shut))
   return { ...rest, y, lens: (2 / DEG) * Math.atan(least), wide: (aspect * half) / least, shut: (aspect * seen(rest.shut)) / least }

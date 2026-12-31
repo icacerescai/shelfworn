@@ -6,7 +6,7 @@ import { paperIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { filled, icon } from '../parts.js'
 import { NIGHT, onTheme } from '../theme.js'
-import { optionsButton, panelTitle, tasteLines } from './options.js'
+import { besideButtons, optionsButton, panelTitle, sideLine, tasteLines, signButton } from './options.js'
 import { createPaper } from './paper.js'
 import { createPlayButton } from './play-button.js'
 import { bookAnchor, bookHtml } from './book-html.js'
@@ -32,14 +32,14 @@ const BAR_MS = 4500
 const READER_WORDS = {
   en: {
     chapters: 'Chapters',
-    loading: 'Opening…', failed: 'Could not open this chapter.', back: '← Back', side: 'Reading side',
+    loading: 'Opening…', failed: 'Could not open this chapter.', back: '← Back',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
   },
   es: {
     chapters: 'Capítulos',
-    loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.', back: '← Volver', side: 'Lado de lectura',
+    loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.', back: '← Volver',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c} de ${n}`
@@ -143,7 +143,7 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  * @returns {ReturnType<typeof import('./reader.js').openReader>}
  */
 export function openTextReader({
-  into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null,
+  into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, beside,
   language = 'en', paper: lent = null, keep, turned = () => {}, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   void styles().catch(() => {})
@@ -241,8 +241,9 @@ export function openTextReader({
   const typePanel = make('div', { className: 'reader-panel text-reader-panel', hidden: true })
 
   const slider = make('input', { type: 'range', min: '0', max: '0', step: '1', value: '0' })
-  const closeBtn = make('button', { type: 'button', textContent: reads.close })
-  const tocBtn = make('button', { type: 'button', textContent: w.chapters })
+  const closeBtn = signButton('back', reads.close, () => shut(), 'reader-back')
+  const tocBtn = signButton('chapters', w.chapters, () => {}, 'reader-chapters')
+  const others = besideButtons(beside, reads)
   const typeBtn = optionsButton(true, reads.look)
   /** What the button of the music says: another language changes it in its place. */
   const playWords = { ...reads }
@@ -250,7 +251,7 @@ export function openTextReader({
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: reads.zoom, hidden: true })
   const menuBtn = menu ? make('button', { type: 'button', className: 'reader-menu', ariaLabel: reads.menu, title: reads.menu }, icon('menu')) : null
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn, ...(menuBtn ? [menuBtn] : []))
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn, ...others.after, ...(menuBtn ? [menuBtn] : []))
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -261,7 +262,7 @@ export function openTextReader({
   const stayBar = () => {
     if (barTimer) clearTimeout(barTimer)
     barTimer = setTimeout(() => {
-      if (tocPanel.hidden && typePanel.hidden) showBar(false)
+      if (tocPanel.hidden && typePanel.hidden && !bar.matches(':hover') && !bar.querySelector(':focus-visible')) showBar(false)
       else stayBar()
     }, BAR_MS)
   }
@@ -295,7 +296,7 @@ export function openTextReader({
     const plus = make('button', { type: 'button', textContent: 'A+' })
     minus.addEventListener('click', () => { textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
     plus.addEventListener('click', () => { textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says.size }), make('div', { className: 'group' }, minus, sizeOut, plus)))
+    typePanel.append(make('div', { className: 'reader-opt' }, make('span', { textContent: says.size }), make('div', { className: 'group' }, minus, sizeOut, plus)))
 
     for (const key of /** @type {const} */ (['font', 'margin', 'theme'])) {
       const group = make('div', { className: 'group' }, ...TEXT_CHOICES[key].map((option) => {
@@ -308,19 +309,14 @@ export function openTextReader({
         })
         return b
       }))
-      typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says[key] }), group))
+      typePanel.append(make('div', { className: 'reader-opt' }, make('span', { textContent: says[key] }), group))
     }
 
-    const sides = [false, true].map((to) => {
-      const b = make('button', { type: 'button', textContent: to ? reads.rtl : reads.ltr })
-      b.setAttribute('aria-pressed', String(rtl === to))
-      b.addEventListener('click', () => {
-        readTo(to)
-        for (const other of sides) other.setAttribute('aria-pressed', String(other === b))
-      })
-      return b
+    const side = sideLine(rtl, reads, (to) => {
+      readTo(to)
+      side.tell(to)
     })
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.side }), make('div', { className: 'group' }, ...sides)))
+    typePanel.append(side.line)
 
     typePanel.append(...tasteLines(mode, reads, language, (which) => {
       if (which === 'light') applyTheme()
@@ -361,10 +357,11 @@ export function openTextReader({
     root.style.setProperty('--text-night', NIGHT) // round dark paper it is night, also by day
     if (dark) {
       const warmLift = Math.round(mode.light * 10)
-      const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`
+      // Ash as the night round it, and a little lighter: it lies on it.
+      const bg = `rgb(${64 + warmLift}, ${57 + Math.round(warmLift * 0.7)}, ${58 + Math.round(warmLift * 0.4)})`
       sheet.style.backgroundColor = bg
       flow.style.backgroundColor = bg
-      edgeL.style.backgroundColor = `rgb(${32 + warmLift}, ${29 + Math.round(warmLift * 0.7)}, ${26 + Math.round(warmLift * 0.4)})`
+      edgeL.style.backgroundColor = `rgb(${74 + warmLift}, ${66 + Math.round(warmLift * 0.7)}, ${66 + Math.round(warmLift * 0.4)})`
       edgeR.style.backgroundColor = edgeL.style.backgroundColor
       sheet.style.color = `rgb(${222 - Math.round(mode.light * 8)}, ${214 - Math.round(mode.light * 10)}, ${198 - Math.round(mode.light * 14)})`
       return
@@ -873,7 +870,6 @@ export function openTextReader({
     if (!closer.closer()) pageBounds = book.getBoundingClientRect()
     closer.twice(innerWidth / 2, innerHeight / 2)
   })
-  closeBtn.addEventListener('click', shut)
   menuBtn?.addEventListener('click', () => menu?.())
   /** One of the two panels, or none. @param {HTMLElement | null} panel */
   const openPanel = (panel) => {
@@ -1031,7 +1027,8 @@ export function openTextReader({
     /** @param {'en' | 'es'} to */
     speak(to) {
       ;[w, says, reads] = [READER_WORDS[to], TEXT_WORDS[to], READS[to]]
-      for (const [e, text] of /** @type {const} */ ([[backBtn, w.back], [closeBtn, reads.close], [tocBtn, w.chapters], [zoomBtn, reads.zoom]])) e.textContent = text
+      for (const [e, text] of /** @type {const} */ ([[backBtn, w.back], [zoomBtn, reads.zoom]])) e.textContent = text
+      for (const [e, text] of /** @type {[HTMLButtonElement | undefined, string][]} */ ([[closeBtn, reads.close], [tocBtn, w.chapters], [others.before[0], reads.before], [others.after[0], reads.after]])) if (e) e.ariaLabel = e.title = text
       typeBtn.ariaLabel = typeBtn.title = reads.look
       if (menuBtn) menuBtn.ariaLabel = menuBtn.title = reads.menu
       Object.assign(playWords, reads)
