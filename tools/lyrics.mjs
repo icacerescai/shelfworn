@@ -283,7 +283,7 @@ try {
   await page.evaluate(() => void /** @type {any} */ (window).cds.choose(3))
   await is('window.read()')
   await page.keyboard.press('l')
-  await is('window.cds.state.chosen.reading === 0')
+  await is('window.cds.state.chosen.reading === 0 && window.cds.state.chosen.out === 1') // the words can be gone before the case has come all the way
   assert.deepEqual(await pose(), alone)
   assert.equal(await page.evaluate(() => localStorage.getItem('lyrics')), 'off')
   step('the choice is kept for another day, and hidden they leave the case as it was')
