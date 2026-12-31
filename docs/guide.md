@@ -11,7 +11,7 @@ For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bit
 
 **Without installing it:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) is the same Shelfworn in one file. Put it in a folder of its own, or on a USB stick, and open it. The first time takes some seconds more, and from a slow USB stick a few minutes. What it knows stays in `Shelfworn-data`, beside it.
 
-**The code is written with AI.** All of it is here, if you prefer to read it first.
+All of the code is here, if you prefer to read it first.
 
 To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs, comics and books as well. Your files stay as they are either way.
 
