@@ -446,7 +446,8 @@ try {
       const { x, y } = await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).clickablePoint()
       assert.ok((await at.look()).playing, 'it sounds until then')
       await page.evaluate(() => void /** @type {any} */ (window).cds.player.seek(179.5))
-      await at.until((s) => !s.track, 'the song ends')
+      // The player says it ended only after it has read what is around the end, and a runner that stops has held one read for 13 s.
+      await at.until((s) => !s.track, 'the song ends', 60000)
       await page.waitForFunction(() => !document.querySelector('#menu .now-row')?.checkVisibility({ visibilityProperty: true })) // and the menu has shown it
       await page.touchscreen.tap(x, y)
       await at.until((s) => s.mode === 'all', 'a finger chooses all the music').catch(async (error) => {
