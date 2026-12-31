@@ -82,6 +82,8 @@ export const PARTS = {
     'node tools/screens.mjs',
     'node tools/phone.mjs',
     'node tools/returns.mjs',
+    // Started again, the disc that was left halfway is offered, and goes on with one tap.
+    'node tools/resume.mjs',
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
