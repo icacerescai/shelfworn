@@ -329,7 +329,9 @@ try {
     await until(() => phone.playing === plays, `a tap on the disc ${plays ? 'plays it again' : 'pauses it'}`)
     await page.waitForFunction((p) => /** @type {any} */ (window).cds.now.playing === p, {}, plays)
   }
-  ok('a tap on the disc pauses it, and another one plays it')
+  await wait(900)
+  assert.equal(await page.$eval('#waits', (e) => e.classList.contains('on')), false, 'it sounds, and the page says that it is opening')
+  ok('a tap on the disc pauses it, and another one plays it, and nothing says that it is on its way')
 
   // The place in the song is in the bar, and a finger takes it there.
   await page.touchscreen.tap(8, 700)
