@@ -176,6 +176,7 @@ body:has(dialog[open]) #search-button { opacity: 0; pointer-events: none; }
 #search-panel .search-more { margin-top: 0.75em; }
 @media (max-width: 700px) { #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 170px); width: 48px; height: 48px; font-size: 16px; } body.controller-connected #search-button { right: calc(var(--pad-right) + 290px); } }
 @media (pointer: coarse) { body #search-button, body.controller-connected #search-button { z-index: 5; top: calc(max(var(--bar, 0px), var(--pad-top)) + 60px); right: calc(var(--pad-right) + 4px); } }
+@media (pointer: coarse) { body:has(#search-button:not([hidden])) #tutorial { right: calc(var(--pad-right) + 60px); } }
 @media (pointer: coarse) { body:not(:has(#help-button:not([hidden]))) #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 58px); } }
 @media (pointer: coarse) { body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(var(--pad-right) + 178px); } }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) { body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(var(--pad-right) + 58px); } }
