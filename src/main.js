@@ -43,6 +43,7 @@ import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createLoudness } from './loudness.js'
 import { createReopen, placeIn } from './reopen.js'
+import { createFrontName, saidOf } from './front-name.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
@@ -1388,6 +1389,7 @@ function step(/** @type {number} */ dt) {
   if (stepSnake(dt)) moving = true
   if (travel(dt)) moving = true
   if (stepGlow(dt)) moving = true
+  if (stepName(dt)) moving = true
   if (stepZoom(dt)) moving = true
   letters = false
   if (comics?.step(dt)) moving = true
@@ -1643,6 +1645,15 @@ function titledSkin(id) {
   if (one.look !== getSkin()) Object.assign(one, { look: getSkin(), skin: { ...plain[getSkin()], label: one.texture } })
   return one.skin
 }
+/**
+ * How much one is on its feet already, from 0 to 1. On the way from another view it is still in the air, and its shade would be a line on the floor with nobody over it.
+ * @param {Placed} p @param {ReturnType<typeof footOf>} at
+ */
+function landed({ position, scale, book }, at) {
+  const under = (book ? book.box.min.y : -6.25) * (scale?.y ?? 1)
+  const off = Math.hypot(position.x - at.x, position.y + under - at.y - at.lift)
+  return 1 - eased(Math.min(1, Math.max(0, (off - 0.4) / 2.6)))
+}
 /** What is seen under the things of the shelf, as much as they are there. */
 function feetNow() {
   const much = shelfSeen() && !serpent.here() ? mix.shelf ** 3 * easeOut(state.since / ENTER) ** 3 * (1 - state.near) : 0
@@ -1651,7 +1662,7 @@ function feetNow() {
     if (!p.seen && p.seen !== undefined || comics?.isOut(slots[i]) || p.out !== undefined) return []
     const o = slots[i] - state.scroll
     const at = footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })
-    return [{ ...at, colour: /** @type {[number, number, number]} */ (p.tint ?? spineTints.get(p.album) ?? [0.05, 0.05, 0.05]), much }]
+    return [{ ...at, colour: /** @type {[number, number, number]} */ (p.tint ?? spineTints.get(p.album) ?? [0.05, 0.05, 0.05]), much: much * landed(p, at) }]
   }))
 }
 /** Where the shelf ends in the picture, as much as it is there. While one is out it is seen from as much farther as it goes back. */
@@ -1953,7 +1964,86 @@ function render(onlyDiscs = false) {
   if (placed.length && !covered) dress()
   if (onlyDiscs) return
   placeGuides()
+  nameFront()
   placeVerses()
+}
+
+/** In which views the one in front is named, and in which of two shapes. Only for trying them, in the tools and with `?naming=shelf,line`: it is not a setting. */
+const naming = {
+  views: /** @type {'off' | 'shelf' | 'all'} */ ((query.get('naming') ?? '').match(/off|all/)?.[0] ?? 'shelf'),
+  line: /line/.test(query.get('naming') ?? '')
+}
+/** Where a view leaves the page bare beside the views: there its name can be read. The others have things all over. @type {Record<string, 'left' | 'right' | undefined>} */
+const BARE = { skewed: 'right', wave: 'left', crate: 'left' }
+const frontName = {
+  ...createFrontName(), now: { slot: 0, much: 0, aside: 0 }, was: 0, id: '',
+  /** Where there is room for it in the picture: looked for as the shelf stops, and not for each picture. */
+  room: { key: '', at: 0, y: 0, fits: false }
+}
+/** @param {number} dt @returns {boolean} whether it goes on by itself */
+function stepName(dt) {
+  const { moving, ...now } = frontName.step({ scroll: state.scroll, goal: state.goal, moved: state.scroll - frontName.was, dt })
+  Object.assign(frontName, { was: state.scroll, now })
+  return moving && naming.views !== 'off'
+}
+/** Half way between the foot of the shelf and what is under it, or in another view beside the views. @param {HTMLElement} e @param {'left' | 'right' | undefined} side */
+function roomForName(e, side) {
+  const under = (offered() ? $('close-up') : $('foot')).getBoundingClientRect()
+  const { height } = e.getBoundingClientRect()
+  if (!side) {
+    // Its line begins where the first word of the views does.
+    const first = $('views').querySelector('button')
+    if (first && naming.line) e.style.setProperty('--from', `${(first.getBoundingClientRect().left + parseFloat(getComputedStyle(first).paddingLeft) - $('foot').getBoundingClientRect().left).toFixed(1)}px`)
+    const foot = (1 - (shelfRows.room().frame.low * zoom.z) / normalSize() - zoom.y) * 0.5 * canvas.clientHeight
+    return { y: (foot + under.top) / 2, fits: under.top - foot > height * 1.5 }
+  }
+  // A telephone has no page beside its views: there it is over them.
+  const beside = canvas.clientWidth - under.width > under.width
+  const y = beside ? (under.top + under.bottom) / 2 : under.top - height
+  const { left, right } = e.getBoundingClientRect()
+  const free = [0, 0.25, 0.5, 0.75, 1].every((k) => [-0.5, 0.5].every((j) => stage.pick(placed, left + (right - left) * k, y + height * j) < 0))
+  return { y, fits: free }
+}
+/** How much the shelf is there, where the one in front is: as much as the last of those round it. @param {number} slot */
+function frontLanded(slot) {
+  if (state.view !== 'shelf') return 1
+  let least = slots.includes(slot) ? 1 : 0
+  for (const [i, p] of placed.entries()) {
+    const o = slots[i] - state.scroll
+    if (Math.abs(o) > 12 || p.out !== undefined || comics?.isOut(slots[i])) continue
+    least = Math.min(least, landed(p, footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })))
+  }
+  return least
+}
+/** The one that is in front now. While one is out its name is in the bar. */
+function nameFront() {
+  const e = document.getElementById('front-name')
+  if (!e) return
+  const { slot, much, aside } = frontName.now
+  const onShelf = state.view === 'shelf'
+  const side = onShelf ? undefined : BARE[state.view]
+  const seen = naming.views !== 'off' && (onShelf || (naming.views === 'all' && Boolean(side))) && !state.then && !snake.on && !serpent.here() && !rows.changing()
+  const album = seen ? rows.album(slot) : null
+  // From one view to another it is not there: each has its place for it, and it waits for the one it names to be in its own.
+  const there = album ? much * eased(Math.max(0, (mix[state.view] - 0.9) / 0.1)) * frontLanded(slot) : 0
+  if (there < 0.01 || !album) return void e.style.setProperty('--much', '0')
+  if (frontName.id !== album.id) {
+    const { title, by } = saidOf(album)
+    Object.assign(frontName, { id: album.id })
+    e.children[0].textContent = title
+    e.children[1].textContent = by
+  }
+  const { classList } = e
+  classList.toggle('line', naming.line)
+  for (const way of ['left', 'right']) classList.toggle(way, side === way)
+  const key = [state.view, album.id, naming.line, zoom.z, canvas.clientWidth, canvas.clientHeight, Boolean(offered())].join()
+  const { room } = frontName
+  if (room.key !== key || (side && performance.now() - room.at > 250)) {
+    Object.assign(room, roomForName(e, side), { key, at: performance.now() })
+    e.style.setProperty('--at', `${room.y.toFixed(1)}px`)
+  }
+  e.style.setProperty('--much', room.fits ? there.toFixed(3) : '0')
+  e.style.setProperty('--aside', restful.matches ? '0' : `${(aside * 2).toFixed(3)}em`)
 }
 
 const guides = { /** The view they have come to. */ view: '', on: remember('guides') === 'on', by: /** @type {object | null} */ (null), says: /** @type {ReturnType<typeof groups>} */ ([]), /** By disc; `spot`: which of the view's places it is at; `slot`: the disc's place. @type {Map<string, { e: HTMLElement, spot: number, slot: number }>} */ shown: new Map() }
@@ -2270,6 +2360,7 @@ function controls() {
   else if ($('views').hidden !== out || wasOpen !== Boolean(c?.opening)) hud.come()
   wasOpen = Boolean(c?.opening)
   $('views').hidden = out
+  document.getElementById('front-name')?.toggleAttribute('hidden', out)
   $('close-up').hidden = !(c || volume || left)
   $('read').hidden = !volume
   bar?.draw() // before anybody asks how much room it takes
@@ -3452,6 +3543,7 @@ canvas.addEventListener('wheel', (e) => {
   if (fine && state.chosen && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
   // With something in the hand it is for nothing else: whoever rolls by habit changes nothing. The volume has its own control (src/bar.js).
   if (state.chosen || inHand()) return
+  hud.come() // whoever goes along the shelf sees where it is, and the name of the one in front
   const step = e.deltaMode ? 30 : 1
   const d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * step
   // Shift lays a wheel on its side: Chrome does it on some systems, and here it is done for the others.
@@ -3877,7 +3969,7 @@ bar = createBar($('close-up'), {
 })
 /** What the bar offers over the views is no wider than they are, with the die beside them. */
 const foot = document.getElementById('foot') ?? $('views')
-new ResizeObserver(() => { if (foot.offsetWidth) $('close-up').style.setProperty('--foot-wide', `${foot.offsetWidth}px`) }).observe(foot)
+new ResizeObserver(() => { if (foot.offsetWidth) for (const id of ['close-up', 'front-name']) document.getElementById(id)?.style.setProperty('--foot-wide', `${foot.offsetWidth}px`) }).observe(foot)
 const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
 const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
@@ -4824,7 +4916,7 @@ Object.assign(window, {
       turnDiscs(dt)
       render()
     },
-    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
+    placed: () => placed, slots: () => slots, hud, naming(/** @type {Partial<typeof naming>} */ how) { Object.assign(naming, how); wake() }, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: isDressed,
     /** How many of the cases in the picture have their own print. */

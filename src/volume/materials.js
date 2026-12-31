@@ -325,10 +325,11 @@ void main() {
     vec2 ends = min(uvTex, 1.0 - uvTex) / px;
 #ifdef ROUNDED
     float inside = ends.y;
+    float wide = max(1.5, 0.09 / (px.y * uSize.y)); // across, a thin one is drawn thicker than it is
 #else
     float inside = min(ends.x, ends.y);
-#endif
     float wide = max(1.5, 0.09 / min(px.x * uSize.x, px.y * uSize.y));
+#endif
     float much = min(uFocus, 1.0) * still;
     shown *= 1.0 - 0.75 * much * (1.0 - smoothstep(wide * 2.0 - 0.5, wide * 2.0 + 0.5, inside));
     shown = mix(shown, vec3(0.98, 1.0, 1.0) * 0.42, much * (1.0 - smoothstep(wide - 0.5, wide + 0.5, inside)));
