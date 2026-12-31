@@ -15,6 +15,8 @@ The shelf is what is looked at. What is over it is little, quiet and always the 
 
 There is no other colour: not for a warning, not for a wait. What went wrong is said with words and more weight. The colours have their names at the top of `public/style.css`, and everywhere else only the names are written. The paper of a book, the covers and the 3D are not the page's, and this does not speak of them.
 
+By night a cover as dark as the page would be lost on it: its edge takes the colour of the line round what floats, and more the more alike they are (`src/volume/materials.js`). By day it is left as it is.
+
 ## Three shapes
 
 - **Pill**: everything that is pressed or chosen, whatever its size. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
