@@ -19,6 +19,8 @@ function menu() {
   if (!pageNow() || document.querySelector('dialog[open], .reader')) return
   // What had the focus gets it back when the menu closes: nothing, or OK would open it again.
   ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur()
+  // Its menu key can be the first thing heard of it: the menu has to know that there is no finger to reach the shelf with.
+  document.body.classList.add('by-remote')
   document.getElementById('more')?.click()
 }
 listen((told) => told.event === 'menu' && menu())

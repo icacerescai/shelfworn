@@ -119,10 +119,12 @@ export function createMenu(opener, panel, page, settings) {
   const viewLabel = make('p', 'sec-label')
   const views = choice(VIEWS.map(({ id }) => id), (id) => { page.view?.(id); draw() })
   views.classList.add('view-choice')
+  // The views are chosen on the pill at the foot of the shelf. A television's remote reaches no pill: for it they are here too.
+  const viewBlock = make('section', 'view-block', viewLabel, views)
   const orderLabel = make('p', 'sec-label')
   const order = choice(['artist', 'album', 'author', 'year', 'recent', 'most'], (by) => { page.order(by); draw() })
   order.classList.add('order-choice')
-  const content = make('div', 'menu-pages', playBlock, miniBlock, shelfActs, coversBlock, make('section', 'view-block', viewLabel, views), make('section', 'shelf-block', orderLabel, order))
+  const content = make('div', 'menu-pages', playBlock, miniBlock, shelfActs, coversBlock, viewBlock, make('section', 'shelf-block', orderLabel, order))
 
   // --- The head, with the bar it is pulled by, and the foot, which is always in sight ------------------
   const shows = choice(['all', 'music', 'comics', 'books'], (key) => { page.show?.(key); draw() })
@@ -241,6 +243,8 @@ export function createMenu(opener, panel, page, settings) {
     chosen(shuffle, (key) => word(`shuffle_${key}`), (key) => key === now.shuffle)
     setDisabled(b('before'), !now.sounds)
     setDisabled(b('after'), !now.sounds)
+    const remote = now.remote || document.body.classList.contains('by-remote')
+    viewBlock.hidden = !remote
     shows.hidden = !now.collection
     playBlock.hidden = !plays
     accompanied ||= !plays && panel.open && now.playing
