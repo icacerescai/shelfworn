@@ -26,9 +26,9 @@ Recorre tu colección, toma una caja y gírala en la mano.
 
 ### Reproduce
 
-Abre la caja y elige un tema, o arrastra alrededor del disco para moverte por la canción.
+Abre la caja y elige un tema. La barra tiene la canción, por dónde va y el volumen.
 
-<img src="docs/readme/open-es.svg" width="100%" alt="La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero toma la cuenta del anillo que rodea al disco y adelanta la canción.">
+<img src="docs/readme/open-es.svg" width="100%" alt="La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero baja a la barra y adelanta la canción por su línea.">
 
 ### Lee la letra
 

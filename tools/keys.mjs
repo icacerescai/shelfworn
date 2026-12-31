@@ -14,11 +14,11 @@ const { page, close } = await openPage({ width: 1302, height: 882, gpu: Boolean(
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const look = () => page.evaluate(() => {
-  const { state, now, sound, gauge, keyboard, player, zoom } = /** @type {any} */ (window).cds
+  const { state, now, sound, keyboard, player, zoom } = /** @type {any} */ (window).cds
   const c = state.chosen
   return {
-    view: state.view, goal: state.goal, now: { ...now }, sound: { ...sound }, gauge: { ...gauge }, keyboard: { ...keyboard }, zoom: { ...zoom }, place: player.position(),
-    loud: player.output()?.loud.gain.value, help: /** @type {any} */ (window).cds.settings.at() === 'controls', language: document.documentElement.lang,
+    view: state.view, goal: state.goal, now: { ...now }, sound: { ...sound }, keyboard: { ...keyboard }, zoom: { ...zoom }, place: player.position(),
+    loud: player.output()?.loud.gain.value, bar: { time: document.getElementById('bar-time')?.textContent ?? '', level: Number(/** @type {HTMLInputElement} */ (document.getElementById('level')).value), seen: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('close-up'))).opacity) }, told: document.querySelector('#loudness.on .time')?.textContent ?? '', help: /** @type {any} */ (window).cds.settings.at() === 'controls', language: document.documentElement.lang,
     chosen: c && { id: c.album.id, open: c.open, opening: c.opening, yaw: c.yaw, list: c.list && { over: c.list.over, mark: c.list.mark, ids: c.list.tracks.map((/** @type {any} */ t) => t.id), sounds: c.list.lit[0].row } }
   }
 })
@@ -72,19 +72,19 @@ try {
   await press('ArrowRight', 'ArrowRight', 'ArrowRight')
   await wait(120)
   s = await look()
-  assert.ok(s.gauge.trackUntil > 0)
+  assert.ok(/^0:1[5-9] /.test(s.bar.time) && s.bar.seen > 0, `the bar says where it goes, at once: ${s.bar.time}`)
   await picture('seek')
   s = await until((s) => (s.place?.at ?? 0) > 15.2 && s.now.playing, 'fifteen seconds on', 4000)
   assert.ok((s.place?.at ?? 0) < 20, `not further: ${s.place?.at}`)
   await press('ArrowLeft')
   s = await until((s) => (s.place?.at ?? 99) < 14.5 && (s.place?.at ?? 0) > 10.1, 'five seconds back')
   assert.equal(s.now.trackId, s.chosen?.list?.ids[1])
-  await until((s) => s.gauge.trackShows === 0, 'the line goes by itself')
-  step('with the lid open the arrows move five seconds, several as one jump, and the line comes and goes')
+  step('with the lid open the arrows move five seconds, several as one jump, and the bar says it')
 
   const { level } = s.sound
   await press('ArrowDown', 'ArrowDown')
   s = await until((s) => Math.abs(s.sound.level - level + 0.1) < 0.001 && Math.abs((s.loud ?? 0) - s.sound.level ** 3) < 0.01, 'quieter')
+  assert.ok(Math.abs(s.bar.level - s.sound.level) < 0.006 && s.told === '', `the bar says how loud it is, and nothing else does: ${s.bar.level}, «${s.told}»`)
   await picture('volume')
   await press('m')
   await until((s) => s.sound.muted && (s.loud ?? 1) < 0.001, 'silent')
@@ -145,6 +145,12 @@ try {
   await until((s) => s.goal === 4, 'away')
   await press('n')
   await until((s) => s.goal === 1, 'L goes to the disc that sounds')
+  await press('ArrowDown')
+  s = await until((s) => s.told !== '', 'over the shelf, with no bar, it is said for a moment')
+  assert.equal(parseInt(s.told), Math.round(s.sound.level * 100))
+  await picture('volume-shelf')
+  await until((s) => s.told === '', 'and goes by itself')
+  await press('ArrowUp')
   step('Escape closes the lid and then goes back, and N finds the disc that sounds')
 
   const last = (await page.evaluate(() => /** @type {any} */ (window).cds.albums.length)) - 1

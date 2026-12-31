@@ -89,6 +89,24 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up.bar.of-left:not([hidden]) { display: flex; bottom: calc(var(--bar-low) + var(--over-views)); width: max-content; max-width: var(--foot-wide, var(--bar-wide)); min-height: 0; padding: 4px; column-gap: 8px; border-radius: var(--pill); }
 .bar.of-left #bar-head { flex: 0 1 auto; }
 body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + 2 * var(--over-views) + 16px); }
+/* How loud it is, where one looks for it: at the right, before the menu. With a finger the telephone has its own buttons for it, and a narrow
+   window has it in the menu. */
+#loud { grid-area: loud; display: none; align-items: center; }
+#loud #mute { min-width: 2.5em; }
+#loud #level { width: 6em; }
+@media (hover: hover) and (pointer: fine) and (min-width: 801px) {
+  :root { --bar-wide: max(min(70vw, 72 * var(--ui)), min(100vw - 24px, 52 * var(--ui))); }
+  .bar.of-disc:has(#loud:not([hidden])) { grid: "back head head head head menu" auto "back moves place words loud menu" auto / auto auto 1fr auto auto auto; }
+  .bar.of-disc #loud:not([hidden]) { display: flex; }
+}
+/* What is said of it where no control is in sight: src/loudness.js. It is a control's word, and is of the same glass. Over what is read it is solid. */
+#loudness { position: fixed; z-index: 46; inset: calc(var(--from-top) + 4.5em) auto auto 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.75em; margin: 0; padding: 0.75em 1em; border: 0; font: 400 max(var(--ui), 14px) / 1.25 var(--letters); color: var(--cream); border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); opacity: 0; visibility: hidden; transition: opacity var(--goes), visibility 0s var(--goes); pointer-events: none; }
+#loudness.on { opacity: 1; visibility: visible; transition: opacity var(--press); }
+#loudness[popover] { background: var(--flat); }
+#loudness svg { display: block; width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#loudness .loud-line { width: 9em; height: 4px; border-radius: var(--pill); background: linear-gradient(90deg, var(--cream) var(--part, 0%), rgb(var(--ink) / 0.24) var(--part, 0%)); }
+#loudness .time { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { #loudness { transition: none; } }
 #volume-before { grid-area: before; }
 #volume-after { grid-area: after; }
 @media (pointer: fine) and (min-width: 601px) { .bar.of-volume #volume-before[hidden] ~ #place { margin-left: -1em; width: calc(100% + 1em); } }
@@ -289,7 +307,7 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 body.glass { --glass: rgb(var(--panel)); }
 body.glass [data-glazed] { --glass: none; }
 /* The shade under the letters is as fine as they are: with it the glass can stay light over a white cover, and the discs are still seen. */
-body.glass :is(#views, #media, #close-up, #fresh) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
+body.glass :is(#views, #media, #close-up, #fresh, #loudness:not([popover])) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass button { text-shadow: inherit; }
 body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
 #views, #media, .bar, #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
@@ -317,7 +335,7 @@ body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { trans
 @starting-style { #menu[open] { transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { #menu, #settings, dialog, dialog::backdrop, #tutorial, #note, #guides span, #close-up button { transition: none !important; } }
 /* Under the bar Edge puts over the page with F11: src/strip.js. */
-:is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
+:is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial, #loudness) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
 #more, #search-button, #help-button, #surprise { width: 3em; height: 3em; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
 #more { position: fixed; top: var(--from-top); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
 #surprise { flex: none; font-size: inherit; }
@@ -722,7 +740,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
 
   /* Safe-area positioning & >= 48dp touch targets. */
-  :is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
+  :is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial, #loudness) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
   #more, #search-button, #help-button, #surprise { width: 48px; height: 48px; font-size: 16px; }
   #more { right: calc(var(--pad-right) + 4px); }
   #search-button { right: calc(var(--pad-right) + 58px); }
@@ -892,6 +910,7 @@ body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; 
 /* The question of a newer version: src/updates.js. */
 .update-card { width: min(38em, 92vw); padding: 2em 2em 1.5em; text-align: center; }
 @media (pointer: coarse) { .update-card { padding: 24px 24px 24px; } }
+.update-card h1 { white-space: pre-line; }
 .update-card p { margin: 0.5em 0 0; text-wrap: pretty; }
 .update-card p:not(.row) { color: var(--ash); }
 .update-card .row { margin-top: 1.5em; }

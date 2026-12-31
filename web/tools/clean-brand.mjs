@@ -1077,8 +1077,7 @@ function makeCarouselShots(lang) {
           open: 0.86,
           spin: 0.36,
           playingTrack: 1,
-          tracks: ['Still Life', 'Morning Glass', 'Old Key', 'Last Train'],
-          gauge: { track: 0.44, trackShows: 1, volume: 0.72, volumeShows: 0 }
+          tracks: ['Still Life', 'Morning Glass', 'Old Key', 'Last Train']
         }
       ],
       overlay: head(copy.h4)
@@ -2113,7 +2112,6 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
           wear: item.wear ?? 0,
           wearSeed: wearSeed(disc.id),
           list: skin.list ?? null,
-          gauge: item.gauge ?? undefined,
           fade: item.fade ?? 1,
           focus: 0
         })

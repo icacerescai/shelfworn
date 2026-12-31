@@ -39,6 +39,7 @@ import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
+import { createLoudness } from './loudness.js'
 import { createReopen, placeIn } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
@@ -745,13 +746,11 @@ let placed = []
 /** The place on the shelf of each one in `placed`. @type {number[]} */
 let slots = []
 const now = { playing: false, albumId: /** @type {string | null} */ (null), trackId: /** @type {string | null} */ (null) }
-/** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc; `rolls`: two fingers on a touchpad have it, rows and all; `caught`: it came down on a shelf that was going by, and stopped it; `left`: how far that one still had to go, and `since` when it is caught. */
-const hand = { down: false, moves: false, rings: false, rolls: false, slides: /** @type {boolean | null} */ (null), x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, left: 0, since: 0, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
+/** `moves`: it carries the picture, and not what is in it, until it lets go; `rolls`: two fingers on a touchpad have it, rows and all; `caught`: it came down on a shelf that was going by, and stopped it; `left`: how far that one still had to go, and `since` when it is caught. */
+const hand = { down: false, moves: false, rolls: false, slides: /** @type {boolean | null} */ (null), x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, left: 0, since: 0, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
 /** Whether the last thing used was the keyboard; `here`: and it is on the shelf, or on what came out of it; `glow`: how much that stands out. */
 const keyboard = { used: false, here: false, glow: 0, repeats: false }
 const HELD_GLOW = 2.2 // of what is out: close, its plastic gives back a third of the light, so to the eye it is softer than on the shelf
-/** The marks round the disc: each shows until a moment, and then goes by itself. */
-const gauge = { track: 0, trackShows: 0, trackUntil: 0, volume: 0, volumeShows: 0, volumeUntil: 0 }
 /** The picture's size and place, and where they are going. `asked`: the size the hand asks for, before it stops at normal. */
 const zoom = { z: 1, x: 0, y: 0, toZ: 1, toX: 0, toY: 0, asked: 1 }
 /** The size and place that are not in use: the shelf's while a case is out, and those the last case had while it is not. */
@@ -1054,17 +1053,11 @@ function placeVerses() {
   verses.show(much * seenAt(middle, new Vector3(0, 0, 1).applyQuaternion(shut.quaternion)))
 }
 
-/** Returns whether the marks, or the light on what the keyboard is on, are still changing. @param {number} dt */
-function stepMarks(dt) {
-  const t = performance.now()
+/** Returns whether the light on what the keyboard is on is still changing. @param {number} dt */
+function stepGlow(dt) {
   const glow = !keyboard.here ? 0 : state.chosen || comics?.holds() ? HELD_GLOW : 1
-  const moving = gauge.trackShows + gauge.volumeShows > 0 || t < gauge.trackUntil || t < gauge.volumeUntil || keyboard.glow !== glow
+  const moving = keyboard.glow !== glow
   keyboard.glow = toward(keyboard.glow, glow, 9, dt)
-  const place = player.position()
-  gauge.trackShows = toward(gauge.trackShows, t < gauge.trackUntil && place ? 1 : 0, t < gauge.trackUntil ? 14 : 4, dt)
-  if (place) gauge.track = (seeking ?? place.at) / place.of
-  gauge.volumeShows = toward(gauge.volumeShows, t < gauge.volumeUntil ? 1 : 0, t < gauge.volumeUntil ? 14 : 4, dt)
-  gauge.volume = toward(gauge.volume, sound.muted ? 0 : sound.level, 22, dt)
   return moving
 }
 
@@ -1382,7 +1375,7 @@ function step(/** @type {number} */ dt) {
   if (stepPick(dt)) moving = true
   if (stepSnake(dt)) moving = true
   if (travel(dt)) moving = true
-  if (stepMarks(dt)) moving = true
+  if (stepGlow(dt)) moving = true
   if (stepZoom(dt)) moving = true
   letters = false
   if (comics?.step(dt)) moving = true
@@ -1588,7 +1581,6 @@ function placeOut(c, fov) {
     tall,
     album: c.album.id,
     list: c.list,
-    gauge,
     focus: keyboard.glow,
     pivot: REST.open.x * o
   }, c)
@@ -1708,9 +1700,7 @@ function arrange() {
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     pose.position.z -= aside
-    // In the views the volume shows on the disc that sounds, or else on the one in front.
-    const marked = now.albumId ? now.albumId === id : slot === Math.round(state.goal)
-    placed.push({ ...pose, skin, open: 0, ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0, ...(marked ? { gauge: { ...gauge, trackShows: 0 } } : {}) })
+    placed.push({ ...pose, skin, open: 0, ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
     slots.push(slot)
   }
 }
@@ -2547,6 +2537,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   heard(level) {
     if (level) sound.level = level
     sound.muted = level === 0
+    bar?.draw()
   },
   changed({ playing, albumId, trackId }) {
     if (now.playing === playing && now.albumId === albumId && now.trackId === trackId) return
@@ -2775,13 +2766,20 @@ function playTrack(albumId, trackId) {
   void player.play(albumId, trackId)
 }
 
+const loudness = createLoudness()
+/** How loud it is now is read in the control that is in sight, that of the menu or that of the bar. With neither, it is said for a moment. */
+function tellVolume() {
+  bar?.draw()
+  if (/** @type {HTMLDialogElement} */ ($('menu')).open || bar?.tells()) return loudness.hide()
+  loudness.show(sound.muted ? 0 : sound.level, language)
+}
 /** @param {number} level */
 function setVolume(level, muted = false) {
   if (!muted) sound.level = Math.min(1, Math.max(0, level))
   sound.muted = muted
   player.volume(muted ? 0 : sound.level)
   remember('volume', sound.level.toFixed(3))
-  gauge.volumeUntil = performance.now() + 1100
+  tellVolume()
   wake()
 }
 
@@ -2791,35 +2789,14 @@ function moveBy(seconds) {
   const place = player.position()
   if (!place || now.albumId !== state.chosen?.album.id) return
   seeking = Math.max(0, (seeking ?? place.at) + seconds)
-  gauge.trackUntil = performance.now() + 1500
+  bar?.draw()
   clearTimeout(landing)
   landing = window.setTimeout(() => {
     const to = seeking ?? 0
     seeking = null
-    void (to < place.of ? player.seek(to) : player.skip(1))
+    void (to < place.of ? player.seek(to) : player.skip(1))?.then(() => bar?.draw())
   }, 160)
   wake()
-}
-
-/** The ring round the open disc that sounds tells how far the track is, and is there for a hand to take it, whenever the hand moves. */
-function showRing() {
-  const c = state.chosen
-  if (!c?.opening || state.then || output === 'aimp' || now.albumId !== c.album.id || !player.position()) return
-  gauge.trackUntil = performance.now() + 1500
-  wake()
-}
-/** Whether a point of the page is on that ring, while it shows. @param {number} x @param {number} y */
-const onRing = (x, y) => gauge.trackShows > 0.3 && byRing(x, y)
-/** The same whether it shows or not. @param {number} x @param {number} y @param {number} [slack] how far from it, in centimetres */
-const byRing = (x, y, slack) => Boolean(state.chosen?.opening && state.chosen.open > 0.9 && now.albumId === state.chosen.album.id && output !== 'aimp' && player.position() && stage.roundDisc(placed[0], x, y, placed[0].playing ?? 0, slack)?.near)
-/** Takes the track to where the hand is round the disc. It stops at its ends, and does not jump from one to the other. @param {number} x @param {number} y */
-function ringTo(x, y, first = false) {
-  const place = player.position()
-  const at = place && placed[0] ? stage.roundDisc(placed[0], x, y, placed[0].playing ?? 0) : null
-  if (!place || !at) return
-  const was = (seeking ?? place.at) / place.of
-  seeking = Math.min(0.995, !first && Math.abs(at.turn - was) > 0.5 ? Math.round(was) : at.turn) * place.of
-  showRing()
 }
 
 // --- Nothing on screen but the discs ------------------------------------------------------------------
@@ -3033,11 +3010,6 @@ function slideTo(to) {
   again()
   return true
 }
-function endRing(/** @type {boolean} */ seeks) {
-  if (seeks && seeking !== null) void player.seek(seeking)
-  seeking = null
-  wake()
-}
 /** What is under a point of the page, or -1. With a case or a volume in the hand the shelf is dark, and there is nothing else. @param {number} x @param {number} y */
 function under(x, y) {
   const i = stage.pick(placed, x, y)
@@ -3065,7 +3037,6 @@ const fingers = createTouchGestures({
   slideMove: dragged.move,
   slideEnd: dragged.end,
   onDisc: (x, y) => (stage.onDisc(placed[0], x, y) ? stage.discUnder(placed[0], x, y) : -1),
-  onRing: (x, y) => byRing(x, y, 1.2),
   snapshot: () => ({ goal: state.goal, side: state.side, gone, yaw: state.chosen?.yaw ?? 0, pitch: state.chosen?.pitch ?? 0, slid: state.chosen?.list?.slide.at, facing: comics?.facing() }),
   restore(was) {
     const { goal, side, gone: rowsGone, yaw, pitch, slid, facing } = /** @type {{ goal: number, side: number, gone: number, yaw: number, pitch: number, slid?: number, facing?: { yaw: number, pitch: number } }} */ (was)
@@ -3082,11 +3053,9 @@ const fingers = createTouchGestures({
     const c = state.chosen
     const track = c?.list?.tracks[row]
     if (c && track) playTrack(c.album.id, track.id)
-    showRing()
   },
   playDisc(disc) {
     if (state.chosen) playDisc(state.chosen, disc)
-    showRing()
   },
   toggleLid: () => (inHand() ? comics?.open() : toggleLid()),
   hudTap() {
@@ -3112,21 +3081,12 @@ const fingers = createTouchGestures({
   },
   scroll: goAlong,
   letGo,
-  ringStart(x, y) {
-    clearTimeout(landing)
-    ringTo(x, y, true)
-  },
-  ringMove: (x, y) => ringTo(x, y),
-  ringEnd: endRing,
   dragging: (on) => void canvas.classList.toggle('dragging', on),
   wake
 })
 const scratch = bindScratch(canvas, player, now, {
   wake, fingers, project: stage.roundDisc, restful: () => restful.matches,
-  tap() {
-    playOrPause()
-    showRing()
-  },
+  tap: playOrPause,
   stop: () => { if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0 },
   open: () => !state.then && state.chosen?.opening && state.chosen.open > 0.9 && placed[0]?.seen ? placed[0] : null
 })
@@ -3200,18 +3160,12 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button > 1 || !e.isPrimary || e.pointerType === 'touch' || (comics?.holds() && !inHand())) return
   canvas.setPointerCapture(e.pointerId)
   const moves = e.ctrlKey || e.button === 1
-  Object.assign(hand, { down: true, moves, slides: null, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now(), trail: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }] })
+  Object.assign(hand, { down: true, moves, slides: null, x: e.clientX, y: e.clientY, far: 0, at: performance.now(), trail: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }] })
   if (state.chosen || !moves) catchIt()
   if (inHand()) comics?.hold(true)
-  if (hand.rings) {
-    clearTimeout(landing) // the keys' own jump
-    ringTo(e.clientX, e.clientY, true)
-  }
 })
 canvas.addEventListener('pointermove', (e) => {
   if (!e.isPrimary || e.pointerType === 'touch') return
-  if (hand.rings) return ringTo(e.clientX, e.clientY)
-  showRing()
   Object.assign(mouse, { x: e.clientX, y: e.clientY })
   if (!hand.down) {
     canvas.classList.toggle('over', !state.then && !e.ctrlKey && under(e.clientX, e.clientY) >= 0)
@@ -3251,10 +3205,6 @@ canvas.addEventListener('pointerup', (e) => {
   const clicked = hand.down && !hand.moves && hand.far < SLACK
   hand.down = false
   canvas.classList.remove('dragging')
-  if (hand.rings) {
-    hand.rings = false
-    return endRing(true)
-  }
   // A hand that stopped before letting go does not throw the case.
   const stopped = performance.now() - hand.at > 90
   if (hand.slides) {
@@ -3286,14 +3236,12 @@ canvas.addEventListener('pointerup', (e) => {
   else if (c) toggleLid()
   else if (inHand()) comics?.open()
   else choose(slots[i])
-  showRing()
 })
 canvas.addEventListener('pointercancel', (e) => {
   if (e.pointerType === 'touch') return
-  if (hand.rings) seeking = null
   if (hand.slides) dragged.end(0)
   hand.slides = null
-  hand.down = hand.rings = false
+  hand.down = false
   if (inHand()) comics?.hold(false)
   else if (!state.chosen) settleSoon()
 })
@@ -3334,7 +3282,7 @@ canvas.addEventListener('wheel', (e) => {
   if (comics?.holds() && !inHand()) return
   // On the shelf they go along it, as a wheel does: many a mouse turns as finely as they do.
   const fine = byFingers(e)
-  // On a list that is longer than the lid the wheel is the list's; beside it, the volume's as always.
+  // On a list that is longer than the lid the wheel is the list's.
   const list = longList()
   if (list && listUnder(e.clientX, e.clientY)) {
     list.slid = performance.now()
@@ -3342,16 +3290,13 @@ canvas.addEventListener('wheel', (e) => {
     return again()
   }
   if (fine && state.chosen && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
+  // With something in the hand it is for nothing else: whoever rolls by habit changes nothing. The volume has its own control (src/bar.js).
+  if (state.chosen || inHand()) return
   const step = e.deltaMode ? 30 : 1
   const d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * step
   // Shift lays a wheel on its side: Chrome does it on some systems, and here it is done for the others.
-  if (viewOf(state.view).rows && !state.chosen && !inHand()) return e.shiftKey ? rollOver(d, 0, fine) : rollOver(e.deltaX * step, e.deltaY * step, fine)
-  if (inHand()) return comics?.nudge(d * 0.002, 0)
-  if (!state.chosen) return scrollBy(Math.max(-3, Math.min(3, d * ROLL)), fine && Math.abs(d) < 40 && !restful.matches)
-  if (readOn(d < 0 ? -1 : 1, Math.abs(d) * 0.022)) return
-  if (state.chosen.opening) return setVolume(sound.level - d * 0.0004)
-  state.chosen.yaw += d * 0.002
-  wake()
+  if (viewOf(state.view).rows) return e.shiftKey ? rollOver(d, 0, fine) : rollOver(e.deltaX * step, e.deltaY * step, fine)
+  scrollBy(Math.max(-3, Math.min(3, d * ROLL)), fine && Math.abs(d) < 40 && !restful.matches)
 }, { passive: false })
 
 /** The next line of the open case's list, or the one before. @param {1 | -1} by */
@@ -3741,10 +3686,11 @@ bar = createBar($('close-up'), {
     const place = mine ? player.position() : null
     return {
       of: 'disc', title: `${song?.title ?? album.title} · ${album.artist}`, quality: qualityOf(song ?? tracks[0]), playing: plays(album.id),
-      place: place && { at: seeking ?? place.at, of: place.of }, seeks: output !== 'aimp', lyrics: mine && lyrics.now() ? showsWords() : null
+      place: place && { at: seeking ?? place.at, of: place.of }, seeks: output !== 'aimp', lyrics: mine && lyrics.now() ? showsWords() : null,
+      loud: output === 'android' ? null : { level: sound.level, muted: sound.muted, language }
     }
   },
-  before: () => skip(-1), after: () => skip(1), move: moveBy,
+  before: () => skip(-1), after: () => skip(1), move: moveBy, mute: KEY.m.act, loud: setVolume,
   seek: (at) => void player.seek(at).then(wake),
   volume(by) {
     const item = inHand()
@@ -4706,7 +4652,7 @@ Object.assign(window, {
       turnDiscs(dt)
       render()
     },
-    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
+    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: isDressed,
     /** How many of the cases in the picture have their own print. */

@@ -28,7 +28,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   async function fits(/** @type {string} */ when) {
     const wrong = await page.evaluate(() => {
       const bar = /** @type {HTMLElement} */ (document.getElementById('close-up'))
-      const [all, pieces] = [bar.getBoundingClientRect(), ['back', 'before', 'play', 'after', 'words', 'row-menu', 'bar-name', 'bar-quality', 'bar-time'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id))).filter((e) => e.getClientRects().length)]
+      const [all, pieces] = [bar.getBoundingClientRect(), ['back', 'before', 'play', 'after', 'words', 'mute', 'level', 'row-menu', 'bar-name', 'bar-quality', 'bar-time'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id))).filter((e) => e.getClientRects().length)]
       const boxes = pieces.map((e) => ({ id: e.id, r: e.getBoundingClientRect() }))
       const out = boxes.filter(({ r }) => r.left < all.left || r.right > all.right || r.top < all.top || r.bottom > all.bottom).map(({ id }) => `${id} is out of the bar`)
       if (all.left < 0 || all.right > innerWidth || all.bottom > innerHeight) out.push('the bar is out of the window')
@@ -97,6 +97,45 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     assert.ok(sought[0] === 'seek' && Math.abs(sought[1] - 171) < 9, `dragged to ${sought}`)
     step(`${name}: it says the song, its time and its file, and moves it`)
 
+    // How loud it is: on a PC in the bar. On a telephone that is for its own buttons, and a controller is told over the picture.
+    const loud = () => page.evaluate(() => ({ level: Math.round(/** @type {any} */ (window).cds.sound.level * 100), muted: /** @type {any} */ (window).cds.sound.muted, bar: Math.round(Number(/** @type {HTMLInputElement} */ (document.getElementById('level')).value) * 100), sign: document.getElementById('mute')?.getAttribute('aria-label'), told: document.querySelector('#loudness.on .time')?.textContent ?? '' }))
+    if (name === 'pc') {
+      await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(9000))
+      const at = await page.$eval('#level', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + 8, width: r.width - 16, y: r.top + r.height / 2 } })
+      await page.mouse.click(at.x + at.width * 0.4, at.y)
+      let now = await loud()
+      assert.ok(Math.abs(now.level - 40) < 4 && now.bar === now.level, `a click on it: ${JSON.stringify(now)}`)
+      const { level } = now
+      await wait(300)
+      await page.mouse.wheel({ deltaY: -100 })
+      await wait(100)
+      now = await loud()
+      assert.deepEqual([now.level, now.bar, now.told], [level + 5, level + 5, ''], 'a notch of the wheel over it, said by the bar alone')
+      await page.mouse.move(640, 300)
+      for (const deltaY of [100, 500, -300]) await page.mouse.wheel({ deltaY })
+      await wait(200)
+      assert.equal((await loud()).level, level + 5, 'over the disc the wheel is not the volume')
+      await page.evaluate(() => document.getElementById('mute')?.click())
+      now = await loud()
+      assert.deepEqual([now.muted, now.bar, now.sign], [true, 0, 'Sound on'])
+      await page.evaluate(() => document.getElementById('mute')?.click())
+      assert.deepEqual(await loud(), { ...now, muted: false, bar: level + 5, sign: 'Mute' })
+      // With the bar away, a controller changes it and it is said over the picture; a key brings the bar.
+      await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
+      await is('document.body.classList.contains("quiet")')
+      await page.keyboard.press('ArrowDown')
+      now = await loud()
+      assert.deepEqual([now.level, now.bar, now.told], [level, level, ''], 'an arrow brings the bar, which says it')
+      step('pc: the volume is in the bar, for a click, the wheel over it, silence and the arrows')
+    } else {
+      assert.equal(await page.$eval('#level', (e) => e.getClientRects().length), 0, 'on a telephone the volume is in the bar')
+      await page.keyboard.press('ArrowDown')
+      const now = await loud()
+      assert.equal(now.told, `${now.level}%`, 'with no control in sight it is said over the picture')
+      await is('!document.querySelector("#loudness.on")')
+      step(`${name}: the volume is not in the bar, and a change of it is said for a moment`)
+    }
+
     await page.evaluate(() => document.getElementById('words')?.click())
     await is('window.cds.state.chosen?.words === 1 && document.getElementById("words").getAttribute("aria-pressed") === "true"')
     await shot('words')
@@ -106,6 +145,55 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     await is('window.cds.state.chosen.open > 0.98')
     await fits('an open disc')
     await shot('open')
+    if (name === 'pc') {
+      // Round the open disc there is nothing to take by mistake, and over it the wheel is for nothing.
+      const beside = (/** @type {number} */ turn) => page.evaluate((turn) => {
+        const { stage, placed } = /** @type {any} */ (window).cds
+        let [best, off] = [{ x: 0, y: 0 }, Infinity]
+        for (let y = 0; y < innerHeight; y += 4) for (let x = 0; x < innerWidth; x += 4) {
+          const at = stage.roundDisc(placed()[0], x, y)
+          if (at && Math.abs(at.radius - 1.02) < 0.015 && Math.abs(at.turn - turn) < off) [best, off] = [{ x, y }, Math.abs(at.turn - turn)]
+        }
+        return best
+      }, turn)
+      const held = () => page.evaluate(() => { const { state, sound } = /** @type {any} */ (window).cds; return { yaw: state.chosen.yaw, pitch: state.chosen.pitch, level: sound.level, open: state.chosen.opening, asked: /** @type {any} */ (window).did.length } })
+      const [from, to] = [await beside(0.3), await beside(0.5)]
+      const rested = await held()
+      for (const at of [from, { x: from.x - 60, y: from.y - 60 }]) {
+        await page.mouse.move(at.x, at.y)
+        for (const deltaY of [100, -300]) await page.mouse.wheel({ deltaY })
+      }
+      await wait(300)
+      assert.deepEqual(await held(), rested, 'with a disc in the hand the wheel changes nothing')
+      await page.mouse.move(from.x, from.y)
+      await wait(400)
+      await page.mouse.down()
+      await page.mouse.move(to.x, to.y, { steps: 6 })
+      await page.mouse.up()
+      const turned = await held()
+      assert.ok(turned.asked === rested.asked && turned.yaw !== rested.yaw, `a drag round the disc turns its case, and does not move the song: ${JSON.stringify([rested, turned])}`)
+      // In the menu too the wheel is for the volume only over it, and only if it begins there.
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); document.getElementById('row-menu')?.click() })
+      await is('document.getElementById("menu").open')
+      await wait(500)
+      const volume = await page.$eval('#menu .vol-row input', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+      const { level } = await held()
+      await page.mouse.move(volume.x, volume.y)
+      await page.mouse.wheel({ deltaY: -100 })
+      await wait(100)
+      assert.ok(Math.abs((await held()).level - level - 0.05) < 0.001, 'a notch over the volume of the menu is 5 in 100')
+      await page.mouse.wheel({ deltaY: 100 })
+      await wait(300)
+      await page.mouse.move(volume.x, volume.y - 80)
+      await page.mouse.wheel({ deltaY: 20 })
+      await page.mouse.move(volume.x, volume.y)
+      await page.mouse.wheel({ deltaY: 20 })
+      await wait(100)
+      assert.ok(Math.abs((await held()).level - level) < 0.001, 'on its way down the menu the wheel leaves the volume alone')
+      await page.keyboard.press('Escape')
+      await is('!document.getElementById("menu").open')
+      step('pc: round the open disc nothing moves the song, and the wheel is for the volume only over it, in the menu too')
+    }
     const ends = () => page.evaluate(() => ['bar-quality', 'bar-time'].map((id) => Math.round(/** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect().right)))
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.chosen.album.artist = 'Somebody and the Orchestra of a Town with a Very Long Name Indeed'; cds.now.trackId = 'second'; cds.hud.come(9000) })
     await is('document.getElementById("bar-quality").textContent === "FLAC 24/96"')

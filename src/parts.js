@@ -116,6 +116,29 @@ export function underFinger(e) {
   return e
 }
 
+/** What a wheel changes with each pixel: a notch of 100 is 5 in 100, as a key. */
+const TURNED = 0.0005
+/** Milliseconds without the wheel after which it is another turn of it. */
+const APART = 250
+/**
+ * The wheel over the control of the volume, and over nothing else, moves it. A turn that began on something else, and only comes
+ * by on its way down a panel, goes on being for that.
+ * @param {HTMLElement} e @param {(by: number) => void} act @param {EventTarget} [all] where the wheel is heard
+ */
+export function turnedOver(e, act, all = globalThis) {
+  let last = -Infinity
+  let mine = false
+  all.addEventListener('wheel', (event) => {
+    const { target, deltaX, deltaY, deltaMode, ctrlKey, timeStamp } = /** @type {WheelEvent} */ (event)
+    const inside = e.contains(/** @type {Node | null} */ (target))
+    if (timeStamp - last > APART) mine = inside
+    last = timeStamp
+    if (!inside || !mine || ctrlKey) return
+    event.preventDefault()
+    act(-(Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : -deltaX) * (deltaMode ? 30 : 1) * TURNED)
+  }, { passive: false, capture: true })
+}
+
 /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {string} [cls] @param {...Node} inside */
 export const make = (tag, cls = '', ...inside) => {
   const e = document.createElement(tag)

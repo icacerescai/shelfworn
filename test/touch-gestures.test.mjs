@@ -26,7 +26,6 @@ function harness(initial = {}) {
     inList: false,
     track: -1,
     disc: -1,
-    inRing: false,
     edge: 720, // from where down the bottom edge begins
     still: false,
     speed: 0, // it was let go of at, in places a second
@@ -53,7 +52,6 @@ function harness(initial = {}) {
     onList: () => state.inList,
     trackAt: () => state.track,
     onDisc: () => state.disc,
-    onRing: () => state.inRing,
     snapshot: () => ({ goal: state.goal, side: state.side, yaw: state.yaw, pitch: state.pitch }),
     restore: (s) => {
       const snap = /** @type {{ goal: number, side: number, yaw: number, pitch: number }} */ (s)
@@ -103,9 +101,6 @@ function harness(initial = {}) {
       state.speed = along
       log.push('letGo')
     },
-    ringStart: () => void log.push('ringStart'),
-    ringMove: () => void log.push('ringMove'),
-    ringEnd: (commit) => void log.push(`ringEnd:${commit}`),
     dragging: (on) => void log.push(`dragging:${on}`),
     wake: () => {}
   })
@@ -337,22 +332,17 @@ test('near-miss on the open tracklist plays a hit row and NEVER closes the lid o
   assert.ok(bezel.log.includes('toggleLid'))
 })
 
-test('first-touch drag on disc ring scrubs immediately; tap on ring still plays disc', () => {
-  const scrub = harness({ chosen: true, opening: true, open: 1, picked: 0, inRing: true, disc: 0 })
-  scrub.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
-  scrub.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
-  assert.equal(scrub.gestures.ringing(), true)
-  assert.ok(scrub.log.includes('ringStart'))
-  scrub.gestures.up({ id: 1, x: 270, y: 220, time: 50 })
-  assert.ok(scrub.log.includes('ringEnd:true'))
-  assert.ok(!scrub.log.includes('orbit'))
+test('nothing round the disc moves the song: a drag from its rim turns the case, and a tap there plays the disc', () => {
+  const drag = harness({ chosen: true, opening: true, open: 1, picked: 0, disc: 0 })
+  drag.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
+  drag.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
+  drag.gestures.up({ id: 1, x: 270, y: 220, time: 50 })
+  assert.ok(drag.log.includes('orbit'))
 
-  // Tap without dragging falls through to playDisc.
-  const tap = harness({ chosen: true, opening: true, open: 1, picked: 0, inRing: true, disc: 0 })
+  const tap = harness({ chosen: true, opening: true, open: 1, picked: 0, disc: 0 })
   tap.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
   tap.gestures.up({ id: 1, x: 252, y: 201, time: 30 })
   assert.ok(tap.log.includes('playDisc:0'))
-  assert.ok(!tap.log.includes('ringStart'))
 })
 
 test('cancelled touches and Android edge-back swipes revert cleanly with zero inertia or slot jump', () => {
@@ -373,14 +363,6 @@ test('cancelled touches and Android edge-back swipes revert cleanly with zero in
   assert.ok(edgeLate.state.goal !== 0)
   edgeLate.gestures.cancel({ id: 1 })
   assert.equal(edgeLate.state.goal, 0, 'cancelled edge swipe reverts shelf')
-
-  // Cancelled ring seek does not commit seek.
-  const ringCancel = harness({ chosen: true, opening: true, open: 1, inRing: true })
-  ringCancel.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
-  ringCancel.gestures.move({ id: 1, x: 280, y: 230, time: 25 })
-  ringCancel.gestures.cancel({ id: 1 })
-  assert.ok(ringCancel.log.includes('ringEnd:false'))
-  assert.equal(ringCancel.gestures.active(), false)
 })
 
 test('a double tap on empty space goes back to the normal size there, which need not be 1', () => {

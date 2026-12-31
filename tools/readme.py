@@ -669,8 +669,8 @@ def lying(p, left, lid):
 
 
 def opened(theme, lang):
-    p = Picture(760, 370, 17, 8.8, {'en': 'The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer takes the bead on the ring round the disc and moves the song along.',
-                                    'es': 'La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero toma la cuenta del anillo que rodea al disco y adelanta la canción.'}[lang], theme, True)
+    p = Picture(760, 446, 17, 8.8, {'en': 'The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer goes down to the bar and moves the song along its line.',
+                                    'es': 'La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero baja a la barra y adelanta la canción por su línea.'}[lang], theme, True)
     click, grab, drop = 3.7, 6.2, 9.6
 
     def lid(t):
@@ -682,20 +682,21 @@ def opened(theme, lang):
     def share(t):
         return .012 * max(0, t - click) if t < grab else mix(.03, .58, ease(t, grab, drop)) + .012 * max(0, t - drop)
 
-    def ring(t):  # it shows while the hand moves
-        return clamp((t - click) * 3) * (1 - clamp((t - 12.4) * 2))
+    def bar(t):  # with something in the hand there is one at the foot
+        return clamp((t - .9) * 2) * (1 - clamp((t - 15.4) * 2))
 
-    def bead(t):
-        a = share(t) * TAU
-        return 380 + (CX + 57.45 * math.sin(a)) * BIG, TOP + (CY - 57.45 * math.cos(a)) * BIG
+    LEFT, ALONG, LINE, LOUD = 240, 256, 408, 540  # in it, the line of the song: where it begins, how long it is and how low, and where that of the volume begins
+
+    def knob(t):
+        return LEFT + ALONG * share(t), LINE
 
     def hand(t):
-        song, rest = (238, TOP + 50 * BIG), (560, 420)
+        song, rest = (238, TOP + 50 * BIG), (560, 500)
         if t < click:
             return mix(rest, song, ease(t, 2.3, 3.5))
         if t < grab:
-            return mix(song, bead(grab), ease(t, 4.1, 5.8))
-        return bead(t) if t < drop else mix(bead(drop), rest, ease(t, 10.2, 11.6))
+            return mix(song, knob(grab), ease(t, 4.1, 5.8))
+        return knob(t) if t < drop else mix(knob(drop), rest, ease(t, 10.2, 11.6))
 
     def shut(t):  # the lid's outside, from the hinge to the free edge
         c, d = max(.002, math.cos(math.pi * lid(t))), math.sin(math.pi * lid(t))
@@ -707,13 +708,22 @@ def opened(theme, lang):
 
     def lit(t):
         return clamp((t - click) * 5) * (1 - clamp((t - 14.4) * 4))
-    ring_ = p.c['ink']
     lying(p, left, lid)
     p.add(f'<g{p.move("matrix", lambda t: (BIG, 0, 0, BIG, left(t), TOP))}>{tray(p)}<g transform="translate(1.5 0)">{spine(p, "lighthouse", lang, 11.5)}</g>'
-          f'{disc(p, "lighthouse", p.move("spin", lambda t: (1800 * ease(t, click, 14.6),), 12))}{rim(p)}'
-          f'<g{p.move("opacity", lambda t: (ring(t),))}><g transform="translate({CX} {CY})"><circle r="57.45" fill="none" stroke="{ring_}" stroke-opacity=".3" stroke-width=".8"/>'
-          f'<circle r="57.45" fill="none" stroke="{ring_}" stroke-width="1.5" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90)"{p.move("dash", lambda t: (100 - 100 * share(t),), 12)}/>'
-          f'<g{p.move("spin", lambda t: (360 * share(t) if t < 13.2 else 0,))}><circle cy="-57.45" r="2.8" fill="{ring_}"/></g></g></g></g>')
+          f'{disc(p, "lighthouse", p.move("spin", lambda t: (1800 * ease(t, click, 14.6),), 12))}{rim(p)}</g>')
+    ink = p.c['ink']
+    line = f'fill="none" stroke="{ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"'
+    thick = 'fill="none" stroke-width="4" stroke-linecap="round"'
+    song = f'{TRACKS[lang][1]} · {ALBUMS["lighthouse"][3][lang][0]}'
+    p.add(f'<g{p.move("opacity", lambda t: (bar(t),))}><rect x="90" y="362" width="580" height="68" rx="28" fill="{p.c["panel"]}" stroke="{p.c["line"]}"/>'
+          f'<g fill="{ink}" fill-opacity=".1"><circle cx="122" cy="396" r="17"/><circle cx="638" cy="396" r="17"/></g>'
+          f'<path d="M129 396H115M120.5 390.5L115 396L120.5 401.5M631 391H645M631 396H645M631 401H645" {line}/>{text(song, 156, 387, 12.5, 540, ink)}'
+          f'<path d="M171 402v12l-9-6zM205 402v12l9-6z" fill="{ink}"/><path d="M159 402v12M217 402v12M185 402v12M191 402v12" {line}/>'
+          f'<path d="M{LEFT} {LINE}h{ALONG}M{LOUD} {LINE}h64" stroke="{ink}" stroke-opacity=".24" {thick}/>'
+          f'<path d="M{LEFT} {LINE}h{ALONG}" fill="none" stroke="{ink}" stroke-width="4" stroke-dasharray="{ALONG} 999"{p.move("dash", lambda t: (ALONG - ALONG * share(t),), 12)}/>'
+          f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, *knob(t)))}><circle r="7" fill="{ink}"/></g>'
+          f'<path transform="translate({LOUD - 30} {LINE - 12})" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" {line}/>'
+          f'<path d="M{LOUD} {LINE}h38" stroke="{ink}" {thick}/><circle cx="{LOUD + 38}" cy="{LINE}" r="7" fill="{ink}"/></g>')
     p.add(f'<g{p.move("opacity", lambda t: (1 if lid(t) < .5 else 0,))}><g{p.move("matrix", shut)}><rect width="{W}" height="{H}" rx="2.5" fill="#fff" fill-opacity=".05"/>{plastic(p)}</g></g>')
     p.add(f'<g{p.move("opacity", lambda t: (1 if lid(t) >= .5 else 0,))}><g{p.move("matrix", wide)}>{tracklist(p, lang, 1, lit)}</g></g>')
     p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, *hand(t)))}><path d="M0 0L0 25L6 19.5L10 29L15 27L11 17.5L19 17z" fill="#fff" stroke="#15111A" stroke-width="1.6" stroke-linejoin="round"/></g>')

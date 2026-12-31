@@ -78,7 +78,7 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or, on a gamepad, go down the list of tracks to the second disc.
 
-**The bar.** With a disc in your hand, the bar at the bottom has the song, its kind of file, previous, play, next, the place in the song, which you can drag, and *Lyrics*. With a comic or a book it has how much you have read, *Read* and the volumes before and after it, and it stays in the same place while you read.
+**The bar.** With a disc in your hand, the bar at the bottom has the song, its kind of file, previous, play, next, the place in the song, which you can drag, *Lyrics* and, on a PC, the volume. In a narrow window the volume is only in the menu, and on a phone it is also on the phone's own buttons. With a comic or a book it has how much you have read, *Read* and the volumes before and after it, and it stays in the same place while you read.
 
 **Lyrics.** Press `L` while a disc plays, or *Lyrics* in the bar, and the words appear beside its closed case, with the line being sung lit. With the lid open, they wait until you close it. They come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it.
 
@@ -101,7 +101,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `,` `.` | Previous or next track |
 | `R` | A disc, comic or book at random |
 | `X` | Shuffle: off, this disc, all music |
-| `↑` `↓` | Volume; in Floor, another row |
+| `↑` `↓` | Volume, said in the bar or for a moment over the picture; in Floor, another row; in a long list, another track |
 | `M` | Mute |
 | `L` | Show or hide the lyrics |
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
@@ -118,7 +118,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 
 ### Mouse
 
-Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it. To go to another moment of the song, drag its line in the bar. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, and along a list of tracks that is longer than the lid. With something in your hand it does nothing else: it changes the volume only with the pointer on the volume of the bar or of the menu. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
 
 With the words of a song beside its case, the wheel or a drag over them goes along them, and a click on a line plays from there. After a few seconds they go back to the line that is sung; a double click takes them there at once. Drag the case, and both turn together.
 

@@ -72,7 +72,7 @@ function hand({ slides = true, caught = false } = {}) {
     view: () => ({ chosen: true, opening: true, open: 1, zoom: 1, normal: 1, busy: caught, width: 393, height: 873, pull: [1, 1], heavy: [1, 1], rows: 0 }),
     slides: () => slides, slideStart: said('start'), slideMove: said('slide'), slideEnd: (/** @type {number} */ v) => void did.push(v < -200 ? 'thrown' : 'left'),
     onList: () => true, trackAt: () => 7, playTrack: (/** @type {number} */ row) => void did.push(`play ${row}`), orbit: said('turn'),
-    onRing: () => true, ringStart: said('ring'), ringMove: said('ring'), ringEnd: () => {}, onDisc: () => -1, onEdge: () => false, pick: () => 0, toggleLid: said('lid'),
+    onDisc: () => -1, onEdge: () => false, pick: () => 0, toggleLid: said('lid'),
     snapshot: () => 1, restore: said('restore'), stopInertia() {}, dragging() {}, wake() {}
   }))
   return {
