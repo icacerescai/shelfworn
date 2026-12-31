@@ -171,3 +171,12 @@ export function rowAtTouch({ rows, artist }, at) {
   }
   return best
 }
+
+/** Where the page of each CD begins, in centimetres of the list: the first with the title, the others with their name where the title would be. @param {Layout} layout */
+export const pagesOf = ({ heads }) => heads.map((head, i) => (i ? head.y - OVER.title : 0))
+/** How long the list is with room for the last CD to begin at the top, however few songs it has. @param {Layout} layout */
+export const longOf = (layout) => Math.max(layout.high, (pagesOf(layout).at(-1) ?? 0) + PRINT.height)
+/** Over the name of a CD whose page begins the list has nothing for so much, in centimetres: the last song of the one before reaches in there. */
+export const CLEAR = 0.5
+/** Whether a point of what the lid shows is in that empty part. @param {Layout} layout @param {number} page which CD it is open at @param {number} at how far down the list that begins @param {number} y from the top of the lid */
+export const isClear = (layout, page, at, y) => page > 0 && y < CLEAR && Math.abs(at - pagesOf(layout)[page]) < 0.4

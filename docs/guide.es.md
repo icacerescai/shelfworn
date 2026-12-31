@@ -76,7 +76,7 @@ Elige *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambias cualquiera de
 
 **Dos estilos de caja**, en *Ajustes*, en *Apariencia*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte oficial de CD si Cover Art Archive lo tiene — buscando también en otras ediciones en CD del mismo álbum cuando la edición encontrada no lo tiene, nunca vinilos, casetes ni DVD —, y si no es plateado liso (también en un álbum doble cuando no es seguro a qué disco pertenece una imagen). [Más sobre los aspectos](skins.md) (en inglés).
 
-**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Toca un disco o un tema de cualquiera, o, con un gamepad, baja por la lista de temas hasta el segundo disco.
+**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, el CD 1 está adelante, en una bandeja que se da vuelta como una página. Toca su plástico, o su borde del medio, y cae sobre la tapa: ahí está el CD 2, y su lista en el dorso de la bandeja. Tócala otra vez y vuelve. Con el teclado son `1` y `2`, y con un gamepad L1 y R1. La música sigue como estaba y la barra dice qué CD suena; toca un tema o un disco para escucharlo. Cuando el CD 1 termina, sigue el CD 2 y la bandeja se da vuelta sola. Las esquinas de la caja la cierran, como en las demás.
 
 **La barra.** Con un disco en la mano, la barra de abajo tiene la canción, el tipo de archivo, anterior, reproducir, siguiente, el punto de la canción, que puedes arrastrar, *Letra* y, en PC, el volumen. En una ventana angosta el volumen está solo en el menú, y en un teléfono también en los botones del teléfono. Con un cómic o un libro tiene cuánto leíste, *Leer*, reproducir o pausar mientras hay música puesta, y los tomos anterior y siguiente, y se queda en el mismo lugar mientras lees. Ahí, mover el ratón muestra la barra, y con el ratón quieto se va. En un teléfono, un toque en el tercio izquierdo o derecho de la pantalla pasa la página, y uno en el del medio muestra la barra o la esconde.
 
@@ -107,7 +107,7 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
 | `N` | Ir al disco que suena |
 | `Shift` + flechas | Girar la caja |
-| `1` a `5` | Cambiar la vista |
+| `1` a `5` | Cambiar la vista; con una caja de dos discos abierta, `1` y `2` son sus CD |
 | `S` | Orden siguiente |
 | `H` | Mostrar letras y años |
 | `+` `−` `0` | Acercar, alejar, tamaño normal |
@@ -139,7 +139,7 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | ○ / B | Cancelar o volver |
 | □ / X | Reproducir o pausar |
 | Options / ≡ | Abrir el menú; en el lector, su barra, y otra vez para el menú |
-| L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página |
+| L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página; con una caja de dos discos abierta, su CD |
 | L2 R2 / LT RT | Cambiar entre Todo, Música, Cómics y Libros; al leer, pasar páginas de corrido |
 | Palanca derecha, arriba y abajo | Volumen, sin nada afuera, y en el menú y los lectores |
 | Palanca derecha, con una caja o un tomo afuera | Mirarlo desde todos lados: arriba, abajo y a los costados |

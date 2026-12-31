@@ -360,7 +360,7 @@ export function createMenu(opener, panel, page, settings) {
       say(viewRight, labels.right)
       say(menuHint, `${labels.menu}: ${words.menu}`)
       const discHint = document.querySelector('#disc-pad-hint')
-      if (discHint) say(discHint, words.menu_pad_disc)
+      if (discHint) say(discHint, words.menu_pad_disc.replace('{left}', labels.left).replace('{right}', labels.right))
       sayButtons(prompts, words.menu_pad_hint, labels)
       settings.pad({
         goes: `${words.menu_pad_hint} · ${labels.left}/${labels.right}: ${words.set_pad_sections}`,

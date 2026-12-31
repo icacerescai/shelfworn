@@ -57,9 +57,10 @@ import { keepNone, noMusic } from './kept.js'
 import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
-import { PRINT, rowAt, rowAtTouch } from './tracklist.js'
+import { isClear, longOf, pagesOf, PRINT, rowAt, rowAtTouch } from './tracklist.js'
 import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
+import { createTray } from './tray.js'
 import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
 import { decadeIn, languageFor, WORDS } from './words.js'
@@ -712,10 +713,10 @@ const giveChances = () => things().forEach(({ id }) => {
 giveChances()
 /**
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
- * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: ReturnType<typeof createSlide>, lengths: number[], ink: import('three').Texture,
- *   wide: number, inks: import('./inks.js').Inks, rolls: number, told: { x: number, y: number } | null, plays: number, bars: ReturnType<typeof createBars>, slid: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `slid`: when the person last slid it; `rolls`: whether it slides now, from 0 to 1; `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
+ * @typedef {{ page: number, left: number[], tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: ReturnType<typeof createSlide>, lengths: number[], ink: import('three').Texture,
+ *   wide: number, inks: import('./inks.js').Inks, rolls: number, told: { x: number, y: number } | null, plays: number, bars: ReturnType<typeof createBars>, slid: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `page`: which CD of a case of two it is open at, 0 for one; `left`: how far down it was left at each CD; `slid`: when the person last slid it; `rolls`: whether it slides now, from 0 to 1; `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
- *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
+ *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number, tray: ReturnType<typeof createTray> }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
   /** The view's id. */
@@ -940,12 +941,17 @@ function hearForBars(c) {
   }
   if (wanted) barsEar ??= player.ear?.(BARS) ?? null
 }
-/** Lights the line that sounds and the one under the hand, and lets go of the others. @param {List} list @param {string} albumId @param {number} dt */
-function lightList(list, albumId, dt) {
-  const sounds = soundingRow(list.tracks, albumId)
+/** Lights the line that sounds and the one under the hand, and lets go of the others. @param {Chosen} c @param {List} list @param {number} dt */
+function lightList(c, list, dt) {
+  const sounds = soundingRow(list.tracks, c.album.id)
   const { lit, slide, layout: { rows: lines } } = list
   // The next song comes into view by itself, but not from under who is going about the list.
-  if (sounds !== lit[0].row && lines[sounds] && !hand.down && performance.now() - list.slid > GOES_ABOUT) slide.show(lines[sounds], restful.matches)
+  if (sounds !== lit[0].row && lines[sounds]) {
+    const cd = pageOf(list, sounds)
+    // The tray goes with the music to the other CD. While it stays on one, whoever turned to look at the other is let be.
+    if (lit[0].row < 0 || pageOf(list, lit[0].row) !== cd) faceDisc(c, cd, lines[sounds])
+    else if (cd === list.page && !hand.down && performance.now() - list.slid > GOES_ABOUT) slide.show(lines[sounds], restful.matches)
+  }
   const line = (/** @type {number} */ row) => ({ row, rect: lines[row] ? { ...lines[row], width: list.lengths[row] + 0.1 } : null, amount: 0 })
   if (lit[0].row !== sounds) [lit[1], lit[0]] = [lit[0], lit[1].row === sounds ? lit[1] : line(sounds)]
   if (lit[2].row !== list.over && list.over >= 0) lit[2] = line(list.over)
@@ -1249,7 +1255,11 @@ async function fineList() {
   if (state.chosen !== c || list.wide !== wide) return finer.dispose()
   list.ink.dispose()
   // With other titles it may be longer, or shorter.
-  if (made.layout.high !== list.layout.high) list.slide = createSlide(made.layout.high, PRINT.height, made.layout.rows[0]?.y)
+  if (longOf(made.layout) !== longOf(list.layout)) {
+    list.slide = createSlide(longOf(made.layout), PRINT.height, made.layout.rows[0]?.y)
+    list.left = [0, pagesOf(made.layout)[1] ?? 0]
+    list.slide.to(list.left[list.page], true)
+  }
   Object.assign(list, { ink: finer, ...made })
   wake()
 }
@@ -1318,7 +1328,8 @@ function stepOut(dt) {
   const c = state.chosen
   const goal = c ? 1 : 0
   const to = (/** @type {number} */ at, /** @type {number} */ speed, /** @type {number} */ goal, pace = PACE.out) => restful.matches ? /** @type {[number, number]} */ ([goal, 0]) : come(at, speed, goal, dt, pace)
-  const moving = state.near !== goal || state.back.length > 0 || (c !== null && c.out !== 1)
+  const turns = outNow().filter((o) => o.tray.step(dt)).length > 0
+  const moving = turns || state.near !== goal || state.back.length > 0 || (c !== null && c.out !== 1)
   ;[state.near, state.nearSpeed] = to(state.near, state.nearSpeed, goal)
   if (c) {
     ;[c.out, c.outSpeed] = to(c.out, c.outSpeed, 1)
@@ -1388,7 +1399,8 @@ function step(/** @type {number} */ dt) {
     besideWords = !besideWords
     if (zoom.toZ <= 1) zoomRest()
   }
-  const goal = c.opening ? 1 : 0
+  // The lid comes down once the tray that lay on it is well on its way back: two steps of a hand, and one movement.
+  const goal = c.opening || (c.open > 0.9 && c.tray.at > LETS_GO) ? 1 : 0
   if (makeRoom(dt)) moving = true
   moving ||= c.open !== goal
   ;[c.open, c.openSpeed] = restful.matches ? [goal, 0] : come(c.open, c.openSpeed, goal, dt, PACE.lid)
@@ -1401,7 +1413,7 @@ function step(/** @type {number} */ dt) {
   } else if (!hand.down) c.dyaw = c.dpitch = 0
   c.pitch = Math.max(-1.35, Math.min(1.35, c.pitch))
   if (c.list) {
-    const lights = lightList(c.list, c.album.id, dt)
+    const lights = lightList(c, c.list, dt)
     const was = c.list.slide.at
     // Its last step too: what is under the mouse is another line, and there is one more picture to light it in.
     const slides = c.list.slide.step(dt) || c.list.slide.at !== was
@@ -1439,30 +1451,16 @@ async function learnDiscs(albumId) {
   discsOf(tracks).forEach((d, i) => tracks.slice(d.from, d.from + d.count).forEach((t) => trackDisc.set(t.id, Math.min(i, 1))))
   wake()
 }
-/** How far the first tray of a case of two swings from the spine when the lid is open, in half turns: far enough for both discs to show. */
-const LEAF = [0.33, 0.5]
-/** Where the first tray is, case by case: it glides to the new place when the other CD begins to sound, and does not jump. @type {Map<string, { at: number, time: number }>} */
-const leafAt = new Map()
-/** @param {string} id @param {number} target */
-function leafFor(id, target) {
-  const time = performance.now()
-  const seen = leafAt.get(id) ?? { at: target, time }
-  seen.at += (target - seen.at) * (1 - Math.exp(-Math.min(0.1, (time - seen.time) / 1000) * 8))
-  seen.time = time
-  if (Math.abs(target - seen.at) > 0.002) wake()
-  else seen.at = target
-  leafAt.set(id, seen)
-  return seen.at
-}
 /**
  * What is placed for the discs of a case: one that turns, or for two, which of them does. The disc that sounds is the one that turns.
- * @param {Album} album @param {number} spin where the disc that turns is @param {number} open how far the lid is open
+ * @param {Album} album @param {number} spin where the disc that turns is @param {number} [open] how far the lid is open @param {number} [tray] and its first tray, when the lid is
  */
-function discsFor(album, spin, open) {
+function discsFor(album, spin, open = 0, tray = 0) {
   if (!isDouble(album)) return { spin }
   const on = now.albumId === album.id ? playingDisc() : 0
-  const swing = Math.max(0, (open - 0.3) / 0.7)
-  return { double: true, playing: on, leaf: leafFor(album.id, LEAF[on]) * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
+  // It comes out after the lid, and as it shuts it goes in before it, never through it.
+  const leaf = Math.min(open, tray * eased(Math.max(0, (open - 0.3) / 0.7)))
+  return { double: true, playing: on, leaf, spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
 }
 
 /** Where the bar under a case begins, in pixels from the top; far below when there is none. */
@@ -1577,7 +1575,7 @@ function placeOut(c, fov) {
     quaternion: restTurn(o, roll, c.pitch, c.yaw),
     skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
     open: o,
-    ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
+    ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o, c.tray.at), // what is on the disc stays upright
     tall,
     album: c.album.id,
     list: c.list,
@@ -1700,7 +1698,7 @@ function arrange() {
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     pose.position.z -= aside
-    placed.push({ ...pose, skin, open: 0, ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
+    placed.push({ ...pose, skin, open: 0, ...discsFor(album, discOf(id).spin), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
     slots.push(slot)
   }
 }
@@ -2201,7 +2199,7 @@ function orderBy(by) {
 /** The case that is out, and those on their way back. */
 const outNow = () => (state.chosen ? [state.chosen, ...state.back] : state.back)
 /** @param {Album} album @param {number | null} slot @returns {Chosen} */
-const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, gone: 0, reading: 0, words: 0 })
+const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, gone: 0, reading: 0, words: 0, tray: createTray() })
 /** The nearest place of an album on the shelf, or null when it is not there. @param {Album} album */
 function placeFor(album) {
   const at = rows.placeOf(album.id)
@@ -2329,18 +2327,60 @@ async function printList(c) {
     return sheet.dispose()
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height, layout.rows[0]?.y), lengths, ink: sheet, wide, inks, rolls: 0, told, plays: now.playing ? 1 : 0, bars: createBars(), slid: -Infinity, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, layout, folds, page: 0, left: [0, pagesOf(layout)[1] ?? 0], slide: createSlide(longOf(layout), PRINT.height, layout.rows[0]?.y), lengths, ink: sheet, wide, inks, rolls: 0, told, plays: now.playing ? 1 : 0, bars: createBars(), slid: -Infinity, mark: 0, lit: [none(), none(), none()], over: -1 }
   sayList()
-  if (c.opening) toSounding(c.list, c.album.id)
+  if (c.opening) toSounding(c)
   tellQuiet(c)
   wake()
 }
 /** Of the song that sounds, when it is one of these; or else -1. @param {List['tracks']} tracks @param {string} albumId */
 const soundingRow = (tracks, albumId) => (now.albumId === albumId ? tracks.findIndex((t) => t.id === now.trackId) : -1)
-/** As the lid opens, the song that sounds is in the middle of a list that slides. @param {List} list @param {string} albumId */
-function toSounding({ tracks, layout, slide }, albumId) {
-  const row = layout.rows[soundingRow(tracks, albumId)]
-  if (row) slide.to(slide.middle(row), true)
+/** As the lid opens, the song that sounds is in the middle of a list that slides, and in a case of two its CD is the one in view. @param {Chosen} c */
+function toSounding(c) {
+  const { list, album } = c
+  if (!list) return
+  const { tracks, layout, slide } = list
+  const sounds = soundingRow(tracks, album.id)
+  const row = layout.rows[sounds]
+  if (isDouble(album)) faceDisc(c, row ? pageOf(list, sounds) : c.tray.cd, row)
+  else if (row) slide.to(slide.middle(row), true)
+}
+/** Which CD of a case a song of its list is on, from 0. @param {List} list @param {number} row */
+const pageOf = ({ layout: { heads, rows } }, row) => (rows[row] ? Math.max(0, heads.findLastIndex((head) => head.y < rows[row].y)) : 0)
+/**
+ * One of the two CDs of a case comes into view: its tray turns, and its list begins where the CD does, with the songs of the one before over
+ * it. The list that is left stays as it was, for as long as it is seen. The music goes on as it was.
+ * @param {Chosen} c @param {number} cd 0 or 1 @param {import('./tracklist.js').Row} [row] a song that has to be in view
+ */
+function faceDisc(c, cd, row) {
+  // Under a lid that is hardly open nobody sees it turn.
+  c.tray.turn(cd, restful.matches || c.open < 0.3)
+  const { list } = c
+  if (list) {
+    const { slide, page, left } = list
+    left[page] = slide.at
+    list.page = cd
+    slide.to(pagesOf(list.layout)[cd] ?? 0, true)
+    if (row && !slide.shows(row)) slide.show(row, true)
+  }
+  bar?.draw()
+  wake()
+}
+/** Where the tray of a case of two is, in half turns, when the lid that shuts begins to come down. */
+const LETS_GO = 0.6
+/** The case of two that is open in the hand, or null. */
+const openDouble = () => (state.chosen?.opening && !state.then && isDouble(state.chosen.album) ? state.chosen : null)
+/** Turns its tray, as a hand does. @param {number} [cd] the CD to see, or else the other @returns {boolean} whether there is such a case */
+function turnTray(cd) {
+  const c = openDouble()
+  if (!c) return false
+  const to = cd ?? 1 - c.tray.cd
+  if (to === c.tray.cd) return true
+  const sounds = c.list ? soundingRow(c.list.tracks, c.album.id) : -1
+  if (c.list) c.list.over = -1
+  faceDisc(c, to, c.list && sounds >= 0 && pageOf(c.list, sounds) === to ? c.list.layout.rows[sounds] : undefined)
+  if (c.album.id === now.albumId) hud.come(LONGER)
+  return true
 }
 
 /** A case is in its place again, or nobody will see it: what it had for the hand is let go. @param {Chosen} c */
@@ -2471,10 +2511,11 @@ function toggleLid() {
   const c = state.chosen
   if (!c) return
   c.opening = !c.opening
+  if (!c.opening && isDouble(c.album)) faceDisc(c, 0)
   tellQuiet(c)
   notices.gone('list')
   if (c.opening) {
-    if (c.list) toSounding(c.list, c.album.id)
+    toSounding(c)
     void printList(c)
     tutorial.done('open')
   }
@@ -2817,6 +2858,7 @@ const hud = createHud({
     classList.toggle('coming', shown && pointer === 'touch')
     if (shown) setTimeout(() => classList.remove('coming'), 350)
     else if (!keyboard.used) reachFor(-1)
+    if (!shown) trayRises(false)
     bar?.draw()
   }
 })
@@ -2966,8 +3008,22 @@ function reachFor(/** @type {number} */ row) {
 /** What is touched of the open case's list, or null: anywhere on it, however short the names are. @param {number} x @param {number} y */
 function listUnder(x, y) {
   const c = state.chosen
-  const at = c?.list && c.opening && c.open > 0.9 && !state.then ? stage.onList(placed[0], x, y) : null
-  return at && c?.list ? { x: at.x, y: at.y + c.list.slide.at } : null
+  const at = c?.list && c.opening && c.open > 0.9 && !state.then && (!isDouble(c.album) || c.tray.rests) ? stage.onList(placed[0], x, y) : null
+  if (!at || !c?.list) return null
+  const { layout, page, slide } = c.list
+  return { x: at.x, y: isClear(layout, page, slide.at, at.y) ? -1 : at.y + slide.at }
+}
+/** Pixels round an edge or a corner of an open case of two that are still it: for a finger, as wide as a button. */
+const EDGE = { touch: 24, mouse: 16 }
+/** What of an open case of two is touched, besides its songs and its discs: one of the case's own corners, which close it, its tray, which turns, or null. @param {number} x @param {number} y @param {number} [reach] */
+function plasticUnder(x, y, reach = EDGE.mouse) {
+  const c = openDouble()
+  return c && c.open > 0.9 ? stage.plasticUnder(placed[0], x, y, reach) : null
+}
+/** The tray says that it turns: a hand for it instead of the finger, and its edge comes up. @param {boolean} on */
+function trayRises(on) {
+  canvas.classList.toggle('turns', on)
+  if (state.chosen?.tray.lift(on, restful.matches)) wake()
 }
 /** The open case's list when it is longer than the lid, or null. */
 function longList() {
@@ -3060,6 +3116,8 @@ const fingers = createTouchGestures({
   playDisc(disc) {
     if (state.chosen) playDisc(state.chosen, disc)
   },
+  plastic: (x, y) => plasticUnder(x, y, EDGE.touch),
+  turnTray: () => void turnTray(),
   toggleLid: () => (inHand() ? comics?.open() : toggleLid()),
   hudTap() {
     if (!hud.shown() && !document.body.classList.contains('covered')) hintSeen()
@@ -3171,8 +3229,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (!e.isPrimary || e.pointerType === 'touch') return
   Object.assign(mouse, { x: e.clientX, y: e.clientY })
   if (!hand.down) {
-    canvas.classList.toggle('over', !state.then && !e.ctrlKey && under(e.clientX, e.clientY) >= 0)
-    reachFor(trackUnder(e.clientX, e.clientY))
+    const [row, plastic] = [trackUnder(e.clientX, e.clientY), plasticUnder(e.clientX, e.clientY)]
+    canvas.classList.toggle('over', !state.then && !e.ctrlKey && (plastic !== null || under(e.clientX, e.clientY) >= 0))
+    reachFor(row)
+    trayRises(row < 0 && !e.ctrlKey && plastic === 'tray')
     return
   }
   const dx = e.clientX - hand.x
@@ -3190,6 +3250,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (hand.far < SLACK) return
   canvas.classList.add('dragging')
   reachFor(-1)
+  trayRises(false)
   // On a list that slides, up and down is the list's and sideways the case's, as with a finger: what a drag begins as, it stays.
   if (hand.slides === null) {
     const [from] = hand.trail
@@ -3203,6 +3264,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   wake()
 })
+canvas.addEventListener('pointerleave', () => trayRises(false))
 canvas.addEventListener('pointerup', (e) => {
   if (!e.isPrimary || e.pointerType === 'touch') return
   const clicked = hand.down && !hand.moves && hand.far < SLACK
@@ -3223,7 +3285,8 @@ canvas.addEventListener('pointerup', (e) => {
   wake()
   if (!clicked || state.then || hand.caught) return
   const i = under(e.clientX, e.clientY)
-  if (i < 0) {
+  const plastic = plasticUnder(e.clientX, e.clientY)
+  if (i < 0 && !plastic) {
     // Twice on nothing: back to normal size, or at it, to the disc that sounds.
     if (e.timeStamp - hand.missed >= 450) hud.come(LONGER)
     else if (inHand()) comics?.closer()
@@ -3235,7 +3298,8 @@ canvas.addEventListener('pointerup', (e) => {
   const c = state.chosen
   const track = c?.list?.tracks[trackUnder(e.clientX, e.clientY)]
   if (c && track) playTrack(c.album.id, track.id)
-  else if (c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playDisc(c, stage.discUnder(placed[0], e.clientX, e.clientY))
+  else if (plastic === 'tray') turnTray()
+  else if (plastic === null && c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playDisc(c, stage.discUnder(placed[0], e.clientX, e.clientY))
   else if (c) toggleLid()
   else if (inHand()) comics?.open()
   else choose(slots[i])
@@ -3307,10 +3371,16 @@ function nextTrack(by) {
   const list = state.chosen?.list
   if (!list) return
   const n = list.tracks.length
-  const from = list.over >= 0 ? list.over : by > 0 ? list.lit[0].row - 1 : list.lit[0].row + 1
-  reachFor(list.over < 0 && list.lit[0].row < 0 ? (by > 0 ? 0 : n - 1) : (from + by + n) % n)
+  const sounds = list.lit[0].row
+  // It begins at the song that sounds, or at an end of the CD in view when it is not there.
+  const here = list.tracks.flatMap((_, i) => (pageOf(list, i) === list.page ? [i] : []))
+  if (list.over >= 0) reachFor((list.over + by + n) % n)
+  else reachFor(here.includes(sounds) ? sounds : here.at(by > 0 ? 0 : -1) ?? 0)
   list.slid = performance.now()
-  list.slide.show(list.layout.rows[list.over], restful.matches)
+  const row = list.layout.rows[list.over]
+  const cd = pageOf(list, list.over)
+  if (state.chosen && cd !== list.page) faceDisc(state.chosen, cd, row)
+  else list.slide.show(row, restful.matches)
 }
 /** One song up or down a list that slides, for the arrows. @param {1 | -1} by @returns {boolean} whether there is one */
 function alongList(by) {
@@ -3450,7 +3520,7 @@ const KEY = {
       settings.open('controls')
     }
   },
-  ...Object.fromEntries(VIEWS.map(({ id }, i) => [String(i + 1), { act: () => show(id) }]))
+  ...Object.fromEntries(VIEWS.map(({ id }, i) => [String(i + 1), { act: () => void ((i < 2 && turnTray(i)) || show(id)) }]))
 }
 
 /** How a direction turns a volume in the hand, sideways and up, in radians a second. @type {Record<string, [number, number] | undefined>} */
@@ -3490,7 +3560,7 @@ const did = () => { lastDid = performance.now() }
 for (const what of ['keydown', 'pointerdown', 'pointerup', 'pointercancel', 'wheel']) addEventListener(what, did, { capture: true, passive: true })
 /** What the menu and Settings show, and what they ask for. @type {Parameters<typeof createSettings>[1]} */
 const panels = {
-  changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
+  changeView: (direction) => void ((!/** @type {HTMLDialogElement} */ ($('menu')).open && turnTray(direction < 0 ? 0 : 1)) || show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id)),
   lyricsFocus: (direction) => verses.focus(direction),
   lyricsChoose: () => verses.activate(),
   reading: () => comics?.holds() === 'reading',
@@ -3698,8 +3768,10 @@ bar = createBar($('close-up'), {
     const tracks = songsOf(album.id)
     const song = mine ? tracks.find((t) => t.id === now.trackId) : undefined
     const place = mine ? player.position() : null
+    // Whoever looks at the other CD reads which one sounds.
+    const away = song && openDouble() && state.chosen?.tray.cd !== playingDisc() ? `CD ${playingDisc() + 1} · ` : ''
     return {
-      of: 'disc', title: `${song?.title ?? album.title} · ${album.artist}`, quality: qualityOf(song ?? tracks[0]), playing: plays(album.id),
+      of: 'disc', title: `${away}${song?.title ?? album.title} · ${album.artist}`, quality: qualityOf(song ?? tracks[0]), playing: plays(album.id),
       place: place && { at: seeking ?? place.at, of: place.of }, seeks: output !== 'aimp', lyrics: mine && lyrics.now() ? showsWords() : null,
       loud: output === 'android' ? null : { level: sound.level, muted: sound.muted, language }
     }

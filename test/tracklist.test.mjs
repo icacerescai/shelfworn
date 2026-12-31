@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { broken, foldsOf, listLayout, onItsSide, PRINT, rowAt, rowAtTouch } from '../src/tracklist.js'
+import { broken, CLEAR, foldsOf, isClear, listLayout, longOf, onItsSide, pagesOf, PRINT, rowAt, rowAtTouch } from '../src/tracklist.js'
 import { clock } from '../src/parts.js'
 
 test('every line has its own place on the lid, however many tracks there are', () => {
@@ -115,4 +115,16 @@ test('how long a song is takes the mouse to its line, and where nobody knows the
 
 test('a time is read in minutes, and in hours from one on', () => {
   assert.deepEqual([5, 225.9, 599, 3599.9, 3600, 3753, 36061].map(clock), ['0:05', '3:45', '9:59', '59:59', '1:00:00', '1:02:33', '10:01:01'])
+})
+
+test('the list of a case of two opens at each CD: its name is at the top, and the last song of the one before is not touched there', () => {
+  const layout = listLayout(Array(20).fill(1), [10, 10])
+  const [first, second] = pagesOf(layout)
+  assert.equal(first, 0)
+  const over = layout.rows[9].y + layout.rows[9].height - second
+  assert.ok(over > 0 && over < CLEAR, `the tenth song reaches in under the edge of the lid, and nothing of it is drawn: ${over}`)
+  assert.ok(isClear(layout, 1, second, over / 2))
+  assert.ok(layout.heads[1].y - second > CLEAR, 'the name of the CD is under that')
+  assert.ok(!isClear(layout, 1, second, layout.heads[1].y - second) && !isClear(layout, 1, second - 3, 0.1) && !isClear(layout, 0, 0, 0.1), 'and where the list has slid, or begins, it is all touched')
+  assert.ok(longOf(layout) >= second + PRINT.height - 1e-9, 'the second CD begins at the top however few songs it has')
 })
