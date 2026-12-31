@@ -148,16 +148,19 @@ async function everywhere(where) {
         const baseline = foot.getBoundingClientRect().bottom
         foot.remove()
         const list = /** @type {HTMLElement} */ (menu.querySelector('.menu-pages'))
+        // The views are on the pill at the foot of the shelf.
+        const again = seen('.view-block').length
         const boxes = seen('.menu-pages > section')
         list.scrollTop = 0
         const top = boxes[0].getBoundingClientRect().top - baseline
         list.scrollTop = list.scrollHeight
         const bottom = seen('.sheet-foot button')[0].getBoundingClientRect().top - /** @type {Element} */ (boxes.at(-1)).getBoundingClientRect().bottom
         list.scrollTop = 0
-        return { top, bottom, tab: /** @type {Element} */ (word.parentElement).getBoundingClientRect().height }
+        return { top, bottom, tab: /** @type {Element} */ (word.parentElement).getBoundingClientRect().height, again }
       })
       await page.screenshot({ path: `${shots}/${where}-menu-gaps.png` })
       console.log(`${where}: from the letters of the tabs to the first box ${got.top.toFixed(1)} px, from the last box to the buttons ${got.bottom.toFixed(1)} px`)
+      assert.equal(got.again, 0, `${where}: the views are in the menu again`)
       assert.ok(Math.abs(got.top - got.bottom) <= 1.5, `${where}: the two gaps of the menu differ: ${JSON.stringify(got)}`)
       if (phone) assert.ok(got.tab >= 44, `${where}: a tab is ${got.tab} px high`)
       await back()

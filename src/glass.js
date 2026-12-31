@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { BOARD, isLight, LINE, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #loudness:not([popover])'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #search-panel .search-field, #search-panel .key, #loudness:not([popover])'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
@@ -190,7 +190,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       return { e, settled: !fading(e), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE }
     })
     // So slow that the first picture comes after all that time, they have not begun to go: it is they who say when they are done.
-    const going = [...document.querySelectorAll(PIECES)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
+    const going = [...document.querySelectorAll(PIECES)].some((e) => e.getAnimations().some((a) => ('transitionProperty' in a || a.id === 'stretch') && a.playState === 'running'))
     return { pieces, going, at: performance.now() }
   }
 

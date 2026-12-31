@@ -87,8 +87,13 @@ try {
   // 3. The pad has no buttons of its own to come closer, and the right stick is the volume.
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
   await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
-  for (const button of [11, 10, 3, 8]) await press(button)
-  assert.equal(await cds((c) => c.zoom.toZ), 1, 'R3, L3, Triangle and Create do nothing')
+  for (const button of [11, 10, 8]) await press(button)
+  assert.equal(await cds((c) => c.zoom.toZ), 1, 'R3, L3 and Create do nothing')
+  // Triangle is the search: Circle folds it again.
+  await press(3)
+  await page.waitForSelector('#search-panel[open]')
+  await press(1)
+  await page.waitForFunction(() => !document.querySelector('#search-panel[open]'), { timeout: 15000 })
   await stick(3, 0.9, 200)
   assert.ok((await level()) < volume, 'the right stick down is quieter')
 

@@ -219,6 +219,12 @@ await part('looks', async () => {
             }))
           })
           const onShelf = (await fits())[0]
+          // Whole on their pill, which ends before the search: none of the four has to be slid to.
+          const room = await page.evaluate(() => {
+            const pill = /** @type {HTMLElement} */ (document.getElementById('media'))
+            return { slides: pill.scrollWidth - pill.clientWidth, gap: /** @type {Element} */ (document.getElementById('search-button')).getBoundingClientRect().left - pill.getBoundingClientRect().right }
+          })
+          assert.ok(room.slides <= 1 && room.gap >= 0, `${language}, 360 px: the pill of the media ${JSON.stringify(room)}`)
           await at.menu()
           await at.shot(`narrow-${language}-menu`)
           const inMenu = (await fits())[1]

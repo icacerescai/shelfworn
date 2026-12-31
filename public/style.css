@@ -194,29 +194,62 @@ dialog::backdrop { background: none; }
 dialog { opacity: 0; transition: opacity var(--goes), transform var(--goes) var(--slide), display var(--goes) allow-discrete, overlay var(--goes) allow-discrete; }
 dialog[open] { opacity: 1; transition-duration: var(--comes); }
 /* Search is a reading surface, with the same solid paper as the other sheets. */
-#search-panel { width: min(36rem, 92vw); max-height: min(46rem, 92vh); padding: 1.5em; }
-#search-panel .search-head { display: flex; align-items: center; gap: 0.5em; }
-#search-panel h1 { text-align: left; }
-#search-panel :is(.search-close, .search-clear) { display: grid; place-items: center; width: max(2.75em, 44px); height: max(2.75em, 44px); border-radius: var(--pill); color: var(--cream); }
+/*
+ * The search is the lupa stretched: its circle of glass becomes the field (src/search-panel.js). There is no sheet around
+ * it: what is found is read on something solid under it, and the shelf stays in sight around them.
+ */
+#search-panel { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: var(--from-top) 0 0; border: 0; border-radius: 0; overflow: hidden; background: none; box-shadow: none; transition: none; --pill-h: 48px; --wide: min(36rem, 92vw); --key-d: min(7.4vh, 7.6vw); --key-gap: calc(var(--key-d) * 0.16); }
+#search-panel[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: 1; }
+#search-panel.with-keys { --wide: calc(var(--key-d) * 10 + var(--key-gap) * 9); }
+#search-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 #search-panel svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #search-panel button { transition: none; }
 #search-panel [hidden] { display: none !important; }
-#search-panel .search-field { display: flex; align-items: center; margin: 0.75em 0; border: 1px solid var(--rim); border-radius: var(--pill); background: var(--flat); }
-#search-panel .search-field:focus-within { outline: 2px solid var(--cream); outline-offset: 2px; }
-#search-panel input { flex: 1; min-width: 0; min-height: max(44px, var(--hit)); padding: 0.5em 1em; border: 0; border-radius: var(--pill); font: inherit; color: var(--cream); background: none; outline: none; }
-/* The browser has a cross of its own, in a colour of its own: the app's clears it. */
+#search-panel .search-field { flex: none; position: relative; display: flex; align-items: center; width: var(--wide); height: var(--pill-h); border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); font-size: calc(var(--pill-h) * 0.34); }
+#search-panel .search-field:focus-within { box-shadow: var(--edge), 0 0 0 2px var(--cream); }
+#search-panel.with-keys .search-field:focus-within { box-shadow: var(--edge); }
+#search-panel :is(.search-close, .search-clear) { flex: none; display: grid; place-items: center; width: var(--pill-h); height: var(--pill-h); padding: 0; border-radius: var(--pill); color: var(--cream); }
+#search-panel .search-lens { position: absolute; top: 0; bottom: 0; left: 0; right: 0; display: grid; place-items: center; opacity: 0; color: var(--cream); pointer-events: none; }
+#search-panel input { flex: 1; min-width: 0; height: 100%; padding: 0 0.25em; border: 0; font: inherit; font-size: 1.25em; color: var(--cream); background: none; outline: none; }
+#search-panel input::placeholder { color: var(--cream); opacity: 0.8; }
 #search-panel input::-webkit-search-cancel-button { display: none; }
-#search-panel .search-status { margin: 0.75em 0; color: var(--ash); }
+/* What is found, in what order and of what, on one solid panel: only what is found slides in it. */
+#search-panel .search-card { box-sizing: border-box; flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; width: var(--wide); padding: 12px; border-radius: var(--sheet); color: var(--cream); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); animation: found 0.15s var(--quick); }
+@keyframes found { from { opacity: 0; } }
+#search-panel .search-how { flex: none; }
+#search-panel .search-how .shows { margin-top: 0; }
+#search-panel .search-status { margin: 0.5em 0.75em; color: var(--ash-flat); }
 #search-panel .search-status:empty { display: none; }
-#search-panel .search-results { display: grid; gap: 0.25em; margin-top: 0.75em; }
-#search-panel .search-result { display: flex; align-items: center; gap: 0.75em; width: 100%; min-height: 44px; padding: 0.5em; border-radius: var(--card); color: var(--cream); background: var(--wash); text-align: left; }
+/* The bar that says how far one is, is thin, of the palette, and inside the panel: not over its corner. */
+#search-panel .search-results { flex: 0 1 auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 4px; min-height: 0; margin-top: 8px; overflow-y: auto; scroll-padding-block: 4px; }
+#search-panel .search-result { display: flex; align-items: center; gap: 0.75em; width: 100%; min-width: 0; min-height: 44px; padding: 4px 8px 4px 4px; border-radius: var(--card); color: var(--cream); background: var(--wash); text-align: left; }
 #search-panel .search-result:hover, #search-panel .search-result:focus-visible { background: rgb(var(--ink) / 0.12); }
-#search-panel .search-result img { flex: none; width: 3em; height: 3em; border-radius: var(--key); object-fit: cover; background: var(--line); }
-#search-panel .search-result span { min-width: 0; overflow-wrap: anywhere; }
+#search-panel .search-picture { position: relative; flex: none; display: grid; place-items: center; width: 3.5em; height: 3.5em; overflow: hidden; border-radius: var(--key); background: var(--line); }
+#search-panel .search-picture img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+#search-panel .search-result > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 #search-panel .search-result strong, #search-panel .search-result small { display: block; }
 #search-panel .search-result strong { font-weight: 540; }
-#search-panel .search-result small { font-size: 0.875em; color: var(--ash); }
-#search-panel .search-more { margin-top: 0.75em; }
+#search-panel.with-keys .search-result strong { font-size: 1.25em; }
+#search-panel .search-result small { font-size: 0.875em; color: var(--ash-flat); }
+#search-panel .search-more { grid-column: 1 / -1; }
+#search-panel.closing :is(.search-how, .search-card, .search-keys) { visibility: hidden; }
+/* With the keyboard at the foot there is less height: the pills say what they are by themselves. */
+#search-panel.with-keys .sec-label { display: none; }
+/* With a controller: two columns of what is found, and at the foot the keyboard, each letter a circle of the glass of the controls. */
+#search-panel.with-keys .search-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#search-panel.with-keys .search-result:focus { color: var(--night); background: var(--cream); outline: none; }
+#search-panel.with-keys .search-result:focus small { color: var(--night); }
+#search-panel .search-keys { display: none; }
+#search-panel.with-keys .search-keys { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--key-gap); margin-top: auto; padding-bottom: max(2.4vh, var(--safe-bottom, 0px)); animation: keys 0.18s var(--quick); }
+@keyframes keys { from { translate: 0 12px; } }
+#search-panel .key-row { display: flex; gap: var(--key-gap); }
+#search-panel .key { display: grid; place-items: center; width: var(--key-d); height: var(--key-d); padding: 0; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--cream); font-size: calc(var(--key-d) * 0.44); font-weight: 540; line-height: 1; }
+#search-panel .key.wide { display: flex; align-items: center; justify-content: center; gap: 0.5em; width: calc(var(--key-d) * 3 + var(--key-gap) * 2); font-size: max(13px, calc(var(--key-d) * 0.28)); }
+#search-panel .key.space { width: calc(var(--key-d) * 4 + var(--key-gap) * 3); }
+#search-panel .key kbd { min-width: 2em; padding: 0.25em 0.5em; border: 1px solid currentColor; border-radius: var(--key); font: inherit; text-align: center; }
+/* The one the controller is on is filled, as what is chosen is everywhere: it is seen from a sofa. */
+#search-panel .key:focus, body.controller-connected #search-panel .key:focus { color: var(--night); background: var(--cream); box-shadow: none; outline: none; }
+@media (prefers-reduced-motion: reduce) { #search-panel :is(.search-card, .search-keys) { animation: none !important; } }
 dialog:not([open]) { pointer-events: none; }
 @starting-style { dialog[open] { opacity: 0; } }
 kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0 0.5em; border-radius: var(--key); font: inherit; text-align: center; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--pure) / 0.2); }
@@ -343,6 +376,7 @@ body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { trans
 #more { right: 2.6vh; }
 /* The search is beside the menu, as large as it is and made as it is: there is nothing else up there. */
 #search-button { position: fixed; top: var(--from-top); right: calc(2.6vh + 3.55em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; color: var(--cream); }
+body:has(#search-panel[open]) #search-button { transition: none; }
 /* The website has its help beside the menu, and its die there too: it has no foot for it. */
 #help-button, body > #surprise { position: fixed; top: var(--from-top); right: calc(2.6vh + 3.55em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
 body > #surprise { right: calc(2.6vh + 7.1em); }
@@ -362,14 +396,20 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #surprise), body:has(:is(#settings, #music, #stuck, #search-panel)[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
-#music { scrollbar-width: none; }
-/* The first one is long: that there is more of it has to show. */
-/* Its bar begins and ends with the straight part of the side, clear of the round corners. */
-#music { scrollbar-width: auto; }
-#music::-webkit-scrollbar { width: 8px; }
-#music::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
-#music::-webkit-scrollbar-thumb { border-radius: var(--pill); background: rgb(var(--ink) / 0.4); }
+body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #surprise), body:has(:is(#settings, #music, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial), body:has(#search-panel[open]) :is(#views, #media, #close-up, #fresh, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
+/*
+ * Every bar that says how far one is, in every panel and list: a thin line of the palette with no arrows, faint until
+ * the pointer is over what it slides. Only these rules draw it: `scrollbar-width: thin` or `scrollbar-color` on a box
+ * gives that box the one of the system instead. `--bar-ink`: where the ground is not the theme's (a book's page).
+ */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--pill); background: rgb(var(--bar-ink, var(--ink)) / 0.16) padding-box; }
+:hover::-webkit-scrollbar-thumb { background-color: rgb(var(--bar-ink, var(--ink)) / 0.32); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 1px; background-color: rgb(var(--bar-ink, var(--ink)) / 0.5); }
+/* It begins and ends with the straight part of the side, clear of the round corners. */
+dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
+#folders::-webkit-scrollbar-track, #browse-list::-webkit-scrollbar-track { margin-block: 12px; }
 #stuck, #forget-uses { width: min(26rem, 92vw); }
 #stuck-says { margin: 0; text-align: center; }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
@@ -380,7 +420,7 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 /* --- The menu: what goes together is a card --- */
 #menu { flex-direction: column; }
 #menu[open] { display: flex; }
-#menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; scrollbar-width: thin; }
+#menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; }
 #menu section { padding: 0.75em; border-radius: var(--card); background: var(--wash); }
 #menu section:not([hidden]) ~ section:not([hidden]) { margin-top: 0.5em; }
 :is(#menu, #settings, #search-panel) button { color: var(--cream); touch-action: manipulation; }
@@ -440,13 +480,23 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 /* On a telephone the search is read over a keyboard: it hangs from the top, ends where what is seen ends, and its orders
    are one line that is slid. */
 @media (max-width: 600px) {
-  #search-panel { margin: 0 auto auto; top: var(--from-top); max-height: calc(var(--seen, 100dvh) - var(--from-top) - 4px); padding: 12px; scroll-padding-block: 8px; }
-  #search-panel .search-field { margin-block: 8px; }
-  #search-panel .shows { margin-bottom: 4px; padding-top: 0; }
+  /* On a telephone the field goes to the upper third, as a camera divides the picture: the keyboard of the system has the foot. */
+  #search-panel { padding-top: calc(33.333vh - var(--pill-h) / 2); --wide: calc(100vw - 16px); --key-d: min(7.4vh, 8.2vw); --key-gap: calc((100vw - var(--key-d) * 10 - 12px) / 9); }
+  #search-panel.with-keys { --wide: calc(100vw - 16px); }
+  /* What is shown and in what order is above the field, where nothing else is: all that is under it is for what is found. */
+  #search-panel .search-how { position: absolute; bottom: calc(100% - 33.333vh + var(--pill-h) / 2 + 8px); box-sizing: border-box; width: var(--wide); padding: 8px; border-radius: var(--sheet); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
+  #search-panel .search-how .shows { margin-bottom: 4px; padding-top: 4px; }
   #search-panel .sec-label { display: none; }
   #search-panel .order-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #search-panel .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
-  #search-panel .search-results { margin-top: 8px; }
+  #search-panel .search-results { margin-top: 0; }
+  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - 33.333vh - var(--pill-h) / 2 - 16px); padding: 4px; }
+  #search-panel.with-keys .search-card { max-height: calc(100% - 33.333vh - var(--pill-h) / 2 - var(--key-d) * 6); }
+  #search-panel.with-keys .search-results { grid-template-columns: minmax(0, 1fr); }
+  #search-panel.with-keys .search-result strong { font-size: 1em; }
+  /* Three of what is found, whole, between the field and the keyboard of the system. */
+  #search-panel .search-picture { width: 2.5em; height: 2.5em; }
+  #search-panel .search-result strong { font-size: 1em; }
 }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
 #menu .mini-row .now-title { padding-left: 0.25em; }
@@ -455,6 +505,7 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 #menu { --tab: max(2.5em, var(--hit)); --under: calc((var(--tab) - 1.25em) / 2 - 0.2em); }
 #menu .shows { margin-bottom: 0; }
 #menu .menu-pages { padding-bottom: var(--under); }
+#menu .shows button:focus-visible, body.controller-connected #menu .shows button:focus { outline-offset: -3px; }
 /* It goes with the hand; let go, it leaves or goes back. */
 #menu.returning { transition: translate 0.26s var(--slide); }
 #menu.leaving { transition: translate 0.26s var(--slide); pointer-events: none; }
@@ -527,7 +578,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings h2 { font-size: 1.25em; font-weight: 640; }
 #settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0 -0.5em -0.5em; padding: 0.5em 0.75em 0.5em 0.25em; }
 #settings .set-close, .way-back { position: absolute; top: 1.1em; right: 0.875em; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; }
-#settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.3) transparent; }
+#settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; }
 #settings section { margin-bottom: 0.5em; }
 #settings .set-title { margin: 1em 0 0.5em calc(1em / 0.875); font-size: 0.875em; font-weight: 540; color: var(--ash); }
 #settings .set-group { border-radius: var(--card); background: var(--wash); }
@@ -788,10 +839,12 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
-  body:has(:is(#menu, #search-panel)[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
+  body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
   /* It ends before the buttons of the other corner: with very large letters it slides, as the views do. */
   #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px - var(--also, 0px)); }
   #media button { min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 3.4vw - 5px, 12px); font-weight: 540; }
+  /* On the narrowest, in Spanish, the four are whole beside the search only with less air between their words. */
+  @media (max-width: 379px) { #media button { padding-inline: 4px; } }
 
   /* Menu touch targets (>= 48dp) and sliders. */
   #menu .tbtn, #menu .round { min-width: 48px; min-height: 48px; }
@@ -888,7 +941,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu { --tab: 44px; }
   #menu .shows { padding: 4px 4px 0; }
   #menu .shows button { min-height: 44px; padding: 8px 8px; }
-  #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
+  #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); }
   #music .logo { width: 1.5em; height: 1.5em; margin-bottom: 0.25em; }
   .first-looks { flex-wrap: nowrap; gap: 0; margin: 4px 0; }
   .first-looks button { padding: 0 8px; border-width: 8px 4px; }

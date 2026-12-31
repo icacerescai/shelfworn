@@ -441,8 +441,7 @@
 .text-reader-panel {
   max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 100px);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--lit) / 0.3) transparent;
+  --bar-ink: var(--lit);
 }
 .text-reader-panel[hidden] {
   display: none;
@@ -453,8 +452,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--lit) / 0.3) transparent;
+  --bar-ink: var(--lit);
 }
 .text-reader-toc button {
   width: 100%;
