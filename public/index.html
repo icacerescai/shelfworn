@@ -25,7 +25,7 @@
 <div id="close-up" hidden>
   <button id="back" data-label="back"></button>
   <p id="bar-head"><span id="bar-name"></span><span id="bar-quality" hidden></span><span id="bar-time"></span></p>
-  <button id="volume-before" data-label="volume_before" hidden></button>
+  <div id="bar-volumes"><button id="volume-before" data-label="volume_before" hidden></button><button id="volume-after" data-label="volume_after" hidden></button></div>
   <div id="bar-moves">
     <button id="before" data-label="menu_before"></button>
     <button id="play"></button>
@@ -33,9 +33,9 @@
   </div>
   <input id="place" type="range" min="0" max="1" step="0.001" value="0" data-label="bar_place" />
   <button id="words" data-word="menu_lyrics"></button>
-  <div id="bar-reads"><button id="read" data-word="read" hidden></button><button id="volume-play" hidden></button></div>
+  <button id="read" data-word="read" hidden></button>
   <div id="loud" hidden><button id="mute"></button><input id="level" type="range" min="0" max="1" step="0.01" value="0" data-label="menu_volume" /></div>
-  <button id="volume-after" data-label="volume_after" hidden></button>
+  <button id="volume-play" hidden></button>
   <button id="row-menu" data-label="menu" aria-haspopup="dialog"></button>
   <span id="disc-pad-hint" hidden aria-hidden="true"></span>
 </div>

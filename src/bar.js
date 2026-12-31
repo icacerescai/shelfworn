@@ -44,8 +44,8 @@ export function createBar(root, page) {
   let volumeShape = ''
   play.addEventListener('click', page.play)
   volumePlay.addEventListener('click', page.play)
-  volumeBefore.append(icon('before'))
-  volumeAfter.append(icon('after'))
+  volumeBefore.append(icon('volumeBefore'))
+  volumeAfter.append(icon('volumeAfter'))
   volumeBefore.addEventListener('click', () => page.volume(-1))
   volumeAfter.addEventListener('click', () => page.volume(1))
   root.classList.add('bar')
@@ -100,7 +100,6 @@ export function createBar(root, page) {
 
   /** @param {Held} now */
   function drawVolume(now) {
-    volumePlay.hidden = !now.music
     if (now.music) {
       const to = now.music.playing ? 'pause' : 'play'
       if (volumeShape !== to) volumePlay.replaceChildren(icon(volumeShape = to))
@@ -150,6 +149,7 @@ export function createBar(root, page) {
     for (const what of ['disc', 'volume', 'left']) root.classList.toggle(`of-${what}`, now.of === what)
     volumeBefore.hidden = !(now.of === 'volume' && now.before)
     volumeAfter.hidden = !(now.of === 'volume' && now.after)
+    volumePlay.hidden = !(now.of === 'volume' && now.music)
     const sign = now.of === 'left' ? cross : arrow
     if (!sign.isConnected) (sign === cross ? arrow : cross).replaceWith(sign)
     if (!words) return

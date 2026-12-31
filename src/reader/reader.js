@@ -839,7 +839,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   const line = document.createElement('div')
   line.className = 'reader-line'
   const others = besideButtons(beside, words)
-  line.append(signButton('back', words.close, close, 'reader-back'), ...others.before, place, look, ...(song ? [song.button] : []), nearer, ...others.after)
+  line.append(signButton('back', words.close, close, 'reader-back'), ...others.before, ...others.after, place, look, nearer, ...(song ? [song.button] : []))
   if (menu) {
     line.append(signButton('menu', words.menu, menu, 'reader-menu'))
   }

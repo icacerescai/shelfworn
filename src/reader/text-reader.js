@@ -253,7 +253,7 @@ export function openTextReader({
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: reads.zoom, hidden: true })
   const menuBtn = menu ? make('button', { type: 'button', className: 'reader-menu', ariaLabel: reads.menu, title: reads.menu }, icon('menu')) : null
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn, ...others.after, ...(menuBtn ? [menuBtn] : []))
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, ...others.after, slider, tocBtn, typeBtn, zoomBtn, ...(song ? [song.button] : []), ...(menuBtn ? [menuBtn] : []))
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)

@@ -18,7 +18,7 @@ const root = await mkdtemp(join(tmpdir(), 'shelfworn-play-'))
 const [comics, shots] = [join(root, 'Comics'), join(process.cwd(), 'shots', 'play')]
 await Promise.all([mkdir(comics, { recursive: true }), mkdir(shots, { recursive: true })])
 const picture = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#d9c9a4' } }).jpeg().toBuffer()
-await writeFile(join(comics, 'Lamp 1.cbz'), zipOf(Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${10 + i}.jpg`, picture]))))
+for (const n of [1, 2, 3]) await writeFile(join(comics, `Lamp ${n}.cbz`), zipOf(Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${10 + i}.jpg`, picture]))))
 await writeFile(join(comics, 'Harbour.epub'), zipOf(/** @type {[string, string][]} */ ([
   ['mimetype', 'application/epub+zip'],
   ['META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'],
@@ -38,7 +38,7 @@ async function check(what, act) {
   }
 }
 
-const VOLUMES = [['comic', 'Lamp 1', '.reader-bar'], ['book', 'Harbour', '.text-reader-bar']].filter(([what]) => !asked.length || asked.includes(what))
+const VOLUMES = [['comic', 'Lamp 2', '.reader-bar'], ['book', 'Harbour', '.text-reader-bar']].filter(([what]) => !asked.length || asked.includes(what))
 /** @param {import('puppeteer-core').Page} page @param {string} title */
 async function toHand(page, title) {
   await page.evaluate((title) => { const { cds } = /** @type {any} */ (window); cds.choose(cds.rows.row().findIndex((/** @type {any} */ i) => i.volume && i.title === title)) }, title)
@@ -49,6 +49,32 @@ async function opened(page) {
   await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
   await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().reader?.ready, { timeout: 20000 })
   await wait(500)
+}
+/**
+ * Where the music's button and those of the volumes are in the bar in sight, and their signs. @param {import('puppeteer-core').Page} page @param {string} bar
+ * @typedef {{ row: string[], first: number, music: number, gap: number, signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
+ * @returns {Promise<Groups>} `row`: what is in it from left to right; `first` and `music`: the middle of the first volume's button and of its own; `gap`: the pixels between the two volumes
+ */
+const groups = (page, bar) => page.evaluate((bar) => {
+  const of = (/** @type {Element} */ e) => ({ 'volume-before': 'before', 'volume-after': 'after', 'volume-play': 'music', 'row-menu': 'menu' })[e.id] ?? (/reader-(before|after|music|menu)/.exec(e.className)?.[1] || (e.matches('input') ? 'line' : 'other'))
+  const all = [.../** @type {Element} */ (document.querySelector(bar)).querySelectorAll('button, input')].filter((e) => e.getClientRects().length && !e.closest('.reader-panel')).map((e) => ({ is: of(e), r: e.getBoundingClientRect(), sign: e.querySelector('path')?.getAttribute('d') })).sort((a, b) => a.r.x - b.r.x)
+  const one = (/** @type {string} */ is) => all.find((e) => e.is === is)
+  const [before, after, music] = ['before', 'after', 'music'].map(one)
+  const middle = (/** @type {typeof music} */ e) => (e ? e.r.x + e.r.width / 2 : 0)
+  return { row: all.map((e) => e.is), first: middle(before), music: middle(music), gap: before && after ? after.r.left - before.r.right : 0, signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
+}, bar)
+/** The volumes are together and with a sign of their own; the music is by itself, before the menu, in one place under the cover and while reading. @param {string} what @param {Groups} hand @param {Groups} read */
+function apart(what, hand, read) {
+  for (const { row, gap, signs, track } of [hand, read]) {
+    const beside = row.filter((is) => is === 'before' || is === 'after')
+    assert.deepEqual(beside, what === 'comic' ? ['before', 'after'] : [])
+    if (beside.length) assert.equal(row.indexOf('after'), row.indexOf('before') + 1, `they are not together: ${row}`)
+    assert.ok(Math.abs(gap) < 4, `${gap} px between them`)
+    assert.deepEqual(row.slice(-2), ['music', 'menu'], `the music is not by itself: ${row}`)
+    for (const sign of signs) assert.ok(!sign || !track.includes(sign), 'a volume has the sign of a song')
+  }
+  assert.deepEqual(hand.signs, read.signs)
+  for (const one of /** @type {const} */ (['first', 'music'])) assert.ok(Math.abs(hand[one] - read[one]) < 3, `${one} is at ${hand[one]} under the cover and at ${read[one]} while reading`)
 }
 /** The buttons in sight of the bar under the cover, from left to right, and what the one of the music says. @param {import('puppeteer-core').Page} page */
 const underCover = (page) => page.evaluate(() => {
@@ -61,7 +87,7 @@ const { page, phone } = /** @type {typeof app & { phone: any }} */ (app)
 try {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) // a volume is open at once
   await addFolder(page)
-  await comicsCome(page, 'phone', 2)
+  await comicsCome(page, 'phone', 4)
   // The volumes that are new are gone to by themselves: until then another shelf that is asked for could be left for them.
   await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 30000 })
   /** @param {'music' | 'all'} what */
@@ -98,6 +124,7 @@ try {
       }
     })
     await page.screenshot({ path: join(shots, `${what}-cover.png`) })
+    const under = await groups(page, '#close-up')
     await opened(page)
     await check(`${what}: on a telephone a tap on a side third turns and does not bring the bar, one in the middle brings it, and one on it turns nothing`, async () => {
       const shown = async () => Boolean(await page.$(`${bar}.shown`))
@@ -125,6 +152,7 @@ try {
       await page.waitForFunction((bar) => document.querySelector(`${bar}.shown`), { timeout: 10000 }, bar)
     }
     await bring()
+    await check(`${what}: on a telephone the volumes are together, and the music is by itself where it was under the cover`, async () => apart(what, under, await groups(page, bar)))
     /** Writes down each thing the button says, from now on, and what Android had said by then. */
     await page.evaluate((bar) => {
       const w = /** @type {any} */ (window)
@@ -198,7 +226,7 @@ try {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
   await page.goto(`http://127.0.0.1:${pc.port}/`)
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
-  await comicsCome(page, 'PC', 2)
+  await comicsCome(page, 'PC', 4)
   await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('all'))
   await settled(pc)
   let music = false
@@ -209,6 +237,7 @@ try {
     music = true
     await check(`${what}: on a PC the button is there once there is music`, () => page.waitForFunction(() => document.getElementById('volume-play')?.getClientRects().length && document.getElementById('volume-play')?.ariaLabel?.startsWith('Pause'), { timeout: 10000 }))
     await page.mouse.move(700, 300)
+    const under = await groups(page, '#close-up')
     await opened(page)
     const shown = () => page.evaluate((bar) => Boolean(document.querySelector(`${bar}.shown`)), bar)
     const gone = () => page.waitForFunction((bar) => !document.querySelector(`${bar}.shown`), { timeout: 10000 }, bar)
@@ -244,6 +273,7 @@ try {
         await wait(250)
       }
       assert.deepEqual(await went(), [])
+      apart(what, under, await groups(page, bar))
       assert.notEqual(await at(), before, 'no page was turned')
       await page.screenshot({ path: join(shots, `${what}-mouse.png`) })
     })

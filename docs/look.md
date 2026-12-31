@@ -38,12 +38,12 @@ With something in the hand, open or being read, there is one bar at the foot, al
 | | In the middle |
 |---|---|
 | A disc | the song and its artist, the file, the time, before, play, after, how far it is, which can be moved, the lyrics, always, and on a PC the volume |
-| A comic or a book in the hand | its name, how much is read, the volume before, Read, the music if there is any, the volume after |
-| Being read | its name, the page, which can be moved, the reading options, the music, the volumes beside it |
+| A comic or a book in the hand | its name, how much is read, the volumes beside it, Read, the music if there is any |
+| Being read | its name, the page, which can be moved, the volumes beside it, the reading options, the music |
 
 - Its measures are three names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`. The reader (`src/reader/reader.css`) takes them from there.
 - Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed. On its side it is one line.
-- What is before and after has one sign, of songs and of volumes. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
+- A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is by itself, before the menu, in one place under the cover and while reading. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
 - **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
 - The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.
 - The wheel moves the volume over its control, and nowhere else.
