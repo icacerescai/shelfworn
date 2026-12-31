@@ -19,7 +19,7 @@ await mkdir('shots/buscar', { recursive: true })
 for (const phone of [false, true]) {
   const { page, close } = await openPage({
     width: phone ? 393 : 1366, height: phone ? 851 : 768, mobile: phone, gpu: false, collection, comics, query: 'auto', open: true,
-    before: async (page) => page.evaluateOnNewDocument(() => { localStorage.setItem('language', 'en'); localStorage.setItem('theme', 'dark') })
+    before: async (page) => page.evaluateOnNewDocument((language) => { localStorage.setItem('language', language); localStorage.setItem('theme', 'dark') }, phone ? 'es' : 'en')
   })
   try {
     const click = (/** @type {string} */ selector) => phone ? page.tap(selector) : page.click(selector)
@@ -28,9 +28,9 @@ for (const phone of [false, true]) {
     await page.keyboard.press('Tab')
     await click('#search-button')
     await page.waitForSelector('#search-panel .search-result', { timeout: 30000 })
-    await page.waitForFunction(() => !document.querySelector('.search-status')?.textContent?.includes('Looking'), { timeout: 30000 })
+    await page.waitForFunction(() => !/Looking|Buscando/.test(document.querySelector('.search-status')?.textContent ?? ''), { timeout: 30000 })
     await page.type('#search-panel input', 'nothing like this')
-    assert.equal(await page.$eval('.search-status', (e) => e.textContent), 'No results.')
+    assert.equal(await page.$eval('.search-status', (e) => e.textContent), phone ? 'No hay resultados.' : 'No results.')
     await page.$eval('#search-panel input', (e) => { const input = /** @type {HTMLInputElement} */ (e); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })) })
     await page.select('.search-filters select:first-child', 'comics')
     await page.type('#search-panel input', 'amber')
@@ -39,8 +39,12 @@ for (const phone of [false, true]) {
     await page.select('.search-filters select:first-child', 'all')
     await page.$eval('#search-panel input', (e) => { const input = /** @type {HTMLInputElement} */ (e); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })) })
     await page.type('#search-panel input', 'o')
+    await page.waitForFunction(() => [...document.querySelectorAll('.search-result img')].some((image) => image instanceof HTMLImageElement && image.src.includes('/api/cover/') && image.naturalWidth > 0))
     for (const theme of ['dark', 'light']) {
       await page.evaluate(async (theme) => { const path = '/src/theme.js'; (await import(path)).setTheme(theme) }, theme)
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      const colours = await page.evaluate(() => [getComputedStyle(/** @type {Element} */ (document.querySelector('.search-result strong'))).color, getComputedStyle(/** @type {Element} */ (document.querySelector('#search-panel'))).color])
+      assert.equal(colours[0], colours[1], `${theme}: result text uses the panel ink`)
       const name = `${phone ? 'telefono' : 'pc'}-${theme}.png`
       await page.screenshot({ path: `stages/buscar/${name}` })
       await copyFile(`stages/buscar/${name}`, `shots/buscar/${name}`)

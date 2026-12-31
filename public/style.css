@@ -173,6 +173,7 @@ body:has(dialog[open]) #search-button { opacity: 0; pointer-events: none; }
 #search-panel .search-more { margin-top: 0.75em; }
 @media (max-width: 700px) { #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 170px); width: 48px; height: 48px; font-size: 16px; } body.controller-connected #search-button { right: calc(var(--pad-right) + 290px); } }
 @media (pointer: coarse) { body:has(#search-button:not([hidden])) #media { max-width: max(48px, calc(100vw - var(--pad-left) - var(--pad-right) - 230px)); } body.controller-connected:has(#search-button:not([hidden])) #media { max-width: max(48px, calc(100vw - var(--pad-left) - var(--pad-right) - 350px)); } }
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) { body #search-button, body.controller-connected #search-button { right: calc(var(--pad-right) + 112px); } body:has(#search-button:not([hidden])) #media, body.controller-connected:has(#search-button:not([hidden])) #media { max-width: max(48px, calc(100vw - var(--pad-left) - var(--pad-right) - 172px)); } }
 dialog:not([open]) { pointer-events: none; }
 @starting-style { dialog[open] { opacity: 0; } }
 kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0 0.5em; border-radius: var(--key); font: inherit; text-align: center; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--pure) / 0.2); }

@@ -8,7 +8,7 @@ import { search, searchIndex } from './search.js'
 /** @typedef {import('./search.js').SearchEntry & { thing: Thing, title: string, kind: 'disc' | 'track' | 'comic' | 'book', cover: string }} Entry */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
-/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, choose: (thing: Thing, medium: Medium) => void }} page */
+/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, choose: (thing: Thing, medium: Medium) => void, away: boolean }} page */
 export function createSearch(opener, panel, page) {
   const title = document.createElement('h1')
   title.id = 'search-title'
@@ -96,6 +96,7 @@ export function createSearch(opener, panel, page) {
       const picture = document.createElement('img')
       picture.alt = ''
       picture.loading = 'lazy'
+      picture.onerror = () => { picture.style.visibility = 'hidden' }
       if (entry.cover) picture.src = entry.cover
       const text = document.createElement('span')
       const name = document.createElement('strong')
@@ -121,6 +122,10 @@ export function createSearch(opener, panel, page) {
   close.addEventListener('click', () => panel.close())
   panel.addEventListener('click', (event) => { if (event.target === panel) { const r = panel.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) panel.close() } })
   panel.addEventListener('close', () => { generation++; opener.focus() })
+  /** @param {Thing} thing */
+  function coverOf(thing) {
+    return thing.hasCover ? `/api/cover/${encodeURIComponent(thing.id)}${page.away ? '?size=512' : ''}` : ''
+  }
   async function open() {
     if (panel.open || document.querySelector('dialog[open]')) return
     const turn = ++generation
@@ -145,7 +150,7 @@ export function createSearch(opener, panel, page) {
     for (const thing of things) {
       const volume = thing.volume
       const m = volume ? volume.kind === 'book' || (!volume.kind && volume.book) ? 'books' : 'comics' : 'music'
-      const cover = volume ? `/api/comic/${encodeURIComponent(volume.id)}/0` : thing.hasCover ? `/api/cover/${encodeURIComponent(thing.id)}?size=512` : ''
+      const cover = volume ? `/api/comic/${encodeURIComponent(volume.id)}/0` : coverOf(thing)
       entries.push({ id: thing.id, thing, medium: m, title: thing.title, kind: volume ? m === 'books' ? 'book' : 'comic' : 'disc', cover, names: [thing.title, thing.artist, volume?.series ?? '', volume?.title ?? '', volume?.author ?? '', String(volume?.number ?? '')] })
     }
     index = searchIndex(entries)
@@ -164,7 +169,7 @@ export function createSearch(opener, panel, page) {
       if (turn !== generation) return
       /** @type {Entry[]} */
       const added = []
-      for (const { thing, tracks } of batch) for (const track of tracks) added.push({ id: `${thing.id}:${added.length}`, thing, medium: 'music', title: track.title, kind: 'track', cover: thing.hasCover ? `/api/cover/${encodeURIComponent(thing.id)}?size=512` : '', names: [track.title] })
+      for (const { thing, tracks } of batch) for (const track of tracks) added.push({ id: `${thing.id}:${added.length}`, thing, medium: 'music', title: track.title, kind: 'track', cover: coverOf(thing), names: [track.title] })
       entries.push(...added)
       index.push(...searchIndex(added))
       // Redraw periodically rather than for each disc.

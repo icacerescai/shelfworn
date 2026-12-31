@@ -3663,6 +3663,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
 const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
 const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
+  away,
   words: () => words,
   async things() {
     let failed = false
