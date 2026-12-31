@@ -49,7 +49,7 @@ export function createSearch(opener, panel, page) {
   const results = make('div', 'search-results')
   const more = make('button', 'solid search-more')
   more.type = 'button'
-  const card = make('div', 'search-card', how, status, results, more)
+  const card = make('div', 'search-card', how, status, results)
   const keys = make('div', 'search-keys')
   panel.append(title, field, card, keys)
   opener.append(icon('search'))
@@ -164,18 +164,24 @@ export function createSearch(opener, panel, page) {
     index ??= ordered(things, order, page.used).flatMap((thing) => found.get(thing.id) ?? [])
     const typed = input.value.trim()
     const matches = search(index, typed, medium).filter((entry) => typed || !entry.song)
-    const shown = matches.slice(0, limit).map(row)
+    // The last of what slides is the way to more: under the list it would take the room of one of what is found.
+    const shown = [...matches.slice(0, limit).map(row), ...(matches.length > limit ? [more] : [])]
     // What stays where it is, is not taken out and put back: it would be painted again.
     if (shown.length !== results.children.length || shown.some((button, i) => results.children[i] !== button)) results.replaceChildren(...shown)
     if (focused?.isConnected) focused.focus({ preventScroll: true })
     clear.hidden = !input.value
-    more.hidden = matches.length <= limit
     status.textContent = loading ? words().search_loading : failed ? words().search_failed : matches.length ? '' : words().search_empty
   }
   const update = () => { limit = 30; draw() }
   input.addEventListener('input', update)
   clear.addEventListener('click', () => { input.value = ''; update(); input.focus() })
-  more.addEventListener('click', () => { limit += 30; draw() })
+  more.addEventListener('click', () => {
+    const [had, first] = [document.activeElement === more, limit]
+    limit += 30
+    draw()
+    // It has moved to the new end: who was on it goes on with the first of the new ones.
+    if (had) /** @type {HTMLElement | undefined} */ (results.children[first])?.focus()
+  })
   close.addEventListener('click', () => shut())
   // Escape and the phone's way back fold it as the arrow does.
   panel.addEventListener('cancel', (event) => { event.preventDefault(); shut() })

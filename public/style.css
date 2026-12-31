@@ -231,7 +231,7 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 #search-panel .search-result strong { font-weight: 540; }
 #search-panel.with-keys .search-result strong { font-size: 1.25em; }
 #search-panel .search-result small { font-size: 0.875em; color: var(--ash-flat); }
-#search-panel .search-more { flex: none; margin-top: 8px; }
+#search-panel .search-more { grid-column: 1 / -1; }
 #search-panel.closing :is(.search-how, .search-card, .search-keys) { visibility: hidden; }
 /* With the keyboard at the foot there is less height: the pills say what they are by themselves. */
 #search-panel.with-keys .sec-label { display: none; }

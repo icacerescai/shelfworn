@@ -91,6 +91,8 @@ for (const phone of [false, true]) {
           }
         })
         assert.ok(whole >= 3, `${whole} results are whole above the keyboard: ${seen}`)
+        // The way to more of them is the end of what slides, and takes no room from them.
+        assert.ok(await page.$$eval('#search-panel .search-more', (all) => all.every((e) => e.parentElement?.className === 'search-results' && e === e.parentElement.lastElementChild)))
         await page.screenshot({ path: `stages/buscar/telefono-teclado-${name}.png`, clip: { x: 0, y: 0, width: 393, height: 511 } })
         await copyFile(`stages/buscar/telefono-teclado-${name}.png`, `shots/buscar/telefono-teclado-${name}.png`)
       }
