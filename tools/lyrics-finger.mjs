@@ -179,7 +179,12 @@ try {
   const line = await onWords()
   // As soon as the first is heard a second finger comes and Android takes it away: the tap after that is not the second of two.
   await page.evaluate(() => addEventListener('click', (e) => {
-    for (const what of ['pointerdown', 'pointercancel']) e.target?.dispatchEvent(new PointerEvent(what, { bubbles: true, pointerId: 99, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY }))
+    for (const what of ['pointerdown', 'pointercancel']) {
+      const second = new PointerEvent(what, { bubbles: true, pointerId: 99, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY })
+      // It says when it was given, as a real one does: a machine that stalls hears the first late, and this would seem another tap's.
+      Object.defineProperty(second, 'timeStamp', { value: e.timeStamp + 50 })
+      e.target?.dispatchEvent(second)
+    }
   }, { once: true }))
   await page.touchscreen.tap(line.x, line.y)
   await wait(400)

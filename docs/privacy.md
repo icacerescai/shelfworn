@@ -1,6 +1,6 @@
 # Privacy
 
-This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 29 December 2026.
+This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 31 December 2026.
 
 Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
@@ -10,7 +10,11 @@ What you play and read is counted on your device, and the count is sent nowhere.
 
 To delete the count, open *Settings*, then *General*, and press *Delete listening and reading history*. It asks once. The wear goes at once, and sorting by use starts again from zero. Your files, your collection and the pages where you left off stay. The moment you deleted it is kept until a later start of Shelfworn finds nothing older, so that an old count cannot come back. What you play and read from then on is counted again.
 
-The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage (on a PC, inside Shelfworn's folder), so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted. On a phone, a small picture of each disc is kept there too, up to 2,000 of them, and deleted once the disc is no longer in your collection.
+The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage (on a PC, inside Shelfworn's folder), so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted. On a phone, a small picture of each disc is kept there too, up to 2,000 of them.
+
+Other small pictures are kept there too, on a PC and on a phone: of some of the covers of your music, comics and books, to show them while the shelf opens, and of the covers and pages of your comics and books.
+
+All these pictures are deleted after what they show leaves your collection, at the latest the next time Shelfworn opens. Some stay longer. Those of discs stay if you take out all your music and keep comics or books, until there is music again or nothing at all is left. Those of comics and books stay while one of their folders cannot be reached. Those shown while the shelf opens stay if nothing that is left has a cover.
 
 Some comics are packed in a way that no page can be read without the ones before it. When you read a large one, its pages are unpacked once into `%TEMP%\shelfworn-volume-cache`, up to 512 MiB in all, or more for a moment while you change from one to another. The portable does this too, on the PC where you read and not beside itself. They are deleted when Shelfworn closes. If it could not close as it should, because the PC was turned off for example, they are deleted the next time Shelfworn, installed or portable, opens on that PC. Uninstalling deletes them too, without asking. Up to version 0.5.1 they stayed after closing: installing a later version deletes those.
 
@@ -76,6 +80,6 @@ What the page knows of your shelf is kept in that browser: the names of the fold
 
 ## This site and downloads
 
-[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. The shelf you can try there keeps your choices in your browser, and which of its samples you used, when and how much, where you left each one, and small pictures of their covers and pages. It sends none of that. Clearing the site's data in the browser deletes it. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 [Code signing policy](code-signing-policy.md)
