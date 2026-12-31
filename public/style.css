@@ -145,6 +145,8 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 /* Search is a reading surface, with the same solid paper as the other sheets. */
 #search-button { position: fixed; top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); right: calc(2.6vh + 10.65em); width: 3em; height: 3em; padding: 0; display: grid; place-items: center; border-radius: var(--pill); font-size: var(--big); color: var(--cream); background: var(--glass); touch-action: manipulation; }
 body.controller-connected #search-button { right: calc(2.6vh + 18.15em); }
+body:not(:has(#help-button:not([hidden]))) #search-button { right: calc(2.6vh + 3.55em); }
+body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(2.6vh + 11.05em); }
 #search-button svg, #search-panel svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #search-button[hidden], .bare #search-button, body.reading #search-button { display: none; }
 .quiet #search-button { opacity: 0; }
@@ -174,6 +176,9 @@ body:has(dialog[open]) #search-button { opacity: 0; pointer-events: none; }
 #search-panel .search-more { margin-top: 0.75em; }
 @media (max-width: 700px) { #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 170px); width: 48px; height: 48px; font-size: 16px; } body.controller-connected #search-button { right: calc(var(--pad-right) + 290px); } }
 @media (pointer: coarse) { body #search-button, body.controller-connected #search-button { z-index: 5; top: calc(max(var(--bar, 0px), var(--pad-top)) + 60px); right: calc(var(--pad-right) + 4px); } }
+@media (pointer: coarse) { body:not(:has(#help-button:not([hidden]))) #search-button { top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); right: calc(var(--pad-right) + 58px); } }
+@media (pointer: coarse) { body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(var(--pad-right) + 178px); } }
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) { body.controller-connected:not(:has(#help-button:not([hidden]))) #search-button { right: calc(var(--pad-right) + 58px); } }
 dialog:not([open]) { pointer-events: none; }
 @starting-style { dialog[open] { opacity: 0; } }
 kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0 0.5em; border-radius: var(--key); font: inherit; text-align: center; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--pure) / 0.2); }
