@@ -26,6 +26,12 @@ for (const phone of [false, true]) {
     await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
     await page.keyboard.press('Tab')
+    await page.focus('#search-button')
+    await page.waitForFunction(() => {
+      const button = /** @type {HTMLElement} */ (document.querySelector('#search-button'))
+      const box = button.getBoundingClientRect()
+      return box.width > 0 && button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    }, { timeout: 15000 })
     await click('#search-button')
     await page.waitForSelector('#search-panel .search-result', { timeout: 30000 })
     await page.waitForFunction(() => !/Looking|Buscando/.test(document.querySelector('.search-status')?.textContent ?? ''), { timeout: 30000 })
