@@ -1,7 +1,7 @@
 // What says that the things of the shelf stand on something, with nothing there: where each touches what it stands on it is dark,
 // and what it stands on, which is not seen, gives back a little of its colour. One that rises leaves both behind. All of them are
 // drawn at once, under the things.
-import { BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3 } from 'three'
+import { BufferAttribute, CustomBlending, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3 } from 'three'
 import { isLight } from './theme.js'
 
 /** Where one stands: the middle of its foot at the front, how thick it is, how far over its place it is, its own colour as light, and how much of it there is. @typedef {{ x: number, y: number, z: number, thick: number, lift: number, colour: [number, number, number], much: number }} Foot */
@@ -64,7 +64,7 @@ export function createFooting() {
   plate.setAttribute('aAt', at).setAttribute('aLook', look).setAttribute('aLift', lift)
   const ink = new ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uWay: { value: new Vector3() }, uLamp: { value: new Vector3(0.05, 0.048, 0.045) }, uDay: { value: 0 } },
-    transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor
+    side: DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor
   })
   const scene = new Scene().add(Object.assign(new Mesh(plate, ink), { frustumCulled: false }))
   /** @type {keyof typeof WAYS} */
@@ -93,7 +93,7 @@ export function createFooting() {
 
 /** The middle colour of a picture, as light. @param {{ data?: ArrayLike<number> | null, width: number, height: number } | null | undefined} picture @returns {[number, number, number]} */
 export function meanOf(picture) {
-  if (!picture?.width) return [0.2, 0.2, 0.2]
+  if (!picture?.width || (!picture.data && ('data' in picture || typeof document === 'undefined'))) return [0.2, 0.2, 0.2]
   let data = picture.data
   if (!data) {
     const g = /** @type {CanvasRenderingContext2D} */ (Object.assign(document.createElement('canvas'), { width: 4, height: 8 }).getContext('2d', { willReadFrequently: true }))

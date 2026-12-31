@@ -2,7 +2,7 @@
 // where the one above ends, and all go along together, so a row down is a fixed way along the one line they are all on.
 import { lineUp } from './shelf-line.js'
 import { PACE, restFor } from './spring.js'
-import { FOOT, PITCH, RISE, roomFor, roomNow, setRoom } from './views/shelf.js'
+import { FOOT, PITCH, riseFor, roomFor, roomNow, setRoom } from './views/shelf.js'
 
 /** How many rows can be asked for, and how many there are until somebody does. More would be too small to read, and too much to draw. */
 export const SHELF_ROWS = /** @type {const} */ ([1, 2, 3])
@@ -27,7 +27,7 @@ const THROW = 55
 export function createShelfRows({ row, count, aspect, normal, sized, chance, takes, double }) {
   /** @type {WeakMap<T[], Known>} */
   const lines = new WeakMap()
-  let rise = RISE
+  let rise = 1
   /** @param {T} item @returns {Thing} */
   function thingOf(item) {
     const { thick, tall, strip } = takes(item) ?? { thick: double(item) ? CASE.two : CASE.one, tall: 2 * FOOT, strip: 0 }
@@ -45,8 +45,8 @@ export function createShelfRows({ row, count, aspect, normal, sized, chance, tak
     const { full } = lineUp(things)
     // Few things do not fill the rows that were asked for: there are as many rows as they do fill.
     let n = count
-    let room = roomFor(n, tall, aspect(), normal(), rise)
-    while (n > 1 && full <= (n - 1) * room.long) room = roomFor(--n, tall, aspect(), normal(), rise)
+    let room = roomFor(n, tall, aspect(), normal(), rise * riseFor(tall))
+    while (n > 1 && full <= (n - 1) * room.long) room = roomFor(--n, tall, aspect(), normal(), rise * riseFor(tall))
     const known = { things, of, sized: sized(), line: lineUp(things, n * room.long) }
     lines.set(items, known)
     if (items === row()) setRoom(room)
@@ -59,8 +59,8 @@ export function createShelfRows({ row, count, aspect, normal, sized, chance, tak
     count: () => count,
     /** @param {number} n */
     ask: (n) => void (count = n),
-    /** For the tools: another height for the one in front, in centimetres. @param {number} cm */
-    rises: (cm) => void (rise = cm),
+    /** For the tools: the one in front rises so many times as much. @param {number} times */
+    rises: (times) => void (rise = times),
     /** The room as it is now. */
     room: () => (now(), roomNow()),
     along,
@@ -85,7 +85,7 @@ export function createShelfRows({ row, count, aspect, normal, sized, chance, tak
     reach(scroll, side, wider) {
       const line = now()
       const { rows, front, long } = roomNow()
-      const more = Math.ceil((wider - 1) * rows)
+      const more = Math.ceil(Math.max(0, wider * normal() - 1.01) * rows) // on a telephone normal is already less than 1
       const [from, to] = [Math.floor(side) - front - more, Math.ceil(side) + rows - 1 - front + more]
       const at = line.at(scroll)
       return [scroll - line.slotAt(at + (from - 0.5) * long), line.slotAt(at + (to + 0.5) * long) - scroll]

@@ -132,6 +132,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     spine: makeTexture(dress.spine, anisotropy, upload),
     back: makeTexture(dress.back, anisotropy, upload)
   }
+  /** The colour of its spine, as light: taken now, for the card keeps the picture and the page lets it go. */
+  const tint = meanOf(/** @type {any} */ (shelf.spine.image))
   const outside = { ...shelf }
   const edges = pageEdges(dress.block, share, anisotropy, upload)
   const blockTex = edges.texture
@@ -413,9 +415,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  /** The colour of its spine as light, from its picture made small: asked once. @type {[number, number, number] | null} */
-  let tint = null
-  const tintOf = () => (tint ??= meanOf(shelf.spine.image))
-
-  return { tintOf, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+  return { tintOf: () => tint, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
 }

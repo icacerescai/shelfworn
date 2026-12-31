@@ -9,11 +9,12 @@ export const FOOT = 6.2
 export const DEEP = 7.1
 /** A longer lens than the other views': the rows at the edges are seen nearly as straight as the one in the middle. */
 const LENS = 28
-/** How far the one in front rises over the others, in centimetres, and how far it comes to the viewer. */
-export const RISE = 2.4
+/** How far the one in front rises over the others, in centimetres: higher rows are seen from farther, and there it has to rise more to be told. */
+export const riseFor = (/** @type {number} */ tall) => 1 + 0.11 * tall
+/** How far it comes to the viewer. */
 const FORWARD = 0.9
-/** Over the tallest: room for it to rise, and air. */
-const AIR = 4.8
+/** Over the tallest, once it has risen. */
+const AIR = 2.4
 /** How much of the picture's height the rows take, and the least that is seen of the room: one row of cases would fill it. */
 const TAKES = 0.85
 const LEAST = 25
@@ -32,8 +33,8 @@ const EDGE = 3
  * @param {number} rows how many, 1 to 3 @param {number} tall the tallest of what is shown, in centimetres @param {number} aspect the window's width over its height @param {number} [normal] the size it is seen at @param {number} [rise] how far the one in front rises
  * `apart`: from one row to the next; `back`: from the eye to the fronts; `long`: how much of the line each row shows; `front`: which row the one in front is in, from the top; `foot`: where that row's feet are, under the eye; `lift`: how far up the whole picture goes, in half pictures
  */
-export function roomFor(rows, tall, aspect, normal = 1, rise = RISE) {
-  const apart = tall + AIR + rise - RISE
+export function roomFor(rows, tall, aspect, normal = 1, rise = riseFor(tall)) {
+  const apart = tall + AIR + rise
   const high = Math.max(LEAST, (rows * apart) / TAKES)
   const front = rows === 3 ? 1 : 0
   const top = -EYE * tall
@@ -76,6 +77,7 @@ export const shelf = {
   reach: [60, 60],
   out: [0, 0.9, 0],
   spines: true,
+  dim: 0.85, // so many tops in a line would be one white band
   rows: 1,
   get across() { return Math.tan((LENS / 2) * DEG) * room.wide },
   lift: () => room.lift,

@@ -1,7 +1,7 @@
 // Draws the cases. One set of meshes is drawn once per visible case, far to near: so each case sees
 // the ones behind it through its plastic, and a collection costs textures, not geometry.
 import {
-  AdditiveBlending, Box3, BufferGeometry, CanvasTexture, Color, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, FrontSide, HalfFloatType,
+  AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, FrontSide, HalfFloatType,
   Matrix3, RGFormat, WebGLCubeRenderTarget, UnsignedInt101111Type, RGBFormat, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NoBlending, NoColorSpace, NormalBlending, NoToneMapping, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PerspectiveCamera, PlaneGeometry,
   Ray, RepeatWrapping, Scene, ShaderMaterial, SrcAlphaFactor, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor
 } from 'three'
@@ -323,6 +323,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     const lid = merged('lid')
     const pieces = {
       body: {
+        edges: baseEdges[0],
         ...looks(body, 0.1, caseMatrix, baseEdges),
         few: group([[facesOf(simple, false), glass(0, { lines: true })], baseEdges], caseMatrix),
         /** The outside edge still catches the light when the tray's fine lines are left out in a view change. */
@@ -332,7 +333,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
         /** Without the rings in the corners, which have half of all its triangles: for a case too far to show them. */
         far: looks(simple, 0.1, caseMatrix, baseEdges)
       },
-      lid: { ...looks(lid, 0.045, lidMatrix, lidEdges), few: group([lidEdges], lidMatrix) }
+      lid: { edges: lidEdges[0], ...looks(lid, 0.045, lidMatrix, lidEdges), few: group([lidEdges], lidMatrix) }
     }
     // The second tray, hanging from the spine with the first disc: it swings out like the page of a book.
     const hang = () => {
@@ -347,11 +348,21 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     }
     const leafDisc = leaf ? group([[parts.print_a, solid(SOLID.print, {}, FrontSide)], [parts.mirror_a, solid(SOLID.mirror, {}, FrontSide)], [parts.edge_a, solid(SOLID.edge)]], leafMatrix) : null
     return {
-      parts, leaf, solids, disc, pieces: { ...pieces, leaf: leaf ? hang() : null }, leafDisc,
+      parts, leaf, solids, disc, shell: merged('base', 'lid'), pieces: { ...pieces, leaf: leaf ? hang() : null }, leafDisc,
       worn: /** @type {{ solids: Scene, shelfSolids: Scene, disc: Scene, leafDisc: Scene | null } | null} */ (null)
     }
   }
+  /**
+   * A case that stands between others, seen by its spine: the shell, its paper, the cover, and dark inside. The disc and the tray
+   * are not seen there, and they are nearly all of what it takes to draw one. @param {ReturnType<typeof modelOf>} model @param {number} deep how much deeper it is than the case of one disc
+   */
+  function edgeOf({ parts, pieces, shell }, deep) {
+    const inside = new BoxGeometry(13.2, 11.8, 0.86 + deep).translate(0.2, 0, -0.05 - deep / 2)
+    const papers = (/** @type {ShaderMaterial} */ side) => group([[parts.label_side, side], [inside, bare]], caseMatrix)
+    return { papers: papers(sidePaper), worn: /** @type {Scene | null} */ (null), dress: papers, shell: group([[pieces.body.edges, ribbon], [pieces.lid.edges, ribbon], [shell, hollow], [facesOf(shell, false), plain(0.1)]], caseMatrix) }
+  }
   const models = { single: modelOf(single, false), double: twin ? modelOf(twin, true) : null }
+  const edges = { single: edgeOf(models.single, 0), double: models.double ? edgeOf(models.double, DROP) : null }
   /** The booklet of the classic skin, a sheet of paper against the inside of the lid, turning with it: the cover in front, black card behind. */
   const sheetGeometry = (() => {
     const half = 5.82
@@ -399,6 +410,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
 
     const wornFrontPaper = solid(SOLID.paper, { uBlank: frontPaper.uniforms.uBlank, uWide: frontPaper.uniforms.uWide, uCard: frontPaper.uniforms.uCard }, DoubleSide, true)
     const wornSidePaper = solid(SOLID.paper, { uBlank: sidePaper.uniforms.uBlank, uWide: sidePaper.uniforms.uWide, uCard: sidePaper.uniforms.uCard }, DoubleSide, true)
+    for (const edge of [edges.single, edges.double]) if (edge) edge.worn = edge.dress(wornSidePaper)
     const wornPrint = solid(SOLID.print, {}, FrontSide, true)
     const wornMirror = solid(SOLID.mirror, {}, FrontSide, true)
     const edgeMat = solid(SOLID.edge)
@@ -943,6 +955,14 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     return true
   }
 
+  /** Whether they stand one beside the other now, and are drawn as what is seen between two others. */
+  let stands = false
+  /** @param {Placed} c */
+  const edged = (c) => {
+    if (!stands || c.book || c.bare || c.open > 0 || c.out !== undefined) return false
+    eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
+    return -eye.x > 0.8 * eye.length()
+  }
   /** The disc and the papers of the case the matrices are set for. @param {Placed} c @param {boolean} close */
   function printed(c, close) {
     if (c.book) {
@@ -958,6 +978,17 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     }
     const model = modelFor(c)
     const worn = setWear(c, close || !least)
+    if (edged(c)) {
+      const edge = (c.double && edges.double) || edges.single
+      shared.uLabel.value = c.skin.label
+      sidePaper.uniforms.uBlank.value = 0
+      sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
+      bare.uniforms.uCard.value = c.skin.front ? 1 : 0
+      renderer.render((worn && edge.worn) || edge.papers, camera)
+      if (!c.skin.front) return
+      shared.uFront.value = c.skin.front
+      return void renderer.render(sheetOf, camera)
+    }
     // In a case of two, the one that lies on the base is the second: the first hangs from the spine.
     const twin = !c.bare && model.leafDisc !== null
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
@@ -1036,13 +1067,21 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
     if (c.book) {
-      shade(c) // while it moves too: it would be seen to go and to come back
+      if (!stands) shade(c) // while it moves too: it would be seen to go and to come back
       printed(c, close)
       return
     }
-    if (isLight()) shade(c)
+    const edge = edged(c)
+    if (isLight() && !edge) shade(c)
     if (!printedFirst) printed(c, close)
     if (c.bare) return
+    if (edge) {
+      shared.uBooklet.value = 0
+      shared.uShelfFrost.value = 0
+      renderer.render(((c.double && edges.double) || edges.single).shell, camera)
+      if (fade < 1) veiled(rect, fade)
+      return
+    }
     // Nothing is seen of it until the lid stands on its edge; from behind, only once it is open: before that the lid shows what it always did.
     if (c.open > 0.98 || (c.open > 0 && eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < SHEET_Z)) {
       toColour(uPaper.value, c.list?.inks.paper ?? UNPRINTED)
@@ -1115,7 +1154,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
 
   /**
    * @param {Placed[]} cases
-   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, lift?: number, feet?: Scene | null, live?: boolean, trip?: boolean, dusk?: number, rests?: boolean }} view `rests`: the shelf has stood still for a while; `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `lift`: how far up; `feet`: what is seen under things that stand; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
+   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, lift?: number, feet?: Scene | null, stands?: boolean, live?: boolean, trip?: boolean, dusk?: number, rests?: boolean }} view `rests`: the shelf has stood still for a while; `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `lift`: how far up; `feet`: what is seen under things that stand; `stands`: they stand one beside the other, by their spines; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
@@ -1204,6 +1243,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     renderer.setClearColor(new Color(ground.x, ground.y, ground.z), 1)
     renderer.clear()
     if (under) renderer.render(under, flat)
+    stands = Boolean(view.stands)
     if (view.feet && !alone) renderer.render(view.feet, camera)
     drawn = 0
     const depth = (/** @type {Vector3} */ p) => (p.x * p.x + p.y * p.y) * (1 - view.flat) + p.z * p.z
@@ -1375,7 +1415,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     m.solids, m.disc, ...(m.leafDisc ? [m.leafDisc] : []),
     ...Object.values(m.pieces).flatMap((p) => (p ? [p.lines, p.few, p.surface, p.plain, p.hollow, ...('far' in p ? [p.far.hollow, p.far.plain] : []), ...('coarse' in p && p.coarse ? [p.coarse.hollow, p.coarse.plain] : [])] : []))
   ]
-  const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, paperOf, listPrint, lastPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
+  const groups = [edges.single.papers, edges.single.shell, ...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, paperOf, listPrint, lastPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   async function compile() {
     for (const scene of groups) await compiled(scene, camera, on.target)

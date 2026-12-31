@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { lineUp } from '../src/shelf-line.js'
 import { createShelfRows, SHELF_ROWS, shelfRowsFrom } from '../src/shelf-rows.js'
-import { FOOT, RISE, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
+import { FOOT, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
 
 const things = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ thick: 0.6 + ((i * 7) % 11) * 0.2, tall: [12.4, 17.5, 26][i % 3], lean: i % 9 === 4 ? 0.1 : 0 }))
 const close = (/** @type {number} */ a, /** @type {number} */ b, /** @type {string} */ says) => assert.ok(Math.abs(a - b) < 1e-6, `${says}: ${a} and ${b}`)
@@ -59,6 +59,14 @@ test('few things take as many rows as they fill, and nothing is seen twice', () 
   }
 })
 
+test('on a telephone, whose normal size is under 1, no row is drawn out of the picture', () => {
+  const items = Array.from({ length: 400 }, (_, i) => ({ id: String(i) }))
+  const it = createShelfRows({ row: () => items, count: 2, aspect: () => 0.46, normal: () => 0.8, sized: () => 0, chance: () => 1, takes: () => null, double: () => false })
+  const { long } = it.room()
+  const [before, after] = it.reach(100, 0, 1 / 0.8)
+  assert.ok(Math.abs((before + after) * 1.38 - 2 * long) < 3, `${before + after} things for ${2 * long} cm`)
+})
+
 test('a row down is what stands under it, and back up is where it was', () => {
   const it = rowsOf(500, 3)
   const under = it.down(120, 1)
@@ -84,13 +92,13 @@ test('all the rows are in the picture whole, and the one that rises is inside to
   const was = roomNow()
   for (const rows of SHELF_ROWS) for (const tall of [12.4, 17.5, 26]) for (const [aspect, normal] of [[16 / 9, 1], [0.46, 0.8]]) {
     setRoom(roomFor(rows, tall, aspect, normal))
-    const { front, back, foot, apart } = roomNow()
+    const { front, back, foot, apart, rise } = roomNow()
     for (let k = 0; k < rows; k++) {
       const pose = shelf.place(k === front ? 0 : 3, { chance: [0.5, 0.5, 1], slot: 0, side: 0, line: { x: 0, row: k - front, lean: 0, thick: 1.26 } })
       const low = pose.position.y - FOOT
       const [head, feet] = [low + tall, low].map((y) => seen(new Vector3(0, y, -back), normal))
       assert.ok(head < 0.97 && feet > -0.93, `${rows} rows of ${tall}: row ${k} goes from ${feet.toFixed(2)} to ${head.toFixed(2)}`)
-      if (k === front) assert.ok(Math.abs(low - foot - RISE) < 1e-9 && RISE + tall < apart - 1.5, 'it does not reach what is over it')
+      if (k === front) assert.ok(Math.abs(low - foot - rise) < 1e-9 && rise + tall < apart - 1.5, 'it does not reach what is over it')
       else assert.ok(low < 0, 'its feet are under the eye')
     }
   }

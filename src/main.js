@@ -417,6 +417,8 @@ const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trou
 /** On the shelf only the spines are seen, and there are many more of them: their prints are small until they are looked at elsewhere. */
 const SPINE_PRINT = 256
 const printNow = () => (isShelf() ? SPINE_PRINT : LIST_PRINT)
+/** How many skins are kept now: on the shelf a row alone is more than the others show, and what is under it has to be there when it is gone down to. */
+const keptNow = () => (isShelf() ? 4 * KEEP : KEEP)
 /** Whether an album has no skin yet, or has one made for another look of the case, and is not being made now. @param {Album} album */
 const isStale = (album) => {
   const entry = skins.get(album.id)
@@ -434,7 +436,7 @@ function nextToPaint() {
     if (there) return there
   }
   const seen = wanted.find((album) => !skins.has(album.id) && !(passing() && glimpses?.of(album.id))) ?? wanted.find(isStale)
-  if (seen || !discsShown() || skins.size >= Math.min(KEEP, albums.length)) return seen
+  if (seen || !discsShown() || skins.size >= Math.min(keptNow(), albums.length)) return seen
   const centre = Math.round(state.goal)
   for (let k = 0; k <= rows.row().length; k++) {
     for (const slot of [centre + k, centre - k]) {
@@ -568,7 +570,7 @@ async function makeNext() {
 /** Lets go of what is past the number kept and out of the picture: those not seen for longest. */
 function trimSkins() {
   for (const [id, old] of [...skins].sort((a, b) => a[1].used - b[1].used)) {
-    if (skins.size <= KEEP) break
+    if (skins.size <= keptNow()) break
     if (!old.skin || old.busy || wanted.some((a) => a.id === id)) continue
     freeSkin(old.skin)
     skins.delete(id)
@@ -1731,7 +1733,7 @@ function arrange() {
     const way = Math.sign(state.goal - state.scroll)
     const at = nearest.map(({ slot }) => slot)
     const beyond = (/** @type {number} */ k) => rows.album(k > 0 ? Math.max(...at) + k : Math.min(...at) + k)
-    const next = at.length ? Array.from({ length: AHEAD }, (_, i) => beyond(way ? way * (i + 1) : i % 2 ? -(i + 1) / 2 : i / 2 + 1)) : []
+    const next = at.length ? Array.from({ length: isShelf() ? 4 * AHEAD : AHEAD }, (_, i) => beyond(way ? way * (i + 1) : i % 2 ? -(i + 1) / 2 : i / 2 + 1)) : []
     const volumes = (/** @type {(Album | null | undefined)[]} */ all) => [...new Set(all.flatMap((album) => (album && volumeOf(album)) || []))]
     comics.want(volumes(nearest.map(({ album }) => album)), volumes(next))
   }
@@ -1766,7 +1768,7 @@ function arrange() {
       slots.push(slot)
       continue
     }
-    const skin = skinOf(album) ?? (waiting.has(each) ? meanwhile(album) : null)
+    const skin = skinOf(album) ?? (waiting.has(each) || isShelf() ? meanwhile(album) : null) // on the shelf one that is missing would be a gap
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     pose.position.z -= aside
@@ -1865,7 +1867,7 @@ function render(onlyDiscs = false) {
     const alone = state.near > DARK
     const open = (state.chosen ?? state.back[0])?.open ?? 0
     const view = seenNow()
-    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), stands: mix.shelf > 0.5, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)

@@ -15,14 +15,14 @@ const TALLEST = {
 const SMALLER = 0.88
 /** On the shelf each is as tall as it really is beside a case: a volume of a manga, a comic, and a novel, which is made as large as a comic. */
 const REALLY = { manga: 17.5, comic: 26, book: 21.5 }
-/** Maximum turn toward the viewer in the Shelf view (radians) for thin volumes whose spines carry no name. */
-const MAX_SHELF_TURN = (22 * Math.PI) / 180
+/** Maximum turn toward the viewer in the Shelf view (radians) for thin volumes whose spines carry no name: more than what the eye is aside at the end of a wide window, or there they would be seen edge on. */
+const MAX_SHELF_TURN = (33 * Math.PI) / 180
 /** What a thin one takes of the shelf, in centimetres: a strip of its cover as wide as a spine is seen, and the next one stands over the rest. */
 const STRIP = 1.2
 
 /**
  * How far a volume turns its front cover toward the viewer in the Shelf view (radians, >= 0):
- * thin volumes without a spine name angle up to 22° so their cover is recognisable and easy to tap;
+ * thin volumes without a spine name angle up to 33° so their cover is recognisable and easy to tap;
  * thicker bound volumes stand square with their spines straight out.
  * @param {Pick<VolumeMetrics, 'thickness'>} m
  */
