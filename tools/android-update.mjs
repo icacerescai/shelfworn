@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { NAMES } from '../desktop/update-list.mjs'
-import { canSee } from './android-press.mjs'
+import { canSee, pageAt } from './android-press.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
 import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
@@ -103,7 +103,8 @@ async function touch(selector) {
       getSelection()?.removeAllRanges()
       return { x: (r.x + r.width / 2) * devicePixelRatio, y: (r.y + r.height / 2) * devicePixelRatio }
     }, selector), selector)
-    await shell(`input tap ${Math.round(x)} ${Math.round(y)}`)
+    const from = await pageAt(shell)
+    await shell(`input tap ${Math.round(from.x + x)} ${Math.round(from.y + y)}`)
     if (await until(() => page('window.clicked'), 'the click', 5000).catch(() => false)) return
     console.log(`tap ${taps} on ${selector} was no click`)
     assert.ok(taps < 3, `${selector} takes no tap`)

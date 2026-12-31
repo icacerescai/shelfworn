@@ -1,6 +1,6 @@
-// How far each control stands from the edges of the screen. On a PC it is one margin on the four sides. On a telephone it is
-// 16 at both sides, and above and below the same, counted from the glass: what the camera or the bar of gestures takes and 4,
-// whichever is more, or 16. Upright, the two rows of the shelf begin and end at the same places.
+// How far each control stands from the edges of the screen. On a PC it is one margin on the four sides. On a telephone it is 16
+// on the four sides of what the page has: in the app that is the whole page, for Android's bars and a camera are outside it, on
+// black; a browser says what it takes, and it counts from there. Upright, the two rows of the shelf begin and end at the same places.
 //
 //   node tools/margins.mjs [--shots <folder>]
 import { mkdir } from 'node:fs/promises'
@@ -14,8 +14,8 @@ const shots = at > 0 ? process.argv[at + 1] : ''
 if (shots) await mkdir(shots, { recursive: true })
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : ''
 
-/** What a virtual Pixel 6 says it keeps, with gestures, with three buttons and with full screen; and a telephone that keeps nothing. */
-const ZONES = { gestures: [48.8, 24], buttons: [48.8, 48], 'full screen': [48.8, 0], none: [0, 0] }
+/** What is taken at the top and at the foot of the page: nothing, as in the app; or what a browser says of a camera and a bar of gestures. */
+const ZONES = { app: [0, 0], browser: [47, 34] }
 const SCREENS = [['tel360', 360, 800, true], ['tel393', 393, 851, true], ['pc1080', 1920, 1080, false], ['pc4k', 3840, 2160, false]]
 
 /** @type {string[]} */
@@ -51,17 +51,15 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
     measured++
     if (Math.abs(got - want) > 0.5) wrong.push(`${name} ${where}: ${Math.round(got * 10) / 10}, and should be ${Math.round(want * 10) / 10}`)
   }
-  /** Each zone a telephone may have; a PC has one case. @param {(end: number, zone: string) => Promise<void>} check */
+  /** Each zone a telephone may have; a PC has one case. @param {(over: number, under: number, zone: string) => Promise<void>} check what a control at the top, and at the foot, keeps from the edge */
   const every = async (check) => {
     for (const [zone, [top, bottom]] of /** @type {[string, number[]][]} */ (finger ? Object.entries(ZONES) : [['', [0, 0]]])) {
-      if (finger) await page.evaluate((top, bottom) => { for (const [side, px] of [['top', top], ['bottom', bottom]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`) }, top, bottom)
+      if (finger) await page.evaluate((top, bottom) => { for (const [side, px] of [['top', top], ['bottom', bottom]]) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`) }, top, bottom)
       await come()
       await still()
-      const end = finger
-        ? Math.max(16, top + 4, bottom + 4)
-        : await page.evaluate(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.cssText = 'position:absolute;width:var(--margin)'; const px = probe.getBoundingClientRect().width; probe.remove(); return px })
-      await check(end, zone)
-      if (shots && zone !== 'none') await page.screenshot({ path: join(shots, `${name}-${check.name}${zone ? `-${zone.replace(' ', '-')}` : ''}.png`) })
+      const margin = finger ? 16 : await page.evaluate(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.cssText = 'position:absolute;width:var(--margin)'; const px = probe.getBoundingClientRect().width; probe.remove(); return px })
+      await check(margin + (top ?? 0), margin + (bottom ?? 0), zone)
+      if (shots) await page.screenshot({ path: join(shots, `${name}-${check.name}${zone ? `-${zone.replace(' ', '-')}` : ''}.png`) })
     }
   }
   try {
@@ -87,17 +85,17 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
     await die(true)
     for (const lang of ['en', 'es']) {
       await page.evaluate((lang) => /** @type {any} */ (window).cds.speak(lang), lang)
-      await every(async function home(end, zone) {
+      await every(async function home(over, under, zone) {
         const where = (/** @type {string} */ what) => `${lang} home ${zone} ${what}`
         const [media, search, more, views, surprise] = [await see('#media'), await see('#search-button'), await see('#more'), await see('#views'), await see('#surprise')]
-        const side = finger ? 16 : end
+        const side = finger ? 16 : over
         is(where('#media left'), media?.left, side)
-        is(where('#media top'), media?.top, end)
-        is(where('#search-button top'), search?.top, end)
+        is(where('#media top'), media?.top, over)
+        is(where('#search-button top'), search?.top, over)
         is(where('#more right'), more?.right, side)
-        is(where('#more top'), more?.top, end)
-        is(where('#views bottom'), views?.bottom, end)
-        is(where('#surprise bottom'), surprise?.bottom, end)
+        is(where('#more top'), more?.top, over)
+        is(where('#views bottom'), views?.bottom, under)
+        is(where('#surprise bottom'), surprise?.bottom, under)
         if (!finger || !media || !search || !more || !views || !surprise) return
         is(where('left edge of the views, as that of the kinds'), views.x, media.x)
         is(where('right edge of the die, as that of the menu'), surprise.end, more.end)
@@ -110,17 +108,17 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
     }
     // Without the die, the views end where the menu does.
     await die(false)
-    if (finger) await every(async function alone(end, zone) {
+    if (finger) await every(async function alone(_over, _under, zone) {
       is(`home ${zone} #views right, without the die`, (await see('#views'))?.right, 16)
     })
 
     await cds('cds.menu.open()')
     await wait(600)
-    await every(async function menu(end, zone) {
+    await every(async function menu(over, under, zone) {
       const it = await see('#menu')
-      is(`menu ${zone} right`, it?.right, finger ? 16 : end)
+      is(`menu ${zone} right`, it?.right, finger ? 16 : over)
       if (finger) is(`menu ${zone} left`, it?.left, 16)
-      is(`menu ${zone} ${finger ? 'bottom' : 'top'}`, finger ? it?.bottom : it?.top, end)
+      is(`menu ${zone} ${finger ? 'bottom' : 'top'}`, finger ? it?.bottom : it?.top, finger ? under : over)
     })
     await cds('cds.menu.close()')
     await wait(400)
@@ -130,17 +128,17 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
     await wait(600)
     await page.keyboard.type('a')
     await wait(800)
-    await every(async function search(end, zone) {
+    await every(async function search(over, under, zone) {
       const field = await see('#search-panel .search-field')
       const card = await see('#search-panel .search-card')
-      is(`search ${zone} field top`, field?.top, end)
+      is(`search ${zone} field top`, field?.top, over)
       if (finger) {
         is(`search ${zone} field left`, field?.left, 16)
         is(`search ${zone} list left`, card?.left, 16)
         is(`search ${zone} list right`, card?.right, 16)
       }
-      if (!finger) is(`search ${zone} list bottom`, card?.bottom, end)
-      else if (card && card.bottom < end - 0.5) wrong.push(`${name} search ${zone} list goes under the margin: ${card.bottom}`)
+      if (!finger) is(`search ${zone} list bottom`, card?.bottom, under)
+      else if (card && card.bottom < under - 0.5) wrong.push(`${name} search ${zone} list goes under the margin: ${card.bottom}`)
       // Inside the sheet: 12 round all of it, as on a PC, and on a telephone 8 between what is shown, the order and the list.
       const within = await page.evaluate(() => {
         const of = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (document.querySelector(`#search-panel ${selector}`)).getBoundingClientRect()
@@ -163,9 +161,9 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
     await wait(1500)
     await cds('cds.choose(1)')
     await wait(2500)
-    await every(async function bar(end, zone) {
+    await every(async function bar(_over, under, zone) {
       const it = await see('#close-up')
-      is(`bar ${zone} bottom`, it?.bottom, end)
+      is(`bar ${zone} bottom`, it?.bottom, under)
       if (finger) for (const side of /** @type {const} */ (['left', 'right'])) is(`bar ${zone} ${side}`, it?.[side], 16)
     })
     await cds('cds.leave()')
@@ -187,7 +185,7 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().holds === 'reading', { timeout: 40000 })
       await wait(1500)
       const bar = what === 'comic' ? '.reader-bar' : '.text-reader-bar'
-      await every(async function reading(end, zone) {
+      await every(async function reading(over, under, zone) {
         for (let i = 0; i < 6 && !(await page.$eval(bar, (e) => e.matches('.shown'))); i++) {
           if (finger) await page.touchscreen.tap(width / 2, height / 2)
           else await page.mouse.click(width / 2, height / 2)
@@ -196,11 +194,11 @@ for (const [name, width, height, finger] of /** @type {[string, number, number, 
         await page.$eval(bar, (e) => e.dispatchEvent(new Event('pointerdown', { bubbles: true })))
         await still()
         const it = await see(bar)
-        is(`${what} ${zone} bar bottom`, it?.bottom, end)
+        is(`${what} ${zone} bar bottom`, it?.bottom, under)
         if (finger) for (const side of /** @type {const} */ (['left', 'right'])) is(`${what} ${zone} bar ${side}`, it?.[side], 16)
         // Where the page is said, at the top, when it is said.
         const number = await page.evaluate(() => { const e = document.querySelector('.reader-number'); return e ? parseFloat(getComputedStyle(e).top) : null })
-        if (what === 'comic' && number !== null) is(`${what} ${zone} page number top`, number, end)
+        if (what === 'comic' && number !== null) is(`${what} ${zone} page number top`, number, over)
       })
       await cds('cds.comics.reader().close()')
       await wait(1500)

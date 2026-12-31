@@ -1474,8 +1474,7 @@ function controlsTop() {
  */
 function freeNow() {
   const high = canvas.clientHeight || 1
-  const bar = parseFloat(document.documentElement.style.getPropertyValue('--android-inset-top')) || 0
-  const over = Math.max(bar, wordsOut ? corner : 0, ...[$('more'), $('help-button')].filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
+  const over = Math.max(wordsOut ? corner : 0, ...[$('more'), $('help-button')].filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
   const under = Math.min(high, controlsTop())
   return { top: over / high, bottom: under / high, across: touched ? 0.9 : 0.72, air: handheld ? 16 / high : 0.04 }
 }

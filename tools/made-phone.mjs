@@ -16,7 +16,6 @@ export const FOLDER = '/Internal storage/Music'
 export const COMICS = '/Internal storage/Books'
 /** And a third one, when its books are apart. */
 export const NOVELS = '/Internal storage/Novels'
-export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
 /** What Chrome itself writes when its sound fails. It has come with no device in use, and this telephone's music does not go through the page. */
 const SOUND_FAILED = 'The AudioContext encountered an error from the audio device or the WebAudio renderer.'
@@ -145,7 +144,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @param {any} how @returns {unknown} */
   function obey(how) {
     phone.heard.push(how.do)
-    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, full: phone.full, returned: phone.returned }
+    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, full: phone.full, returned: phone.returned }
     if (how.do === 'full') phone.full = how.on
     if (how.do === 'awake') phone.awake = { reading: how.reading, disc: how.disc }
     if (how.do === 'choose') return new Promise((resolve) => setTimeout(resolve, phone.choosing, phone.picker ? { path: phone.picks } : { path: null, picker: false }))

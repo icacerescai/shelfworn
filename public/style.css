@@ -780,19 +780,19 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 
 /* Phone and touch layout fixes: strictly under @media (pointer: coarse) so desktop PC is unchanged. */
 :root {
-  --safe-top: max(var(--android-inset-top, 0px), env(safe-area-inset-top, 0px));
-  --safe-right: max(var(--android-inset-right, 0px), env(safe-area-inset-right, 0px));
-  --safe-bottom: max(var(--android-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
-  --safe-left: max(var(--android-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --pad-top: max(12px, var(--safe-top));
   --pad-right: max(12px, var(--safe-right));
   --pad-bottom: max(14px, var(--safe-bottom));
   --pad-left: max(12px, var(--safe-left));
 }
 @media (pointer: coarse) {
-  /* Above and below are the same, counted from the glass: the larger of what the camera and the bar of gestures take, and 4 past
-     it, or 16 where neither takes anything. */
-  :root { --pad-top: max(12px, var(--safe-top), var(--safe-bottom)); --pad-bottom: var(--pad-top); --low: calc(var(--pad-bottom) + 4px); }
+  /* One margin, 16, on the four sides of what the page has. The app's page has nothing of Android's over it: a browser says what
+     it has, and it counts from there. */
+  :root { --pad-top: calc(var(--safe-top) + 12px); --pad-right: calc(var(--safe-right) + 12px); --pad-bottom: calc(var(--safe-bottom) + 12px); --pad-left: calc(var(--safe-left) + 12px); --low: calc(var(--pad-bottom) + 4px); }
   #lyrics.stacked {
     left: max(20px, var(--pad-left));
     right: max(20px, var(--pad-right));
@@ -962,7 +962,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   .bar :is(#words, #read) { padding-inline: 8px; }
   .bar.of-volume { grid: "back head moves place words music menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
-  #hint { bottom: calc(var(--safe-bottom) + 2px); font-size: 14px; }
+  #hint { bottom: var(--low); font-size: 14px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {
     inset: var(--from-top) calc(var(--pad-right) + 4px) calc(var(--pad-bottom) + 4px) auto;
@@ -990,6 +990,7 @@ body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1em 1em; text-align: center; }
+@media (pointer: coarse) { .comic-ask { bottom: var(--low); } }
 .comic-ask::backdrop { background: none; }
 .comic-ask p { margin: 0; color: var(--cream); }
 .comic-ask .small { margin-top: 0.75em; color: var(--ash); }

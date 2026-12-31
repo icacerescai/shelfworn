@@ -9,7 +9,7 @@ import { UPRIGHT } from '../src/layouts.js'
 import { WORDS } from '../src/words.js'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
-import { FOLDER, INSETS, openPhone } from './made-phone.mjs'
+import { FOLDER, openPhone } from './made-phone.mjs'
 import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, discs: { type: 'string', default: '40' } } })
@@ -88,17 +88,18 @@ try {
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length), Number(values.discs))
   await wait(1200)
   await shot('shelf')
-  const inWay = await page.evaluate(({ top, bottom }) => ['#views', '#surprise', '#more'].filter((id) => {
+  // The app's page has nothing of Android's over it: what is pressed has only to be in it.
+  const inWay = await page.evaluate(() => ['#views', '#surprise', '#more'].filter((id) => {
     const r = /** @type {Element} */ (document.querySelector(id)).getBoundingClientRect()
-    return r.top < top || r.bottom > innerHeight - bottom || r.left < 0 || r.right > innerWidth
-  }), INSETS)
-  assert.deepEqual(inWay, [], 'under the bars')
+    return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth
+  }))
+  assert.deepEqual(inWay, [], 'out of the screen')
   const menuBox = await page.$eval('#more', (e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height } })
   assert.ok(menuBox.width >= 48 && menuBox.height >= 48, `the button of the menu is at least 48dp on phone (${JSON.stringify(menuBox)})`)
   assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), false, 'first-run tutorial appears once discs load')
   await page.tap('#tutorial .tut-skip')
   await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden)
-  ok(`${values.discs} discs of a chosen folder are on the shelf, tutorial skips cleanly, and the controls keep clear of the bars`)
+  ok(`${values.discs} discs of a chosen folder are on the shelf, tutorial skips cleanly, and the controls are all on the screen`)
 
   /** What says how to bring the controls, and whether they are there. */
   const hint = () => page.evaluate(() => {
@@ -112,7 +113,7 @@ try {
   for (let i = 0; i < 25 && !(await hint()).says; i++) await wait(200)
   const told = await hint()
   assert.match(told.says ?? '', /bottom edge/, 'the first time nothing says how to bring the controls')
-  assert.ok(told.inside && told.low >= INSETS.bottom, 'the line is under the bars')
+  assert.ok(told.inside && told.low >= 0, 'the line is out of the screen')
   await shot('hint')
   // It lies over the covers: it has the ground of a notice, and all of it is in sight on the narrowest telephone, in the longer of its words.
   const screen = /** @type {import('puppeteer-core').Viewport} */ (page.viewport())

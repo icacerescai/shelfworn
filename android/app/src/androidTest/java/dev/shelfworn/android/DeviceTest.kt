@@ -71,7 +71,7 @@ class DeviceTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 var web: WebView? = null
-                scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+                scenario.onActivity { web = (it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.view.ViewGroup).getChildAt(0) as WebView }
                 fun js(script: String): String {
                     val latch = CountDownLatch(1); var result = ""
                     main { web!!.evaluateJavascript(script) { result = it; latch.countDown() } }
@@ -189,7 +189,7 @@ class DeviceTest {
         assertNotNull(context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var web: WebView? = null
-            scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+            scenario.onActivity { web = (it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.view.ViewGroup).getChildAt(0) as WebView }
             fun js(script: String): String {
                 val latch = CountDownLatch(1)
                 var value = ""
@@ -217,7 +217,7 @@ class DeviceTest {
     @Test fun rotationKeepsPageAndBackIsDelivered() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var web: WebView? = null
-            scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+            scenario.onActivity { web = (it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.view.ViewGroup).getChildAt(0) as WebView }
             fun js(script: String): String {
                 val latch = CountDownLatch(1)
                 var value = ""
