@@ -176,7 +176,7 @@ dialog { opacity: 0; transition: opacity var(--goes), transform var(--goes) var(
 dialog[open] { opacity: 1; transition-duration: var(--comes); }
 /* Search is a reading surface, with the same solid paper as the other sheets. */
 #search-panel { width: min(36rem, 92vw); max-height: min(46rem, 92vh); padding: 1.5em; }
-#search-panel .search-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+#search-panel .search-head { display: flex; align-items: center; gap: 0.5em; }
 #search-panel h1 { text-align: left; }
 #search-panel :is(.search-close, .search-clear) { display: grid; place-items: center; width: max(2.75em, 44px); height: max(2.75em, 44px); border-radius: var(--pill); color: var(--cream); }
 #search-panel svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -317,7 +317,7 @@ body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { trans
 @starting-style { #menu[open] { transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { #menu, #settings, dialog, dialog::backdrop, #tutorial, #note, #guides span, #close-up button { transition: none !important; } }
 /* Under the bar Edge puts over the page with F11: src/strip.js. */
-:is(#more, #search-button, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
+:is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
 #more, #search-button, #help-button, #surprise { width: 3em; height: 3em; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
 #more { position: fixed; top: var(--from-top); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
 #surprise { flex: none; font-size: inherit; }
@@ -418,8 +418,17 @@ body:has(#menu[open]) :is(#views, #media, #more, #search-button, #help-button, #
 /* Three and two in a line, and fewer once the letters are so large that a word would not fit. */
 #menu :is(.view-choice, .order-choice, .cover-choice) { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(33.3% - 0.2em, 4.8em), 1fr)); }
 #menu .order-choice { grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); }
-/* The search, on a telephone, has them two to a line as the menu does. */
-@media (max-width: 600px) { #search-panel .order-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); } }
+/* On a telephone the search is read over a keyboard: it hangs from the top, ends where what is seen ends, and its orders
+   are one line that is slid. */
+@media (max-width: 600px) {
+  #search-panel { margin: 0 auto auto; top: var(--from-top); max-height: calc(var(--seen, 100dvh) - var(--from-top) - 4px); padding: 12px; scroll-padding-block: 8px; }
+  #search-panel .search-field { margin-block: 8px; }
+  #search-panel .shows { margin-bottom: 4px; padding-top: 0; }
+  #search-panel .sec-label { display: none; }
+  #search-panel .order-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #search-panel .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
+  #search-panel .search-results { margin-top: 8px; }
+}
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
 #menu .mini-row .now-title { padding-left: 0.25em; }
 /* Between the words of the tabs and the first box, as between the last box and the buttons: the room the tabs already
@@ -713,7 +722,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
 
   /* Safe-area positioning & >= 48dp touch targets. */
-  :is(#more, #search-button, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
+  :is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
   #more, #search-button, #help-button, #surprise { width: 48px; height: 48px; font-size: 16px; }
   #more { right: calc(var(--pad-right) + 4px); }
   #search-button { right: calc(var(--pad-right) + 58px); }

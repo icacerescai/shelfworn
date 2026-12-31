@@ -15,9 +15,10 @@ const THUMB = 96 // pixels across a volume's cover in a result
 export function createSearch(opener, panel, page) {
   const title = make('h1')
   title.id = 'search-title'
-  const close = make('button', 'search-close', icon('close'))
+  // Back, at the left, as in the bar: the only cross is the one that clears what was typed.
+  const close = make('button', 'search-close', icon('back'))
   close.type = 'button'
-  const head = make('div', 'search-head', title, close)
+  const head = make('div', 'search-head', close, title)
   const input = make('input')
   input.type = 'search'
   input.autocomplete = 'off'
@@ -175,6 +176,7 @@ export function createSearch(opener, panel, page) {
     input.value = ''
     translate()
     draw()
+    fits()
     panel.showModal()
     input.focus()
     /** @type {{ items: Thing[], failed: boolean }} */
@@ -216,6 +218,9 @@ export function createSearch(opener, panel, page) {
     loading = false
     draw()
   }
+  // A telephone's keyboard lies over the page: the sheet ends where what is seen ends.
+  const fits = () => panel.style.setProperty('--seen', `${window.visualViewport?.height ?? window.innerHeight}px`)
+  window.visualViewport?.addEventListener('resize', fits)
   opener.addEventListener('click', () => void open())
   return { open, translate: () => { translate(); if (panel.open) draw() } }
 }

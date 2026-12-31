@@ -56,9 +56,40 @@ for (const phone of [false, true]) {
     assert.equal(await page.$$eval('#search-panel select', (e) => e.length), 0)
     assert.deepEqual(await page.$$eval('#search-panel .shows button', (all) => all.map((e) => e.textContent)), phone ? ['Todo', 'Música', 'Cómics', 'Libros'] : ['All', 'Music', 'Comics', 'Books'])
     assert.equal(await page.$$eval('#search-panel .order-choice button:not([hidden])', (all) => all.length), 5)
-    // One cross in the field, the app's, and only with something typed; the browser has none of its own.
+    // Back is an arrow at the left of the title, as in the bar. The one cross is in the field, the app's, and only with something typed.
+    const back = await page.evaluate(() => {
+      const arrow = /** @type {HTMLElement} */ (document.querySelector('#search-panel .search-close'))
+      return { path: arrow.querySelector('path')?.getAttribute('d'), before: arrow.getBoundingClientRect().right <= /** @type {Element} */ (document.querySelector('#search-title')).getBoundingClientRect().left }
+    })
+    assert.deepEqual(back, { path: 'M19 12H5M11 6l-6 6 6 6', before: true })
     const crosses = () => page.$$eval('#search-panel :is(.search-close, .search-clear)', (all) => all.map((e) => e.getClientRects().length > 0))
     assert.deepEqual(await crosses(), [true, false])
+    // The orders are one line.
+    assert.equal(await page.$$eval('#search-panel .order-choice button:not([hidden])', (all) => new Set(all.map((e) => Math.round(e.getBoundingClientRect().top))).size), 1)
+    if (phone) {
+      // A keyboard over the lower 340 px of the page: three results, whole, are still above it.
+      await page.type('#search-panel input', 'o')
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => 511 })
+        window.visualViewport?.dispatchEvent(new Event('resize'))
+      })
+      for (const [theme, name] of [['dark', 'ceniza'], ['light', 'claro']]) {
+        await page.evaluate(async (theme) => { const path = '/src/theme.js'; (await import(path)).setTheme(theme) }, theme)
+        await settle()
+        const whole = await page.evaluate(() => {
+          const sheet = /** @type {Element} */ (document.querySelector('#search-panel')).getBoundingClientRect()
+          return [...document.querySelectorAll('.search-result')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= sheet.top && r.bottom <= Math.min(sheet.bottom, 511) }).length
+        })
+        assert.ok(whole >= 3, `${whole} results are whole above the keyboard`)
+        await page.screenshot({ path: `stages/buscar/telefono-teclado-${name}.png`, clip: { x: 0, y: 0, width: 393, height: 511 } })
+      }
+      await page.evaluate(async () => {
+        delete (/** @type {any} */ (window.visualViewport).height)
+        window.visualViewport?.dispatchEvent(new Event('resize'))
+        const path = '/src/theme.js'; (await import(path)).setTheme('dark')
+      })
+      await empty()
+    }
     await page.type('#search-panel input', 'nothing like this')
     assert.deepEqual(await crosses(), [true, true])
     // Where the browser has its cross, at the end of the line, a press now only places the cursor.
