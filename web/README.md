@@ -61,16 +61,27 @@ header {
 @named path_regexp \.[A-Z0-9]{8}\.\w+$
 header @named Cache-Control "public, max-age=31536000, immutable"
 @own path /mine/ /mine/index.html /es/mine/ /es/mine/index.html
-header @own Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'"
+header @own {
+	Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'"
+	defer
+}
 @ownapp path_regexp ^/mine/[0-9A-F]{8}/app\.html$
-header @ownapp Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+header @ownapp {
+	Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	defer
+}
 @ownwasm path_regexp ^/mine/[0-9A-F]{8}/(library\.js|vendor/pdfjs/build/pdf\.worker\.min\.mjs)$
-header @ownwasm Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+header @ownwasm {
+	Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	defer
+}
 @ownfiles path_regexp ^/mine/[0-9A-F]{8}/
 header @ownfiles Cache-Control "public, max-age=31536000, immutable"
 @answers path /api/*
 header @answers ?Content-Type application/json
 ```
+
+The `defer` of the three `/mine/` policies is what lets them win over the one of every page. Without it that one is put over them, and `/mine/` does not open.
 
 Cloudflare has browsers keep scripts, styles, fonts and music for hours whatever the server says. So everything the page asks for by a fixed address has its content in its name, the worker and the 3D model too, and `web:check` fails if something does not. The page, `404.html`, `support.json`, `credits.txt` and `/api/` keep their names: Cloudflare does not store those kinds unless told to. The model is a `.bin` because Cloudflare stores those and not `.glb`.
 
@@ -103,7 +114,7 @@ scp shelfworn-site.tar aie-pve-01:/tmp/shelfworn-site.tar
 ssh aie-pve-01 'pct push 202 /tmp/shelfworn-site.tar /tmp/shelfworn-site.tar'
 ```
 
-**Before the new site goes in: the rules for `/mine/`.** The front page leads there. Without the `@own`, `@ownapp`, `@ownwasm` and `@ownfiles` rules of [Serving it](#serving-it), whoever presses "your folder" is told that the shelf could not be opened. They speak of `/mine/` alone and change nothing of the site that is there, so they go in first. Look at what the server has, keep a copy of it, add the rules inside the site's block, and reload only what is valid. The path and the service are Caddy's usual ones: confirm them on the server.
+**Before the new site goes in: the rules for `/mine/`.** The front page leads there. Without the `@own`, `@ownapp`, `@ownwasm` and `@ownfiles` rules of [Serving it](#serving-it), whoever presses "your folder" is told that the shelf could not be opened. They speak of `/mine/` alone and change nothing of the site that is there, so they go in first. Look at what the server has, keep a copy of it, add the rules inside the site's block (or the snippet it imports), and reload only what is valid.
 
 ```sh
 ssh aie-pve-01 'pct exec 202 -- cat /etc/caddy/Caddyfile'
