@@ -2550,7 +2550,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   }
 }, { mode: modeFrom(remember('shuffle')), albums: () => albums.map((a) => a.id) })
 /** The keys for music of a keyboard or a headset, and what the system shows of the song. What AIMP plays, AIMP tells. */
-const buttons = output === 'direct' ? headset(player, (id) => {
+const buttons = output === 'direct' && navigator.mediaSession ? headset(player, (id) => {
   const album = albums.find((a) => a.id === id)
   return album && { ...album, cover: album.hasCover ? `/api/cover/${id}${away ? '?size=512' : ''}` : null }
 }) : null
