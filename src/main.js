@@ -1972,7 +1972,10 @@ function frame(/** @type {number} */ t) {
   standing = calm > 0 && t - stillSince >= SETTLES && (standing || !glass.changing()) && (discs === 'still' || !isModest(stage.card)) && mayRest()
   syncRoom()
   const from = performance.now()
-  render(calm > 2)
+  // Under the signature nobody sees the shelf, and drawing it takes what the signature itself is drawn with: on a PC without
+  // a fast card its pieces stopped in the air. The cases are still given their places, which says whose covers are wanted.
+  if (covered) arrange()
+  else render(calm > 2)
   stage.feed(MOVING)
   // Only whole pictures say what the card can do, and not the first after a rest.
   const was = quality.level()
@@ -1992,7 +1995,7 @@ function frame(/** @type {number} */ t) {
   slowly = turnsBehind && !owes && !moving && !letters && !turning && !stage.light() && !glass.changing()
   if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
   const more = (owes || moving || letters || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
-  if (covered) behind(more)
+  if (covered) behind(moving)
   else if (more) next = requestAnimationFrame(frame)
   else {
     rest()
@@ -2001,7 +2004,7 @@ function frame(/** @type {number} */ t) {
 }
 /** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
 let [behindAt, behindMore] = [false, false]
-/** Nothing waits for a picture that is not put on the screen: they would pile up, and all be drawn as the signature leaves. @param {boolean} more */
+/** Under the signature nothing is drawn: the next turn waits for what was sent to the card, the pictures of the covers. @param {boolean} more */
 function behind(more) {
   rest()
   ;[behindAt, behindMore] = [true, more]
@@ -4082,6 +4085,8 @@ function lookBack() {
   clearTimeout(looking)
   looking = window.setTimeout(() => {
     if (document.hidden || frozen || !warmed) return
+    // This look draws a picture, and under the signature none is drawn: it is made once the signature is gone.
+    if (covered) return void signature?.over.then(lookBack)
     fit()
     if (!stage.refuses(render)) return
     stage.renew()
