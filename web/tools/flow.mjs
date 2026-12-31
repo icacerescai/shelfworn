@@ -25,7 +25,7 @@ const slide = async (/** @type {number} */ from, /** @type {number} */ to, y = 4
 const STEPS = [
   ['entrance', async () => {
     await page.tap('#enter')
-    await page.waitForSelector('#enter', { hidden: true, timeout: 25000 })
+    await page.waitForSelector('#door', { hidden: true, timeout: 25000 })
     await wait(1500)
   }],
   ['along the row', async () => {

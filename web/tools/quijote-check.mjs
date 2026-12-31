@@ -19,7 +19,7 @@ for (const screen of /** @type {const} */ (['phone', 'desk'])) for (const lang o
   try {
     await page.waitForSelector('#enter.ready', { timeout: 60000 })
     await page.click('#enter')
-    await page.waitForSelector('#enter', { hidden: true, timeout: 60000 })
+    await page.waitForSelector('#door', { hidden: true, timeout: 60000 })
     await until(`comics && rows.placeOf('comic:${ID}') >= 0`)
     const book = await page.evaluate(async (id) => (await (await fetch('/api/comics')).json()).find((/** @type {any} */ b) => b.id === id), ID)
     assert.deepEqual([book.kind, book.author, book.samplePages.length], ['book', 'Miguel de Cervantes', 7])

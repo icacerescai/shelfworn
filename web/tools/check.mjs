@@ -19,7 +19,7 @@ const enter = async (/** @type {Visit} */ v) => {
   await v.page.waitForSelector('#enter.ready', { timeout: SLOW })
   await v.page.focus('#enter')
   await v.page.keyboard.press('Enter')
-  await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+  await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
 }
 /** What keeps its name is never a script, a style, a font, a drawing nor music: a browser may have an old one for hours. */
 const unsigned = (/** @type {Visit} */ v) => [...new Set(v.sent.map(([path]) => path))].filter((path) => path !== '/' && !path.startsWith('/api/') && path !== '/support.json' && path !== '/favicon.ico' && !/\.[A-Z0-9]{8}\.\w+$/.test(path))
@@ -68,7 +68,7 @@ async function watched(v) {
   await v.wait(200)
   if (width < height) await v.page.tap('#enter')
   else await v.page.click('#enter')
-  await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+  await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   const frames = /** @type {{ ms: number, pieces: { where: string, pink: boolean, seen: number, box: number[] }[] }[]} */ (await v.page.evaluate('window.frames'))
   const door = frames[0].pieces.find((p) => p.where === 'door')?.box ?? []
@@ -120,7 +120,7 @@ const VISITS = {
         await v.wait(1500)
         await v.page.touchscreen.tap(196, 390)
       }
-      await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+      await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
       return Date.now() - from
     }
     const first = await come()
@@ -358,7 +358,8 @@ const VISITS = {
     assert.equal(await v.page.evaluate('window.through'), 1, 'the second time the way is already there')
     return 'asleep it touches nothing; awake it follows the real music, which goes on, and it goes back to sleep'
   }],
-  'a telephone, in the hand': [{ screen: 'phone' }, async (v) => {
+  // In the crate, where one drag is one disc and the taps below find what they aim at.
+  'a telephone, in the hand': [{ screen: 'phone', before: async (page) => { await page.evaluateOnNewDocument(() => localStorage.setItem('view', 'crate')) } }, async (v) => {
     await v.page.evaluate(() => {
       const w = /** @type {any} */ (window)
       const { start } = AudioBufferSourceNode.prototype
@@ -574,7 +575,7 @@ const VISITS = {
           }
         }
       }
-      await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+      await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
       await v.page.waitForFunction(() => !document.body.classList.contains('outside') && Boolean(/** @type {any} */ (window).cds?.shown?.()), { timeout: SLOW })
       const unhandled = await v.page.evaluate(() => /** @type {any} */ (window).__unhandled)
       assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join('; ')}`)
