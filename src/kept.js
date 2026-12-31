@@ -99,5 +99,12 @@ export async function smallOf(urls, renamed = new Map()) {
   for (const [was, url] of renamed) if (all.has(was) && !all.has(url)) await answer(into.put(await answer(into.get(was)), url))
   return among(WALL, urls)
 }
+/**
+ * Whether no music is left in the collection, so that nothing kept of its discs is wanted. What cannot be reached for now is
+ * still in it: each folder of music still chosen was looked through and had none, or none is chosen. Damaged settings are
+ * not a choice of none.
+ * @param {{ phase: string, discs: number, recovering?: boolean, folders: { trouble: string | null }[] }} status what the library says of the music
+ */
+export const noMusic = ({ phase, discs, recovering, folders }) => !discs && !recovering && (phase === 'ready' || phase === 'new') && folders.every(({ trouble }) => trouble === 'empty')
 /** With no discs there is nothing to keep. */
 export const keepNone = () => void [NAME, SMALL, WALL].forEach((name) => indexedDB.deleteDatabase(name))

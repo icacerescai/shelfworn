@@ -10,6 +10,7 @@ import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, s
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { askForget, createForget } from './forget.js'
+import { createResume } from './resume.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
@@ -40,8 +41,9 @@ import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createReopen, placeIn } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
+import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
-import { clock as lasting, icon } from './parts.js'
+import { clock as lasting, icon, pct } from './parts.js'
 import { createSettings } from './settings.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
@@ -49,7 +51,7 @@ import { createTouches } from './touches.js'
 import { browseSounds } from './browse-sounds.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
-import { keepNone } from './kept.js'
+import { keepNone, noMusic } from './kept.js'
 import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
@@ -83,6 +85,10 @@ signature?.says(words.comics_opening)
 /** Lifts the signature, and waits until it has gone: what is to be decided or said is not shown over it. */
 async function uncovered() {
   signature?.ready()
+  await lifted()
+}
+/** Waits until the signature has gone, whenever it is lifted. */
+async function lifted() {
   await signature?.over
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
@@ -140,10 +146,11 @@ if (!albums.length && !toldComics?.volumes) {
 }
 const missingNames = new Map(albums.map((album) => [album.id, { title: !album.title, artist: !album.artist }]))
 for (const album of albums) Object.assign(album, { title: album.title || words.loose, artist: album.artist || words.unknown_artist })
-/** What is remembered from one day to the next: the volume and the language. @param {string} key @param {string} [value] */
+/** What is remembered from one day to the next: the volume and the language. @param {string} key @param {string | null} [value] null takes it away */
 function remember(key, value) {
   try {
-    if (value !== undefined) localStorage.setItem(key, value)
+    if (value === null) localStorage.removeItem(key)
+    else if (value !== undefined) localStorage.setItem(key, value)
     return localStorage.getItem(key)
   } catch {
     return null // a browser that keeps nothing
@@ -185,6 +192,10 @@ const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')
 /** When each disc and volume was last used, and how much: src/uses.js. */
 let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
+/** Where the music was left, to go on from there the next time: src/resume.js. */
+const resume = createResume({ read: () => remember('resume'), write: (record) => void remember('resume', record) })
+/** What the bar offers to go on with. @type {{ album: Album, track: string, title: string, at: number, of: number } | null} */
+let offer = null
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
 const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
@@ -956,10 +967,15 @@ function lightList(list, albumId, dt) {
 
 // --- The lyrics -------------------------------------------------------------------------------------
 
+/** The bar under what is in the hand, once it is made. The website has a row of its own. @type {ReturnType<typeof createBar> | null} */
+let bar = null
 const lyrics = createLyrics({
   ask: async (track) => (canRead ? answer(`/api/lyrics/${track}`) : null), // where there is nobody to ask, nobody is
   at: () => seeking ?? player.position()?.at ?? null,
-  came: () => wake()
+  came() {
+    bar?.draw()
+    wake()
+  }
 })
 /** Whether the person wants them, also for the next song and tomorrow. */
 let reads = remember('lyrics') === 'on'
@@ -996,6 +1012,7 @@ function stepLyrics(c, dt) {
   if (shows !== wordsOut) {
     wordsOut = shows
     buttonsAway()
+    bar?.draw()
   }
   if (shows && words) {
     if (!c.reading || !c.words) verses.bring(words)
@@ -1454,10 +1471,10 @@ function discsFor(album, spin, open) {
   return { double: true, playing: on, leaf: leafFor(album.id, LEAF[on]) * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
 }
 
-/** Where the buttons under a case begin, in pixels from the top; far below when there are none. */
+/** Where the bar under a case begins, in pixels from the top; far below when there is none. */
 function controlsTop() {
-  const tops = [...$('close-up').querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect().top)
-  return tops.length ? Math.min(...tops) : Infinity
+  const row = $('close-up')
+  return row.getClientRects().length ? row.getBoundingClientRect().top : Infinity
 }
 /**
  * What the buttons leave of the window for a case that is open: between those over it and those under it. Of a PC's large window
@@ -1466,9 +1483,9 @@ function controlsTop() {
 function freeNow() {
   const high = canvas.clientHeight || 1
   const bar = parseFloat(document.documentElement.style.getPropertyValue('--android-inset-top')) || 0
-  const over = Math.max(bar, wordsOut ? corner : 0, ...['more', 'help-button'].map((id) => $(id)).filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
+  const over = Math.max(bar, wordsOut ? corner : 0, ...[$('more'), $('help-button')].filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
   const under = Math.min(high, controlsTop())
-  return { top: over / high, bottom: under / high, ...(touched ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
+  return { top: over / high, bottom: under / high, across: touched ? 0.9 : 0.72, air: handheld ? 16 / high : 0.04 }
 }
 /** As it was last seen, for asking the page at each picture would have it laid out each time; and where the case has got to on its way there. @type {import('./views/pose.js').Free | undefined} */
 let spared
@@ -1489,7 +1506,7 @@ function seeRoom() {
   const rooms = new ResizeObserver(again)
   // The bars of the telephone and of the browser move them and leave them as large as they were.
   new MutationObserver(again).observe(document.documentElement, { attributeFilter: ['style'] })
-  for (const id of ['more', 'help-button', 'back', 'play']) if ($(id)) rooms.observe($(id))
+  for (const id of ['more', 'help-button', 'close-up']) if ($(id)) rooms.observe($(id))
 }
 /** @param {number} dt @returns {boolean} whether it still goes */
 function makeRoom(dt) {
@@ -1746,7 +1763,7 @@ function dress() {
  * Closer than it comes, what is out can reach the buttons of a telephone: those go away while it is under them, and there is
  * nothing over what is being looked at. The bottom edge brings it back to its size, with all of them: `hudBring`.
  */
-const BUTTONS = ['more', 'help-button', 'fresh', 'back', 'play', 'read', 'row-menu'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
+const BUTTONS = ['more', 'fresh', 'help-button', 'close-up'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
 /** Pixels: into a button, for it to go, and around it, for it to come back. Without the difference it would come and go at the edge. */
 const REACHES = -3
 const CLEARS = 6
@@ -2073,6 +2090,7 @@ function speak(to) {
   notices.draw()
   settings.speak(words)
   menu.speak(words)
+  bar?.speak(words)
   drawTutorial()
   for (const e of document.querySelectorAll('#guides .gone')) e.remove()
   // For the server, which has a page of its own when the library cannot be read.
@@ -2091,6 +2109,8 @@ function sayList() {
 /** The page's own title, for when nothing is out: `Shelfworn` in the app, and what it is on the site. */
 const OWN_TITLE = document.title
 let caption = ''
+/** Whether what is in the hand was open, as the buttons were last told. */
+let wasOpen = false
 function controls() {
   screenOn()
   sayList()
@@ -2098,12 +2118,14 @@ function controls() {
   const volume = inHand()
   const out = isOut()
   // Others came: they are shown, whatever brought them.
-  if ($('close-up').hidden && (c || volume)) hud.come(FIRST)
-  else if ($('views').hidden !== out || $('play').hidden === Boolean(c?.opening)) hud.come()
+  const left = offered()
+  if ($('close-up').hidden && (c || volume || left)) hud.come(FIRST)
+  else if ($('views').hidden !== out || wasOpen !== Boolean(c?.opening)) hud.come()
+  wasOpen = Boolean(c?.opening)
   $('views').hidden = out
-  $('close-up').hidden = !(c || volume)
-  $('play').hidden = !c?.opening
+  $('close-up').hidden = !(c || volume || left)
   $('read').hidden = !volume
+  bar?.draw() // before anybody asks how much room it takes
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
   buttonsAway()
   if (c) seeRoom()
@@ -2114,15 +2136,12 @@ function controls() {
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
   die?.toggleAttribute('hidden', out || !things().length)
-  const mine = c !== null && plays(c.album.id)
-  $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
-  $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
   caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? OWN_TITLE
   if (!running) document.title = caption
 }
 
 /**
- * Whether something is out of the shelf. It is the one rule of all that is over it, the views, the media, the menu, the help and
+ * Whether something is out of the shelf. It is the one rule of all that is over it, the views, the media, the menu and
  * the die: they go together as something is taken out, and come back together as it is let go, while it is still on its way.
  * A die pressed by then waits for it: stepPick.
  */
@@ -2133,8 +2152,8 @@ let wordsOut = false
 /** How they were the last time, and how far down the menu's reaches in its corner: beside the words of a song a case stays under there. */
 let [buttonsWere, corner] = ['', 0]
 /**
- * With something in the hand the help and the menu leave their corners, and a case takes their room. The menu is then in the row
- * under it, with Back, and ? still opens the help.
+ * With something in the hand the menu leaves its corner, and a case takes their room. The menu is then in the row
+ * under it, with Back.
  */
 function buttonsAway() {
   const held = isOut()
@@ -2516,6 +2535,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   },
   waits() {
     const coming = player.coming?.()
+    if (coming) withdrawOffer()
     songWaits.wait(Boolean(coming && !coming.held))
     comics?.sings()
     controls()
@@ -2531,7 +2551,9 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     const was = now.albumId
     if (began) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
+    if (albumId) withdrawOffer()
     tally()
+    noteLeft()
     const album = albums.find((a) => a.id === albumId)
     if (album && isDouble(album) && trackId && !trackDisc.has(trackId)) void learnDiscs(album.id)
     if (album && was && was !== album.id && player.shuffle() !== 'off') matchDisc(was, album)
@@ -2715,6 +2737,7 @@ function takeOut() {
 
 /** With a case close up, its album; anywhere else whatever was sounding, or else the album in front. */
 function playOrPause() {
+  if (offered()) return goOn()
   // A disc asked for and not heard yet: the press is about it, not about what the page was last told sounds.
   const coming = player.coming?.()
   const front = rows.album(Math.round(state.goal))
@@ -2803,7 +2826,7 @@ const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element 
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
 const hud = createHud({
-  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible') !== null,
+  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || keyboard.used || keyboard.here || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, #place:focus-visible') !== null,
   changed(shown) {
     const { classList } = document.body
     classList.toggle('quiet', !shown)
@@ -2811,6 +2834,7 @@ const hud = createHud({
     classList.toggle('coming', shown && pointer === 'touch')
     if (shown) setTimeout(() => classList.remove('coming'), 350)
     else if (!keyboard.used) reachFor(-1)
+    bar?.draw()
   }
 })
 for (const what of /** @type {const} */ (['pointermove', 'pointerdown'])) {
@@ -3378,9 +3402,9 @@ const browse = (/** @type {1 | -1} */ by) => {
     checkBrowseTutorial()
   }
 }
-/** One step back: what is wrong and in sight is closed, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
+/** One step back: what is wrong and in sight is closed, then what the bar offers is put away, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
-  if (stopPick() || comics?.back() || notices.close()) return true
+  if (stopPick() || comics?.back() || notices.close() || putAway()) return true
   if (zoom.toZ > 1) zoomRest()
   else if (state.chosen?.opening) toggleLid()
   else if (state.chosen) leave()
@@ -3583,6 +3607,10 @@ const panels = {
     },
     folders: () => collectionFolders(),
     touches: () => void turnTouches(),
+    help() {
+      menu.close()
+      settings.open('controls')
+    },
     look: () => panels.looks?.look_theme.set(isLight() ? 'dark' : 'light'),
     surprise() {
       menu.close()
@@ -3663,6 +3691,75 @@ const panels = {
 }
 const settings = createSettings(/** @type {HTMLDialogElement} */ ($('settings')), panels)
 const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), panels, settings)
+/** The songs of the disc in the hand, for what the bar says of the one that sounds. @type {{ id: string, tracks: (import('./players/direct.js').Track & { bits?: number, hz?: number })[] }} */
+let songsHeld = { id: '', tracks: [] }
+/** @param {string} id */
+function songsOf(id) {
+  if (songsHeld.id === id) return songsHeld.tracks
+  const mine = songsHeld = { id, tracks: [] }
+  void answer(`/api/tracks/${id}`).then((tracks) => {
+    mine.tracks = tracks
+    if (mine === songsHeld) bar?.draw()
+  }, () => { if (mine === songsHeld) songsHeld = { id: '', tracks: [] } })
+  return mine.tracks
+}
+/** The volumes of its series that come before and after it, of those on the shelf. @param {import('./comics.js').Item} item */
+function besideOf(item) {
+  const { series } = item.volume
+  const order = (/** @type {import('./comics.js').Item} */ { volume: { number } }) => (number === null || Number.isNaN(Number(number)) ? Infinity : Number(number))
+  const all = !series ? [item] : (comics?.items ?? []).filter((i) => i.volume.series === series && rows.placeOf(i.id) >= 0).sort((a, b) => (order(a) === order(b) ? 0 : order(a) - order(b)))
+  const at = all.findIndex((i) => i.id === item.id)
+  return { before: all[at - 1] ?? null, after: (at < 0 ? null : all[at + 1]) ?? null }
+}
+/** The one in the hand, or the one that is read, goes back to its place, and another of its series comes: to the hand, or to its pages. @param {string} id @param {boolean} [reads] */
+function goToVolume(id, reads = false) {
+  if (!comics || rows.placeOf(id) < 0) return
+  if (reads) comics.shutPages()
+  comics.back()
+  if (comics.holds()) return
+  const slot = slotOf(rows.placeOf(id))
+  goToSlot(slot)
+  choose(slot)
+  if (reads && inHand()?.id === id) comics.open()
+}
+/** @param {import('./comics.js').Item} item @returns {import('./bar.js').Held} */
+function volumeSaid(item) {
+  const { at, of, text } = comics?.progress() ?? { at: 0, of: 0, text: false }
+  const part = of > 1 ? Math.min(1, at / (of - 1)) : 0
+  const { before, after } = besideOf(item)
+  return { of: 'volume', title: item.title, said: !of ? '' : text ? pct(part, language) : `${at + 1} / ${of}`, part, before: before !== null, after: after !== null }
+}
+bar = createBar($('close-up'), {
+  now() {
+    const album = state.chosen?.album
+    const volume = inHand()
+    if (volume) return volumeSaid(volume)
+    if (!album) {
+      const left = offered()
+      return left && { of: 'left', title: `${left.title} · ${left.album.artist}`, place: { at: left.at, of: left.of } }
+    }
+    const mine = album.id === now.albumId
+    const tracks = songsOf(album.id)
+    const song = mine ? tracks.find((t) => t.id === now.trackId) : undefined
+    const place = mine ? player.position() : null
+    return {
+      of: 'disc', title: `${song?.title ?? album.title} · ${album.artist}`, quality: qualityOf(song ?? tracks[0]), playing: plays(album.id),
+      place: place && { at: seeking ?? place.at, of: place.of }, seeks: output !== 'aimp', lyrics: mine && lyrics.now() ? showsWords() : null
+    }
+  },
+  before: () => skip(-1), after: () => skip(1), move: moveBy,
+  seek: (at) => void player.seek(at).then(wake),
+  volume(by) {
+    const item = inHand()
+    const other = item && besideOf(item)[by < 0 ? 'before' : 'after']
+    if (other) goToVolume(other.id)
+  },
+  lyrics() {
+    const mine = state.chosen?.album.id === now.albumId
+    if (mine && lyrics.now()) return toggleLyrics()
+    say(() => words[mine ? 'no_lyrics' : 'lyrics_when_played'], 2400)
+  }
+})
 const rowMenu = document.getElementById('row-menu')
 if (rowMenu) {
   rowMenu.append(icon('menu'))
@@ -3670,16 +3767,16 @@ if (rowMenu) {
 }
 $('menu').addEventListener('close', () => document.body.classList.remove('menu-instant'))
 
-const surpriseButton = document.getElementById('surprise')
-if (surpriseButton) {
-  surpriseButton.append(icon('surprise'))
-  surpriseButton.addEventListener('click', () => void surprise())
-}
-
+/** The website keeps its help beside the menu; the app has it in the menu. */
 const helpButton = document.getElementById('help-button')
 if (helpButton) {
   helpButton.append(icon('help'))
   helpButton.addEventListener('click', () => settings.open('controls'))
+}
+const surpriseButton = document.getElementById('surprise')
+if (surpriseButton) {
+  surpriseButton.append(icon('surprise'))
+  surpriseButton.addEventListener('click', () => void surprise())
 }
 
 const tutorialEl = document.getElementById('tutorial')
@@ -3854,7 +3951,13 @@ $('views').addEventListener('click', (e) => {
 $('guides').addEventListener('click', (e) => {
   for (const guide of guides.shown.values()) if (guide.e === e.target) goToSlot(guide.slot)
 })
-$('back').addEventListener('click', () => (inHand() ? void comics?.back() : leave()))
+$('back').addEventListener('click', () => {
+  if (inHand()) return void comics?.back()
+  if (!offered()) return leave()
+  // Where back is, what the bar offers has a cross: it forgets it.
+  resume.forget()
+  withdrawOffer()
+})
 $('read').addEventListener('click', () => comics?.open())
 $('play').addEventListener('click', playOrPause)
 
@@ -4099,6 +4202,7 @@ async function watchLibrary() {
   forVersion(atFirst.version)
   const fresh = /** @type {HTMLButtonElement} */ ($('fresh'))
   let { art, songs } = atFirst
+  let bare = !albums.length // no disc is here to be pictured again
   let discsSaid = JSON.stringify([atFirst.version, atFirst.folders])
   addEventListener('online', connected)
   /** What sounds, what is in the hand and what is on the shelf, in that order. */
@@ -4107,6 +4211,11 @@ async function watchLibrary() {
     const changed = status.version !== atFirst.version
     const reading = status.phase === 'reading' && status.total > 60
     if (status.phase === 'ready') tellFolders(status.folders)
+    if (bare && noMusic(status)) {
+      bare = false
+      painters.keepOnly([])
+      void painters.glimpsesOf([])
+    }
     const says = JSON.stringify([status.version, status.folders])
     if (says !== discsSaid) player.forget()
     discsSaid = says
@@ -4139,6 +4248,11 @@ async function bringComics(shelf) {
         return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
       },
       menu: () => menu.open(),
+      known: () => bar?.draw(),
+      beside(item) {
+        const { before, after } = besideOf(item)
+        return { before: before && (() => goToVolume(before.id, true)), after: after && (() => goToVolume(after.id, true)) }
+      },
       moved() {
         controls()
         reopen?.reads(document.body.classList.contains('reading') ? rows.album(comics?.outAt()[0] ?? -1)?.id ?? null : null)
@@ -4393,12 +4507,13 @@ const pagesRead = createReading(uses)
 function forgetUses(/** @type {number | undefined} */ until = undefined) {
   listening.forget()
   pagesRead.forget()
+  withdrawOffer() // what is offered is of what is deleted
   const gone = uses.forget(until)
   if (gone) wake()
-  return gone
+  return gone + resume.forget(until)
 }
-const forgetting = createForget({ keep: readerKeep, forget: forgetUses, empty: () => (remember('uses') ?? '[]') === '[]' })
-void forgetting.start()
+const forgetting = createForget({ keep: readerKeep, forget: forgetUses, empty: () => (remember('uses') ?? '[]') === '[]' && !resume.left() })
+const forgotten = forgetting.start()
 // Another tab of the same shelf forgot it: this one would write its own back.
 addEventListener('storage', ({ key, newValue }) => { if (key === null || (key === 'uses' && (newValue ?? '[]') === '[]')) forgetUses() })
 let tallying = 0
@@ -4418,6 +4533,59 @@ function tally(leaving = false) {
   tallied = every
   if (every) tallying = window.setInterval(tally, every)
 }
+let noting = 0
+/** Tells where the music is, to be kept, and goes on telling while it sounds. */
+function noteLeft(atOnce = false) {
+  // A player that cannot say a disc's songs cannot go on with one either: AIMP, and the website's samples.
+  if (!player.songs) return
+  const { albumId: album, trackId: track, playing } = now
+  const place = album && track ? player.position() : null
+  const line = player.line?.()
+  // The song the disc began with has none of its disc before it in the line.
+  resume.hear(album && track && place ? { album, track, at: place.at, of: place.of, playing, first: !line?.songs.slice(0, line.index).some((song) => song.albumId === album) } : null, atOnce)
+  if (playing) noting ||= window.setInterval(noteLeft, 1000)
+  else {
+    clearInterval(noting)
+    noting = 0
+  }
+}
+/** The disc that was left halfway, offered in the bar: only with its song known to be there, and nothing loaded. */
+async function offerResume() {
+  await forgotten // what was deleted just before the app was closed may still be there until this
+  const left = resume.left()
+  const album = left && albums.find((a) => a.id === left.album)
+  if (!left || !album || !player.songs) return
+  const song = (await player.songs(left.album).catch(() => null))?.find((s) => s.id === left.track)
+  if (!song || song.trouble) return
+  // A telephone's list has looked at each file. A server's says what was read of them: the first byte says whether this one is still there.
+  if (output !== 'android' && !(await fetch(`/api/audio/${left.track}`, { headers: { range: 'bytes=0-0' } }).then((res) => res.ok, () => false))) return
+  // Meanwhile something was asked for, or the record was deleted.
+  if (now.albumId || player.coming?.() || resume.left()?.when !== left.when) return
+  offer = { album, track: song.id, title: song.title, at: left.at, of: song.seconds ?? 0 }
+  controls()
+}
+/** What the bar offers now: it is of the shelf, with nothing in the hand. */
+function offered() {
+  return offer && !isOut() ? offer : null
+}
+function withdrawOffer() {
+  if (!offer) return
+  offer = null
+  controls()
+}
+function goOn() {
+  const left = offered()
+  if (!left) return
+  withdrawOffer()
+  touches.did('play')
+  void player.play(left.album.id, left.track, undefined, left.at)
+}
+/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight: with a controller nothing goes away */
+function putAway() {
+  if (!offered() || !(hud.shown() || document.body.classList.contains('controller-connected'))) return false
+  withdrawOffer()
+  return true
+}
 /** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
 function reorder() {
   if (!byUse(rows.by())) { comicsDirty = false; return }
@@ -4432,9 +4600,13 @@ function reorder() {
 }
 document.addEventListener('visibilitychange', () => {
   tally(document.hidden)
+  noteLeft(document.hidden)
   if (!document.hidden) reorder()
 })
-addEventListener('pagehide', () => tally(true))
+addEventListener('pagehide', () => {
+  tally(true)
+  noteLeft(true)
+})
 tally() // the page can start with the music on
 
 $('fresh').addEventListener('click', () => location.reload())
@@ -4637,6 +4809,7 @@ void signature?.over.then(() => {
   void bringTouches()
 })
 reached('can be seen')
+void lifted().then(offerResume)
 await Promise.race([worn, new Promise((resolve) => setTimeout(resolve, 1500))])
 signature?.ready(Promise.all([measuring, dressed()]))
 lookBack()

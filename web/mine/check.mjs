@@ -25,6 +25,7 @@ const ok = (/** @type {string} */ what) => console.log(`ok ${what}`)
 async function onShelf(v, name) {
   const { page } = v
   await page.waitForFunction(() => document.getElementById('app')?.classList.contains('in'), { timeout: SLOW })
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).letInBare), false, 'it was let in with nothing on its shelf: black for a moment')
   const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
   const clip = { x: width * 0.3, y: height * 0.35, width: width * 0.4, height: height * 0.3 }
   for (const end = performance.now() + SLOW; ;) {
@@ -50,8 +51,17 @@ const files = (await readdir(folder, { recursive: true, withFileTypes: true })).
 await mkdir('dist/mine-made/odd', { recursive: true })
 await Promise.all([writeFile('dist/mine-made/odd/notes.txt', 'nothing for a shelf'), writeFile('dist/mine-made/odd/broken.cbz', 'this is not a comic')])
 
+/** Remembers whether the app had something on its shelf at the moment it was let in: with nothing it is black, in either light. */
+const watchDoor = (/** @type {Page} */ page) => page.evaluateOnNewDocument(() => {
+  addEventListener('DOMContentLoaded', () => {
+    const app = /** @type {HTMLIFrameElement | null} */ (document.getElementById('app'))
+    if (app) new MutationObserver(() => { if (app.classList.contains('in')) /** @type {any} */ (window).letInBare ??= app.contentDocument?.body.classList.contains('bare') }).observe(app, { attributeFilter: ['class'] })
+  })
+})
+
 /** Folders of the browser's own store, which it lets a page read, stand for those of the person; and `answers` for what is said in its windows. */
 async function standIn(/** @type {Page} */ page) {
+  await watchDoor(page)
   await page.evaluateOnNewDocument(() => {
     const store = () => navigator.storage.getDirectory()
     const all = /** @type {any} */ (window)
@@ -325,7 +335,7 @@ if (does('desk')) {
 if (does('phone')) {
   // A browser that gives no lasting hold of a folder, as Firefox, Safari and most telephones: its field for one is filled.
   const t = MINE.es
-  const v = await visit({ path: '/es/mine/', screen: 'phone', reduced: true, language: 'es-AR', before: async (page) => { await page.evaluateOnNewDocument(() => { delete (/** @type {any} */ (window)).showDirectoryPicker }) } })
+  const v = await visit({ path: '/es/mine/', screen: 'phone', reduced: true, language: 'es-AR', before: async (page) => { await watchDoor(page); await page.evaluateOnNewDocument(() => { delete (/** @type {any} */ (window)).showDirectoryPicker }) } })
   const { page } = v
   try {
     assert.equal(await says(page, 'main'), t.choose)
@@ -358,7 +368,23 @@ if (does('phone')) {
   }
 }
 
+/** An iPhone as it says it is, with a version of iOS, and with no other way to choose than the field of the page. */
+const iphone = (/** @type {string} */ version) => ({ screen: /** @type {const} */ ('phone'), before: async (/** @type {Page} */ page) => {
+  await page.setUserAgent(`Mozilla/5.0 (iPhone; CPU iPhone OS ${version} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/604.1`)
+  await page.evaluateOnNewDocument(() => { delete (/** @type {any} */ (window)).showDirectoryPicker })
+} })
+if (does('unable')) {
+  const v = await visit({ path: '/mine/', ...iphone('18_4') })
+  try {
+    await v.page.waitForSelector('#main:enabled', { timeout: SLOW })
+    assert.equal(await says(v.page, 'main'), MINE.en.choose)
+    ok('an iPhone with iOS 18.4: it is asked for a folder')
+  } finally {
+    await v.close()
+  }
+}
 if (does('unable')) for (const [what, text, how] of /** @type {[string, string, Parameters<typeof visit>[0]][]} */ ([
+  ['an iPhone that cannot choose folders', MINE.en.nofolder, iphone('18_3')],
   ['no 3D', MINE.en.flat, { webgl: false }],
   ['nothing can be kept', MINE.en.unkept, { before: async (page) => { await page.evaluateOnNewDocument(() => { IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError') } }) } }],
   ['the page does not run', MINE.en.cannot, { gate: (path) => !/\/mine\.js$/.test(path) }]
@@ -368,7 +394,7 @@ if (does('unable')) for (const [what, text, how] of /** @type {[string, string, 
     await until(v.page, 'cannot', text)
     await v.page.waitForFunction(() => document.getElementById('cannot')?.checkVisibility(), { timeout: SLOW })
     assert.equal(await says(v.page, 'main'), '', 'there is a button that does nothing')
-    assert.ok(await says(v.page, 'made'), 'there is no way to the made-up shelf')
+    assert.ok((await says(v.page, 'made')) || (await says(v.page, 'sample')), 'there is no way to the made-up shelf')
     ok(`${what}: it says so, and the made-up shelf is one tap away`)
   } finally {
     await v.close()

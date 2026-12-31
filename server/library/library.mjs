@@ -39,6 +39,8 @@ const MEDIUM_VERSION = 4 // older results may have come from an unverified editi
 const AT_ONCE = 6 // files read at the same time
 /** @type {Record<string, string>} */
 const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: 'audio/mp4', Vorbis: 'audio/ogg', Opus: 'audio/ogg', WAV: 'audio/wav', AIFF: 'audio/aiff' }
+/** What a file has over a CD, for the page to say it: more bits, or more samples. @param {Partial<import('./tags.mjs').Tags> | null | undefined} tags */
+const finer = (tags) => (tags?.bits && tags.sampleRate && tags.bits >= 16 && (tags.bits > 16 || tags.sampleRate > 48000) ? { bits: tags.bits, hz: tags.sampleRate } : {})
 
 const LARGEST = 64 << 20 // bytes of a picture
 const CUE = 1 << 18 // and of a sheet
@@ -1109,7 +1111,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       return type ? { bytes, type } : null
     },
     /** An album's tracks, in the disc's order. @param {string} id @returns {Track[]} */
-    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }), ...(t.file.tags?.gain ? { gain: t.file.tags.gain } : {}) })),
+    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...finer(t.file.tags), ...(t.from === undefined ? {} : { from: t.from, to: t.to }), ...(t.file.tags?.gain ? { gain: t.file.tags.gain } : {}) })),
     /** Where a track is, its size and its kind, or why it cannot sound. Only ids of the collection have a place. @param {string} id */
     async audio(id) {
       const track = tracks.get(id)

@@ -70,7 +70,7 @@ export function broken({ finger }) {
   }
 
   const PANELS = 'dialog, #note, #tutorial, #waits, .reader-bar, .text-reader-bar, .reader-ask, .reader-note, .reader-number'
-  const GLASS = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'
+  const GLASS = '#views, #media, #close-up, #fresh, #more, #surprise'
   const [pill, sheet, card] = ['--pill', '--sheet', '--card'].map((name) => px(root.getPropertyValue(name)))
   const corners = (/** @type {CSSStyleDeclaration} */ s, /** @type {DOMRect} */ r) => [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? (px(v) / 100) * Math.min(r.width, r.height) : px(v)))
   for (const e of here) {
@@ -216,7 +216,7 @@ export function broken({ finger }) {
     if (r.left < from - 1 || r.right > to + 1) say('cut', e, `it is from ${r.left.toFixed(0)} to ${r.right.toFixed(0)}, and is seen from ${from.toFixed(0)} to ${to.toFixed(0)}`)
   }
   // What is over the shelf has each its own place.
-  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #help-button, #surprise, #fresh, #close-up button, #note.on, #waits.on, #tutorial, #disc-pad-hint, .view-pad-hint, .menu-pad-hint'))
+  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #surprise, #fresh, #close-up, #note.on, #waits.on, #tutorial, #disc-pad-hint, .view-pad-hint, .menu-pad-hint'))
   over.forEach((e, i) => {
     const a = e.getBoundingClientRect()
     for (const other of over.slice(i + 1)) {

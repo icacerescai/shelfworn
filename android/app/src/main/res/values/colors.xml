@@ -1,5 +1,5 @@
 <resources>
     <!-- As NIGHT and CREAM of src/theme.js. -->
-    <color name="ground">#15111a</color>
+    <color name="ground">#3b3435</color>
     <color name="ground_light">#e6d6ab</color>
 </resources>

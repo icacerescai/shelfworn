@@ -73,7 +73,7 @@ function eyes(page) {
         const placed = cds.placed()
         const out = Math.max(0, cds.slots().findIndex((/** @type {number} */ s) => cds.comics?.isOut(s)))
         const on = (/** @type {number} */ x, /** @type {number} */ y) => (open ? cds.stage.onDisc(placed[out], x, y) || cds.stage.onList(placed[out], x, y) !== null : cds.stage.pick(placed, x, y) === out)
-        const parts = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'))]
+        const parts = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise'))]
         return parts.filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).flatMap((e) => {
           const { left, top, width, height } = e.getBoundingClientRect()
           let deep = 0

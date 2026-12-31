@@ -94,7 +94,7 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
     return {
       out: Boolean(c), opening: Boolean(c?.opening), yaw: c?.yaw ?? 0, pitch: c?.pitch ?? 0, at: c?.list?.slide.at ?? 0, goal: c?.list?.slide.goal ?? 0, most: c?.list?.slide.most ?? 0, over: c?.list?.over ?? -1, rows: c?.list?.layout.rows ?? [], heads: c?.list?.layout.heads.length ?? 0,
       sounds: cds.now.albumId === c?.album.id ? c?.list?.tracks.findIndex((/** @type {any} */ t) => t.id === cds.now.trackId) ?? -1 : -1, playing: cds.now.playing, volume: cds.sound.level,
-      more: seen('more'), help: seen('help-button'), guide: seen('tutorial'), dialog: document.querySelector('dialog[open]')?.id ?? '',
+      more: seen('more'), guide: seen('tutorial'), dialog: document.querySelector('dialog[open]')?.id ?? '',
       wide: ((x1 - x0) / 2) * innerWidth, high: ((y1 - y0) / 2) * innerHeight, top: ((1 - y1) / 2) * innerHeight, left: ((x0 + 1) / 2) * innerWidth
     }
   })
@@ -176,7 +176,7 @@ async function withFinger(at, name) {
   let s = await now()
   assert.ok(s.most > 20, `${name}: 45 songs slide`)
   assert.ok(s.rows.length === 45 && s.rows.some((/** @type {any} */ r) => r.height > s.rows[1].height + 0.1), `${name}: a long title takes more lines`)
-  assert.ok(!s.more && !s.help, `${name}: the help and the menu leave with the case in the hand`)
+  assert.ok(!s.more, `${name}: the help and the menu leave with the case in the hand`)
   await shoot(`${name}-top`)
   const middle = await onPage(5, 8)
   assert.ok(middle.d < 0.5, `${name}: the list is not where a finger can be: ${JSON.stringify(middle)}`)
@@ -208,7 +208,7 @@ async function withFinger(at, name) {
   await shoot(`${name}-sounds`)
   // Shut, put away and opened again, the song that sounds is in view.
   await back()
-  s = await until((s) => s.help && s.more, `${name}: the help and the menu come back`)
+  s = await until((s) => s.more, `${name}: the help and the menu come back`)
   await take(LONG)
   s = await now()
   assert.ok(s.goal > 0 && rowIn(s, row), `${name}: the song that sounds is in view as it opens`)
@@ -239,7 +239,7 @@ const seenOn = async (/** @type {At['page']} */ page) => sharp(await page.screen
 const drawnOn = (/** @type {At['ev']} */ ev) => ev(async () => { /** @type {any} */ (window).cds.wake(); await new Promise((then) => setTimeout(then, 600)) })
 /** Whose line each point of the page is. @param {At} at */
 async function linesOn({ ev }) {
-  // Whose each point of the page is: twice its line, and one more for the title than for the number. What fades at the end says that it goes on, and is not to be read yet.
+  // Whose each point of the page is: twice its line, and one more for the title than for the number and the length, which have an ink of their own. What fades at the end says that it goes on, and is not to be read yet.
   const { whose, wide } = await ev(() => {
     const { cds } = /** @type {any} */ (window)
     const [p] = cds.placed()
@@ -248,7 +248,8 @@ async function linesOn({ ev }) {
     for (let y = 0; y < innerHeight; y++) for (let x = 0; x < innerWidth; x++) {
       const on = cds.stage.onList(p, x + 0.5, y + 0.5)
       const row = on ? layout.rows.findIndex((/** @type {any} */ r) => on.y >= r.y && on.y < r.y + r.height && on.x >= r.x && on.x < r.x + r.width && r.y + r.height < 10.4) : -1
-      whose.push(row < 0 ? -1 : row * 2 + (on.x > layout.rows[row].x + (told?.x ?? 0.5) + layout.size * 0.6 ? 1 : 0))
+      const r = layout.rows[row]
+      whose.push(row < 0 ? -1 : row * 2 + (on.x > r.x + (told?.x ?? 0.5) + layout.size * 0.6 && on.x < r.x + r.width - (layout.times?.[row] ?? 0) - layout.size * 0.3 ? 1 : 0))
     }
     return { whose, wide: innerWidth }
   })
@@ -485,7 +486,7 @@ const CHECKS = {
     try {
       await take(LONG)
       let s = await now()
-      assert.ok(s.most > 10 && !s.more && !s.help, 'with 45 songs it slides, and the buttons are away')
+      assert.ok(s.most > 10 && !s.more, 'with 45 songs it slides, and the buttons are away')
       await shoot('pc-top')
       const over = await onPage(2.4, 6) // where even the shortest title has letters: past them it is bare plastic
       await page.mouse.move(over.x, over.y)
@@ -606,7 +607,7 @@ const CHECKS = {
         return ink.indexOf(Math.max(...ink))
       }
       assert.deepEqual([await strongest('translucent'), await strongest('classic')], [1, 1], 'green as the cover in both looks, though the disc is violet')
-      await until((s) => s.more && s.help, 'the buttons come back')
+      await until((s) => s.more, 'the buttons come back')
     } finally { await at.close() }
   },
   /** The first-time guide ends with where the menu is. */

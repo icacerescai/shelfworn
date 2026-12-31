@@ -5,6 +5,8 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'Only for 
 $data = Join-Path $env:LOCALAPPDATA 'Shelfworn'
 function Entries { @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Shelfworn*' }) }
 function Assert-That($condition, $message) { if (-not $condition) { throw $message }; Write-Host "ok $message" }
+# The uninstaller goes on by itself. Of a file that Windows is deleting, Test-Path throws 'Access is denied': it is not gone yet.
+function Test-There($path) { try { Test-Path $path } catch [System.UnauthorizedAccessException] { $true } }
 Assert-That (-not (Test-Path $data) -and @(Entries).Count -eq 0) 'the runner starts without Shelfworn or its data'
 $old = Join-Path $env:RUNNER_TEMP "Shelfworn-$From-Setup.exe"
 Copy-Item $Published $old
@@ -46,8 +48,8 @@ foreach ($phase in $phases) {
 }
 $p = Start-Process $newUninstaller '/S' -PassThru -Wait
 Assert-That ($p.ExitCode -eq 0) 'silent uninstall succeeds'
-for ($i = 0; $i -lt 120 -and ((Test-Path $program) -or @(Entries).Count); $i++) { Start-Sleep -Milliseconds 500 }
-Assert-That (-not (Test-Path $program) -and @(Entries).Count -eq 0) 'the installation and uninstall entry are gone'
+for ($i = 0; $i -lt 120 -and ((Test-There $program) -or @(Entries).Count); $i++) { Start-Sleep -Milliseconds 500 }
+Assert-That (-not (Test-There $program) -and @(Entries).Count -eq 0) 'the installation and uninstall entry are gone'
 Assert-That (Test-Path (Join-Path $data 'settings.json')) 'silent uninstall retains user settings'
 Assert-That (Test-Path (Join-Path $data 'library.json')) 'silent uninstall retains the library'
 Assert-That (Test-Path (Join-Path $env:RUNNER_TEMP "shelfworn-upgrade-music\$song")) 'music is untouched'

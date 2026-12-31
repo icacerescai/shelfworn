@@ -10,6 +10,8 @@ $data = Join-Path $env:LOCALAPPDATA 'Shelfworn'
 $shortcuts = @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Shelfworn.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Shelfworn.lnk'))
 function Get-Entry { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Shelfworn*' } }
 function Assert-That($good, $what) { if (-not $good) { throw $what }; Write-Output "ok  $what" }
+# The uninstaller goes on by itself. Of a file that Windows is deleting, Test-Path throws 'Access is denied': it is not gone yet.
+function Test-There($path) { try { Test-Path $path } catch [System.UnauthorizedAccessException] { $true } }
 if ((Test-Path $data) -or (Get-Entry) -or ($shortcuts | Where-Object { Test-Path $_ })) { throw 'Shelfworn is or was on this PC: this is for a clean one' }
 
 function Install-It {
@@ -63,13 +65,13 @@ function Remove-It([switch] $Forever) {
   if ($Forever) { Start-Process $uninstaller } else { Start-Process $uninstaller '/S' }
   $sure = $asked = $null
   # It goes on from a copy of itself: what tells it is over is that nothing is left.
-  for ($i = 0; $i -lt 240 -and ((Test-Path $program) -or (Get-Entry)); $i++) {
+  for ($i = 0; $i -lt 240 -and ((Test-There $program) -or (Get-Entry)); $i++) {
     if ($Forever -and -not $sure) { $sure = [Boxes]::Press(1, 'Shelfworn') }
     elseif ($Forever -and -not $asked) { $asked = [Boxes]::Press(6, 'Shelfworn') }
     Start-Sleep -Milliseconds 250
   }
   if ($Forever) { Assert-That $sure 'it asks whether it is to go'; Assert-That $asked "it asks whether to forget the discs too: $($asked -replace '\s+', ' ')" }
-  Assert-That (-not (Test-Path $program) -and -not (Get-Entry) -and -not ($shortcuts | Where-Object { Test-Path $_ })) 'it goes, with its icons and its place in Windows'' list'
+  Assert-That (-not (Test-There $program) -and -not (Get-Entry) -and -not ($shortcuts | Where-Object { Test-There $_ })) 'it goes, with its icons and its place in Windows'' list'
 }
 Remove-It
 Assert-That ((Get-FileHash (Join-Path $data 'settings.json')).Hash -eq $kept) 'without anybody to answer, what it knew stays'

@@ -7,7 +7,7 @@ import { directPlayer } from './direct.js'
  * @typedef {{ changed: (now: Now) => void, waits?: () => void, heard?: (level: number) => void, trouble: (what: string, about?: string, codec?: string) => void }} Listener
  *   `waits`: what `coming` says is another; `heard`: the volume was changed elsewhere; `trouble`: a key of words.js, the track it is about, and its format
  * @typedef {{
- *   play: (albumId: string, trackId?: string, order?: Order) => Promise<void>,
+ *   play: (albumId: string, trackId?: string, order?: Order, at?: number) => Promise<void>,
  *   songs?: (albumId: string) => Promise<import('./direct.js').Song[] | null>,
  *   line?: () => Line | null,
  *   cancelFill?: () => void,
@@ -29,7 +29,7 @@ import { directPlayer } from './direct.js'
  *   coming?: () => { albumId: string, held: boolean } | null,
  *   ear?: (n: number) => ReturnType<typeof import('./ear.js').createEar> | null,
  * }} Player `play` goes through the album in order, from the track named to the end; with `order`, along the line it makes of
- *   the album's songs that can sound, and `asked`, the one named. `songs`, `line` and `follow` are what shuffling needs, and
+ *   the album's songs that can sound, and `asked`, the one named; `at` is the second of the named song to begin at, where the player can. `songs`, `line` and `follow` are what shuffling needs, and
  *   not every player has them: `line` is what is being gone along, and `follow` changes it around the song that sounds, which goes on;
  *   `level` goes from 0 to 1 as the ear hears it; `even`: whether songs are made as loud as each other by what their files
  *   say, on unless it is told otherwise, and not there where whoever makes the sound does that itself; `position` and `seek` are seconds of the track that sounds;

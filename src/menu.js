@@ -10,7 +10,7 @@ import { VIEWS } from './views/index.js'
 /**
  * How things are. `covers`: what was said of those of the series in the hand, null with none there; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, opening?: boolean, awake?: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean, light?: boolean }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'look'} Act
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'look' | 'help'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, openingSound?: (on: boolean) => void, awake?: (on: boolean) => void, left?: () => import('./comics-folders.js').Left[], order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, barred?: () => boolean, placed?: (at: { id: string | null, top: number } | null) => void, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -124,7 +124,7 @@ export function createMenu(opener, panel, page, settings) {
     panel.close()
     settings.open()
   })
-  const foot = make('div', 'sheet-foot', button('look', 'row-action look-btn'), settingsRow, button('quit', 'row-action quit-btn'))
+  const foot = make('div', 'sheet-foot', button('look', 'row-action look-btn'), button('help', 'row-action help-btn'), settingsRow, button('quit', 'row-action quit-btn'))
   const prompts = make('p', 'menu-prompts')
   prompts.hidden = true
   panel.append(head, content, foot, prompts)
@@ -207,6 +207,8 @@ export function createMenu(opener, panel, page, settings) {
     // It says what a press gives, not what there is. Where the theme is not chosen, there is none.
     b('look').hidden = now.light === undefined
     shape('look', now.light ? 'moon' : 'sun', now.light ? words.menu_dark : words.menu_light)
+    b('help').hidden = !now.guide
+    shape('help', 'help', words.set_controls)
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     shape('surprise', 'surprise', word(`surprise_${medium}`))
     // The die on the shelf is the way to it. A controller and a television's remote cannot reach that one.
