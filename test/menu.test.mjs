@@ -8,12 +8,12 @@ import { WORDS } from '../src/words.js'
 import { PRESETS } from '../src/video.js'
 
 test('controller vendors select the right button labels', () => {
-  assert.deepEqual(controllerLabels('Wireless Controller (Vendor: 054c Product: 0ce6)'), { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', menu: 'Options' })
-  const xbox = { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', menu: '≡' }
+  assert.deepEqual(controllerLabels('Wireless Controller (Vendor: 054c Product: 0ce6)'), { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', top: '△', menu: 'Options' })
+  const xbox = { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', top: 'Y', menu: '≡' }
   assert.deepEqual(controllerLabels('Xbox (Vendor: 045e)'), xbox)
   // What Windows says of an Xbox pad names no maker.
   assert.deepEqual(controllerLabels('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), xbox)
-  assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', menu: 'Menu' })
+  assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', top: '4', menu: 'Menu' })
 })
 
 test('one mark of the brand at a time, none under the white border, and no live blur where it costs', () => {
@@ -515,6 +515,30 @@ test('the folders asked for again as Settings shuts stay open, though the browse
   } finally {
     h.restore()
   }
+})
+
+test('the views are not asked for again in the menu: the pill at the foot of the shelf has them', () => {
+  const state = /** @type {any} */ ({
+    playing: false, sounds: '', place: null, seeks: false, level: 0.8, muted: false,
+    video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+    zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', view: 'wave', guides: false, touches: true, touchLevel: 1,
+    lyrics: null, folders: true, comics: true, medium: 'music', collection: 'music', media: ['all', 'music', 'comics'], tastes: { light: 0.35, sound: 0 }, worn: { on: true, level: 0.5 }, reports: true, language: 'en'
+  })
+  /** Which of the views and the media the menu offers. @param {boolean} remote */
+  function offered(remote) {
+    const h = makeHarness()
+    try {
+      const { menu, speak } = h.both({ act: {}, video: {}, now: () => ({ ...state, remote }) })
+      speak(WORDS.en)
+      menu.open()
+      const one = (/** @type {string} */ name) => h.panel.findAll((e) => e.classList.contains(name))[0]
+      return { views: !one('view-block').hidden, media: !one('shows').hidden }
+    } finally {
+      h.restore()
+    }
+  }
+  assert.deepEqual(offered(false), { views: false, media: true })
+  assert.deepEqual(offered(true), { views: true, media: true }, "a television's remote reaches no pill: for it they stay")
 })
 
 test('what is under the medium follows it: its controls and its orders', () => {

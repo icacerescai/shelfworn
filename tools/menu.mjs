@@ -16,7 +16,8 @@ const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(r
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const collection = pretendCollection(30)
 const ORDER = '#menu .order-choice button'
-const VIEW = '#menu .view-choice button'
+// The views are not in the menu: they are the pill at the foot of the shelf.
+const VIEW = '#views button'
 if (values.shots) await mkdir(values.shots, { recursive: true })
 
 /** @param {import('puppeteer-core').Page} page */
@@ -108,14 +109,6 @@ try {
     assert.equal(await page.$eval(`${ORDER}[data-key=${by}]`, (e) => e.getAttribute('aria-pressed')), 'true', `${by} is not marked`)
   }
   step(`each order: ${orders.join(', ')}`)
-  const { view: first } = await look()
-  const views = await keys(VIEW)
-  assert.ok(views.length >= 3 && views.includes(first), `views: ${views}`)
-  for (const view of [...views.filter((v) => v !== first), first]) {
-    await press(`${VIEW}[data-key=${view}]`)
-    await until((s) => s.view === view, `the view ${view}`)
-  }
-  step(`each view: ${views.join(', ')}`)
 
   // The window of a browser on a laptop, and ever smaller ones: what does not fit is scrolled to, and pressed.
   for (const [width, height] of [[1366, 650], [1024, 600], [800, 500]]) {
@@ -140,6 +133,18 @@ try {
   s = await look()
   assert.equal(s.chosen, false, 'that click takes a disc out')
   step('it stays while it is open, and a click outside only closes it')
+
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
+  await wait(400)
+  const { view: first } = s
+  const views = await page.$$eval(VIEW, (e) => e.filter((b) => b.getClientRects().length).map((b) => String(/** @type {HTMLElement} */ (b).dataset.view)))
+  assert.ok(views.length >= 3 && views.includes(first), `views: ${views}`)
+  for (const view of [...views.filter((v) => v !== first), first]) {
+    await press(`${VIEW}[data-view=${view}]`)
+    s = await until((s) => s.view === view, `the view ${view}`)
+  }
+  step(`each view: ${views.join(', ')}`)
+  await wait(800)
 
   // Away from the disc that sounds, dragging over nothing, and back to it from the menu.
   const from = await place(false)

@@ -3687,6 +3687,11 @@ const panels = {
     wake()
   },
   inHand: () => state.chosen !== null || Boolean(comics?.holds()),
+  /** The search, asked for with a controller. */
+  search(controller) {
+    if (!isOut() && !comics?.holds()) void searchPanel?.open(controller)
+  },
+  searchPad: (controller, hit, way) => searchPanel?.pad(controller, hit, way),
   camera(x, y, dt) {
     // Up looks from above: the top of the thing comes forward.
     const [yaw, pitch] = [x * dt * 2.2, -y * dt * 1.6]

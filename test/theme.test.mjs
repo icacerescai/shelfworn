@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
 import { FAINT, INK, CREAM, isLight, lit, NIGHT, onTheme, PANEL, setTheme, systemSays, themed, themeFrom } from '../src/theme.js'
 
@@ -143,4 +143,23 @@ test('each name has its value in dark, and what is read turns over in light', as
   for (const name of names(light)) assert.ok(names(dark).has(name), `${name} has no dark`)
   const same = [...names(dark)].filter((name) => !names(light).has(name))
   assert.deepEqual(same, ['--pink'], 'the brand is the same in both')
+})
+
+test('no panel shows the bar of the system: one thin one of the palette, faint until it is used', async () => {
+  const root = new URL('../', import.meta.url)
+  const sheets = []
+  for (const folder of ['public/', 'src/', 'android/web/']) {
+    for (const file of await readdir(new URL(folder, root), { recursive: true })) if (file.endsWith('.css')) sheets.push(folder + file.replaceAll('\\', '/'))
+  }
+  assert.ok(sheets.includes('public/style.css') && sheets.includes('src/reader/text-reader.css'), String(sheets))
+  const read = async (/** @type {string} */ file) => (await readFile(new URL(file, root), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+  // Either of these two takes a box out of the rules below, and gives it the bar of the system, arrows and all.
+  // To hide a bar (`scrollbar-width: none`) shows none.
+  for (const sheet of sheets) assert.ok(!/scrollbar-color|scrollbar-width:\s*(thin|auto)/.test(await read(sheet)), `${sheet} gives a box the bar of the system`)
+  const css = await read('public/style.css')
+  assert.match(css, /\n::-webkit-scrollbar \{ width: 8px; height: 8px; \}/)
+  assert.match(css, /\n::-webkit-scrollbar-track, ::-webkit-scrollbar-corner \{ background: none; \}/)
+  const alpha = (/** @type {string} */ selector) => Number(new RegExp(`\\n${selector} \\{[^}]*rgb\\(var\\(--bar-ink, var\\(--ink\\)\\) / ([0-9.]+)\\)`).exec(css)?.[1])
+  const [rest, over] = [alpha('::-webkit-scrollbar-thumb'), alpha(':hover::-webkit-scrollbar-thumb')]
+  assert.ok(rest > 0 && rest <= 0.2 && over > rest, `at rest ${rest}, under the pointer ${over}`)
 })
