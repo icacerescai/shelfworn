@@ -8,7 +8,7 @@ android {
         applicationId 'dev.shelfworn.app'
         minSdk 26
         targetSdk 37
-        versionCode((findProperty('trialCode') ?: 10) as int) // another only for tools/android-update.mjs
+        versionCode((findProperty('trialCode') ?: 12) as int) // another only for tools/android-update.mjs
         versionName findProperty('trialName') ?: new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         manifestPlaceholders = [label: 'Shelfworn']
