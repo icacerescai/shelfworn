@@ -23,7 +23,7 @@ await page.evaluateOnNewDocument(() => {
   w.what = 'nothing'
   const look = () => {
     const shelf = w.cds?.comics?.state().warm
-    const over = [...document.querySelectorAll('#more, #views, #media, #help-button')].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    const over = [...document.querySelectorAll('#more, #views, #media')].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
     // What there was the first time, as it cannot be asked afterwards: discs on the shelf are not an empty one.
     if (over && !shelf && !w.early++) {
       const { cds } = w

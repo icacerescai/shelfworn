@@ -87,13 +87,13 @@ try {
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length), Number(values.discs))
   await wait(1200)
   await shot('shelf')
-  const inWay = await page.evaluate(({ top, bottom }) => ['#views', '#more', '#help-button'].filter((id) => {
+  const inWay = await page.evaluate(({ top, bottom }) => ['#views', '#surprise', '#more'].filter((id) => {
     const r = /** @type {Element} */ (document.querySelector(id)).getBoundingClientRect()
     return r.top < top || r.bottom > innerHeight - bottom || r.left < 0 || r.right > innerWidth
   }), INSETS)
   assert.deepEqual(inWay, [], 'under the bars')
-  const helpBox = await page.$eval('#help-button', (e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height } })
-  assert.ok(helpBox.width >= 48 && helpBox.height >= 48, `help trigger is at least 48dp on phone (${JSON.stringify(helpBox)})`)
+  const menuBox = await page.$eval('#more', (e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height } })
+  assert.ok(menuBox.width >= 48 && menuBox.height >= 48, `the button of the menu is at least 48dp on phone (${JSON.stringify(menuBox)})`)
   assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), false, 'first-run tutorial appears once discs load')
   await page.tap('#tutorial .tut-skip')
   await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden)
@@ -208,7 +208,7 @@ try {
   assert.equal(phone.songs[0].path.startsWith(FOLDER), true)
   await wait(1200)
   await shot('playing')
-  assert.ok(await page.evaluate(() => document.querySelector('#play span')?.textContent === 'Pause'))
+  assert.ok(await page.evaluate(() => document.querySelector('#play')?.getAttribute('aria-label') === 'Pause'))
   ok('a tap takes a disc out, another opens it, and it plays its nine songs with its cover')
 
   await pressPlay()

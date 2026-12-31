@@ -34,7 +34,7 @@ import { pageHalfDepthOf } from './metrics.js'
 /**
  * @typedef {{ position: Vector3, quaternion: Quaternion, coverAngle: number, coverFlex: number, flatness: number }} OpenPose
  * @typedef {{ x: number, y: number, height: number, tall: number }} Fit where the open pages have to be: how far their middle is from that of the window, to the right and up, and how high they are, by parts of the window; `tall`: how much higher than wide one of them is
- * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, fit?: Fit | null, sideways?: boolean }} ReadingFrame
+ * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, fit?: Fit | null, sideways?: boolean, foot?: number }} ReadingFrame `foot`: how much of the window's height the bar takes, where it is a share that matters
  */
 
 /** The most it is turned up or down, and the closest it is held. */
@@ -128,8 +128,9 @@ const TAKES = { tall: 0.74, wide: 0.72, up: 0.035 }
 /** On a phone held sideways, the close-up buttons reach higher into the short screen, so the volume sits slightly smaller and higher. */
 const TAKES_SIDEWAYS = { tall: 0.65, wide: 0.72, up: 0.088 }
 /** Where it is held: whole, however it is turned, and clear of the buttons. @param {VolumeMetrics} metrics @param {ReadingFrame} frame @param {number} [close] */
-export function holdingTarget(metrics, { fov, aspect, sideways = false }, close = 1) {
-  const takes = sideways ? TAKES_SIDEWAYS : TAKES
+export function holdingTarget(metrics, { fov, aspect, sideways = false, foot = 0 }, close = 1) {
+  // Upright on a phone it is in the middle of what the bar leaves, which in a short window is not much.
+  const takes = sideways ? TAKES_SIDEWAYS : foot ? { ...TAKES, tall: Math.min(TAKES.tall, 0.92 - foot), up: foot / 2 } : TAKES
   const half = Math.tan((fov * DEG) / 2)
   const far = Math.max(metrics.height / 2 / (half * takes.tall), metrics.width / 2 / (half * aspect * takes.wide)) + metrics.width * 0.3
   const z = -far / close

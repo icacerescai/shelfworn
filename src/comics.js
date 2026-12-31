@@ -38,6 +38,7 @@ import { createWaits } from './waits.js'
 /** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean, hard: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
 /** @typedef {Record<'front' | 'spine' | 'back' | 'paper', import('./volume/dress.js').Picture>} Outside */
 
+const UNDER = 136 // pixels that the bar takes at the foot of a phone held upright, with what it keeps from the edge
 /** A bound volume with a square glued spine from so many pages on. */
 const BOUND = GLUED_PAGES
 /** As in the reader: how much wider than tall a screen is to show two pages, and how much of its height they take. */
@@ -72,10 +73,10 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number, bends?: boolean
+ *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, known?: () => void, beside?: (item: Item) => import('./reader/reader.js').Beside, heard?: () => number, bends?: boolean
  * }} page `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, send, handheld, wake, words, language, still, music, menu, moved, turned, covered, kept, failed, heard = () => 1, bends: softness = true }) {
+export async function createComics({ stage, send, handheld, wake, words, language, still, music, menu, moved, turned, covered, kept, failed, known = () => {}, beside, heard = () => 1, bends: softness = true }) {
   /** How those that are out bend now. @type {WeakMap<Out, import('./volume/soft.js').Bend>} */
   const bends = new WeakMap()
   const keep = createKeep()
@@ -809,6 +810,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const place = await keep.get(`place:${volume.id}`).catch(() => 0)
     o.at = startOf({ at: Number(place ?? 0), pages: volume.pages })
     o.two = innerWidth > innerHeight * TWO
+    if (out === o) known()
     if (o.at === 0 || volume.mode === 'text') return // the pages of a book of text are drawn by its reader, and are no pictures in its file
     const all = openingsOf(volume.pages, { two: o.two, from: o.at })
     const { before, after } = all[openingWith(all, o.at)]
@@ -987,7 +989,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), hard: hardOf(volume), at: o.at },
         left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
         turned: (rtl) => setWay(volume.series, rtl),
-        barred: (on) => document.body.classList.toggle('reader-bar-on', on), menu,
+        barred: (on) => document.body.classList.toggle('reader-bar-on', on), menu, beside: beside?.(o.item),
         tasted(to) {
           Object.assign(tastes, to)
           void keep.put('tastes', to).catch(() => {})
@@ -1240,7 +1242,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const page = o.print.after ?? o.print.before
       const tall = o.fit?.tall ?? (page ? page.height / page.width : 0)
       const wide = tall ? Math.min(1.3, Math.max(o.fit ? 0.5 : 0.75, metrics.height / metrics.width / tall)) : 1
-      const [own, frame] = [{ ...liveMetrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98, fit: o.fit, sideways: handheld && eye.aspect > 1.2 }]
+      const [own, frame] = [{ ...liveMetrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98, fit: o.fit, sideways: handheld && eye.aspect > 1.2, foot: handheld && eye.aspect < 0.8 ? UNDER / innerHeight : 0 }]
       depth = Math.min(readingTarget(own, frame).z, holdingTarget(liveMetrics, frame).z)
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
@@ -1295,6 +1297,13 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (holds() !== 'hand' || !out) return 1
       wake()
       return holdCloser(out.state, times ?? 1 / out.state.closer)
+    },
+    /** Where the one in the hand was left: a page from 0, of so many. @returns {{ at: number, of: number, text: boolean } | null} */
+    progress: () => (out ? { at: out.at, of: out.item.volume.pages ?? 0, text: out.item.volume.mode === 'text' } : null),
+    /** From its pages to the hand at once, whatever is open over them. */
+    shutPages() {
+      if (reader) reader.close()
+      else if (out?.reads) shut(out)
     },
     closeness: () => out?.state.closer ?? 1,
     /** For the pictures: which way it faces, from the front. @param {{ yaw: number, pitch: number }} way */
