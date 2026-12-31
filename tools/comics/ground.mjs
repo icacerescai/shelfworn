@@ -1,5 +1,6 @@
 // node tools/comics/ground.mjs [--only pc|phone] [folder]: by night the ground is the same with a volume in the hand, open and shut
-// again: a comic, a book of words, and that book on dark paper. In a hidden Chrome without the graphics card, as on the PC and as
+// again: a comic, a book of words, and that book on dark paper. And the theme is the app's, not the page's: what is read is the same
+// by day and by night, on the paper that was chosen, which nobody chose dark. In a hidden Chrome without the graphics card, as on the PC and as
 // in the app of a telephone. With a folder, its pictures are left there.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
@@ -49,6 +50,22 @@ async function look(phone) {
     console.log(`  ${good ? 'ok   ' : 'WRONG'} ${where}: ${what}: ${seen.join(' ')}`)
     if (!good) bad.push(`${where}: ${what}: ${seen.join(' ')}, and by night it is ${night.join(' ')}`)
   }
+  /** The middle of what is read, where there is only page, on average. */
+  const leaf = async () => {
+    const { channels } = await sharp(await page.screenshot({ clip: phone ? { x: 160, y: 340, width: 120, height: 130 } : { x: 770, y: 250, width: 190, height: 150 } })).stats()
+    return channels.slice(0, 3).map((c) => Math.round(c.mean))
+  }
+  /** @param {string} what */
+  const themeAside = async (what) => {
+    const theme = async (/** @type {string} */ name) => { await page.evaluate((name) => /** @type {any} */ (window).cds.theme.set(name), name); await wait(900) }
+    const byNight = await leaf()
+    await theme('light')
+    const byDay = await leaf()
+    await theme('dark')
+    const good = byDay.every((v, i) => Math.abs(v - byNight[i]) <= NEAR)
+    console.log(`  ${good ? 'ok   ' : 'WRONG'} ${where}: ${what}: its page is ${byNight.join(' ')} by night and ${byDay.join(' ')} by day`)
+    if (!good) bad.push(`${where}: ${what}: the theme changes its page, ${byNight.join(' ')} by night and ${byDay.join(' ')} by day`)
+  }
   try {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) // a volume is open at once
     if (phone) await addFolder(page)
@@ -74,8 +91,9 @@ async function look(phone) {
       await until('s.reader?.ready')
       await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().turn(1))
       await wait(900)
-      if (paper) assert.ok(await page.$('.text-reader.dark'), 'its paper is dark')
+      assert.equal(Boolean(await page.$('.text-reader.dark')), Boolean(paper), `${said}: its paper is dark only if that was chosen`)
       await ground(`${said}, open`)
+      await themeAside(`${said}, open`)
       await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().close())
       await until('!s.reader && s.out?.phase === "held"')
       await wait(400)
@@ -89,7 +107,7 @@ async function look(phone) {
 try {
   for (const phone of [false, true]) if (!only || only === (phone ? 'phone' : 'pc')) await look(phone)
   assert.deepEqual(bad, [])
-  console.log('ok  by night the ground is the same with a volume in the hand, open and shut again')
+  console.log('ok  by night the ground is the same with a volume in the hand, open and shut again, and the theme changes no page')
 } finally {
   await rm(place, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
