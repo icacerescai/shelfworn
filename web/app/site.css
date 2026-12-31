@@ -30,13 +30,15 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 #signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
 #signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
-#door { position: fixed; inset: 0; }
-#enter { position: fixed; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; padding: 0; border-radius: 0; cursor: pointer; }
+#door { --grown: 1; --piece: calc(var(--grown) * clamp(2.4rem, min(2.2rem + 2.4vw, 12vh), 4rem)); --lift: calc(var(--grown) * min(6rem, 11vh)); position: fixed; inset: 0; }
+/* A large screen is seen from farther: there the piece, its words and the pill are bigger, all by the same. */
+@media (min-width: 64rem) and (min-height: 40rem) { #door { --grown: 1.4; } }
+#enter { position: fixed; inset: 0; width: 100%; height: 100%; box-sizing: border-box; display: grid; place-items: center; padding: 0 0 calc(2 * var(--lift)); border-radius: 0; cursor: pointer; }
 #enter:active { opacity: 1; }
 #enter:focus-visible { outline: none; }
 #enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
 /* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
-.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
+.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: var(--piece); width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
 #enter .box-word { color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; transition: opacity 0.09s; }
 #enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
 #enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
@@ -44,11 +46,20 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 #enter.gone { pointer-events: none; }
 #enter.gone .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
 #enter.gone .box-word { opacity: 0; }
-#enter-what { position: absolute; left: 50%; top: calc(50% + 2.35rem + 16px); translate: -50% 0; width: min(36ch, calc(100vw - min(2.5rem, 32px))); color: var(--ash); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); font-weight: 400; line-height: 1.35; letter-spacing: -0.005em; text-align: center; text-wrap: balance; transition: opacity 0.14s; }
-#enter.gone #enter-what { opacity: 0; }
-#own-shelf { position: fixed; z-index: 2; left: 50%; bottom: calc(1.5rem + var(--bottom)); translate: -50% 0; display: grid; place-items: center; min-height: 2.75rem; padding: 0.5rem 1rem; color: var(--cream); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; transition: opacity 0.14s; }
-#door.gone #own-shelf { opacity: 0; pointer-events: none; }
-.arriving #own-shelf { visibility: hidden; }
+/* The piece stands above the middle by what hangs from it, so that all of it together is in the middle. Under the piece, clear of its lean: that it is tried here and now, what it is, and a person's own folder on a pill of its own. */
+#under { position: absolute; left: 50%; top: calc(50% - var(--lift) + var(--piece) * 0.75 + var(--grown) * min(1.5rem, 3.5vh)); translate: -50% 0; display: flex; flex-direction: column; align-items: center; width: min(var(--grown) * 27rem, 100vw - 2rem); text-align: center; text-wrap: balance; line-height: 1.35; pointer-events: none; transition: opacity 0.14s; }
+#under p { margin: 0; }
+#enter-now { color: var(--cream); font-size: calc(var(--grown) * clamp(1.125rem, 1rem + 0.4vw, 1.375rem)); font-weight: 640; letter-spacing: -0.01em; }
+#under #enter-what { margin-top: calc(var(--grown) * 0.5rem); color: var(--ash); font-size: calc(var(--grown) * clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem)); }
+#own-shelf { display: inline-flex; align-items: center; justify-content: center; min-height: calc(var(--grown) * 3rem); margin-top: calc(var(--grown) * min(1.5rem, 3.5vh)); padding: 0 calc(var(--grown) * 1.5rem); border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: calc(var(--grown) * clamp(1.0625rem, 1rem + 0.25vw, 1.25rem)); font-weight: 640; line-height: 1.2; text-decoration: none; pointer-events: auto; touch-action: manipulation; transition: opacity 0.16s, scale var(--press) var(--quick); }
+#own-shelf[hidden] { display: none; }
+#own-shelf:hover { opacity: 0.88; }
+#own-shelf:active { scale: 0.97; }
+#own-shelf:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; border-radius: var(--pill); }
+#under #own-note { margin-top: calc(var(--grown) * 0.5rem); color: var(--ash); font-size: calc(var(--grown) * 0.875rem); }
+#door.gone #under { opacity: 0; }
+#door.gone #own-shelf { pointer-events: none; }
+.arriving #under { visibility: hidden; }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
 #door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--ash); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
@@ -265,4 +276,4 @@ body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; 
 .reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
 .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 
-@media (prefers-reduced-motion: reduce) { #enter-what { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #under, #own-shelf { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

@@ -15,6 +15,20 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await v.page.waitForFunction(() => document.body.classList.contains('flat') || document.querySelector('#enter.ready'), { timeout: 120000 })
     assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false, `fell back to the flat page: ${v.errors.join('; ')}`)
     assert.deepEqual(relevant(v.errors), [], 'browser errors before the entrance')
+    // By keyboard each of the three things of the door is reached, and shows that it is there.
+    for (const [id, ring] of [['enter', '#enter .box'], ['own-shelf', '#own-shelf'], ['door-sound', '#door-sound']]) {
+      await v.page.keyboard.press('Tab')
+      assert.deepEqual(await v.page.$eval(ring, (e) => [document.activeElement?.id, getComputedStyle(e).outlineStyle]), [id, 'solid'], `Tab does not show ${id}`)
+    }
+    /** Whether Enter on a link is left for the link. @param {string} link */
+    const follows = async (link) => assert.equal(await v.page.$eval(link, (a) => {
+      /** @type {HTMLElement} */ (a).focus()
+      const pressed = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      a.dispatchEvent(pressed)
+      return pressed.defaultPrevented
+    }), false, `Enter on ${link} does not open it`)
+    // The other way in is a link, and the keys are its own.
+    await follows('#own-shelf')
     if (screen === 'phone') {
       const viewport = /** @type {NonNullable<ReturnType<typeof v.page.viewport>>} */ (v.page.viewport())
       await v.page.touchscreen.tap(viewport.width / 2, viewport.height / 2)
@@ -41,6 +55,15 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await inCorner(false)
     await v.page.$eval('[data-tab=support]', (e) => /** @type {HTMLElement} */ (e).click())
     await inCorner(true)
+    // On a page the keys reach its links, and Enter opens them.
+    await v.page.waitForFunction(() => !document.querySelector('#support-words')?.hasAttribute('inert'), { timeout: 60000 })
+    const reached = []
+    for (let i = 0; i < 12 && !reached.at(-1)?.startsWith('support-words'); i++) {
+      await v.page.keyboard.press('Tab')
+      reached.push(await v.page.evaluate(() => `${document.activeElement?.closest('section')?.id ?? ''}:${document.activeElement?.tagName}#${document.activeElement?.id}`))
+    }
+    assert.ok(reached.at(-1)?.startsWith('support-words'), `Tab never reaches the page: ${reached.join(' ')}`)
+    await follows('#support-words a[href]')
     await v.page.$eval('[data-tab=collection]', (e) => /** @type {HTMLElement} */ (e).click())
     await inCorner(false)
     await v.page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return !state.chosen && !state.then && !state.back.length }, { timeout: 120000 })

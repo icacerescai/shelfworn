@@ -164,6 +164,7 @@ ${byDay ? `
   dark = 0.42 * exp(-near * 22.0) + 0.3 * exp(-near * 5.0);
   colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
   // By night it is the ground the shelf has, for a book to open and shut without a change of it.
+  dark = 0.34 * exp(-near * 22.0) + 0.2 * exp(-near * 6.0);
   colour = vec4(room * (1.0 - dark) + speck / 255.0, 1.0);`}
 }`
 const FLAT = `#version 300 es

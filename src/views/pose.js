@@ -105,6 +105,8 @@ export function along(values, first, o) {
  */
 /** An open pair, the case and its lid, in the case's own centimetres. */
 const PAIR = { left: -19.8, right: 7.1, high: 6.25, back: -0.63, front: 0.63 }
+/** The same shut: the case alone. */
+export const CASE = { ...PAIR, left: -7.1 }
 /** The rim of the disc on the tray that hangs from the spine of a case of two, where that tray stands with one disc sounding or the other: nearer the eye, and so seen larger. */
 const HUNG = [0.33, 0.5].flatMap((swing) => Array.from({ length: 16 }, (_, i) => {
   const [hinge, disc, radius] = [-6.35, 0.73, 5.65]
@@ -116,19 +118,19 @@ const HUNG = [0.33, 0.5].flatMap((swing) => Array.from({ length: 16 }, (_, i) =>
  * How much a lens has to see, and how high the open pair has to be, for it to be as large as what is free of the window lets it.
  * @param {Free} free @param {number} aspect the window's width over its height
  * @param {{ position: [number, number, number], quaternion: Quaternion, pivot: number }} pose where it is and how it is turned, its height apart
- * @param {boolean} [two] whether it is a case of two discs
+ * @param {{ two?: boolean, box?: typeof PAIR, least?: number }} [what] `two`: whether it is a case of two discs; `box`: what has to be seen, the open pair if not said; `least`: how much the lens sees at the least
  * @returns {{ half: number, y: number }} `half`: what the lens sees above its middle, a centimetre away; `y`: in centimetres
  */
-export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , z], quaternion, pivot }, two = false) {
+export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , z], quaternion, pivot }, { two = false, box = PAIR, least = 0 } = {}) {
   const [high, low] = [1 - 2 * (top + air), 1 - 2 * (bottom - air)]
-  const corners = [PAIR.left, PAIR.right].flatMap((a) => [-PAIR.high, PAIR.high].flatMap((b) => [PAIR.back, PAIR.front].map((c) => new Vector3(a + pivot, b, c).applyQuaternion(quaternion))))
+  const corners = [box.left, box.right].flatMap((a) => [-box.high, box.high].flatMap((b) => [box.back, box.front].map((c) => new Vector3(a + pivot, b, c).applyQuaternion(quaternion))))
   const hung = two ? HUNG.map((p) => p.clone().setX(p.x + pivot).applyQuaternion(quaternion)) : []
   let [half, y] = [1, 0]
   // Higher or lower its near and far ends are seen otherwise, by little: it settles at once.
   for (let i = 0; i < 6; i++) {
     const [ups, asides] = [corners.map((c) => (c.y + y) / -(c.z + z)), [...corners, ...hung].map((c) => Math.abs(c.x + x) / -(c.z + z))]
     const [up, down] = [Math.max(...ups), Math.min(...ups)]
-    half = Math.max((up - down) / (high - low), Math.max(...asides) / (aspect * across))
+    half = Math.max(least, (up - down) / (high - low), Math.max(...asides) / (aspect * across))
     y += (((high + low) / 2) * half - (up + down) / 2) * -z
   }
   return { half, y }

@@ -112,7 +112,8 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
         await wait(900)
         const file = Buffer.from(await shot(name))
         const { width = 0, height = 0 } = await sharp(file).metadata()
-        const { channels: [r, , b] } = await sharp(file).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.42), width: Math.round(width * 0.16), height: Math.round(height * 0.16) }).stats()
+        const middle = await sharp(file).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.42), width: Math.round(width * 0.16), height: Math.round(height * 0.16) }).toBuffer()
+        const { channels: [r, , b] } = await sharp(middle).stats() // of the cut alone: asked of the cutting itself, it answers for the whole picture
         seen = r.mean > b.mean * 1.3 ? 'front' : b.mean > r.mean * 1.3 ? 'back' : `neither: red ${r.mean}, blue ${b.mean}`
       }
       await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())

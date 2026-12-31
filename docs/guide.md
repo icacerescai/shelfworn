@@ -31,13 +31,13 @@ The rest of this guide is about the PC.
 
 ## The menu
 
-Press `O`, or Options on a gamepad (or press the menu button on the screen: at the top of the shelf, beside *Back* with something in your hand, and in the bar of the reader). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, the order, and dark or light mode. Sort music by artist, album, year, last played or most played, and comics and books by series, author, title, last read or most read. *Quit Shelfworn* appears in the desktop app.
+Press `O`, or Options on a gamepad (or press the menu button on the screen: at the top of the shelf, at the right of the bar with something in your hand and while you read). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, the order, and dark or light mode. Sort music by artist, album, year, last played or most played, and comics and books by series, author, title, last read or most read. *Quit Shelfworn* appears in the desktop app.
 
 Shelfworn opens in the last view you chose. On the first visit it opens in Cascade.
 
 ### Settings
 
-*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*. It opens over a page you are reading too: what you change shows on that page, and closing it leaves you there.
+*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. *Controls*, in the menu, opens it at the keys. It opens over a page you are reading too: what you change shows on that page, and closing it leaves you there.
 
 | Section | What is in it |
 | --- | --- |
@@ -52,7 +52,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 
 **The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Settings*, in *Controls*, starts it again.
 
-**A random pick.** The die on the screen, `R`, or the random pick in the menu takes a disc, comic or book off the shelf without looking. A disc starts playing; a comic or book comes to your hand and stays closed. Whatever was out goes back first, and nothing says which one it is until it comes out. The die on the screen is there while the shelf is: with something out, `R` takes another. `Esc` stops it while the shelf is still going by.
+**A random pick.** The die on the screen, `R`, or the random pick in the menu takes a disc, comic or book off the shelf without looking. A disc starts playing; a comic or book comes to your hand and stays closed. Whatever was out goes back first, and nothing says which one it is until it comes out. The die on the screen is beside the views, and is there while the shelf is: with something out, `R` takes another. `Esc` stops it while the shelf is still going by.
 
 **Shuffle.** In the menu, under the playback controls, or with `X`: *Off*, *This disc* or *All music*. No song comes again until every one has played, what you already heard included, and it stops when they have. Back goes through what really sounded. When the next song is from another disc, the case you took out changes with it. Shelfworn remembers the choice. With the sound going out to AIMP there is no shuffle here: use AIMP's.
 
@@ -78,7 +78,9 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or, on a gamepad, go down the list of tracks to the second disc.
 
-**Lyrics.** Press `L` while a disc plays, and the words appear beside its closed case, with the line being sung lit. With the lid open, they wait until you close it. They come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it.
+**The bar.** With a disc in your hand, the bar at the bottom has the song, its kind of file, previous, play, next, the place in the song, which you can drag, and *Lyrics*. With a comic or a book it has how much you have read, *Read* and the volumes before and after it, and it stays in the same place while you read.
+
+**Lyrics.** Press `L` while a disc plays, or *Lyrics* in the bar, and the words appear beside its closed case, with the line being sung lit. With the lid open, they wait until you close it. They come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it.
 
 ## Controls
 
@@ -166,7 +168,7 @@ A track that cannot play is crossed out, and the open case says why.
 
 **Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. An EPUB without a cover gets one made for it. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
-**Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use the arrow button of the reader's bar, or *Reading side* in the reading options (**Aa**) of a text book. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
+**Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use *Reading side* in the reading options, the sun of a comic's bar or the **Aa** of a text book's. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
 
 <details>
 <summary><b>How it knows which disc is which</b></summary>

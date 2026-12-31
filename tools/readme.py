@@ -36,9 +36,9 @@ THEMES = {
     'light': {'page': '#E6D6AB', 'ink': '#1C1722', 'soft': '#4D4146', 'line': '#C9B683', 'panel': '#F2E8CB', 'faint': .62,
               'tray': '#DDCDA3', 'seat': '#D3C393', 'hub': '#D9CBA4', 'hole': '#C6B687', 'mark': '#FFF', 'marks': .75, 'rim': '#8F815F', 'rims': .7,
               'side': '#CFC19A', 'lid': '#F0E7CD', 'foot': '#BBAC82', 'gloss': .22},
-    'dark': {'page': '#15111A', 'ink': CREAM, 'soft': '#CBC1B7', 'line': '#4A434F', 'panel': '#211C28', 'faint': .4,
-             'tray': '#262229', 'seat': '#302B34', 'hub': '#37323B', 'hole': '#1B171F', 'mark': '#FFF', 'marks': .26, 'rim': '#FFF', 'rims': .42,
-             'side': '#4A4652', 'lid': '#85808E', 'foot': '#A9A4B2', 'gloss': .09},
+    'dark': {'page': '#3B3435', 'ink': CREAM, 'soft': '#CFC6BC', 'line': '#7E7272', 'panel': '#4A4242', 'faint': .46,
+             'tray': '#494344', 'seat': '#524B4C', 'hub': '#575152', 'hole': '#40393A', 'mark': '#FFF', 'marks': .26, 'rim': '#FFF', 'rims': .42,
+             'side': '#676263', 'lid': '#999596', 'foot': '#B7B3B4', 'gloss': .09},
 }
 PAGES = {'take': 'dark', 'opened': 'light', 'lyrics': 'dark', 'read': 'light', 'views': 'dark', 'skins': 'light', 'double': 'dark', 'back': 'light'}
 W, H, D = 142, 124, 12.5
@@ -791,7 +791,7 @@ def lyrics(theme, lang):
 
 # ---------------------------------------------------------------- comics, manga and books: they open, and their pages turn
 PW, PH, NEAR_PAGE = 110, 158, 2.1
-INK, PAPER, NIGHT = '#1B181D', '#EDE3CF', '#211D22'
+INK, PAPER, NIGHT = '#1B181D', '#EDE3CF', '#453D3C'
 CHAPTER = {'en': ('The Lamplighter', 'One'), 'es': ('El farolero', 'Uno')}
 
 
@@ -847,7 +847,7 @@ def drawn(n):
 
 def written(lang, first, night, large):
     """A page of a book: its lines, as they lie, and the head of the chapter."""
-    ink, r = ('#CBC1B7' if night else '#4B423F'), random.Random(31 if first else 32)
+    ink, r = ('#DDD3C7' if night else '#4B423F'), random.Random(31 if first else 32)
     step, thick, y, out = (11.5, 3.6, 24, '') if large else (8, 2.4, 24, '')
     if first:
         out = text(CHAPTER[lang][1], PW / 2, 34, 15 if large else 12, 700, ink, 'middle')

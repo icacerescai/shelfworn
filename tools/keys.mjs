@@ -112,7 +112,7 @@ try {
   assert.ok((await look()).now.playing, 'behind the help the keys rest')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=language] [data-key=es]')).click())
   await until((s) => s.language === 'es', 'Spanish at once')
-  assert.equal(await page.$eval('#back [data-word]', (e) => e.textContent), 'Volver')
+  assert.equal(await page.$eval('#back', (e) => e.getAttribute('aria-label')), 'Volver')
   await wait(100)
   await picture('ayuda')
   await press('Escape')
