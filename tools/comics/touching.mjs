@@ -108,6 +108,7 @@ const [places, parts] = [['pc', 'phone'], ['along', 'out']].map((all) => { const
 for (const place of places) {
   const app = await openApp({ discs: 60, folders, ...(place === 'phone' ? { mobile: true, width: 393, height: 851 } : { width: 1366, height: 768 }) })
   const { page } = app
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then nothing goes by the others: it is there at once
   try {
     await page.waitForFunction((n) => { const { cds } = /** @type {any} */ (window); return cds?.begun && cds.comics?.items.length >= n }, { timeout: 60000 }, COUNT)
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.tutorial.dismiss?.(); cds.show('shelf') })
