@@ -430,7 +430,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         if (all.isEmpty() || all.size != player.mediaItemCount) return false
         if (reader == null || reader!!.failed || reader!!.songs != all || reader!!.alone != alone()) {
             reader?.close()
-            reader = AlbumReader(all, player.currentMediaItemIndex, player.currentPosition / 1000.0, alone = alone(), open = { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }).apply { start() }
+            reader = AlbumReader(all, player.currentMediaItemIndex, player.currentPosition / 1000.0) { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }.also { it.alone = alone(); it.start() }
         }
         if (output == null || output!!.failed) output = DeckOutput(context).apply { start() }
         return true

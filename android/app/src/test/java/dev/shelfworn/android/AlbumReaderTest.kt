@@ -159,7 +159,7 @@ class AlbumReaderTest {
         } finally { disc.reader.close() }
     }
     @Test fun aSongThatRepeatsIsAllThereIsOfTheDisc() {
-        val reader = AlbumReader(songs, 1, 1.0, files(), alone = true).apply { start() }
+        val reader = AlbumReader(songs, 1, 1.0, files()).also { it.alone = true; it.start() }
         try {
             waitUntil("its end is found") { reader.failed || reader.left(0) != Long.MAX_VALUE }
             assertFalse(reader.failed)

@@ -9,9 +9,8 @@ import kotlin.math.min
  * Keeps the music around the disc decoded, both ways and through the whole disc, as if all its songs were one tape: what
  * comes next follows on by itself, and what came before is read a piece at a time and joined where the two sound the same.
  * Where a song ends the next one begins, with no hole. A song that cannot be read is left out, as the player does.
- * `alone`: the song repeats, so the tape ends where it does, both ways, and no hand takes it to another.
  */
-class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private val open: (Song, Int?) -> Source, val alone: Boolean = false) : Thread("disc reader") {
+class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private val open: (Song, Int?) -> Source) : Thread("disc reader") {
     /** Seconds of a song. */
     class Place(val index: Int, val seconds: Double)
     /** A song on the tape: the frame its own second 0 is, and those where it begins and ends as far as it is known. */
@@ -26,6 +25,8 @@ class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private va
         fun seek(frame: Long) = source.seek(max(0L, frame - zero))
     }
 
+    /** The song repeats: the tape ends where it does, both ways, and no hand takes it to another. Said before it starts. */
+    var alone = false
     /** Once it is known how it sounds. */
     @Volatile var window: PcmWindow? = null; private set
     @Volatile var failed = false; private set
