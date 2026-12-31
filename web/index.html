@@ -118,11 +118,16 @@
 <div id="signature" aria-hidden="true"></div>
 <svg id="pieces" aria-hidden="true"></svg>
 <div id="door">
-  <button id="enter" type="button" aria-describedby="enter-what">
+  <button id="enter" type="button" aria-describedby="enter-now enter-what">
     <span class="box" aria-hidden="true"><span class="box-word" data-say="enter_word"></span></span>
-    <span id="enter-what" aria-hidden="true" data-say="enter_what"></span>
   </button>
-  <a id="own-shelf" href="{{own_shelf_at}}" data-say="own_shelf"></a>
+  <!-- Under the piece: what pressing it asks of nobody, and the other way in. A press beside these words is a press on the door. -->
+  <div id="under">
+    <p id="enter-now" data-say="enter_now"></p>
+    <p id="enter-what" data-say="enter_what"></p>
+    <a id="own-shelf" href="{{own_shelf_at}}" data-say="own_shelf"></a>
+    <p id="own-note" data-say="own_note"></p>
+  </div>
   <button id="door-sound" type="button" aria-pressed="false">
     <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
