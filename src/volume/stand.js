@@ -16,7 +16,7 @@ const SMALLER = 0.88
 /** On the shelf each is as tall as it really is beside a case: a volume of a manga, a comic, and a novel, which is made as large as a comic. */
 const REALLY = { manga: 17.5, comic: 26, book: 21.5 }
 /** How much of its cover a thin volume, whose spine carries no name, shows on the shelf: the angle between it and the eye's way to it, in radians. Among others only its edge is seen, and a hand's breadth of it. */
-const SHOWS = ((/** @type {any} */ (globalThis).__shows ?? 10) * Math.PI) / 180
+const SHOWS = (10 * Math.PI) / 180
 /** What a thin one takes of the shelf, in centimetres: a strip of its cover as wide as a spine is seen, and the next one stands over the rest. */
 const STRIP = 1.2
 
