@@ -287,7 +287,7 @@ async function everywhere(where) {
         const spanish = language === 'es'
         const [{ names, ...room }, book] = [got, kind !== 'a comic']
         assert.deepEqual(names.map((name) => name.split('. ')[0]), [
-          spanish ? 'Cerrar' : 'Close', book ? (spanish ? 'Capítulos' : 'Chapters') : names[1], spanish ? 'Opciones de lectura' : 'Reading options',
+          spanish ? 'Cerrar' : 'Close', ...(book ? [spanish ? 'Capítulos' : 'Chapters'] : []), spanish ? 'Opciones de lectura' : 'Reading options',
           spanish ? 'Pausar la música' : 'Pause the music', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), spanish ? 'Menú' : 'Menu'
         ], `${where}, ${kind}: what the bar has in ${language}`)
         assert.deepEqual(room, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
