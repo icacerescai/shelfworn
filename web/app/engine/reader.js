@@ -8,6 +8,8 @@ export { expectBook } from '../../../src/reader/reader.js'
 
 /** @type {typeof openAppReader} */
 export function openReader(options) {
+  // A whole book (a PDF) is the app's to read, with nothing said of samples.
+  if (/** @type {{ mode?: string }} */ (options.volume).mode) return openAppReader(options)
   /** @type {Record<string, string[]> | undefined} */
   const map = /** @type {any} */ (globalThis).__webComicPages
   const samplePages = map?.[options.volume.id]

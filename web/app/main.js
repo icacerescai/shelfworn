@@ -209,11 +209,20 @@ addEventListener('pointercancel', () => { pointerDown = false; lastTouch = perfo
 addEventListener('wheel', () => { lastTouch = performance.now() }, { passive: true, capture: true })
 addEventListener('keydown', () => { lastTouch = performance.now() }, true)
 
+/** A part of a sample PDF, answered as the app's library answers it. @param {string} file @param {number} from @param {number} length */
+async function partOf(file, from, length) {
+  const res = await fetch(file, { headers: { range: `bytes=${from}-${from + length - 1}` } })
+  if (!res.ok) return res
+  const bytes = await res.arrayBuffer()
+  // Whoever gives the whole file instead of a part of it is cut here.
+  const whole = res.status === 206 ? res.headers.get('content-range')?.split('/')[1] : String(bytes.byteLength)
+  return new Response(res.status === 206 ? bytes : bytes.slice(from, from + length), { headers: { 'x-size': whole ?? '' } })
+}
 /** Loads the sample volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
 function joinComicsLater(cds) {
   if (comicsJoined) return
   comicsJoined = (async () => {
-    /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', mark: string, samplePages: string[] }[] | null} */
+    /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', mark: string, samplePages: string[], mode?: 'text' | 'pdf', file?: string }[] | null} */
     let list = null
     for (const delay of [0, 1500, 3500, 7000]) {
       if (delay) await new Promise((r) => setTimeout(r, delay))
@@ -230,8 +239,9 @@ function joinComicsLater(cds) {
     /** @type {Record<string, string[]>} */
     const pagesMap = {}
     for (const v of list) pagesMap[v.id] = v.samplePages
-    Object.assign(globalThis, { __webComicPages: pagesMap })
-    const shelf = list.map(({ id, series, number, title, author, pages, rtl, kind, mark }) => ({ id, series, number, title, author, pages, rtl, kind, mark }))
+    const files = Object.fromEntries(list.map((v) => [v.id, v.file]))
+    Object.assign(globalThis, { __webComicPages: pagesMap, __webRange: (/** @type {string} */ id, /** @type {number} */ from, /** @type {number} */ length) => partOf(String(files[id]), from, length) })
+    const shelf = list.map(({ id, series, number, title, author, pages, rtl, kind, mark, mode }) => ({ id, series, number, title, author, pages, rtl, kind, mark, ...(mode ? { mode } : {}) }))
     const quiet = () => !pointerDown && performance.now() - lastTouch >= 400 && !cds.state.chosen && !cds.state.then
     for (let tries = 0; tries < 3; tries++) {
       try {

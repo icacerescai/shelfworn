@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
+import { writeBook } from './books.mjs'
 import { SAYS } from './app/words.js'
 import { buildMine, PLACES } from './mine/build.mjs'
 
@@ -54,7 +55,10 @@ const lines = new Map([
   ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }],
   ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }],
   // Nothing is unpacked here, so there is nobody to ask how it goes.
-  ['await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)', { to: 'null', used: false }]
+  ['await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)', { to: 'null', used: false }],
+  // A PDF is a file of the site, read by its parts; and on the shelf it wears the cover drawn for it, or pdf.js would be brought for that.
+  ['const res = await fetch(`/api/comic-range/${id}?from=${from}&length=${length}`)', { to: 'const res = await globalThis.__webRange(id, from, length)', used: false }],
+  ["if (volume.mode === 'pdf') return renderSinglePdfPage(id, n, maxSide)", { to: "if (volume.mode === 'pdf' && n > 0) return renderSinglePdfPage(id, n, maxSide)", used: false }]
 ])
 const signed = (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => path.replace(/\.\w+$/, (end) => `.${createHash('sha256').update(bytes).digest('hex').slice(0, 8).toUpperCase()}${end}`)
 function readdress(/** @type {string} */ text) {
@@ -85,6 +89,15 @@ for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/sc
 }
 const [painter, listen, decode, wearWorker] = await Promise.all(['src/painter.js', 'src/players/listen.js', 'src/reader/decode.js', 'src/volume/wear-worker.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
 const readerStyle = Buffer.from(readdress(await readFile(join(ROOT, 'src/reader/reader.css'), 'utf8')))
+// It brings reader.css by a name beside its own, and here that file goes by its signed one.
+const textSource = readdress(await readFile(join(ROOT, 'src/reader/text-reader.css'), 'utf8'))
+if (!textSource.includes("@import 'reader.css';")) throw new Error('text-reader.css no longer imports reader.css the way the site rewrites it')
+const textStyle = Buffer.from(textSource.replace("@import 'reader.css';", `@import '${signed('/src/reader/reader.css', readerStyle)}';`))
+// pdf.js, for the sample PDF, and the app's own worker of it.
+const [pdf, pdfWorking] = await Promise.all(['pdf.min.mjs', 'pdf.worker.min.mjs'].map((file) => readFile(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', file))))
+const pdfWorkingTo = signed('/vendor/pdfjs/build/pdf.worker.min.mjs', pdfWorking)
+assets.set('/vendor/pdfjs/build/pdf.worker.min.mjs', { bytes: pdfWorking, to: pdfWorkingTo, used: false })
+const pdfWorker = Buffer.from(readdress((await build({ ...shared, external: ['/vendor/*'], entryPoints: [join(ROOT, 'src/reader/pdf-worker.js')], write: false })).outputFiles[0].text))
 const [softPaper, crispPaper] = await Promise.all(['public/paper/soft.mp3', 'public/paper/crisp.mp3'].map((file) => readFile(join(ROOT, file))))
 const softPaperTo = signed('/paper/soft.mp3', softPaper)
 const crispPaperTo = signed('/paper/crisp.mp3', crispPaper)
@@ -95,6 +108,9 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/reader/decode.js', decode.contents],
   ['/src/volume/wear-worker.js', wearWorker.contents],
   ['/src/reader/reader.css', readerStyle],
+  ['/src/reader/text-reader.css', textStyle],
+  ['/src/reader/pdf-worker.js', pdfWorker],
+  ['/vendor/pdfjs/build/pdf.min.mjs', pdf],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   // The app's, and after it what only the site has to know before its first picture.
   ['/theme-start.js', Buffer.concat(await Promise.all([join(ROOT, 'public/theme-start.js'), join(WEB, 'app/straight.js')].map((file) => readFile(file))))],
@@ -150,7 +166,7 @@ for (const file of await readdir(join(WEB, 'discs/covers'))) {
   await Promise.all([writeFile(join(DIST, 'covers/whole', name), whole), writeFile(join(DIST, 'covers/small', name), small)])
 }
 await json('albums', discs.map(({ id, title, artist, year, tracks, licence, page }) => ({ id, title, artist, year, tracks: tracks.length, hasCover: covers.get(id), licence, page: page ?? (tracks.some((t) => t.file) ? '/credits.txt' : undefined) })))
-/** Sample comics, manga and a book with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', samplePages: number, mark: string }[]} */
+/** Sample comics, manga and a book with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', samplePages?: number, mark: string, file?: string }[]} */
 const comicDefs = await read('comics.json')
 await mkdir(join(DIST, 'comics/covers'), { recursive: true })
 await mkdir(join(DIST, 'comics/pages'), { recursive: true })
@@ -161,13 +177,15 @@ for (const vol of comicDefs) {
   const coverName = signed(`/comics/covers/${vol.id}.webp`, smallCover)
   await writeFile(join(DIST, coverName), smallCover)
   const pageUrls = [coverName]
-  for (let i = 1; i <= vol.samplePages; i++) {
+  // A whole book has its own file in web/books, and of the others only a few drawn pages are here.
+  const whole = vol.file ? await writeBook(DIST, vol.id, join(WEB, 'books', vol.file)) : null
+  for (let i = 1; i <= (vol.samplePages ?? 0); i++) {
     const bytes = await readFile(join(WEB, 'comics/pages', `${vol.id}-${i}.webp`))
     const name = signed(`/comics/pages/${vol.id}-${i}.webp`, bytes)
     await writeFile(join(DIST, name), bytes)
     pageUrls.push(name)
   }
-  comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls })
+  comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls, ...whole })
 }
 await json('comics', comicsApi)
 await json('config', { output: 'direct', away: true })
