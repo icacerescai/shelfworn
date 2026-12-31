@@ -169,7 +169,7 @@ try {
   step('opened again the same day it does not look')
 
   await again()
-  assert.match(await until(card, /Shelfworn 9\.9\.9 is ready\. Update now\?/), /Update\s+Not now/)
+  assert.match(await until(card, /Shelfworn 9\.9\.9 is ready\.\s+Update now\?/), /Update\s+Not now/)
   assert.deepEqual(asked, ['/updates/latest.json Shelfworn'], 'who asks says only its name, and nothing is downloaded yet')
   await wait(1000) // it comes in slowly
   await it.page.screenshot({ path: join(out, 'question.png') })
