@@ -23,6 +23,8 @@ export type Song = {
   /** Seconds: its part of a file that holds a whole disc; `to` is missing in the last */
   from?: number
   to?: number
+  /** How loud it is made while volumes are evened, up to 1: src/players/even.js */
+  level?: number
 }
 /** The truth and not the wish: `playing` is sound coming out. `at` and `of` are seconds of the track, when it was sent */
 export type Now = { playing: boolean, loading: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
@@ -75,6 +77,8 @@ export type Orders = {
   /** The disc speeds up again from where it is, and the music goes on */
   release: [{ still: boolean, rate?: number }, {}]
   volume: [{ level: number }, {}]
+  /** Whether songs are made as loud as each other, each by its `level` */
+  even: [{ on: boolean }, {}]
   open: [{ url: string }, {}]
   /** The theme that was chosen: for the bars, and for the picture of the next start */
   theme: [{ theme: import('../../src/theme.js').Theme }, {}]

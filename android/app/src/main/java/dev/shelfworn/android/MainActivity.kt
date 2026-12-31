@@ -418,6 +418,7 @@ class MainActivity : ComponentActivity() {
                 "turn" -> { val by = data.getDouble("by"); val at = data.getDouble("at"); require(by.isFinite() && at.isFinite()); deck()?.turn(by, at); latency?.turn(at, deck()?.output); reply(proxy, id, JSONObject()) }
                 "release" -> { deck()?.release(data.optBoolean("still"), data.optDouble("rate")); latency?.release(); reply(proxy, id, JSONObject()) }
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
+                "even" -> { evenVolume = data.getBoolean("on"); deck()?.evened(); reply(proxy, id, JSONObject()) }
                 "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "theme" -> { choose(data.getString("theme")); reply(proxy, id, JSONObject()) }
                 "full" -> { require(fills); fill(data.getBoolean("on")); reply(proxy, id, JSONObject()) }
@@ -482,7 +483,7 @@ class MainActivity : ComponentActivity() {
             val e = playbackFiles.resolve(t.getString("path")); require(!e.dir)
             songPaths[t.getString("id")] = t.getString("path")
             val albumId = if (t.has("albumId")) t.getString("albumId") else album!!.getString("id")
-            val extras = Bundle().apply { putString("albumId", albumId); putDouble("seconds", t.optDouble("seconds", 0.0)) }
+            val extras = Bundle().apply { putString("albumId", albumId); putDouble("seconds", t.optDouble("seconds", 0.0)); putDouble("level", t.optDouble("level", 1.0).coerceIn(0.0, 1.0)) }
             val metadata = MediaMetadata.Builder().setTitle(t.getString("title")).setAlbumTitle(if (t.has("album")) t.getString("album") else album!!.getString("title"))
                 .setArtist(if (t.has("artist")) t.getString("artist") else album!!.getString("artist")).setExtras(extras).build()
             val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs((t.optDouble("from", 0.0) * 1000).toLong())

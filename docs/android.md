@@ -86,6 +86,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `turn` | the hand moved it: `by` seconds of music, signed, at the moment `at` of the page. A whole turn is 1.8 |
 | `release` | the disc goes back to normal speed from where it is, and the music goes on. With `still` it stops first: it was not thrown. `rate` is how fast the hand went as it lifted, signed: the disc goes on from that, and not from the speed it has at that moment, because the moves of a finger come in bursts |
 | `volume` | the telephone's own music volume, from 0 to 1 |
+| `even` | whether songs are made as loud as each other, by what their files say (ReplayGain). Each song of `play`, `line` and `extend` brings its `level`, up to 1: the player only makes quieter, so a quiet song is not raised as it is on a PC. The player's volume changes as it comes to each song, not on the exact sample; the disc under a hand does, since it is decoded at that level |
 | `open` | a new report, or one of the links of Settings, in the person's browser: those of `src/links.js`, as on the PC, and no other |
 | `leave` | to the home screen, with the music as it was |
 

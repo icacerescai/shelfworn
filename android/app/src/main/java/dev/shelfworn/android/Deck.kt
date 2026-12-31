@@ -351,6 +351,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
                 // Going from song to song is what the disc does too: only another place that was asked for takes it from the hand,
                 // also when it is in the same disc. A new cover for the same songs is no transition.
                 if (!mine && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)) end(false)
+                settle()
                 look()
             }
             override fun onPlayerError(error: PlaybackException) { end(false) }
@@ -407,7 +408,16 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
     private fun songs() = (0 until player.mediaItemCount).mapNotNull { i ->
         val item = player.getMediaItemAt(i)
         val clip = item.clippingConfiguration
-        item.localConfiguration?.let { Song(it.uri.toString(), clip.startPositionMs / 1000.0, clip.endPositionMs.takeIf { end -> end != C.TIME_END_OF_SOURCE }?.let { end -> end / 1000.0 }) }
+        item.localConfiguration?.let { Song(it.uri.toString(), clip.startPositionMs / 1000.0, clip.endPositionMs.takeIf { end -> end != C.TIME_END_OF_SOURCE }?.let { end -> end / 1000.0 }, levelOf(item)) }
+    }
+    private fun levelOf(item: MediaItem?) = if (evenVolume) item?.mediaMetadata?.extras?.getDouble("level", 1.0)?.toFloat() ?: 1f else 1f
+    /** The player at the level of its song, unless the hand has it silent. */
+    private fun settle() { if (state != State.HELD && state != State.LOOSE) player.volume = levelOf(player.currentMediaItem) }
+    /** The person chose otherwise: what was read for the disc was made the other way. */
+    fun evened() {
+        if (reader != null && reader!!.songs != songs()) { end(false); shut() }
+        settle()
+        look()
     }
     private fun place(): Written.Place { output!!.heard(System.nanoTime(), opened)?.let { last = it }; return last }
 
@@ -449,7 +459,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         ear.stop()
         ear.open()
         become(State.WARM)
-        player.volume = 1f
+        player.volume = levelOf(player.currentMediaItem)
         if (at != null) {
             if (back) bring(at)
             else if (shut && player.playbackState in listOf(Player.STATE_READY, Player.STATE_BUFFERING)) bring(AlbumReader.Place(player.currentMediaItemIndex, player.currentPosition / 1000.0))
@@ -533,7 +543,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         bring(AlbumReader.Place(at.index, at.seconds + 0.05))
         ear.stop()
         become(State.WARM)
-        player.volume = 1f
+        player.volume = levelOf(player.currentMediaItem)
         report(true)
         look()
     }
@@ -546,7 +556,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         ear.shut()
         ear.listen()
         bring(reader!!.place(place().frame + LEAD * reader!!.window!!.rate)!!)
-        player.volume = 1f
+        player.volume = levelOf(player.currentMediaItem)
         become(State.SEEKING)
     }
     /** One gives way to the other at a moment of the music that neither has got to yet, however long each takes to be heard. */

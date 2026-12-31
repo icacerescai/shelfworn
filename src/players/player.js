@@ -17,6 +17,7 @@ import { directPlayer } from './direct.js'
  *   resume: () => Promise<void>,
  *   skip: (by: 1 | -1) => Promise<void>,
  *   volume: (level: number) => void,
+ *   even?: (on: boolean) => void,
  *   position: () => { at: number, of: number, rate?: number, scratching?: boolean, tapeAt?: number, session?: number } | null,
  *   ready?: (on: boolean) => void,
  *   grab?: () => boolean,
@@ -30,7 +31,8 @@ import { directPlayer } from './direct.js'
  * }} Player `play` goes through the album in order, from the track named to the end; with `order`, along the line it makes of
  *   the album's songs that can sound, and `asked`, the one named. `songs`, `line` and `follow` are what shuffling needs, and
  *   not every player has them: `line` is what is being gone along, and `follow` changes it around the song that sounds, which goes on;
- *   `level` goes from 0 to 1 as the ear hears it; `position` and `seek` are seconds of the track that sounds;
+ *   `level` goes from 0 to 1 as the ear hears it; `even`: whether songs are made as loud as each other by what their files
+ *   say, on unless it is told otherwise, and not there where whoever makes the sound does that itself; `position` and `seek` are seconds of the track that sounds;
  *   `ready`: the disc that plays can be reached by a hand, or no longer; `grab`, `turn` and `release` are that hand, and `still` lets it go without throwing it, and `rate` is how fast the hand went, see docs/scratch.md;
  *   in a position, `tapeAt` is seconds that go on from song to song, for the disc's picture, and `session` is another after a jump: then the hand has lost the disc;
  *   `loudness` is the decibels of what comes out now, above 2 kHz; `ear` listens to it, in `n` bands, where the sound passes through the page;

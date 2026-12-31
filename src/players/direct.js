@@ -2,8 +2,9 @@
 // is what is known about it: what sounds, where it is, how loud.
 
 import { createEar } from './ear.js'
+import { levelsOf } from './even.js'
 
-/** @typedef {{ id: string, title: string, seconds: number, codec?: string, trouble?: string | null, from?: number, to?: number }} Track `trouble`: why it cannot sound */
+/** @typedef {{ id: string, title: string, seconds: number, codec?: string, trouble?: string | null, from?: number, to?: number, gain?: import('./even.js').Gain }} Track `trouble`: why it cannot sound */
 /** @typedef {Track & { albumId: string }} Song a track, and the disc it is of: a line of them may go from disc to disc */
 /**
  * Track starts and the needle are signed frame numbers relative to the selected song.
@@ -160,8 +161,13 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     }
   })
 
-  /** What the worker needs of each. @param {Song[]} tracks */
-  const wanted = (tracks) => tracks.map(({ id, from, to }) => ({ id, from, to }))
+  /** Whether songs are made as loud as each other. */
+  let evened = true
+  /** What the worker needs of each, and how loud it is to make it. @param {Song[]} tracks @param {number} now where the music is in them */
+  const wanted = (tracks, now) => {
+    const level = levelsOf(tracks, now)
+    return tracks.map((song) => ({ id: song.id, from: song.from, to: song.to, level: evened ? level(song) : 1 }))
+  }
 
   /** @param {Song[]} tracks @param {number} first @param {number} [at] seconds into the first @param {boolean} [paused] */
   async function run(tracks, first, at = 0, paused = false) {
@@ -173,7 +179,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     tape = { tracks, first, at, starts: [], played: 0, hz: 0, rate: 1, scratching: false, sounding: goesOn, paused }
     tell()
     await fade(0)
-    if (mine === session) ask({ run: mine, tracks: wanted(tracks), first, at, ahead: far ? 30 : 12 })
+    if (mine === session) ask({ run: mine, tracks: wanted(tracks, first), first, at, ahead: far ? 30 : 12 })
   }
 
   /** A disc's songs, or null when they cannot be asked for. @param {string} albumId @returns {Promise<Song[] | null>} */
@@ -253,7 +259,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       // What is behind stays as it was: the worker goes on, and only what comes is another.
       if (!tape.lost && index === now && line.slice(0, now).every((song, i) => song.id === tape?.tracks[i].id)) {
         tape.tracks = line
-        ask({ session, follow: wanted(line), after: now })
+        ask({ session, follow: wanted(line, now), after: now })
       } else void run(line, index, position()?.at, tape.paused)
     },
     pause,
@@ -274,6 +280,12 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       const restart = by < 0 && played - now.at > 3 * tape.hz
       const next = Math.max(0, restart ? now.index : now.index + by)
       if (next < tracks.length) void run(tracks, next)
+    },
+    even(on) {
+      if (on === evened) return
+      evened = on
+      // What is decoded ahead was made the other way: it is read again, from where the music is.
+      if (tape && !tape.lost && tape.tracks.some((song) => song.gain)) void run(tape.tracks, current(tape).index, position()?.at, tape.paused)
     },
     volume(to) {
       level = to

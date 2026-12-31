@@ -59,6 +59,16 @@ class AlbumReaderTest {
         }
     }
     private fun Disc.where(): AlbumReader.Place { bench.wait(0.1); return reader.place(bench.voice.position)!! }
+    @Test fun `each song is on the tape as loud as it is to be`() {
+        val loudest = { songs: List<Song> ->
+            val reader = disc(songs, 0, 3.0, files()).reader
+            val music = reader.window!!
+            val at = reader.frame(0, 3.0)!!.toLong()
+            (at until at + music.rate / 10).maxOf { abs(music.left(it)) }.also { reader.close() }
+        }
+        val whole = loudest(songs)
+        assertEquals(whole / 2.0, loudest(songs.map { it.copy(level = 0.5f) }).toDouble(), 1.0)
+    }
     private val cuts = listOf(0.0, 6.0, 9.5, 17.0, 24.0)
     private val songs = (0..3).map { Song("$it") }
     private fun files(off: Double = 0.0, doubt: Double = 0.08, rates: List<Int> = listOf(44100, 44100, 44100, 44100)) = { song: Song, want: Int? ->

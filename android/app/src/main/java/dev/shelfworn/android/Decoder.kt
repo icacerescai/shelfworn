@@ -38,8 +38,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
 
-/** A song of the disc that plays: a file, or a part of one, from one second to another. */
-data class Song(val uri: String, val first: Double = 0.0, val last: Double? = null)
+/** A song of the disc that plays: a file, or a part of one, from one second to another; `level`: how loud it is made, up to 1. */
+data class Song(val uri: String, val first: Double = 0.0, val last: Double? = null, val level: Float = 1f)
 
 /** Where [AlbumReader] gets the sound of a file, from wherever it asks, in 16-bit stereo. */
 interface Source : Closeable {
@@ -57,6 +57,16 @@ interface Source : Closeable {
     fun seek(frame: Long)
     /** How many frames there are now in `pcm`; -1 at the end of the file. */
     fun read(): Int
+}
+
+/** What a source gives, made quieter. */
+internal class Quieter(private val under: Source, private val level: Float) : Source by under {
+    override var pcm = ShortArray(0); private set
+    override fun read(): Int {
+        val frames = under.read()
+        if (frames > 0) pcm = ShortArray(frames * 2) { (under.pcm[it] * level).toInt().toShort() }
+        return frames
+    }
 }
 
 /** What a file has inside, before it is decoded. */

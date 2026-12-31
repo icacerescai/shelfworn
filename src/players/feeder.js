@@ -2,12 +2,14 @@
 // as one tape. Away from the page's own thread, so the music goes on when the picture does not.
 import { openSound } from '../sounds/open.js'
 import { blocks, convert, lengthOf } from './decode.js'
+import { scale } from './even.js'
 import { capacity, CHUNK, HISTORY } from './window.js'
 
 /**
  * What the page asks for, and what it is told. `rate`: an output at this rate is needed, and comes
  * back as `reel`, which is null while there is none; `ahead`: seconds kept decoded; `start`: a track's first sample is on the tape; `over`: nothing could be played.
- * @typedef {{ id: string, from?: number, to?: number }} Wanted a track; `from` and `to` are its part of a file that has more
+ * @typedef {{ id: string, from?: number, to?: number, level?: number }} Wanted a track; `from` and `to` are its part of a file that has more;
+ *   `level`: what its samples are multiplied by, see even.js
  * `follow`: the line of the run is another past the track `after`; `redo`: what is past it was read already, so it has to start again.
  * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number } | { session: number, follow: Wanted[], after: number } | { quit: true } | { reel: MessagePort, rate: number } | { reel: null }} Ask
  * `waits`: the disk went, and it will go on if it comes back soon; `lost`: it did not.
@@ -246,6 +248,7 @@ async function run(tracks, first, at, mine) {
         stream = null
         continue
       }
+      scale(sound, tracks[span.index].level)
       port.postMessage({ session: mine, at: start, sound }, sound.map((p) => p.buffer))
       if (back) {
         low = start

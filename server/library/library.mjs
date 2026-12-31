@@ -13,7 +13,7 @@ import { buildModel, discsOf, foldersOf, isIn, pathKey } from './model.mjs'
 import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
 import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
-import { readLyrics, readPicture, readTags } from './tags.mjs'
+import { cleanGain, readLyrics, readPicture, readTags } from './tags.mjs'
 import { lengthOf } from './length.mjs'
 import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
 
@@ -22,7 +22,7 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean, was?: string }} Album
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one; `was`: its id until its songs were read, where that is another
  * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
- * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
+ * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number, gain?: import('./tags.mjs').Gain }} Track
  * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'busy' | 'later', songs: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[], discs: number, reading?: { read: number, total: number } }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
@@ -167,7 +167,7 @@ export function cleanFolders(said) {
 function cleanRecord(f) {
   if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.root !== 'string' || typeof f.path !== 'string' || !['audio', 'image', 'cue'].includes(f.kind) || !Number.isFinite(f.size) || f.size < 0 || !Number.isFinite(f.mtime)) return null
   const out = { ...f }
-  for (const key of ['cloud', 'sure', 'unread', 'artRead']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  for (const key of ['cloud', 'sure', 'unread', 'artRead', 'gainOwed']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
   if ('length' in out && out.length !== 'doubt' && out.length !== 'none') delete out.length
   if (f.tags !== undefined) {
     if (!f.tags || typeof f.tags !== 'object' || Array.isArray(f.tags)) delete out.tags
@@ -176,6 +176,9 @@ function cleanRecord(f) {
       for (const key of ['codec', 'title', 'artist', 'albumArtist', 'album', 'cue', 'releaseId']) if (key in tags && typeof tags[key] !== 'string') delete tags[key]
       for (const key of ['number', 'disc', 'year', 'sampleRate', 'channels', 'bits', 'durationMs']) if (key in tags && tags[key] !== null && !Number.isFinite(tags[key])) delete tags[key]
       for (const key of ['compilation', 'broken']) if (key in tags && typeof tags[key] !== 'boolean') delete tags[key]
+      const gain = cleanGain(tags.gain)
+      if (gain) tags.gain = gain
+      else delete tags.gain
       for (const key of ['picture', 'discPicture']) {
         const p = tags[key]
         if (p && (typeof p !== 'object' || Array.isArray(p) || !((p.packed === true && (p.index === undefined || (Number.isSafeInteger(p.index) && p.index >= 0))) || (Number.isSafeInteger(p.offset) && p.offset >= 0 && Number.isSafeInteger(p.length) && p.length >= 0)))) delete tags[key]
@@ -267,6 +270,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     : []
   // Until 0.5.3 an MP3 or a bare AAC that did not say how long it is was estimated from its start, and nothing tells which were.
   if (kept?.lengths !== true) for (const f of files) if (f.tags?.durationMs && (f.tags.codec === 'MP3' || /\.aac$/i.test(f.path))) f.length = 'doubt'
+  // Until 0.5.5 how loud a file says it is was not read. The shelf stays as it is while each one is asked.
+  if (kept?.gains !== true) for (const f of files) if (f.kind === 'audio' && f.tags) f.gainOwed = true
   /** By folder, what is wrong with it. @type {Map<string, { trouble: Status['folders'][number]['trouble'], closed: number, skipped?: string[] }>} */
   let troubles = new Map()
   /** @type {Status['phase']} */
@@ -364,7 +369,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     late.owed = false
     clearTimeout(later)
     try {
-      await saveState(INDEX, { reader: READER, lengths: true, files })
+      await saveState(INDEX, { reader: READER, lengths: true, gains: true, files })
       Object.assign(late, { notBefore: 0, rest: REST })
     } catch (error) {
       Object.assign(late, { notBefore: performance.now() + late.rest, rest: Math.min(LONGEST, late.rest * 2) })
@@ -413,6 +418,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       f.artRead = true
       if (cue) f.sheet = parseCue(cue)
       delete f.unread
+      delete f.gainOwed
       if (f.tags.durationMs) delete f.length
       else if (had) f.tags.durationMs = had // it was counted, or is still in doubt
     } catch {
@@ -509,20 +515,22 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
   }
 
-  /** The files whose length is to be counted, and those of them that somebody is looking at. @type {Set<FileRecord>} */
+  /** The files whose length is to be counted or whose gain is to be read, and those of them that somebody is looking at. @type {Set<FileRecord>} */
   const uncounted = new Set()
   /** @type {Set<FileRecord>} */
   const looked = new Set()
   let counting = false
   /** Whether how long it lasts is not known, and its sound can tell. @param {FileRecord} f */
   const isUncounted = (f) => f.kind === 'audio' && !f.cloud && !f.unread && !f.tags?.broken && PLAYS.has(f.tags?.codec ?? '') && (f.length === 'doubt' || (!f.length && !f.tags?.durationMs))
+  /** Whether it was read before anybody asked how loud it is. @param {FileRecord} f */
+  const owesGain = (f) => f.gainOwed && !f.cloud && !f.unread
   /**
    * Counts how long the songs last that do not say it, one by one and without haste: a bare one is read whole for it.
-   * What comes is kept, so each is counted once.
+   * Those of an older index are asked how loud they are on the way. What comes is kept, so each is done once.
    */
   async function countLengths() {
     uncounted.clear()
-    for (const f of files) if (isUncounted(f)) uncounted.add(f)
+    for (const f of files) if (isUncounted(f) || owesGain(f)) uncounted.add(f)
     if (counting || !uncounted.size) return
     counting = true
     try {
@@ -545,12 +553,20 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         const from = performance.now()
         try {
           if (!(await place(f)).missing) {
-            // Most of those in doubt do say it, at their start.
-            const durationMs = (f.length === 'doubt' ? (await read(f.path)).durationMs : null) || await countLength(f.path)
-            f.tags = { ...f.tags, durationMs }
-            if (durationMs) delete f.length
-            else f.length = 'none'
-            news = true
+            const said = f.length === 'doubt' || f.gainOwed ? await read(f.path) : null
+            if (f.gainOwed) {
+              delete f.gainOwed
+              if (said?.gain) f.tags = { ...f.tags, gain: said.gain }
+              owe()
+            }
+            if (isUncounted(f)) {
+              // Most of those in doubt do say it, at their start.
+              const durationMs = (f.length === 'doubt' ? said?.durationMs : null) || await countLength(f.path)
+              f.tags = { ...f.tags, durationMs }
+              if (durationMs) delete f.length
+              else f.length = 'none'
+              news = true
+            }
           }
         } catch {
           // In use, or its disk is gone: another time.
@@ -714,7 +730,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     const left = { names: 0, art: 0, lyrics: 0 }
     let [asking, due] = [0, Infinity]
     if (online && phase === 'ready' && lookups) for (const d of own.values()) {
-      if (d.tracks.some((t) => t.file.unread || uncounted.has(t.file))) continue
+      if (d.tracks.some((t) => t.file.unread || (uncounted.has(t.file) && isUncounted(t.file)))) continue
       const was = answers.get(d.id)
       const missing = lacks(d)
       const isDue = (/** @type {number} */ when) => {
@@ -1093,7 +1109,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       return type ? { bytes, type } : null
     },
     /** An album's tracks, in the disc's order. @param {string} id @returns {Track[]} */
-    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
+    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }), ...(t.file.tags?.gain ? { gain: t.file.tags.gain } : {}) })),
     /** Where a track is, its size and its kind, or why it cannot sound. Only ids of the collection have a place. @param {string} id */
     async audio(id) {
       const track = tracks.get(id)
