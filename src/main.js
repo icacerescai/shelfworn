@@ -3229,10 +3229,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (!e.isPrimary || e.pointerType === 'touch') return
   Object.assign(mouse, { x: e.clientX, y: e.clientY })
   if (!hand.down) {
-    canvas.classList.toggle('over', !state.then && !e.ctrlKey && under(e.clientX, e.clientY) >= 0)
-    const row = trackUnder(e.clientX, e.clientY)
+    const [row, plastic] = [trackUnder(e.clientX, e.clientY), plasticUnder(e.clientX, e.clientY)]
+    canvas.classList.toggle('over', !state.then && !e.ctrlKey && (plastic !== null || under(e.clientX, e.clientY) >= 0))
     reachFor(row)
-    trayRises(row < 0 && !e.ctrlKey && plasticUnder(e.clientX, e.clientY) === 'tray')
+    trayRises(row < 0 && !e.ctrlKey && plastic === 'tray')
     return
   }
   const dx = e.clientX - hand.x
@@ -3285,7 +3285,8 @@ canvas.addEventListener('pointerup', (e) => {
   wake()
   if (!clicked || state.then || hand.caught) return
   const i = under(e.clientX, e.clientY)
-  if (i < 0) {
+  const plastic = plasticUnder(e.clientX, e.clientY)
+  if (i < 0 && !plastic) {
     // Twice on nothing: back to normal size, or at it, to the disc that sounds.
     if (e.timeStamp - hand.missed >= 450) hud.come(LONGER)
     else if (inHand()) comics?.closer()
@@ -3296,7 +3297,6 @@ canvas.addEventListener('pointerup', (e) => {
   }
   const c = state.chosen
   const track = c?.list?.tracks[trackUnder(e.clientX, e.clientY)]
-  const plastic = plasticUnder(e.clientX, e.clientY)
   if (c && track) playTrack(c.album.id, track.id)
   else if (plastic === 'tray') turnTray()
   else if (plastic === null && c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playDisc(c, stage.discUnder(placed[0], e.clientX, e.clientY))

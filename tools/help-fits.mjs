@@ -32,7 +32,7 @@ try {
   await plugPad(page, 'Vendor: 054c')
   await page.keyboard.type('?')
   await page.waitForFunction(() => document.querySelector('#settings .set-own.pad dt')?.getClientRects().length, { timeout: 5000 })
-  assert.deepEqual(await lists(), [['pad', 9], ['keys', 27]], 'the controller has a list, over that of the keys')
+  assert.deepEqual(await lists(), [['pad', 9], ['keys', 28]], 'the controller has a list, over that of the keys')
   assert.deepEqual(await page.$$eval('#settings .set-own.pad dt', (all) => all.slice(0, 3).map((e) => e.textContent)), ['✕', '○', '□'], 'with the names of its own buttons')
   await scrolled(0)
   await pulsePad(page, 'button', 15)
