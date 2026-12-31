@@ -28,6 +28,8 @@ export const PARTS = {
     'node tools/spine-art.mjs',
     'node tools/menu-live-video.mjs',
     'node tools/clearance.mjs',
+    // One margin round every screen, and on a telephone the two rows begin and end together.
+    'node tools/margins.mjs',
     'node tools/still.mjs',
     'node tools/full-screen.mjs',
     'node tools/contrast.mjs',

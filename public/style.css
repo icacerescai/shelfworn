@@ -45,7 +45,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 :root { --low: max(var(--margin), calc(var(--safe-bottom) + 4px)); }
 /* One margin round the screen for what is over the shelf, the same above, below and at both sides: twice the letters of the
    controls. Under a finger the zones of the telephone have their say, further down. */
-:root { --margin: 2.6vh; }
+:root { --margin: 16px; }
 @media not (pointer: coarse) { :root { --margin: calc(var(--ui) * 2); } }
 #views, #foot, #close-up { position: fixed; left: 50%; bottom: var(--low); translate: -50% 0; display: flex; font: 400 var(--ui) / 1 var(--letters); }
 /* The views and the die beside them are one group, and it is the group that is in the middle. */
@@ -406,7 +406,7 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
   inset: var(--from-top) var(--margin) auto auto;
   margin: 0;
   width: min(23em, calc(100vw - 2 * var(--margin)));
-  max-height: calc(100vh - var(--margin) - var(--from-top));
+  max-height: calc(100vh - var(--low) - var(--from-top));
   padding: 0.75em;
   overflow: hidden auto;
   line-height: 1.25;
@@ -789,6 +789,9 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   --pad-left: max(12px, var(--safe-left));
 }
 @media (pointer: coarse) {
+  /* Above and below are the same, counted from the glass: the larger of what the camera and the bar of gestures take, and 4 past
+     it, or 16 where neither takes anything. */
+  :root { --pad-top: max(12px, var(--safe-top), var(--safe-bottom)); --pad-bottom: var(--pad-top); --low: calc(var(--pad-bottom) + 4px); }
   #lyrics.stacked {
     left: max(20px, var(--pad-left));
     right: max(20px, var(--pad-right));
@@ -925,6 +928,15 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu[open] { transform: none; transition-duration: var(--slides); transition-timing-function: var(--slide); }
   @starting-style { #menu[open] { opacity: 1; transform: translateY(calc(100% + 48px)); } }
 }
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  /* The two rows are one measure: each begins 16 from the left, its words share the width, and end 8 before the first round button. */
+  #media { right: calc(var(--pad-right) + 116px + var(--also, 0px)); max-width: none; }
+  #media button { flex: 1 0 auto; }
+  #foot { left: calc(var(--pad-left) + 4px); right: calc(var(--pad-right) + 4px); translate: none; max-width: none; justify-content: flex-end; }
+  #foot #views { flex: 1; font-size: min(14px, 3.75vw); }
+  #foot #views button { padding-inline: 4px; }
+  #menu { inset: auto calc(var(--pad-right) + 4px) var(--low) calc(var(--pad-left) + 4px); width: auto; max-width: none; max-height: min(72dvh, calc(100dvh - var(--from-top) - var(--low))); }
+}
 @media (pointer: coarse), (max-width: 600px) and (orientation: portrait) {
   #menu .sheet-bar { display: grid; place-items: center; height: 24px; margin: -8px 0 4px; }
   #menu .sheet-bar::before { content: ""; width: 40px; height: 5px; border-radius: var(--pill); background: rgb(var(--ink) / 0.46); }
@@ -952,7 +964,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #hint { bottom: calc(var(--safe-bottom) + 2px); font-size: 14px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {
-    inset: var(--from-top) var(--pad-right) calc(var(--pad-bottom) + 4px) auto;
+    inset: var(--from-top) calc(var(--pad-right) + 4px) calc(var(--pad-bottom) + 4px) auto;
     width: min(390px, calc(100vw - var(--pad-left) - var(--pad-right) - 16px));
     max-height: calc(100dvh - var(--from-top) - var(--pad-bottom) - 8px);
     padding: 8px 16px;
