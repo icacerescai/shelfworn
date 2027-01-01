@@ -962,12 +962,13 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
 @media (max-width: 392px) and (orientation: portrait) {
-  /* A volume with one at each side and music: six of them and a word, in one line. */
-  .bar.of-volume:has(#volume-before:not([hidden])):has(#volume-after:not([hidden])):has(#volume-play:not([hidden])) { --ring: 40px; --apart: 4px; }
+  /* The player with the words, and a volume with one at each side and music: in two lines the bar would lie over the case. */
+  .bar.of-disc, .bar.of-volume:has(#volume-before:not([hidden])):has(#volume-after:not([hidden])):has(#volume-play:not([hidden])) { --ring: 40px; --apart: 4px; }
 }
 @media (max-width: 350px) {
   .reader-line, .bar:not(.of-left) { --ring: 40px; --apart: 4px; } /* seven of them in a line, of a book with others beside it and music: in two, the bar would lie over the case */
   .bar :is(#words, #read) { padding-inline: 8px; }
+  #bar-moves button { min-width: 32px; } /* nothing is drawn round them */
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
   #menu { padding-inline: 12px; }
   #menu .now-jump span { display: none; }

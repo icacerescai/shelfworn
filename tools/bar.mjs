@@ -39,7 +39,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       const pressed = boxes.filter(({ id }) => ['back', 'before', 'play', 'after', 'words', 'mute', 'row-menu'].includes(id)).sort((a, b) => a.r.left - b.r.left)
       for (const { id, r } of pressed) {
         if (Math.abs(r.top - pressed[0].r.top) > 1 || Math.abs(r.height - pressed[0].r.height) > 1) out.push(`${id} is not in line with ${pressed[0].id}`)
-        if (id !== 'words' && Math.abs(r.width - r.height) > 1) out.push(`${id} is not as wide as it is high`)
+        if (['back', 'row-menu'].includes(id) && Math.abs(r.width - r.height) > 1) out.push(`${id} is not a circle`)
       }
       // Glass is for what leaves and what opens; the player is loose, and a word has a line, or is full once it is on.
       for (const { id } of pressed) {
@@ -59,9 +59,9 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         const [left, right] = [at.before.left - at.back.right, words.left - at.after.right]
         if (Math.abs(left - right) > 1) out.push(`the player is ${left} px from back and ${right} from the lyrics`)
       }
-      // On the narrowest they are drawn smaller, and take the finger as far round as the others.
-      const least = innerWidth > 350 ? 44 : 40
-      if (matchMedia('(pointer: coarse)').matches) for (const { id, r } of boxes) if (!id.startsWith('bar-') && Math.min(r.width, r.height) < least) out.push(`${id} is small for a finger`)
+      // On a narrow one they are drawn smaller, for one line, and take the finger 4 px further each way. At 350 px or less the player, which has nothing round it, is narrower too.
+      const least = innerWidth > 392 ? 44 : 40
+      if (matchMedia('(pointer: coarse)').matches) for (const { id, r } of boxes) if (!id.startsWith('bar-') && Math.min(r.width, r.height) < (innerWidth > 350 || !['before', 'play', 'after'].includes(id) ? least : 32)) out.push(`${id} is small for a finger`)
       return out
     })
     assert.deepEqual(wrong, [], `${name}, ${when}`)

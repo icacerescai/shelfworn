@@ -38,10 +38,14 @@ for (const way of values.only?.split(',') ?? ['phone', 'pc']) {
   const sizes = /** @type {[number, 'en' | 'es'][]} */ (phone ? [[393, 'en'], [360, 'es'], [320, 'es']] : [[1440, 'en']])
   const speak = (/** @type {string} */ to) => page.evaluate((to) => { const { cds } = /** @type {any} */ (window); cds.speak(to); cds.comics.speak() }, to)
   const resize = (/** @type {number} */ to) => page.setViewport({ width: to, height, isMobile: phone, hasTouch: phone, deviceScaleFactor: values.gpu ? 2 : 1 })
+  const shown = () => page.$(':is(.reader-bar, .text-reader-bar).shown')
+  // With a finger or the mouse: a key would leave its ring on the button it gets to.
   const bring = async () => {
-    for (let i = 0; i < 8 && !(await page.$(':is(.reader-bar, .text-reader-bar).shown')); i++) {
-      await page.keyboard.press('Enter')
-      await wait(400)
+    for (let i = 0; i < 8 && !(await shown()); i++) {
+      const [x, y] = [(page.viewport()?.width ?? width) / 2, height * 0.4]
+      if (phone) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+      await wait(500)
     }
     // What is touched in it keeps it.
     await page.evaluate(() => document.querySelector(':is(.reader-bar, .text-reader-bar).shown')?.dispatchEvent(new Event('pointerdown', { bubbles: true })))
@@ -53,6 +57,7 @@ for (const way of values.only?.split(',') ?? ['phone', 'pc']) {
       await page.evaluate((to) => /** @type {any} */ (window).cds.theme.set(to), theme)
       await ready()
       await wait(700)
+      await ready() // it may have been about to leave
       await page.screenshot({ path: join(/** @type {string} */ (values.shots), `${way}-${what}-${theme}.png`) })
     }
   }
