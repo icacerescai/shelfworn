@@ -344,13 +344,30 @@ else start()
 $('second').onclick = () => void begin(choose)
 $('language').addEventListener('click', () => localStorage.setItem('language', $('language').lang))
 let over = 0
-addEventListener('dragenter', (e) => { e.preventDefault(); over++; show(dropsWelcome, 'over') })
-addEventListener('dragleave', () => { if (!--over) show(false, 'over') })
+/** The button's own words, while a folder is held over the page. */
+let worded = ''
+/** While it is held the button says what to do, in the same pill, and the hint under it keeps its place and says nothing. @param {boolean} on */
+function held(on) {
+  const main = $('main')
+  if (on && !worded) {
+    const { width, height } = getComputedStyle(main) // as laid out, whatever it is beating
+    Object.assign(main.style, { minWidth: width, minHeight: height })
+    worded = main.textContent ?? ''
+    main.textContent = t.drop_now
+  } else if (!on && worded) {
+    if (main.textContent === t.drop_now) main.textContent = worded // the page can have said something else meanwhile
+    Object.assign(main.style, { minWidth: '', minHeight: '' })
+    worded = ''
+  }
+  $('drop').style.visibility = on ? 'hidden' : ''
+}
+addEventListener('dragenter', (e) => { e.preventDefault(); over++; held(dropsWelcome) })
+addEventListener('dragleave', () => { if (!--over) held(false) })
 addEventListener('dragover', (e) => e.preventDefault())
 addEventListener('drop', (e) => {
   e.preventDefault()
   over = 0
-  show(false, 'over')
+  held(false)
   const { dataTransfer } = e
   if (dataTransfer && dropsWelcome) void begin(() => dropped(dataTransfer))
 })
