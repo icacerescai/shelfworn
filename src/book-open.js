@@ -46,7 +46,7 @@ export async function openBookReader({ volume, file, openPages, options, keep, c
     await styles()
     return openTextReader({ ...options, keep, closed, printed, comes, pixels })
   }
-  if (file) return openPages({ ...options, picture: (_id, n) => file.picture(n), closed })
+  if (file) return openPages({ ...options, picture: (_id, n) => file.picture(n), chapters: () => file.chapters(), closed })
   // For page-image archives (including large solid CBR/CB7), surface live unpacking progress if a page read takes > 350 ms.
   const es = options.language === 'es'
   let active = 0
