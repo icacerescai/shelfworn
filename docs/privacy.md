@@ -1,6 +1,6 @@
 # Privacy
 
-This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 31 December 2026.
+This describes Shelfworn 0.5.4 and shelfworn.dev as they are on [NEED: the day it goes out].
 
 Shelfworn plays and opens the music, comic and book files on your PC. It does not change or upload them, and there is no account. It sends anonymous [telemetry](#telemetry) unless you turn it off, and in some places it starts off. The website counts visits and a short list of things done on it, [described below](#what-the-site-counts). Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
