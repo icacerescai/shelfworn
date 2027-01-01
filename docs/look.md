@@ -98,9 +98,9 @@ How it is not used:
 One rule frames every view, from the shape and size of the window and the buttons in it, never from the name of a device (`src/layouts.js`). The site and the app have the same.
 
 - What is free is what is left between the top row and the bottom one, with the margin the buttons have at the sides.
+- On a window held upright the chosen disc takes its view's own part of the width: 0.57 in Cascade, 0.46 in Wave, 0.75 on the Floor and 0.97 in the Crate. From a square window on, each view is seen as its numbers say.
 - The chosen thing is whole in it, and never under a button. What runs off an edge is the rest of the row, and it does so on purpose.
-- A view that shows one thing at a time, the crate, fills what is free: on a telephone held upright, most of its width. What has been flipped past keeps the foot of the window.
-- A view that shows a row is seen from farther the taller the window is, so that more of the row is there: 0.55 of its size when it is twice as tall as wide, all of it in a square window or a wider one.
+- A view that shows one thing at a time, the crate, may go nearer the sides than the margin, as near as its 0.97. What has been flipped past keeps the foot of the window.
 - An open case is in the middle of what is left over its bar, which stays. Where a bar hides, nothing moves when it goes or comes.
 - The view called Shelf is framed apart, and does not follow this yet.
 

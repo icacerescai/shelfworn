@@ -3404,7 +3404,7 @@ const browse = (/** @type {1 | -1} */ by) => {
 /** One step back: what is wrong and in sight is closed, then what the bar offers is put away, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
   if (stopPick() || comics?.back() || notices.close() || putAway()) return true
-  if (zoom.toZ > 1) zoomRest()
+  if (zoom.toZ > normalSize()) zoomRest()
   else if (state.chosen?.opening) toggleLid()
   else if (state.chosen) leave()
   else return tutorial.skip()

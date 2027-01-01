@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { AWAY, frameIn, lensFor, only, reachOf, viewOf, windowOn } from '../src/layouts.js'
+import { frameIn, lensFor, only, reachOf, UPRIGHT, windowOn } from '../src/layouts.js'
 import { tallestIn } from '../src/volume/stand.js'
 import { VIEWS } from '../src/views/index.js'
 import { DEG } from '../src/views/pose.js'
@@ -51,28 +51,25 @@ test('in every window the chosen thing is whole, between the rows and inside the
       const [low, high] = volumes ? tallestIn(view.id) : [-6.25, 6.25]
       const box = boxOf(corners(view, width, height, frameIn(view, width, height, taken, volumes), 0, [Math.min(low, -6.25), Math.max(high, 6.25)]))
       const slack = 0.01
-      const out = [box.left < taken.side - width / 2 - slack, box.right > width / 2 - taken.side + slack, box.high > height / 2 - taken.top + slack, box.low < taken.bottom - height / 2 - slack]
+      // Held upright, the one shown alone may be nearer the sides than the margin.
+      const side = view.alone && width / height < 0.8 ? Math.min(taken.side, ((1 - UPRIGHT[view.id]) * width) / 2) : taken.side
+      const out = [box.left < side - width / 2 - slack, box.right > width / 2 - side + slack, box.high > height / 2 - taken.top + slack, box.low < taken.bottom - height / 2 - slack]
       if (out.some(Boolean)) cut.push(`${view.id}, ${name}: ${Object.values(box).map(Math.round)}`)
     }
   }
   assert.deepEqual(cut, [])
 })
 
-test('on a phone held upright the views that spread out are as the owner has them, and the crate fills the width', () => {
-  for (const [name, width, height] of [WINDOWS[0], WINDOWS[1]]) for (const id of ['skewed', 'wave', 'floor']) {
-    const frame = frameIn(viewOf(id), width, height, takenIn(height, true), true)
-    assert.ok(Math.abs(frame.size - AWAY) < 0.08 && frame.y === 0, `${id}, ${name}: ${frame.size} ${frame.y}`)
-    const { left, right } = boxOf(corners(viewOf(id), width, height, frame))
-    assert.ok((right - left) / width > 0.44 && (right - left) / width < 0.62, `${id}, ${name}: ${(right - left) / width} of the width`)
-  }
-  for (const [name, width, height] of [WINDOWS[0], WINDOWS[1]]) {
-    const { left, right } = boxOf(corners(viewOf('crate'), width, height, frameIn(viewOf('crate'), width, height, takenIn(height, true), true)))
-    assert.ok((right - left) / width > 0.84, `${name}: the crate's case takes ${(right - left) / width} of the width`)
+test('on a window held upright the chosen case takes the part of the width its owner likes, in each view', () => {
+  for (const [name, width, height, finger] of WINDOWS.filter(([, w, h]) => w / h < 0.8)) for (const view of RULED) {
+    const { left, right } = boxOf(corners(view, width, height, frameIn(view, width, height, takenIn(height, finger))))
+    const takes = (right - left) / width
+    assert.ok(Math.abs(takes - UPRIGHT[view.id]) < 0.015, `${view.id}, ${name}: ${takes} of the width, and not ${UPRIGHT[view.id]}`)
   }
 })
 
-test('the chosen thing is of one family of sizes: no view has it more than half as large again as another, but the one that shows it alone', () => {
-  for (const [name, width, height, finger] of WINDOWS) {
+test('lying, the chosen thing is of one family of sizes: no view has it more than half as large again as another, but the one that shows it alone', () => {
+  for (const [name, width, height, finger] of WINDOWS.filter(([, w, h]) => w > h)) {
     const wide = RULED.filter((v) => !v.alone).map((view) => {
       const { left, right } = boxOf(corners(view, width, height, frameIn(view, width, height, takenIn(height, finger))))
       return right - left

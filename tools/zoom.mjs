@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { AWAY } from '../src/layouts.js'
 import { FARTHEST } from '../src/zoom.js'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
@@ -86,23 +85,25 @@ async function telephone() {
     await page.tap('#done')
     await shown()
     const normal = await rests('the shelf rests')
-    assert.equal(normal.toZ, AWAY, 'held upright, the views that spread out are seen farther off')
+    const usual = normal.toZ
     await shot('phone-normal')
     for (const [from, to] of [[130, 105], [300, 40], [40, 300]]) {
       const after = await pinch(196, from, to)
-      assert.deepEqual([after.toZ, after.x, after.y, after.out, after.goal], [AWAY, 0, 0, false, normal.goal], 'two fingers changed the shelf')
+      assert.deepEqual([after.toZ, after.x, after.y, after.out, after.goal], [usual, 0, 0, false, normal.goal], 'two fingers changed the shelf')
     }
     await keys('-', '+', '+')
-    assert.equal((await rests('the keys')).toZ, AWAY, '+ and − changed the shelf')
+    assert.equal((await rests('the keys')).toZ, usual, '+ and − changed the shelf')
     await page.evaluate(() => /** @type {any} */ (window).cds.show('crate'))
     await until((s) => s.z === s.toZ && s.z > 0.9, 'the crate, which shows one thing, fills the window')
     assert.ok((await pinch(196, 300, 40)).toZ > 0.9, 'two fingers brought the crate farther')
+    // The crate is nearer than its numbers say, and nobody brought it there: Back has nothing of it to undo, and leaves the app.
+    assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.tutorial.skip(); return cds.stepBack() }), false, 'Back stayed in the app with nothing to step out of')
     await shot('phone-crate')
     await turn(true)
     await until((s) => s.z === s.toZ && s.z > 0.75, 'on its side')
     await turn(false)
     await page.evaluate(() => /** @type {any} */ (window).cds.show('skewed'))
-    await until((s) => s.z === AWAY, 'upright again')
+    await until((s) => s.z === usual, 'upright again')
     ok('neither two fingers nor the keys bring a view closer or farther, and each is framed for its window')
 
     await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('appearance'))
@@ -113,7 +114,7 @@ async function telephone() {
     await page.evaluate(() => localStorage.setItem('size', '0.9'))
     await page.reload()
     await shown()
-    assert.equal((await rests('after opening again')).toZ, AWAY, 'a size saved before was used')
+    assert.equal((await rests('after opening again')).toZ, usual, 'a size saved before was used')
     ok('Settings has no size, and one saved before changes nothing')
 
     await takeOut()
@@ -132,7 +133,7 @@ async function telephone() {
     await pinch(196, 260, 190)
     await back()
     await until((s) => !s.out, 'back to the shelf')
-    assert.equal((await rests('the shelf again')).toZ, AWAY)
+    assert.equal((await rests('the shelf again')).toZ, usual)
     await takeOut()
     assert.equal((await rests('the case again')).toZ, 1, 'a size of before was kept')
     ok('a case taken out and shut goes closer and farther with two fingers, open it does not, and no size is kept')

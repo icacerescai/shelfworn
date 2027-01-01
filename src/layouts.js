@@ -97,9 +97,11 @@ export function windowOn(mix, aspect) {
   return { wide: 0, x: -share(mix, (v) => of.get(v.id)?.x ?? 0) / aspect, back: share(mix, (v) => of.get(v.id)?.back ?? 0) }
 }
 
-/** How large the views that spread out are seen in a window shaped as a telephone held upright: as their owner likes them there. */
-export const AWAY = 0.55
-/** Shaped so narrow or narrower a window is such a one, and so wide or wider it sees every view as its numbers say. */
+/** On a window held upright, how much of its width the chosen case takes in each view: as their owner likes them there. @type {Record<string, number>} */
+export const UPRIGHT = { skewed: 0.57, wave: 0.46, floor: 0.75, crate: 0.97 }
+/** So narrow or narrower a window is held upright, and so wide or wider one sees every view as its numbers say: between them, between. */
+const NEAR_SQUARE = [0.8, 1]
+/** What is shown alone sits low all the way in a window shaped so narrow or narrower, as a telephone's, and not at all in one so wide or wider. */
 const SHAPES = [0.5, 1]
 /** From the middle of a case to its sides, to its top and foot, and to its front and back, in centimetres. */
 const CASE_HALF = [7.1, 6.25, 0.63]
@@ -108,9 +110,9 @@ const LOWER = 0.07
 
 /**
  * The one rule of framing, for every view. What is free of a window lies between its two rows of buttons, the margin all
- * round it. A view that spreads the collection out is seen farther off the taller the window is, so that the group is in
- * it; one that shows one thing at a time (`alone`) is not, and that thing fills it. Either way the chosen thing is whole
- * in what is free, under no button: where it stands too high or too low for that, the picture moves up or down by as much
+ * round it. On a window held upright each view is as near as makes the chosen case take its part of the width, and from
+ * a square window on as its numbers say. One that shows one thing at a time (`alone`) may go nearer the sides than the
+ * margin, as near as that part of it. Always the chosen thing is whole, under no button: where it stands too high or too low for that, the picture moves up or down by as much
  * as it takes, and where there is no room for it at all, it is seen smaller. Shown alone in a tall window it sits a
  * little under the middle. The rule goes by the window's shape and size, never by the device, and holds still while one
  * goes through the collection.
@@ -127,18 +129,24 @@ export function frameIn(view, width, height, taken, volumes = false) {
   const { wide, x, back } = windowOn(only(view.id), aspect)
   const half = halfTan(lensFor(view.fov, aspect, wide))
   const { position, quaternion } = view.place(0, { chance: [0.5, 0.5, 0.5], slot: 0, side: 0 })
-  const [across, thick] = [CASE_HALF[0], CASE_HALF[2]]
-  const [foot, top] = volumes ? tallestIn(view.id) : [-CASE_HALF[1], CASE_HALF[1]]
-  // The chosen thing's corners, in pixels from the middle of the window at size 1.
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-    const p = new Vector3(i & 1 ? across : -across, i & 2 ? Math.max(top, CASE_HALF[1]) : Math.min(foot, -CASE_HALF[1]), i & 4 ? thick : -thick).applyQuaternion(quaternion).add(position)
+  const [across, tall, thick] = CASE_HALF
+  // The corners of something as wide as a case, from `foot` to `top`, in pixels from the middle of the window at size 1.
+  const cornersOf = (/** @type {number} */ foot, /** @type {number} */ top) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+    const p = new Vector3(i & 1 ? across : -across, i & 2 ? top : foot, i & 4 ? thick : -thick).applyQuaternion(quaternion).add(position)
     const far = back - p.z
     return [((p.x / far / half / aspect + x) * width) / 2, ((p.y / far / half) * height) / 2]
   })
+  const [foot, top] = volumes ? tallestIn(view.id) : [-tall, tall]
+  const corners = cornersOf(Math.min(foot, -tall), Math.max(top, tall))
   const aside = Math.max(...corners.map(([px]) => Math.abs(px)))
   const [low, high] = [Math.min(...corners.map(([, py]) => py)), Math.max(...corners.map(([, py]) => py))]
   const [floor, ceiling] = [taken.bottom - height / 2, height / 2 - taken.top]
-  const size = Math.min(view.alone ? 1 : AWAY + (1 - AWAY) * shape, (width / 2 - taken.side) / aside, (ceiling - floor) / (high - low))
+  const part = UPRIGHT[view.id]
+  const ofCase = cornersOf(-tall, tall).map(([px]) => px)
+  const upright = part ? (part * width) / (Math.max(...ofCase) - Math.min(...ofCase)) : 1
+  const square = Math.min(1, Math.max(0, (aspect - NEAR_SQUARE[0]) / (NEAR_SQUARE[1] - NEAR_SQUARE[0])))
+  const margin = view.alone && part ? Math.min(taken.side, ((1 - part) * width) / 2) : taken.side
+  const size = Math.min(upright + (1 - upright) * square, (width / 2 - margin) / aside, (ceiling - floor) / (high - low))
   const move = Math.max(floor - size * low, Math.min(ceiling - size * high, view.alone ? (-LOWER * (1 - shape) * height) / 2 : 0))
   return { size, y: (2 * move) / height }
 }

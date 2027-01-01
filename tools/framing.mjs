@@ -1,6 +1,6 @@
 // How each view sits in its window, in a hidden browser, with a made-up collection of discs, comics and books: in every
 // shape of window the chosen thing is whole, between the two rows of buttons and inside their margin; a size somebody
-// had saved changes nothing; on a telephone held upright the crate, which shows one thing, fills the width; and an open
+// had saved changes nothing; on a window held upright the chosen disc takes its view's part of the width; and an open
 // case is in the middle of what its bar leaves free, and does not move when the controls hide.
 //
 //   node tools/framing.mjs [--shots <folder>] [--only <window>] [--theme light|dark] [--saved <size, or nothing>]
@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { UPRIGHT } from '../src/layouts.js'
 import { openPage } from './browser.mjs'
 import { cover, pretendCollection } from './pretend.mjs'
 
@@ -136,17 +137,20 @@ for (const [name, width, height, finger] of WINDOWS) {
       await wait(values.shots ? 900 : 50)
       const it = await page.evaluate(measure)
       const where = `${name} ${view} ${kind}`
+      const upright = width / height < 0.8
+      const part = UPRIGHT[view]
+      // Held upright, the one shown alone may be nearer the sides than the margin.
+      const side = view === 'crate' && upright ? Math.min(it.side, ((1 - part) * it.width) / 2) : it.side
       const out = [
-        it.left < it.side - 1 && 'past the left margin', it.right > it.width - it.side + 1 && 'past the right margin',
+        it.left < side - 1 && 'past the left margin', it.right > it.width - side + 1 && 'past the right margin',
         it.top < it.over - 1 && 'under the top buttons', it.bottom > it.under + 1 && 'under the bottom buttons'
       ].filter(Boolean)
       if (out.length) wrong.push(`${where}: ${out.join(', ')} (x ${Math.round(it.left)} to ${Math.round(it.right)}, y ${Math.round(it.top)} to ${Math.round(it.bottom)}; buttons to ${Math.round(it.over)} and from ${Math.round(it.under)})`)
-      // A volume is narrower than a case: it is its height that fills.
-      if (view === 'crate' && finger && width < height / 1.7) {
-        const much = (it.right - it.left) / it.width
-        if (much < (kind === 'music' ? 0.82 : 0.6)) wrong.push(`${where}: takes only ${much.toFixed(2)} of the width`)
-      }
-      console.log(`${where}: size ${it.size.toFixed(2)}, ${Math.round(it.right - it.left)}x${Math.round(it.bottom - it.top)}`)
+      const takes = (it.right - it.left) / it.width
+      // A volume is narrower than a case. Volumes stand taller, and where the tallest would not fit the disc is seen smaller with them.
+      // On the floor each case lies at its own slant, and takes more or less than a straight one does.
+      if (upright && kind === 'music' && (takes > part + (view === 'floor' ? 0.06 : 0.02) || takes < part - 0.08)) wrong.push(`${where}: takes ${takes.toFixed(2)} of the width, and not ${part}`)
+      console.log(`${where}: size ${it.size.toFixed(2)}, ${Math.round(it.right - it.left)}x${Math.round(it.bottom - it.top)}, ${takes.toFixed(2)} of the width`)
       if (values.shots) await page.screenshot({ path: join(values.shots, `${name}-${view}-${kind}.png`) })
     }
     await openCase(page, name, height)
