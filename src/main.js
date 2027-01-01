@@ -54,7 +54,8 @@ import { createTouches } from './touches.js'
 import { browseSounds } from './browse-sounds.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
-import { keepNone, noMusic } from './kept.js'
+import { keepNone, makeSmall, noMusic, readSmall } from './kept.js'
+import { read } from './meanwhile.js'
 import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
@@ -3796,7 +3797,6 @@ new ResizeObserver(() => { if (foot.offsetWidth) $('close-up').style.setProperty
 const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
 const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
-  away,
   words: () => words,
   async things() {
     let failed = false
@@ -3808,6 +3808,15 @@ const searchPanel = searchButton && searchDialog ? createSearch(searchButton, se
   tracks: (id) => answer(`/api/tracks/${encodeURIComponent(id)}`),
   used: (id, by) => by === 'most' ? uses.much(id) : uses.at(id),
   cover: async (volume) => (await comicsNow(), /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume)),
+  disc: async (album) => {
+    const { id } = album
+    if (away) return read(`/api/cover/${id}?size=512`) // nothing is kept there
+    const url = `/api/cover/${id}`
+    const kept = await readSmall(url).catch(() => undefined)
+    if (kept) return kept
+    const whole = await read(url)
+    return whole && makeSmall(url, whole)
+  },
   choose(thing, medium, track) {
     const at = rows.placeOf(thing.id)
     if (at < 0) showCollection(medium, thing.id, true)
@@ -4211,6 +4220,7 @@ async function drawAgain() {
     if (c && c === state.chosen && c.album.id === fresh.id) void printClose(c)
   }
   glimpses?.again()
+  searchPanel?.dress()
   if (folders.away.size) return
   for (const [id, entry] of skins) {
     const [old, album] = [entry.skin, known.get(id)]
