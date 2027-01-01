@@ -14,7 +14,6 @@ import { pathToFileURL } from 'node:url'
 export const PARTS = {
   keys: [
     'node tools/search-flow.mjs',
-    'node tools/symbols.mjs',
     'node tools/keyboard-flow.mjs',
     'node tools/controller-flow.mjs',
     'node tools/menu-controller.mjs --shots',
@@ -23,6 +22,8 @@ export const PARTS = {
     // The question of a newer version, over the shelf.
     'node tools/update-card.mjs'
   ],
+  // Every sign of the app, on every screen: it takes long enough for a part of its own.
+  symbols: ['node tools/symbols.mjs'],
   looks: [
     // The cover on a spine keeps its shape, with one disc and with more.
     'node tools/spine-art.mjs',
@@ -113,7 +114,9 @@ export const PARTS = {
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.
   // And what is over a case that is out, as this part is short.
-  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs', 'node tools/menu-everywhere.mjs', 'node tools/bar.mjs', 'node tools/bar-groups.mjs'],
+  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs'],
+  // The bar of what plays, its groups, and the menu on every screen.
+  bar: ['node tools/menu-everywhere.mjs', 'node tools/bar.mjs', 'node tools/bar-groups.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   // And few of them, a series in its parts, and a jacket that is one picture.
   shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
