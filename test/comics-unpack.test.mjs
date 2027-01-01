@@ -1,7 +1,7 @@
 // The pages a large volume is unpacked into for a while: volumes read at the same time leave each other's alone.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { closeSync, openSync, readSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,12 +12,22 @@ import { promisify } from 'node:util'
 import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
+import { BUILT } from '../tools/build-libarchive-wasm.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-unpack-'))
 // Its own folder for what is temporary: an open Shelfworn may have volumes in the real one.
 process.env.TEMP = process.env.TMP = root
 const { openBook } = await import('../server/library/comics/volume.mjs')
 after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }))
+
+test('the unpacker that is kept is the one its recipe makes', async () => {
+  for (const [name, hash] of Object.entries(BUILT)) {
+    const bytes = await readFile(new URL(`../server/library/comics/vendor/${name}`, import.meta.url))
+    // Git may write the ends of the lines as Windows does.
+    const made = name.endsWith('.mjs') ? bytes.toString('utf8').replaceAll('\r\n', '\n') : bytes
+    assert.equal(createHash('sha256').update(made).digest('hex'), hash, `${name}: make it again with tools/build-libarchive-wasm.mjs`)
+  }
+})
 
 const jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
 
