@@ -352,16 +352,28 @@ async function everywhere(where) {
         const starts = [...panel.querySelectorAll('h2, label > span')].map((e) => Math.round(e.getBoundingClientRect().left - bar.left))
         return {
           margins: [...new Set([...starts, ...ends])],
-          at: [...(button.parentElement?.children ?? [])].indexOf(button), hint: button.title, sign: button.textContent || button.querySelector('svg')?.tagName, title: panel.querySelector('h2')?.textContent,
+          at: [...(button.parentElement?.children ?? [])].indexOf(button), hint: button.title, sign: button.textContent, title: panel.querySelector('h2')?.textContent,
           lines: [...panel.querySelectorAll('label > span')].map((e) => e.textContent), inside: top >= 0 && bottom <= innerHeight
         }
       })
       await wait(300)
+      // On a telephone held upright all of a page of a comic is seen over them, and under what the telephone has at the top; on a PC it fills the height.
+      const over = () => page.evaluate(() => {
+        const { bounds, seat } = /** @type {any} */ (window).cds.comics.reader().state()
+        const dots = Math.min(3, devicePixelRatio), middle = innerHeight / 2
+        const [top, bottom] = [bounds.top, bounds.bottom].map((y) => (y / dots - middle) * seat.size + middle + seat.y / dots)
+        return { moved: seat.size !== 1 || seat.y !== 0, whole: top > 0 && bottom < /** @type {HTMLElement} */ (document.querySelector('.reader-bar')).getBoundingClientRect().top }
+      })
+      if (kind === 'a comic') assert.deepEqual(await over(), { moved: phone, whole: phone }, `${where}: the page and its options`)
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
-      assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
       if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
+      if (kind === 'a comic') {
+        await wait(300)
+        assert.equal((await over()).moved, false, `${where}: the page does not come back once the options are shut`)
+      }
       ok(`${where}, ${kind}: the reading options are one button and one panel`)
     }
     /** From the page to Settings and back, a step for each Back, with what is changed there seen on the page. @param {string} kind */

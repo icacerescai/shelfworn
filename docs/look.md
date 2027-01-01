@@ -19,7 +19,9 @@ By night a cover as dark as the page would be lost on it: its edge takes the col
 
 ## Three shapes
 
-- **Pill**: everything that is pressed or chosen, whatever its size. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
+**What is pressed looks like it. A drawing is in the standard glass circle, a word is in a pill, and nothing is loose.**
+
+- **Pill**: everything that is pressed or chosen, whatever its size. One that only has a drawing is as wide as it is high, and that is the circle. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
 - **Sheet**, 28 px: a panel, a notice, a question, the bar.
 - **Card**, 20 px: what goes together inside a panel, a shade darker than it. No lines between.
 
@@ -29,7 +31,7 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, the two buttons at the ends of the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and back and the menu are set in it as the glass buttons they are over the shelf, clearer, so that what is behind the bar is seen through them: they are always the same two, and they are told from what changes between them. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, what is pressed in the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and its circles and its pills are set in it as the glass buttons they are over the shelf, clearer, so that what is behind the bar is seen through them. Two are full, of the colour of what is read: Read, which is what a volume in the hand is for, and what is open or chosen, as the lyrics or the reading options. Over a page that is read there is no picture to draw the glass in, and they have the colour of the page. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
 
 ## One bar
 
@@ -41,9 +43,9 @@ With something in the hand, open or being read, there is one bar at the foot, al
 | A comic or a book in the hand | its name, how much is read, the volumes beside it, Read, the music if there is any |
 | Being read | its name, the page, which can be moved, the volumes beside it, the reading options, the music |
 
-- Its measures are three names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`. The reader (`src/reader/reader.css`) takes them from there.
-- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed. On its side it is one line.
-- A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is by itself, before the menu, in one place under the cover and while reading. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
+- Its measures are five names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`, and of what is pressed in it `--ring`, how large, and `--apart`, how far from each other. The reader (`src/reader/reader.css`) takes them from there.
+- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is pressed is spread evenly from one side to the other. On its side it is one line.
+- A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is by itself, before the menu, in one place under the cover and while reading. The reading options are Aa, in a comic as in a book. Held upright, a page of a comic or of a PDF is as large as all of it is seen over them while they are open; the letters of a book stay as large as they are, as they are what is being chosen. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
 - **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
 - The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.
 - The wheel moves the volume over its control, and nowhere else.
@@ -86,6 +88,7 @@ How it is not used:
 ## Spaces and letters
 
 - **Spaces** go up one scale: 4, 8, 12, 16, 24, 32, 48. They are written as much of the letters beside them, ¼, ½, ¾, 1, 1½, 2 and 3, as the page grows with the window and with the letters of the telephone. What is pressed has a height of the scale of 4.
+- **What does the same is as far apart.** In the reading options every row is as high as the next, 4 px between them, and there are 16 from the rows to the title and to the name of what is read.
 - **What starts at the left starts at the same place.** The title of a panel, the title of a card and the words of its rows are on one line. Smaller letters are measured in those of their card for it: `calc(1em / 0.875)`.
 - **Letters** have five sizes, 0.75, 0.875, 1, 1.25 and 1.5 of the panel's, and three weights: 400 to read, 540 for the name of what is pressed, 640 for a title and what is chosen.
 - **Icons** are those of `src/parts.js`: a line of 1.75 in a square of 24, with round ends. Only play, read, before and after are full.

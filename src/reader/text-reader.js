@@ -246,7 +246,7 @@ export function openTextReader({
   const closeBtn = signButton('back', reads.close, () => shut(), 'reader-back')
   const tocBtn = signButton('chapters', w.chapters, () => {}, 'reader-chapters')
   const others = besideButtons(beside, reads)
-  const typeBtn = optionsButton(true, reads.look)
+  const typeBtn = optionsButton(reads.look)
   /** What the button of the music says: another language changes it in its place. */
   const playWords = { ...reads }
   const song = music ? createPlayButton(music, playWords) : null

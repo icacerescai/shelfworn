@@ -1,7 +1,7 @@
 // The rule of docs/look.md, as something a page can be asked: what of it is broken on what is seen now. It runs inside the
 // page, so it is one function with nothing from outside. tools/look.mjs goes round every screen and asks it on each.
 
-/** @typedef {{ rule: 'colour' | 'corner' | 'glass' | 'block' | 'chosen' | 'contrast' | 'touch' | 'small' | 'cut', what: string, is: string }} Broken */
+/** @typedef {{ rule: 'colour' | 'corner' | 'loose' | 'glass' | 'block' | 'chosen' | 'contrast' | 'touch' | 'small' | 'cut', what: string, is: string }} Broken */
 
 /** @param {{ finger: boolean }} how @returns {Broken[]} */
 export function broken({ finger }) {
@@ -70,7 +70,9 @@ export function broken({ finger }) {
   }
 
   const PANELS = 'dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial, #waits, .reader-bar, .text-reader-bar, .reader-ask, .reader-note, .reader-number'
-  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up:not(.of-left) > :is(#back, #row-menu)'
+  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up :is(#back, #before, #play, #after, #words, #mute, #volume-before, #volume-after, #volume-play, #row-menu)'
+  /** What has its shape from what it is in: a row, from its card; one of a few to choose from, from the pill they are in together. */
+  const IN = '.set-group *, .choice *, .group *, #views *, #media *, .text-reader-toc *'
   const [pill, sheet, card] = ['--pill', '--sheet', '--card'].map((name) => px(root.getPropertyValue(name)))
   const corners = (/** @type {CSSStyleDeclaration} */ s, /** @type {DOMRect} */ r) => [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? (px(v) / 100) * Math.min(r.width, r.height) : px(v)))
   for (const e of here) {
@@ -90,6 +92,12 @@ export function broken({ finger }) {
       const row = e.closest('.set-group') !== null || (e.matches('.set-item') && e.closest('.narrow') !== null)
       const good = all.every((c) => c >= half - 1 || (row && (c < 1 || Math.abs(c - card) < 1)))
       if (!good) say('corner', e, `${all.map((c) => c.toFixed(0)).join(' ')} on ${r.width.toFixed(0)}x${r.height.toFixed(0)}: a button is a pill`)
+    }
+    // --- Nothing loose: a drawing that is pressed is a circle, and a word a pill, and it is seen before it is touched ---
+    if (e.matches('button, a[href], summary') && !e.matches(IN) && !(e.matches('a') && s.display === 'inline')) {
+      const ground = read(s.backgroundColor)[3] > 0 || colours(s.boxShadow).some((c) => read(c)[3] > 0) || (e.matches('[data-glazed]') && e.matches(GLASS))
+      if (!ground) say('loose', e, 'it is pressed, and has nothing round it')
+      else if (!writes(e) && e.childElementCount === 1 && e.firstElementChild?.matches('svg') && Math.abs(r.width - r.height) > 1) say('loose', e, `${r.width.toFixed(0)}x${r.height.toFixed(0)}: a drawing that is pressed is in a circle`)
     }
     const panel = e.matches(PANELS) && !(e.matches('dialog') && e.parentElement?.closest('dialog'))
     if (panel) {

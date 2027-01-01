@@ -14,16 +14,9 @@ export function slider(label, most, value, act) {
   return s
 }
 
-/** Letters where there are letters to choose, and a sun where there is only light. @param {boolean} letters @param {string} label */
-export function optionsButton(letters, label) {
-  const b = document.createElement('button')
-  b.type = 'button'
-  b.ariaLabel = b.title = label
-  if (letters) {
-    b.className = 'reader-letters'
-    b.textContent = 'Aa'
-  } else b.append(icon('sun'))
-  return b
+/** The same letters wherever there is something to read. @param {string} label */
+export function optionsButton(label) {
+  return Object.assign(document.createElement('button'), { type: 'button', className: 'reader-letters', ariaLabel: label, title: label, textContent: 'Aa' })
 }
 
 /** What the panel is, in full, over what it has. @param {string} label */

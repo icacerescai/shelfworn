@@ -13,7 +13,7 @@ import { openPage } from './browser.mjs'
 import { openApp, settled, wait } from './comics/app.mjs'
 import { addFolder } from './folders.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
-import { makeShelves } from './made-shelves.mjs'
+import { makeIllustrated, makeShelves } from './made-shelves.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' }, fine: { type: 'boolean' } } })
 const drawn = values.fine ? { gpu: /** @type {const} */ ('integrated'), scale: 2 } : { gpu: false, scale: 1 }
@@ -116,7 +116,7 @@ function take(title) {
 async function around(way) {
   const [width, height] = SIZES[way]
   const finger = way !== 'pc' && way !== 'tv'
-  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves()], before: behind })
+  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves(), ...(!wanted || wanted.some((w) => /^(?:pdf|illustrated)/.test(w)) ? [await makeIllustrated()] : [])], before: behind })
   const { page } = app
   const look = eyes(page, way, finger)
   const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
@@ -309,7 +309,7 @@ async function around(way) {
       await collection(page, 'all')
       await wait(500)
     }
-    for (const [what, title] of [['comic', 'Salt Lantern'], ['book', 'Orchard']]) {
+    for (const [what, title] of [['comic', 'Salt Lantern'], ['pdf', 'Hills'], ['illustrated', 'Plates'], ['book', 'Orchard']]) {
       if (!asked(what, `pad-${what}`)) continue
       await page.waitForFunction(() => !(/** @type {any} */ (window).cds.comics.state().holds), { timeout: 40000 }) // the one before is in its place
       await page.evaluate(take, title)
@@ -319,7 +319,7 @@ async function around(way) {
       await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().holds === 'reading', { timeout: 40000 })
       await wait(1500)
-      const bar = what === 'comic' ? '.reader-bar' : '.text-reader-bar'
+      const bar = what === 'comic' || what === 'pdf' ? '.reader-bar' : '.text-reader-bar'
       const shown = async () => {
         for (let i = 0; i < 6 && !(await page.$eval(bar, (e) => e.matches('.shown'))); i++) {
           if (finger) await page.touchscreen.tap(width / 2, height / 2)
