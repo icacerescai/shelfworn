@@ -67,7 +67,7 @@ import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
 import { createTray } from './tray.js'
 import { VIEWS } from './views/index.js'
-import { footOf } from './views/shelf.js'
+import { DEEP, footOf } from './views/shelf.js'
 import { easeOut, ENTER, evenWay, GUIDE } from './views/pose.js'
 import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
@@ -1676,7 +1676,9 @@ function titledSkin(id) {
  */
 function landed({ position, scale, book }, at) {
   const under = (book ? book.box.min.y : -6.25) * (scale?.y ?? 1)
-  const off = Math.hypot(position.x - at.x, position.y + under - at.y - at.lift)
+  // How far in it stands is not the same for all: what counts is what is farther than that.
+  const deep = Math.max(0, Math.abs(position.z + DEEP - at.z - at.comes) - 4)
+  const off = Math.hypot(position.x - at.x, position.y + under - at.y - at.lift, deep)
   return 1 - eased(Math.min(1, Math.max(0, (off - 0.4) / 2.6)))
 }
 /** What is seen under the things of the shelf, as much as they are there. */
@@ -1687,6 +1689,7 @@ function feetNow() {
     if (!p.seen && p.seen !== undefined || comics?.isOut(slots[i]) || p.out !== undefined) return []
     const o = slots[i] - state.scroll
     const at = footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })
+    at.z -= shelfAside // what they stand on goes back with them
     return [{ ...at, colour: /** @type {[number, number, number]} */ (p.tint ?? spineTints.get(p.album) ?? [0.05, 0.05, 0.05]), much: much * landed(p, at) }]
   }), shelfRows.room().high)
 }

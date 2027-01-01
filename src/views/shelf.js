@@ -12,7 +12,9 @@ const LENS = 28
 // Which one is in front is told by a little of several things, and none of them is much: it rises, it comes to the viewer, the ones
 // beside it make it room, and src/stage.js gives it some light and the shade it leaves.
 /** How far it rises, in centimetres: with more rows all is seen from farther, and it is as much of the picture with any of them. */
-export const riseFor = (/** @type {number} */ rows, /** @type {number} */ tall, free = FREE) => 0.028 * Math.max(LEAST, (rows * (tall + AIR)) / (1 - free.over - free.under))
+export const riseFor = (/** @type {number} */ rows, /** @type {number} */ tall, free = FREE) => RISES * Math.max(LEAST, (rows * (tall + AIR)) / (1 - free.over - free.under))
+/** How much of what is seen it rises. */
+const RISES = 0.028
 /** How far it comes to the viewer, and the room at each side of it, for each centimetre that it rises. */
 const [FORWARD, ROOM] = [3.7, 0.2]
 /** How far one goes aside for the one in front of its row. @param {number} o @param {number} away how many rows from there */
@@ -48,14 +50,18 @@ const EDGE = 3
 export function roomFor(rows, tall, aspect, normal = 1, free = FREE, rise = riseFor(rows, tall, free)) {
   const apart = tall + AIR + rise
   const takes = 1 - free.over - free.under
-  const high = Math.max(LEAST, (rows * apart - AIR) / takes)
+  // As it comes to the viewer it is seen larger: with its row alone in the picture, its top goes over what it rises.
+  const nearer = (FORWARD * RISES * 2 * Math.tan((LENS / 2) * DEG)) / normal
+  const top = -EYE * tall
+  const tops = rows === 1 ? ((top + tall + rise) * nearer) / (1 - nearer) : 0
+  const all = rows * apart - AIR + tops
+  const high = Math.max(LEAST, all / takes)
   // They are in the middle of what is free, in half pictures from the middle of the picture.
   const over = free.under - free.over
   // It is in the lowest, however many there are: right over its name.
   const front = rows - 1
-  const top = -EYE * tall
-  const middle = top + (tall + rise) / 2 - ((rows - 1) * apart) / 2
-  const half = (rows * apart - AIR) / high
+  const middle = top + (tall + rise + tops) / 2 - ((rows - 1) * apart) / 2
+  const half = all / high
   const across = Math.min(1 - 2 * free.beside, (WIDEST * takes) / aspect)
   const back = (high * normal) / 2 / Math.tan((LENS / 2) * DEG)
   return {
@@ -81,10 +87,11 @@ const place = (o, { chance, side, line }) => {
   }
 }
 
-/** Where the foot of one is, and how far over it the thing has risen: for what is seen under it. @param {number} o @param {import('./pose.js').Which} which */
+/** Where the foot of one is, and how far over it the thing has risen and before it it has come: for what is seen under it. @param {number} o @param {import('./pose.js').Which} which */
 export function footOf(o, { side, line }) {
   const { x, row, thick } = line ?? { x: PITCH * o, row: 0, thick: PITCH }
-  return { x: x + asideFor(o, row - side), y: room.foot - room.apart * (row - side), z: -room.back, thick, lift: room.rise * focus(o) * focus(2 * (row - side)) }
+  const lift = room.rise * focus(o) * focus(2 * (row - side))
+  return { x: x + asideFor(o, row - side), y: room.foot - room.apart * (row - side), z: -room.back, thick, lift, comes: FORWARD * lift }
 }
 
 /** @type {import('./pose.js').View} */

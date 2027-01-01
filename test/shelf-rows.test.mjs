@@ -69,6 +69,20 @@ test('in one row a few things are seen, and a case is as tall in the picture as 
   }
 })
 
+test('the one in front is whole in what the controls leave free, as tall as it comes', () => {
+  for (const [aspect, normal] of [[16 / 9, 1], [360 / 740, 0.8]]) for (const tall of [12.4, 16]) {
+    const free = { over: 0.11, under: 0.18, beside: 0.04 }
+    const room = roomFor(1, tall, aspect, normal, free)
+    setRoom(room)
+    const { position } = shelf.place(0, { chance: [0.5, 0.5, 1], side: 0, slot: 0, line: { x: 0, row: 0, thick: 1.3 } })
+    // Its top and its foot where the lens puts them, in half pictures of what is seen at its normal size.
+    const at = (/** @type {number} */ y) => (y / -(position.z + DEEP) / Math.tan((shelf.fov / 2) * (Math.PI / 180)) + room.lift) * normal
+    const [foot, top] = [position.y - FOOT, position.y - FOOT + tall].map(at)
+    assert.ok(top <= 1 - 2 * free.over + 4e-3, `its top is at ${top.toFixed(3)}, and the controls end at ${(1 - 2 * free.over).toFixed(3)}`)
+    assert.ok(foot >= room.frame.low - 0.03, `its foot is at ${foot.toFixed(3)}, by those of the others`)
+  }
+})
+
 test('few things take as many rows as they fill, and nothing is seen twice', () => {
   for (const n of [1, 5, 40, 90, 400]) for (const count of SHELF_ROWS) for (const aspect of [16 / 9, 0.46]) {
     const it = rowsOf(n, count, aspect)

@@ -25,8 +25,9 @@ async function stands(page, view, named = true) {
   // The farthest of the row come to their feet after the one that is named.
   if (named) await page.waitForFunction(() => {
     const w = /** @type {any} */ (window), now = w.cds.placed().map((/** @type {any} */ p) => p.position.y.toFixed(3)).join()
-    const same = w.stood === now
+    const same = w.stood === now && w.cds.state.since > 2 // and it has come in
     w.stood = now
+    w.cds.wake()
     return same
   }, { timeout: 20000, polling: 150 }).catch(() => {})
 }
