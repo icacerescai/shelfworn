@@ -1,6 +1,7 @@
 // How each view sits in its window, in a hidden browser, with a made-up collection of discs, comics and books: in every
 // shape of window the chosen thing is whole, between the two rows of buttons and inside their margin; a size somebody
-// had saved changes nothing; and on a telephone held upright the crate, which shows one thing, fills the width.
+// had saved changes nothing; on a telephone held upright the crate, which shows one thing, fills the width; and an open
+// case is in the middle of what its bar leaves free, and does not move when the controls hide.
 //
 //   node tools/framing.mjs [--shots <folder>] [--only <window>] [--theme light|dark] [--saved <size, or nothing>]
 import assert from 'node:assert/strict'
@@ -53,6 +54,52 @@ function measure() {
   }
 }
 
+/** Where the open case begins and ends, and the bar under it. Runs in the page, once it all stands still. */
+function standsOpen() {
+  const { cds } = /** @type {any} */ (window)
+  for (let i = 0; i < 20; i++) cds.step(1 / 30)
+  cds.render()
+  const placed = cds.placed()
+  const own = placed.findIndex((/** @type {any} */ p) => p.album === cds.state.chosen.album.id)
+  let top = Infinity, bottom = -Infinity
+  for (let y = 0; y < innerHeight; y += 4) for (let x = 0; x < innerWidth; x += 12) if (cds.stage.pick(placed, x, y) === own) {
+    top = Math.min(top, y)
+    bottom = y
+    break
+  }
+  return { top, bottom, bar: /** @type {Element} */ (document.getElementById('close-up')).getBoundingClientRect().top }
+}
+
+/** @param {import('puppeteer-core').Page} page @param {string} name @param {number} height */
+async function openCase(page, name, height) {
+  await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    cds.show('skewed')
+    const slot = cds.rows.row().findIndex((/** @type {any} */ i) => !i.volume)
+    cds.still({ view: 'skewed', scroll: slot, goal: slot, since: 99 })
+    cds.choose(slot)
+  })
+  const still = () => page.waitForFunction(() => {
+    const { cds } = /** @type {any} */ (window)
+    for (let i = 0; i < 20; i++) cds.step(1 / 30)
+    return cds.state.chosen && !cds.state.then && cds.state.since > 5 && cds.shown()
+  }, { timeout: 120000, polling: 100 })
+  await still()
+  await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.toggleLid(); cds.state.since = 0 })
+  await still()
+  await wait(900)
+  await still()
+  const it = await page.evaluate(standsOpen)
+  const [above, below] = [it.top, it.bar - it.bottom]
+  console.log(`${name} open case: ${Math.round(above)} px above it, ${Math.round(below)} px to its bar`)
+  if (below < 0) wrong.push(`${name}: the open case goes under its bar by ${Math.round(-below)} px`)
+  if (Math.abs(above - below) > Math.max(10, height / 100)) wrong.push(`${name}: the open case is not in the middle of what is free (${Math.round(above)} px above, ${Math.round(below)} below)`)
+  await page.evaluate(() => document.body.classList.add('quiet'))
+  await wait(700)
+  const hidden = await page.evaluate(standsOpen)
+  if (hidden.top !== it.top || hidden.bottom !== it.bottom) wrong.push(`${name}: the open case moves when the controls hide (${it.top}..${it.bottom} to ${hidden.top}..${hidden.bottom})`)
+}
+
 /** @type {string[]} */
 const wrong = []
 for (const [name, width, height, finger] of WINDOWS) {
@@ -102,6 +149,7 @@ for (const [name, width, height, finger] of WINDOWS) {
       console.log(`${where}: size ${it.size.toFixed(2)}, ${Math.round(it.right - it.left)}x${Math.round(it.bottom - it.top)}`)
       if (values.shots) await page.screenshot({ path: join(values.shots, `${name}-${view}-${kind}.png`) })
     }
+    await openCase(page, name, height)
   } catch (error) {
     wrong.push(`${name}: ${error instanceof Error ? error.stack : error}`)
   } finally {
@@ -109,5 +157,5 @@ for (const [name, width, height, finger] of WINDOWS) {
   }
 }
 assert.deepEqual(wrong, [])
-console.log('ok  in every window the chosen thing is whole and clear of the buttons, and a saved size changes nothing')
+console.log('ok  in every window the chosen thing is whole and clear of the buttons, a saved size changes nothing, and an open case is in the middle over its bar')
 process.exit()

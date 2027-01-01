@@ -101,6 +101,7 @@ One rule frames every view, from the shape and size of the window and the button
 - The chosen thing is whole in it, and never under a button. What runs off an edge is the rest of the row, and it does so on purpose.
 - A view that shows one thing at a time, the crate, fills what is free: on a telephone held upright, most of its width. What has been flipped past keeps the foot of the window.
 - A view that shows a row is seen from farther the taller the window is, so that more of the row is there: 0.55 of its size when it is twice as tall as wide, all of it in a square window or a wider one.
+- An open case is in the middle of what is left over its bar, which stays. Where a bar hides, nothing moves when it goes or comes.
 - The view called Shelf is framed apart, and does not follow this yet.
 
 ## What zooms
