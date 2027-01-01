@@ -152,8 +152,6 @@ try {
     assert.equal(off.length, count, `${where}: ${JSON.stringify(off)}`)
     assert.deepEqual(off.filter((o) => Math.abs(o.x) > 1 || Math.abs(o.y) > 1), [], `${where}: icons off their button's centre`)
   }
-  /** The size readout, and whether Normal size has nothing to do. */
-  const size = () => page.evaluate(() => [document.querySelector('#settings [data-set=size] .step-value')?.textContent, /** @type {HTMLButtonElement} */ (document.querySelector('#settings .step.normal')).disabled])
 
   await pad(13)
   assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu')), 'D-pad down goes into the menu')
@@ -175,17 +173,6 @@ try {
   await pad(15)
   assert.equal((await seen()).focus, 'look_theme', 'right goes in from the list')
   assert.equal(await fuchsia('#settings'), 1, 'one mark, on the section that is seen')
-  const step = (/** @type {string} */ which) => page.click(`#settings [data-set=size] .step.${which}`)
-  assert.deepEqual(await size(), ['100%', true], 'a PC is at its normal size')
-  await centred('desktop Appearance', 3)
-  await step('farther')
-  assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ < 1), 'Size - goes farther than normal')
-  await step('normal')
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ), 1, 'Size Normal resets from farther')
-  await step('closer')
-  assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ > 1), 'Size + zooms in')
-  await step('normal')
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ), 1, 'Size Normal resets zoom')
 
   await page.$eval('#settings [data-set=fine]', (e) => /** @type {HTMLElement} */ (e).focus())
   await pad(0)
@@ -257,8 +244,6 @@ try {
     }
     await page.tap('#menu .settings-row')
     await page.tap('#settings [data-section=appearance]')
-    assert.deepEqual(await size(), [lang === 'es' ? '80 %' : '80%', true], 'a phone held upright is at its normal size, farther than a PC')
-    await centred(`phone Appearance ${lang}`, 3)
     await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     await menuClosed()
   }

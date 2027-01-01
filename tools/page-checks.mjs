@@ -67,6 +67,8 @@ export const PARTS = {
   // And how the list reads, on the records of every colour.
   ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
+    // Nothing brings a view closer or farther, and in every shape of window the chosen thing is clear of the buttons.
+    'node tools/framing.mjs',
     'node tools/zoom.mjs',
     'node tools/letters.mjs',
     // The plastic of a case: the colours under it are those of the files, and one window crosses it as it turns.
@@ -97,9 +99,6 @@ export const PARTS = {
   // The music's button in the bar of a comic and of a book follows the press and the music: here because this part is short.
   trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs', 'node tools/comics/play.mjs'],
   more: [
-    // Closer than normal the discs still go by, with a finger and with what a PC has.
-    'node tools/closer.mjs --only phone',
-    'node tools/closer.mjs --only pc',
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs',
     'node tools/lyrics.mjs',

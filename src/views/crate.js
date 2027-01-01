@@ -36,6 +36,7 @@ const place = (o, { chance, light, wider = 1 }) => {
 export const crate = {
   id: 'crate',
   whole: true,
+  alone: true,
   fov: 42.7,
   reach: REACH,
   short: SHORT,

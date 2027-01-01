@@ -1,0 +1,113 @@
+// How each view sits in its window, in a hidden browser, with a made-up collection of discs, comics and books: in every
+// shape of window the chosen thing is whole, between the two rows of buttons and inside their margin; a size somebody
+// had saved changes nothing; and on a telephone held upright the crate, which shows one thing, fills the width.
+//
+//   node tools/framing.mjs [--shots <folder>] [--only <window>] [--theme light|dark]
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { openPage } from './browser.mjs'
+import { cover, pretendCollection } from './pretend.mjs'
+
+const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string' }, theme: { type: 'string', default: 'light' } } })
+if (values.shots) await mkdir(values.shots, { recursive: true })
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Name, width, height, and whether it is held in the hand. */
+const WINDOWS = /** @type {const} */ ([
+  ['small-phone', 360, 640, true], ['phone', 393, 851, true], ['phone-lying', 851, 393, true],
+  ['tablet', 800, 1280, true], ['tablet-lying', 1280, 800, true],
+  ['laptop', 1366, 768, false], ['monitor', 1920, 1080, false], ['wide-monitor', 2560, 1080, false], ['4k-tv', 3840, 2160, false]
+])
+// The Shelf is being built again (PR 250).
+const VIEWS = ['skewed', 'wave', 'crate', 'floor']
+const KINDS = ['music', 'comic', 'book']
+
+const VOLUMES = [
+  ['made-comic', 'Amber Voyage', 2, 'Blue Moon', 'comic'], ['made-manga', 'Salt Lantern', 1, 'Low Tide', 'comic'],
+  ['made-book', 'A Quiet Valley', null, 'A Quiet Valley', 'book'], ['made-atlas', 'Orchard Notes', null, 'Orchard Notes', 'book']
+].map(([id, series, number, title, kind]) => ({ id, series, number, title, author: 'Mira Rain', pages: 4, rtl: false, mark: 'made', kind }))
+const status = { phase: 'ready', read: 4, total: 4, volumes: 4, version: 1, folders: [] }
+const comics = () => /** @type {any} */ ({
+  volumes: VOLUMES, status: () => status, glance() {}, again() {}, async setFolders() {},
+  page: async (/** @type {string} */ id) => ({ bytes: cover(20 + VOLUMES.findIndex((v) => v.id === id) * 7), type: 'image/png' })
+})
+
+/** The chosen thing's box and the buttons round it, in pixels. Runs in the page. */
+function measure() {
+  const { cds } = /** @type {any} */ (window)
+  const c = cds.placed()[cds.slots().indexOf(Math.round(cds.state.goal))]
+  const box = c.book?.box ?? { min: { x: -7.1, y: -6.2, z: -0.63 }, max: { x: 7.1, y: 6.2, z: 0.63 } }
+  const { z, x, y } = cds.zoom
+  const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+    const at = cds.stage.inPicture(c, [i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z])
+    return [((at.x * z + x + 1) / 2) * innerWidth, ((1 - at.y * z - y) / 2) * innerHeight]
+  })
+  const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])]
+  const rect = (/** @type {string} */ id) => /** @type {Element} */ (document.getElementById(id)).getBoundingClientRect()
+  const more = rect('more')
+  return {
+    left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys),
+    side: innerWidth - more.right, over: Math.max(more.bottom, rect('media').bottom), under: rect('views').top, width: innerWidth, size: z
+  }
+}
+
+/** @type {string[]} */
+const wrong = []
+for (const [name, width, height, finger] of WINDOWS) {
+  if (values.only && values.only !== name) continue
+  const { page, close } = await openPage({
+    width, height, mobile: finger, gpu: false, collection: pretendCollection(40), comics: comics(), query: 'auto&sharp=' + (values.shots ? '1' : '0.3'),
+    // The size that a telephone had saved, of the time when views could be brought closer or farther.
+    before: async (page) => page.evaluateOnNewDocument((theme) => { localStorage.setItem('theme', theme); localStorage.setItem('size', '0.55') }, values.theme)
+  })
+  try {
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 120000 })
+    await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.tutorial.skip(); cds.freeze(false) })
+    await page.waitForFunction(() => {
+      const { cds } = /** @type {any} */ (window)
+      cds.showCollection('all')
+      return !cds.state.then && cds.rows.row().some((/** @type {any} */ i) => i.volume)
+    }, { timeout: 60000, polling: 100 })
+    for (const view of VIEWS) for (const kind of KINDS) {
+      await page.evaluate((view, kind) => {
+        const { cds } = /** @type {any} */ (window)
+        cds.show(view)
+        const row = cds.rows.row()
+        const slot = row.findIndex((/** @type {any} */ i) => (kind === 'music' ? !i.volume : i.volume?.kind === kind))
+        cds.still({ view, scroll: slot, goal: slot, since: 99 })
+        cds.hud.come(600000)
+        cds.wake()
+      }, view, kind)
+      await page.waitForFunction(() => {
+        const { cds } = /** @type {any} */ (window)
+        for (let i = 0; i < 10; i++) cds.step(1 / 30)
+        return cds.state.since > 4 && cds.state.fade === 1 && cds.state.scroll === cds.state.goal && cds.zoom.z === cds.zoom.toZ && cds.shown()
+      }, { timeout: 120000, polling: 100 })
+      await page.evaluate(() => /** @type {any} */ (window).cds.render())
+      await wait(values.shots ? 900 : 50)
+      const it = await page.evaluate(measure)
+      const where = `${name} ${view} ${kind}`
+      const out = [
+        it.left < it.side - 1 && 'past the left margin', it.right > it.width - it.side + 1 && 'past the right margin',
+        it.top < it.over - 1 && 'under the top buttons', it.bottom > it.under + 1 && 'under the bottom buttons'
+      ].filter(Boolean)
+      if (out.length) wrong.push(`${where}: ${out.join(', ')} (x ${Math.round(it.left)} to ${Math.round(it.right)}, y ${Math.round(it.top)} to ${Math.round(it.bottom)}; buttons to ${Math.round(it.over)} and from ${Math.round(it.under)})`)
+      // A volume is narrower than a case: it is its height that fills.
+      if (view === 'crate' && finger && width < height / 1.7) {
+        const much = (it.right - it.left) / it.width
+        if (much < (kind === 'music' ? 0.82 : 0.6)) wrong.push(`${where}: takes only ${much.toFixed(2)} of the width`)
+      }
+      console.log(`${where}: size ${it.size.toFixed(2)}, ${Math.round(it.right - it.left)}x${Math.round(it.bottom - it.top)}`)
+      if (values.shots) await page.screenshot({ path: join(values.shots, `${name}-${view}-${kind}.png`) })
+    }
+  } catch (error) {
+    wrong.push(`${name}: ${error instanceof Error ? error.stack : error}`)
+  } finally {
+    await close()
+  }
+}
+assert.deepEqual(wrong, [])
+console.log('ok  in every window the chosen thing is whole and clear of the buttons, and a saved size changes nothing')
+process.exit()

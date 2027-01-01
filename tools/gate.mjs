@@ -147,13 +147,6 @@ const pictures = (page, scene) => page.evaluate(async (scene) => {
     cds.wake()
     await pause(90)
   }
-  else if (what === 'zoom') for (const way of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      document.getElementById('stage')?.dispatchEvent(new WheelEvent('wheel', { deltaY: way * 100, ctrlKey: true, clientX: innerWidth * 0.55, clientY: innerHeight * 0.45, bubbles: true, cancelable: true }))
-      await pause(35)
-    }
-    await pause(350)
-  }
   else if (what === 'views') for (let i = 0; i < 12; i++) {
     cds.show(views[(i * 5) % views.length])
     await pause(i % 3 ? 160 : 420)
@@ -202,7 +195,7 @@ const PARTS = {
       await it.page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 20000 })
       await wait(9000) // the light drawing begins low, and goes up when it can
       const views = await it.page.$$eval('#views button', (all) => all.map((b) => /** @type {HTMLElement} */ (b).dataset.view ?? ''))
-      for (const scene of [...views.map((v) => `run ${v}`), ...views.map((v) => `zoom ${v}`), 'views', 'open']) {
+      for (const scene of [...views.map((v) => `run ${v}`), 'views', 'open']) {
         const fits = (/** @type {Awaited<ReturnType<typeof pictures>>} */ r) => r.mean >= LIMITS.mean && r.late <= LIMITS.late && r.worst <= LIMITS.worst
         let r = await pictures(it.page, scene)
         // A wait can be any program's doing: what is ours comes back.
