@@ -25,7 +25,6 @@ export const EDGE_COMMIT_MS = 120
  *   width: number,
  *   height: number,
  *   pull: [number, number],
- *   heavy: [number, number], // how many times farther the finger goes than at normal size, across and down
  *   rows: number
  * }} GestureView
  * @typedef {{
@@ -102,7 +101,7 @@ export function createTouchGestures(hooks) {
 
   /** How many places along, and rows down, a way of the finger is worth. @param {GestureView} v @param {number} dx @param {number} dy @returns {[number, number]} */
   function along(v, dx, dy) {
-    const [across, down] = [(dx * v.pull[0] * (v.rows ? 1 : pullScale(v.width))) / v.heavy[0], (dy * v.pull[1]) / v.heavy[1]]
+    const [across, down] = [dx * v.pull[0] * (v.rows ? 1 : pullScale(v.width)), dy * v.pull[1]]
     return v.rows ? [across, down] : [across + down, 0]
   }
 
@@ -222,13 +221,10 @@ export function createTouchGestures(hooks) {
     }
 
     moved = true
-    // An open case stays where it is. Made bigger, it is its picture that goes with the finger.
-    const stays = v.chosen && !v.turns
-    if (stays && v.zoom <= v.normal) return
+    // An open case stays where it is.
+    if (v.chosen && !v.turns) return
     hooks.dragging(true)
-    if (stays) {
-      hooks.moveZoom((2 * dx) / Math.max(1, v.width), (-2 * dy) / Math.max(1, v.height))
-    } else if (v.chosen) {
+    if (v.chosen) {
       hooks.orbit(dx, dy, dt)
     } else {
       hooks.scroll(...along(v, dx, dy))

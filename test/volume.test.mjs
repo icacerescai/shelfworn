@@ -376,8 +376,8 @@ test('back from a page that is wider than tall, it is held where it was before i
 })
 
 test('a volume that is out is never nearer nor farther than what is drawn, in any view, window and shape, however close it is held', () => {
-  for (const view of VIEWS) for (const [aspect, phone] of /** @type {const} */ ([[392 / 822, true], [822 / 392, true], [0.75, true], [16 / 9, false]])) {
-    const fov = lensFor(view.fov, aspect, windowOn(only(view.id), aspect, phone).wide)
+  for (const view of VIEWS) for (const aspect of [392 / 822, 822 / 392, 0.75, 16 / 9]) {
+    const fov = lensFor(view.fov, aspect, windowOn(only(view.id), aspect).wide)
     assert.deepEqual(depthsFor(view.fov), [Math.max(4, standBack(view.fov) - 98), standBack(view.fov) + 175], 'with none out, it is as the views need it')
     for (const volume of [mangaRtl, comic32]) for (const shape of [1.2, 1.42, 1.53, 1.8]) {
       const m = metricsOf({ ...volume, shape })
@@ -399,8 +399,8 @@ test('a volume is as wide as its cover, within what books are', () => {
 })
 
 test('five-view audit runs against unmodified src/views/ and detects real mixed-size issues', () => {
-  const desktop = auditViews({ width: 1280, height: 720, phone: false })
-  const phone = auditViews({ width: 360, height: 800, phone: true })
+  const desktop = auditViews({ width: 1280, height: 720 })
+  const phone = auditViews({ width: 360, height: 800 })
   assert.equal(desktop.length, 5)
   assert.equal(phone.length, 5)
   const shelfAudit = desktop.find((a) => a.viewId === 'shelf')

@@ -107,12 +107,11 @@ try {
     await back((now) => now.dialog === 'settings', 'the screen of the collection')
     await back(nothing, 'Settings')
 
-    await press('+')
-    await until((now) => now.zoom > 1, 'it does not come closer')
-    await back(nothing, 'the shelf closer')
-
     await press('Enter')
     await until((now) => now.out, 'the case does not come out')
+    await press('+')
+    await until((now) => now.zoom > 1, 'it does not come closer')
+    await back((now) => now.out && now.zoom === 1, 'the case closer')
     await press('Enter')
     await until((now) => now.lid, 'the lid does not open')
     await back((now) => now.out && !now.lid, 'the lid open')

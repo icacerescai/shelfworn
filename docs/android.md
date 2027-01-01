@@ -148,7 +148,7 @@ How long a telephone takes from the finger to the sound, only it can say. In the
 
 ## Fingers
 
-One finger goes along the discs at any size, and two zoom and move the picture. While the discs go by, the picture brings the one in front near its middle. `node tools/closer.mjs` tries it in the five views, and the same with a mouse, a wheel, a touchpad and the keys.
+One finger goes along the discs, and two zoom and move a closed case or volume that is in the hand. The shelf itself does not zoom: `node tools/zoom.mjs` tries it with fingers, and on a PC with the wheel and the keys.
 
 `src/touch-gestures.js` says what fingers do, for any page that is touched and not only this one; a mouse, a pen, the keys and a gamepad do not go through it. Back goes one step at a time: it closes what is open over the page, then takes the zoom out, shuts the lid, puts the disc back on the shelf, and leaves with the music on. With no folder chosen yet, it leaves.
 

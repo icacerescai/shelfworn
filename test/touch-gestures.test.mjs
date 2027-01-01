@@ -14,7 +14,6 @@ function harness(initial = {}) {
     width: 360,
     height: 800,
     pull: /** @type {[number, number]} */ ([-0.0048, 0]),
-    heavy: /** @type {[number, number]} */ ([1, 1]),
     rows: 0,
     goal: 0,
     side: 0,
@@ -47,7 +46,6 @@ function harness(initial = {}) {
       width: state.width,
       height: state.height,
       pull: state.pull,
-      heavy: state.heavy,
       rows: state.rows
     }),
     pick: () => state.picked,
@@ -276,7 +274,7 @@ test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fing
   assert.ok(!log.includes('toggleLid'))
 })
 
-test('one finger goes along the discs at any size, and lets go of them as fast as they went under it; two move the picture', () => {
+test('one finger goes along the discs, and lets go of them as fast as they went under it; two move a closer picture', () => {
   const swipe = (/** @type {object} */ how) => {
     const { state, gestures } = harness(how)
     gestures.down({ id: 1, x: 300, y: 400, time: 0 })
@@ -285,11 +283,8 @@ test('one finger goes along the discs at any size, and lets go of them as fast a
     return { dragged: state.goal, speed: state.speed, state }
   }
   const normal = swipe({})
-  const closer = swipe({ zoom: 2, heavy: [2, 1] })
-  assert.equal(closer.state.zoomX, 0, 'one finger moved the picture')
-  assert.ok(Math.abs(closer.dragged - normal.dragged / 2) < 1e-9, `the finger took ${closer.dragged} discs, and ${normal.dragged} at normal size`)
-  // Twice as close a disc is twice as wide: at half as many a second it goes as fast on the screen as the finger did.
-  assert.ok(normal.speed > 5 && Math.abs(closer.speed - normal.speed / 2) < 1e-9, `they went on at ${closer.speed} discs a second, and at ${normal.speed} at normal size`)
+  assert.equal(normal.state.zoomX, 0, 'one finger moved the picture')
+  assert.ok(normal.speed > 5, `they went on at ${normal.speed} discs a second`)
 
   const two = harness({ zoom: 2 })
   two.gestures.down({ id: 1, x: 140, y: 400, time: 0 })
@@ -342,12 +337,6 @@ test('nothing round the disc moves the song or the open case: a drag from its ri
   drag.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
   drag.gestures.up({ id: 1, x: 270, y: 220, time: 50 })
   assert.deepEqual(drag.log.filter((l) => l !== 'dragging:false' && l !== 'stopInertia' && l !== 'wake'), [], 'neither turned, nor shut, nor played')
-  const near = harness({ chosen: true, opening: true, open: 1, picked: 0, zoom: 2 })
-  near.gestures.down({ id: 1, x: 200, y: 200, time: 0 })
-  near.gestures.move({ id: 1, x: 236, y: 180, time: 25 })
-  near.gestures.up({ id: 1, x: 236, y: 180, time: 50 })
-  assert.deepEqual([near.state.zoomX, near.state.zoomY], [72 / near.state.width, 40 / near.state.height], 'made bigger, its picture goes with the finger')
-  assert.ok(!near.log.some((l) => /orbit|toggleLid|play/.test(l)))
   const shut = harness({ chosen: true, picked: 0 })
   shut.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
   shut.gestures.move({ id: 1, x: 270, y: 220, time: 25 })

@@ -1,5 +1,5 @@
-// What a person feels: the wheel turned fast in every view, one view after another before the last has
-// settled, a case opened, and the row run through. Each picture is timed, and a late one says what
+// What a person feels: one view after another before the last has settled, a case opened, and the row
+// run through in every view. Each picture is timed, and a late one says what
 // the page was doing. It fails when the card or the processor goes past its part of a picture's time.
 //
 //   node tools/smooth.mjs [--screen 4K|1080p] [--scene floor] [--shared [--load 60]] [--hz 60] [--why] [--light | --full] [--integrated]     needs the card
@@ -107,7 +107,7 @@ try {
   if (unhurried) console.log(`    the screen shows ${Math.round(pace)} a second: the card slows its clock, so only its late pictures are judged`)
   console.log(`    ${await page.evaluate(() => /** @type {any} */ (window).cds.stage.modest) ? 'light' : 'full'} drawing, ${values.screen}: all ready after ${Math.round(opening)} ms`)
   const views = await page.$$eval('#views button', (all) => all.map((b) => /** @type {HTMLElement} */ (b).dataset.view ?? ''))
-  const scenes = Array.from({ length: Number(values.rounds) }, () => [...views.map((v) => `zoom ${v}`), 'views', 'open', ...views.map((v) => `run ${v}`), 'rest floor']).flat().filter((scene) => !values.scene || scene.includes(values.scene))
+  const scenes = Array.from({ length: Number(values.rounds) }, () => ['views', 'open', ...views.map((v) => `run ${v}`), 'rest floor']).flat().filter((scene) => !values.scene || scene.includes(values.scene))
   /** A picture late once can be any program's doing: the scene is seen again, and what is ours comes back. */
   const again = new Set()
   for (const scene of scenes) {
@@ -119,8 +119,6 @@ try {
       cds.still({ view: view ?? 'skewed', since: 99, scroll: 0, goal: 0 })
       cds.wake()
       await wait(700)
-      const canvas = document.getElementById('stage')
-      const wheel = (/** @type {number} */ y) => canvas?.dispatchEvent(new WheelEvent('wheel', { deltaY: y, ctrlKey: true, clientX: innerWidth * 0.55, clientY: innerHeight * 0.45, bubbles: true, cancelable: true }))
       cds.frames.length = bench.did.length = bench.pictures.length = bench.work.length = bench.turns.length = 0
       performance.clearResourceTimings()
       /** @type {number[]} */
@@ -140,19 +138,7 @@ try {
         if (go) requestAnimationFrame(tick)
       }
       requestAnimationFrame(tick)
-      const z0 = cds.zoom.z
-      let most = z0
-      if (what === 'zoom') {
-        // In, and out, and in again, as with a hurried wheel.
-        for (const way of [-1, 1, -1, 1]) {
-          for (let i = 0; i < 9; i++) {
-            wheel(way * 100)
-            await wait(35)
-          }
-          await wait(350)
-          most = Math.max(most, cds.zoom.z)
-        }
-      } else if (what === 'views') {
+      if (what === 'views') {
         for (let i = 0; i < 18; i++) {
           cds.show(views[(i * 5) % views.length])
           await wait(i % 3 ? 160 : 420)
@@ -206,7 +192,7 @@ try {
             asked: performance.getEntriesByName(`${location.origin}/api/card`).some((e) => e.startTime < g.from + g.ms && e.startTime + e.duration > g.from - 20)
           }
         }),
-        level: cds.quality.level(), drawn: [cds.stage.size.x, cds.stage.size.y], most, uploads: bench.did.filter((/** @type {any} */ d) => d.what.startsWith('tex')).length
+        level: cds.quality.level(), drawn: [cds.stage.size.x, cds.stage.size.y], uploads: bench.did.filter((/** @type {any} */ d) => d.what.startsWith('tex')).length
       }
     }, scene, views, ASLEEP)
     const at = (/** @type {number[]} */ list, /** @type {number} */ part) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * part))] ?? 0
@@ -222,7 +208,7 @@ try {
       again.add(scene)
       scenes.push(scene)
     }
-    console.log(`${good ? 'ok ' : again.has(scene) && !bad.includes(scene) ? '?? ' : 'BAD'} ${scene.padEnd(12)} ${mean.toFixed(0).padStart(4)} fps, worst 1% ${slow.toFixed(0).padStart(4)}, longest ${worst[0].toFixed(0).padStart(4)} ms; card ${at(r.card, 0.5).toFixed(1)} ms, 95% ${card.toFixed(1)}, most ${at(r.card, 1).toFixed(1)}, ${Math.round(over * r.card.length)} of ${r.card.length} over 16.7, at ${at(watch.seen.clock, 0.5)} MHz; processor 95% ${cpu.toFixed(1)}, most ${at(r.work, 1).toFixed(1)}; ${r.late.length} pictures, ${(late * 100).toFixed(1)}% late, level ${r.level}, ${r.drawn.join('x')}${scene.startsWith('zoom') ? `, zoom ${r.most.toFixed(1)}` : ''}${scene.startsWith('rest') ? `, the card asleep ${r.slept} times of 4` : ''}`)
+    console.log(`${good ? 'ok ' : again.has(scene) && !bad.includes(scene) ? '?? ' : 'BAD'} ${scene.padEnd(12)} ${mean.toFixed(0).padStart(4)} fps, worst 1% ${slow.toFixed(0).padStart(4)}, longest ${worst[0].toFixed(0).padStart(4)} ms; card ${at(r.card, 0.5).toFixed(1)} ms, 95% ${card.toFixed(1)}, most ${at(r.card, 1).toFixed(1)}, ${Math.round(over * r.card.length)} of ${r.card.length} over 16.7, at ${at(watch.seen.clock, 0.5)} MHz; processor 95% ${cpu.toFixed(1)}, most ${at(r.work, 1).toFixed(1)}; ${r.late.length} pictures, ${(late * 100).toFixed(1)}% late, level ${r.level}, ${r.drawn.join('x')}${scene.startsWith('rest') ? `, the card asleep ${r.slept} times of 4` : ''}`)
     if (scene.startsWith('rest') && !r.slept) console.log('    another program kept the card awake: this says nothing of how it wakes')
     if (values.why) for (const g of r.gaps.sort((a, b) => b.ms - a.ms).slice(0, 4)) {
       /** @type {Record<string, [number, number]>} */
