@@ -17,10 +17,12 @@ body.controller-connected #choose { display: inline-block; }
   #home { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); left: calc(var(--pad-left) + 4px); width: 48px; height: 48px; font-size: 16px; }
   #media { left: calc(var(--pad-left) + 60px); }
 }
-/* Upright, the logo, the four types and the menu fill the width: the help is also in Settings, under Controls. */
-@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
-  body:has(#media:not([hidden])) #help-button { display: none; }
-  #media button { padding-inline: clamp(3px, calc(5vw - 13px), 12px); }
+/* Upright, one row from side to side: the logo, the types and the menu. The help is in Settings, under Controls. */
+@media (pointer: coarse) and (max-width: 40rem) {
+  #media { right: calc(var(--pad-right) + 60px); justify-content: space-between; }
+  body:has(#more[hidden]) #media { right: calc(var(--pad-right) + 4px); }
+  #help-button { display: none; }
+  #media button { flex: 1 0 auto; padding-inline: clamp(3px, calc(5vw - 13px), 12px); }
 }
 .bare #home { visibility: hidden; }
 :is(.quiet, .coming) #home, body:has(:is(#menu, #settings, #music, #stuck)[open]) #home, body:has(.reader.open, .text-reader.open) #home { opacity: 0; pointer-events: none; }

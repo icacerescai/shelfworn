@@ -10,7 +10,11 @@ import { SOFT, visit } from './visit.mjs'
 const FIRST_VIEW = 3e6
 const support = JSON.parse(await readFile(new URL('../dist/support.json', import.meta.url), 'utf8'))
 const appFile = (await readdir(new URL('../dist', import.meta.url))).find((name) => /^app\.[A-Z0-9]+\.js$/.test(name))
-const appChunk = appFile ? /import\("\.(\/part\.[A-Z0-9]+\.js)"\)/.exec(await readFile(new URL(`../dist/${appFile}`, import.meta.url), 'utf8'))?.[1] ?? '' : ''
+/** The parts the first file asks for later, and of those the app and what shelves the comics, told apart by what they hold. */
+const later = appFile ? [...(await readFile(new URL(`../dist/${appFile}`, import.meta.url), 'utf8')).matchAll(/import\("\.(\/part\.[A-Z0-9]+\.js)"\)/g)].map((m) => m[1]) : []
+const holding = await Promise.all(later.map(async (path) => ({ path, code: await readFile(new URL(`../dist${path}`, import.meta.url), 'utf8') })))
+const appChunk = holding.find((one) => one.code.includes('joinComics'))?.path ?? ''
+const comicsChunk = holding.find((one) => one.path !== appChunk && one.code.includes('__webComicPages'))?.path ?? ''
 /** Other work on this computer can make everything slow. */
 const SLOW = 45000
 /** @typedef {Awaited<ReturnType<typeof visit>>} Visit */
@@ -306,7 +310,12 @@ const VISITS = {
     assert.match(en, /if Android asks, allow your browser to install apps/i)
     assert.match(en, /one file for Windows[\s\S]*nothing installed[\s\S]*slow USB stick[\s\S]*couple of minutes/i)
     assert.match(en, /Android\s+8 or newer/i)
-    await v.page.click('#other')
+    // Upright, the other language is in the menu.
+    await v.page.tap('#more')
+    await v.page.waitForSelector('#menu[open]')
+    await v.page.$eval('#menu .narrow-row', (e) => /** @type {HTMLElement} */ (e).click())
+    await v.page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await v.page.waitForSelector('#menu:not([open])')
     const es = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(es, /vacía|Pronto/i)
     assert.match(es, /Windows\s+10 u 11, de 64 bits/i)
@@ -447,6 +456,15 @@ const VISITS = {
     assert.ok(heard(v).length > 0, 'no music was asked for')
     v.errors.splice(0, v.errors.length, ...v.errors.filter((e) => !/WebGL/.test(e))) // it is what this visit is about
     return 'both downloads are the first thing, the discs are a list, and they play'
+  }],
+  'when the code of the comics does not come': [() => {
+    assert.ok(comicsChunk, 'the part of the comics found in web/dist')
+    return { screen: 'desk', gate: (path) => (path === comicsChunk ? new Promise(() => {}) : undefined) }
+  }, async (v) => {
+    await enter(v)
+    await v.page.waitForFunction('window.cds.shown() && !document.getElementById("door")', { timeout: SLOW })
+    assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false)
+    return 'the door does not wait for it: the discs are let in'
   }],
   'when the app fails after the door is pressed': [() => {
     assert.ok(appChunk, 'dynamic app chunk found in web/dist')

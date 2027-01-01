@@ -53,8 +53,17 @@ for (const screen of screens.length ? screens : /** @type {const} */ (['desk', '
   try {
     await page.waitForSelector('#enter.ready', { timeout: SLOW })
     step = 'entrar'
+    // What is on the shelf as it first shows: the comics and the books land with the discs.
+    await page.evaluate(() => {
+      new MutationObserver((_, seen) => {
+        if (document.body.classList.contains('outside')) return
+        Object.assign(window, { landed: /** @type {any} */ (window).cds?.comics?.state().volumes ?? 0 })
+        seen.disconnect()
+      }).observe(document.body, { attributes: true })
+    })
     await touch('#enter')
     await inside()
+    assert.ok(Number(await page.evaluate('window.landed')) > 0, 'the shelf landed with discs only')
     await ok('in by the door, with the signature')
 
     step = 'privacidad'

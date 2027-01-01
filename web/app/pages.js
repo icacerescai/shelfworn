@@ -75,6 +75,7 @@ export function write(language, support, artists) {
   // The circle says which language this is, and its whole name to who does not see it.
   $('other').setAttribute('lang', language)
   $('other').setAttribute('aria-label', says.language_name)
+  for (const row of document.querySelectorAll('[data-say=other_name]')) row.setAttribute('lang', language === 'en' ? 'es' : 'en')
   // A person's own shelf has an address for each language, and here the language can change without going anywhere.
   for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
   for (const a of document.querySelectorAll('a[data-privacy]')) a.setAttribute('href', language === 'en' ? '/privacy/' : '/es/privacy/')

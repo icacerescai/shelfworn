@@ -257,14 +257,30 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 }
 /* Too narrow for the pages beside the three circles without smaller letters: the pages have a row of their own, under those. */
 @media (max-width: 40rem) {
-  #tabs { top: calc(var(--from-top) + var(--round) + 6px); left: 0.5rem; right: 0.5rem; width: fit-content; margin-inline: auto; }
-  #tabs > :is(button, a)::after { inset: -0.3rem 0 -0.6rem; }
-  #tabs > :first-child::after { left: -0.5rem; }
+  /* One row at the top, from side to side: the logo, the folder, the two pages and the menu. The language and the help are
+     in the menu. */
+  body:not(.flat) #tabs { top: var(--from-top); left: var(--edge-side); right: calc(var(--edge-side) + var(--round) + 8px); width: auto; margin: 0; padding: 0; font-size: min(14px, 3.75vw); }
+  body:not(.flat):has(#more[hidden]):not([data-page='support'], [data-page='download'], .thanks-open) #tabs { right: var(--edge-side); }
+  /* On a page the app takes the menu out of its corner for the case, and no row under it comes in its place: it stays,
+     with the language in it. */
+  body:not(.flat, .outside, .arriving):is([data-page='support'], [data-page='download'], .thanks-open) #more[hidden] { display: grid; opacity: 1; pointer-events: auto; }
+  body:not(.flat) #tabs > :is(button, a) { flex: 1 0 auto; justify-content: center; min-width: 48px; min-height: var(--round); padding: 0 clamp(2px, calc(5vw - 15px), 8px); }
+  body:not(.flat) #tabs > #home { flex: none; display: grid; place-items: center; width: 48px; padding: 0; }
+  #tabs > :is(button, a)::after { inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
+  /* The ring of the folder stands inside the row, and what is pressed is the whole of its height. */
+  body:not(.flat) #tabs > #own { margin: 0; box-shadow: none; }
+  body:not(.flat) #tabs > #own::before { content: ''; position: absolute; inset: 6px 2px; border-radius: var(--pill); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.3); pointer-events: none; }
+  body:not(.flat) :is(#tabs #other, #help-button) { display: none; }
+  #menu .narrow-row { display: flex; font: inherit; background: none; border: 0; cursor: pointer; }
   #out, #privacy { display: none; }
   #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); text-decoration: none; }
   #menu .sheet-foot .look-btn { flex-basis: 100%; }
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
   #licence::before { content: attr(data-short); font-size: 0.8125rem; }
+}
+/* Narrower than any telephone of today, the row slides, as the app's bars do. */
+@media (max-width: 21rem) {
+  body:not(.flat) #tabs { overflow-x: auto; scrollbar-width: none; }
 }
 @media (max-width: 30rem) {
   #tabs > :is(button, a) { padding-inline: 0.5rem; }

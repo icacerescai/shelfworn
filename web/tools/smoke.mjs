@@ -59,17 +59,25 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     // What stands in a corner, and the die, are circles of one size. At the foot of a telephone there is no room for two of
     // them: what they open is in the menu.
     const round = await v.page.$$eval('#other, #help-button, #more, #surprise, #github, #discord', (all) => all.map((e) => ({ id: e.id, shown: e.checkVisibility(), size: `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}` })))
-    assert.deepEqual(round.filter((e) => e.shown).map((e) => e.id), ['other', 'more', 'help-button', 'surprise', ...(screen === 'desk' ? ['github', 'discord'] : [])])
+    // Upright on a telephone the language and the help are in the menu.
+    assert.deepEqual(round.filter((e) => e.shown).map((e) => e.id), screen === 'desk' ? ['other', 'more', 'help-button', 'surprise', 'github', 'discord'] : ['more', 'surprise'])
     assert.equal(new Set(round.filter((e) => e.shown).map((e) => e.size)).size, 1, `the circles differ: ${JSON.stringify(round)}`)
     const privacy = (await v.page.evaluate(() => document.documentElement.lang)) === 'es' ? 'Privacidad /es/privacy/' : 'Privacy /privacy/'
-    assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), `GitHub https://github.com/icacerescai/shelfworn,Discord /discord/,${privacy}`)
+    assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), `GitHub https://github.com/icacerescai/shelfworn,Discord /discord/,${privacy},${path === '/' ? 'Español null,Controls null' : 'English null,Controles null'}`)
     assert.deepEqual(await v.page.$eval('#other', (e) => [e.textContent, e.getAttribute('lang')]), path === '/' ? ['EN', 'en'] : ['ES', 'es'])
     // The other language stands before the menu and the rest, and with those away, as on a page, where the menu was.
     const corner = await v.page.$eval('#more', (e) => e.getBoundingClientRect().right)
+    if (screen === 'phone') {
+      // One row at the top and one at the foot, both from 16 to 16.
+      const box = (/** @type {string} */ what) => v.page.$eval(what, (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right), Math.round(r.top), Math.round(innerHeight - r.bottom), Math.round(r.height)] })
+      const [tabs, more, foot] = [await box('#tabs'), await box('#more'), await box('#foot')]
+      assert.deepEqual([tabs[0], more[1], tabs[2], more[2], foot[0], foot[1], foot[3]], [16, 16, 16, 16, 16, 16, 16], `the two rows: ${JSON.stringify({ tabs, more, foot })}`)
+      assert.deepEqual([tabs[4], more[4], foot[4]], [48, 48, 48])
+    }
     const inCorner = (/** @type {boolean} */ there) => v.page.waitForFunction((corner, there) => (Math.abs(/** @type {HTMLElement} */ (document.querySelector('#other')).getBoundingClientRect().right - corner) < 2) === there, { timeout: 60000 }, corner, there)
-    await inCorner(false)
+    if (screen === 'desk') await inCorner(false)
     await v.page.$eval('[data-tab=support]', (e) => /** @type {HTMLElement} */ (e).click())
-    await inCorner(true)
+    if (screen === 'desk') await inCorner(true)
     // On a page the keys reach its links, and Enter opens them.
     await v.page.waitForFunction(() => !document.querySelector('#support-words')?.hasAttribute('inert'), { timeout: 60000 })
     const reached = []
@@ -80,7 +88,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     assert.ok(reached.at(-1)?.startsWith('support-words'), `Tab never reaches the page: ${reached.join(' ')}`)
     await follows('#support-words a[href]')
     await v.page.$eval('[data-tab=collection]', (e) => /** @type {HTMLElement} */ (e).click())
-    await inCorner(false)
+    if (screen === 'desk') await inCorner(false)
     await v.page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return !state.chosen && !state.then && !state.back.length }, { timeout: 120000 })
     // Light and dark are one press away, in the app's menu. The site comes light, where an empty picture would not show.
     const light = () => v.page.evaluate(() => document.documentElement.dataset.theme === 'light')
@@ -150,6 +158,8 @@ for (const [path, by, page] of /** @type {const} */ ([['/', 'desk', 'download'],
     await v.page.waitForSelector(`#${page}-words:not([inert])`, { timeout: 120000 })
     assert.equal(await v.page.evaluate(() => 'doorSeen' in window), false, 'the door was shown')
     assert.equal(await v.page.$('#door'), null)
+    // Upright, the language is in the menu, so a page keeps the button that opens it.
+    if (by === 'phone') await v.page.waitForFunction(() => document.getElementById('more')?.checkVisibility({ opacityProperty: true, visibilityProperty: true }), { timeout: 30000 })
     assert.deepEqual(relevant(v.errors), [])
     console.log(`ok ${path}#${page}: straight to it, with no door`)
   } catch (error) {

@@ -8,6 +8,7 @@ import { renewed, without } from './engine/stage.js'
 import { didTouch, handTouches } from './engine/touches.js'
 import { languageFor } from './engine/words.js'
 import { enterBy, rehearse } from './entrance.js'
+import { pilePlace } from './engine/pile.js'
 import { ownFolder, savedShelf } from './own.js'
 import { seconds, startCounting, tell } from './measure.js'
 import { watch, watchLinks } from './watch.js'
@@ -116,6 +117,39 @@ $('own').addEventListener('click', (e) => void ownFolder(e))
 
 /** Whether the signature plays on the way in. Without it the shelf comes at once. */
 const SIGNATURE = true
+/** @type {Promise<void> | null} */
+let comicsJoined = null
+/** What the app is told of the sample volumes, or null if their list did not come. */
+async function askVolumes() {
+  /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', mark: string, samplePages: string[], mode?: 'text' | 'pdf', file?: string }[] | null} */
+  let list = null
+  for (const delay of [0, 1500, 3500, 7000]) {
+    if (delay) await new Promise((r) => setTimeout(r, delay))
+    try {
+      const res = await fetch('/api/comics')
+      if (!res.ok) continue
+      list = await res.json()
+      break
+    } catch {
+      // Quiet retry on transient network failure.
+    }
+  }
+  if (!list?.length) return null
+  const pagesMap = Object.fromEntries(list.map((v) => [v.id, v.samplePages]))
+  const files = Object.fromEntries(list.map((v) => [v.id, v.file]))
+  Object.assign(globalThis, { __webComicPages: pagesMap, __webRange: (/** @type {string} */ id, /** @type {number} */ from, /** @type {number} */ length) => partOf(String(files[id]), from, length) })
+  return list.map(({ id, series, number, title, author, pages, rtl, kind, mark, mode }) => ({ id, series, number, title, author, pages, rtl, kind, mark, ...(mode ? { mode } : {}) }))
+}
+/** Asked for as the page loads, beside the app itself. */
+let volumesAsked = askVolumes()
+// Its code too: it is wanted as soon as the app is there.
+void import('../../src/comics.js').catch(() => {})
+const sampleVolumes = async () => {
+  const shelf = await volumesAsked
+  if (!shelf) volumesAsked = askVolumes()
+  return shelf ?? (await volumesAsked)
+}
+
 /** Stopped with its first five cases in a pile. */
 const app = (async () => {
   await Promise.race([import('../../src/main.js'), new Promise((_, reject) => (without.lost = reject))])
@@ -140,6 +174,14 @@ const app = (async () => {
   privacy.removeAttribute('id')
   privacy.className = 'row-action out-row privacy-row'
   settingsRow?.before(privacy)
+  // Upright on a telephone the top has one row: the language and the help are in the menu instead.
+  for (const [say, button] of /** @type {const} */ ([['other_name', 'other'], ['controls', 'help-button']])) {
+    const row = Object.assign(document.createElement('button'), { type: 'button', className: 'row-action out-row narrow-row', textContent: SAYS[language][say] })
+    row.dataset.say = say
+    if (say === 'other_name') row.lang = language === 'en' ? 'es' : 'en'
+    row.addEventListener('click', () => $(button).click())
+    settingsRow?.before(row)
+  }
   addEventListener('pointerup', () => cds.wake()) // let go where it already was, the picture has nothing new to draw
   /** @type {string | null} */
   let chosen = null
@@ -157,10 +199,31 @@ const app = (async () => {
       pages.settle()
     })
   }
-  const at = Math.max(0, cds.rows.placeOf('take-one-out'))
+  // The comics and the books are on the shelf before anybody sees it: the three land together. Neither their list
+  // nor their code holds the shelf back if it is slow: they join it later.
+  const within = (/** @type {Promise<any>} */ what, /** @type {number} */ ms) => Promise.race([what, new Promise((resolve) => setTimeout(resolve, ms, null))])
+  const volumes = await within(volumesAsked, 1500)
+  let late = false
+  const together = Boolean(volumes) && Boolean(await within(cds.joinComics(volumes, () => !late).catch(() => false), 2500)) && Boolean(cds.comics)
+  late = !together
+  if (together) comicsJoined = Promise.resolve()
+  const row = cds.rows.row().map((/** @type {{ volume?: { kind: string } }} */ thing) => thing.volume?.kind)
+  const at = pilePlace(row, Math.max(0, cds.rows.placeOf('take-one-out')))
+  // The clock is stopped, and a volume's cover is put on it as the shelf is laid out: with volumes, the wait lays it out.
+  const until = async (/** @type {() => boolean} */ done, /** @type {number} */ ms) => {
+    for (const from = performance.now(); !done() && performance.now() - from < ms;) {
+      await new Promise((resolve) => setTimeout(resolve, together ? 30 : 60))
+      if (together) cds.arrange()
+    }
+  }
+  if (together) {
+    // In the pile the volumes wait out of the picture: their covers are asked for where they will be seen, and first,
+    // while those of the discs are made.
+    cds.still({ view: FIRST, since: 60, goal: at, scroll: at })
+    await until(() => cds.comics.state().ready, 4000)
+  }
   cds.still({ view: 'pile', since: 60, goal: at, scroll: at })
-  const from = performance.now()
-  while (!cds.shown() && performance.now() - from < 20000) await new Promise((resolve) => setTimeout(resolve, 60))
+  await until(() => cds.shown(), 20000)
   if (!phone) {
     cds.still({ view: FIRST, since: 60 })
     await findLevel(cds)
@@ -219,8 +282,6 @@ $('other').addEventListener('click', () => {
   }, () => showFlat())
 })
 
-/** @type {Promise<void> | null} */
-let comicsJoined = null
 let lastTouch = 0
 let pointerDown = false
 addEventListener('pointerdown', () => { pointerDown = true; lastTouch = performance.now() }, true)
@@ -239,30 +300,12 @@ async function partOf(file, from, length) {
   const whole = res.status === 206 ? res.headers.get('content-range')?.split('/')[1] : String(bytes.byteLength)
   return new Response(res.status === 206 ? bytes : bytes.slice(from, from + length), { headers: { 'x-size': whole ?? '' } })
 }
-/** Loads the sample volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
+/** The sample volumes are on the shelf from the start; if their list was slow, they come once the shelf is idle. @param {any} cds */
 function joinComicsLater(cds) {
   if (comicsJoined) return
   comicsJoined = (async () => {
-    /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', mark: string, samplePages: string[], mode?: 'text' | 'pdf', file?: string }[] | null} */
-    let list = null
-    for (const delay of [0, 1500, 3500, 7000]) {
-      if (delay) await new Promise((r) => setTimeout(r, delay))
-      try {
-        const res = await fetch('/api/comics')
-        if (!res.ok) continue
-        list = await res.json()
-        break
-      } catch {
-        // Quiet retry on transient network failure.
-      }
-    }
-    if (!list?.length) return
-    /** @type {Record<string, string[]>} */
-    const pagesMap = {}
-    for (const v of list) pagesMap[v.id] = v.samplePages
-    const files = Object.fromEntries(list.map((v) => [v.id, v.file]))
-    Object.assign(globalThis, { __webComicPages: pagesMap, __webRange: (/** @type {string} */ id, /** @type {number} */ from, /** @type {number} */ length) => partOf(String(files[id]), from, length) })
-    const shelf = list.map(({ id, series, number, title, author, pages, rtl, kind, mark, mode }) => ({ id, series, number, title, author, pages, rtl, kind, mark, ...(mode ? { mode } : {}) }))
+    const shelf = await sampleVolumes()
+    if (!shelf) return
     const quiet = () => !pointerDown && performance.now() - lastTouch >= 400 && !cds.state.chosen && !cds.state.then
     for (let tries = 0; tries < 3; tries++) {
       try {

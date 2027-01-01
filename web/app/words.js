@@ -16,6 +16,8 @@ const en = {
   support_tab: 'Support',
   download_tab: 'Download',
   other: 'EN',
+  other_name: 'Español',
+  controls: 'Controls',
   language_name: 'Language: English. Change to Spanish',
 
   support_title: 'Help keep Shelfworn going',
@@ -126,6 +128,8 @@ const es = {
   support_tab: 'Apoya',
   download_tab: 'Descarga',
   other: 'ES',
+  other_name: 'English',
+  controls: 'Controles',
   language_name: 'Idioma: español. Cambiar a inglés',
 
   support_title: 'Ayuda a que Shelfworn siga',
