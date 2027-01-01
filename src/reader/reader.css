@@ -1,7 +1,7 @@
 /* theme */
 /* The colours of the page (public/style.css), and those it has by night where there is no such page: the trial on the site. */
 .reader, .text-reader {
-  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cfc6bc); --lit: var(--ink, 245 235 221); --board: var(--flat, #4a4242); --on: var(--night, #3b3435); --room: var(--page, #3b3435);
+  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cfc6bc); --lit: var(--ink, 245 235 221); --board: var(--flat, #4a4242); --on: var(--night, #3b3435); --room: var(--page, #3b3435); --pressed: var(--tone, rgb(245 235 221 / 0.14));
   --round: var(--edge, inset 0 0 0 1px #7e7272); --float: var(--round), 0 12px 32px rgb(var(--shade, 0 0 0) / calc(0.32 * var(--deep, 1)));
 }
 /* end of theme */
@@ -28,7 +28,7 @@
 .reader-note { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 12px 24px; text-align: center; pointer-events: none; }
 .reader-ask { position: absolute; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--low, 18px); translate: -50% 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(40%, 8em), 1fr)); gap: 8px; width: min(440px, calc(100% - 24px - var(--clear-left) - var(--clear-right))); padding: 16px; }
 .reader-ask p { grid-column: 1 / -1; margin: 0 0 4px; text-align: center; }
-.reader-ask button { min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--pill, 99px); box-shadow: inset 0 0 0 1px rgb(var(--lit) / 0.24); background: none; color: inherit; font: inherit; cursor: pointer; }
+.reader-ask button { min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--pill, 99px); background: var(--pressed); color: inherit; font: inherit; cursor: pointer; }
 .reader-ask button:focus-visible { outline: 2px solid var(--read); outline-offset: 2px; }
 
 /* The bar of a comic and that of a book are one, and it is the one under what is in the hand (.bar, in public/style.css): the same place, the same
@@ -46,7 +46,7 @@
 .reader-line > :not(.reader-back) { margin-left: var(--apart, 12px); }
 .reader-line > .reader-back { grid-column: 1; }
 .reader-line > .reader-menu { grid-column: -2; }
-/* The volumes beside it together, and by itself, before the menu, the music: where they are under its cover. */
+/* The volumes beside it together, where they are under its cover. */
 .reader-line > .reader-before { grid-column: 2; }
 .reader-line > .reader-after { grid-column: 3; }
 .reader-line > input[type="range"] { grid-column: 4; width: calc(100% - var(--apart, 12px)); margin: 0 0 0 var(--apart, 12px); }
@@ -58,8 +58,10 @@
 .reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
 :is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
 @media (hover: hover) { .reader-panel button:hover { background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
-/* What is pressed in it is what is pressed in the other: a circle with a drawing, or a pill with a word. */
-.reader-line > button { position: relative; min-width: var(--ring, 44px); height: var(--ring, 44px); min-height: 0; background: var(--room); box-shadow: var(--round); font-weight: 640; }
+/* As in the other: what leaves or opens something is a circle of glass, what acts on what is read is loose, and a word is a solid pill. */
+.reader-line > button { position: relative; min-width: var(--ring, 44px); height: var(--ring, 44px); min-height: 0; background: var(--pressed); font-weight: 640; }
+.reader-line > :is(.reader-before, .reader-after, .reader-music) { background: none; }
+.reader-line > :is(.reader-back, .reader-menu, [aria-expanded]) { background: var(--room); box-shadow: var(--round); }
 .reader-line > button:is(:has(> svg), .reader-letters) { width: var(--ring, 44px); padding: 0; }
 .reader-line > button[aria-expanded="true"] { color: var(--on); background: var(--read); }
 @media (hover: hover) { .reader-line > button:not([aria-expanded="true"]):hover { background-image: linear-gradient(rgb(var(--lit) / 0.12) 0 0); } }
@@ -98,6 +100,8 @@
   .reader-panel { order: -1; padding: 4px 16px 16px; }
   .reader-line { display: flex; flex-wrap: wrap; align-items: center; }
   .reader-line > :not(.reader-back) { margin-left: auto; }
+  /* What opens is together at the right, with the menu. */
+  .reader-line > [aria-expanded] + :is([aria-expanded], .reader-menu) { margin-left: var(--apart, 12px); }
   .reader-line > input[type="range"] { order: -1; flex: 1 0 calc(100% - 32px); margin: -8px 16px -4px; }
 }
 /* On its side there is width and no height: one line, as the bar under what is in the hand. */

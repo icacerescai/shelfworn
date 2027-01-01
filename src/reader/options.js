@@ -1,4 +1,4 @@
-// The reading options of a comic and of a book: the same button in the same place of the bar, and in its panel the same lines in the same order.
+// The reading options of a comic and of a book: the same place of the bar, beside the menu, and in its panel the same lines in the same order.
 import { filled, icon } from '../parts.js'
 
 /** @param {string} label @param {number} most @param {number} value @param {(v: number) => void} act */
@@ -14,9 +14,12 @@ export function slider(label, most, value, act) {
   return s
 }
 
-/** The same letters wherever there is something to read. @param {string} label */
-export function optionsButton(label) {
-  return Object.assign(document.createElement('button'), { type: 'button', className: 'reader-letters', ariaLabel: label, title: label, textContent: 'Aa' })
+/** Letters where they are what is chosen, and the sign of the settings where the pages are pictures. @param {string} label @param {boolean} letters */
+export function optionsButton(label, letters) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', ariaLabel: label, title: label, ariaExpanded: 'false' })
+  if (letters) Object.assign(button, { className: 'reader-letters', textContent: 'Aa' })
+  else button.append(icon('sliders'))
+  return button
 }
 
 /** What the panel is, in full, over what it has. @param {string} label */

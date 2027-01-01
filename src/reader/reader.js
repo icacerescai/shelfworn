@@ -859,7 +859,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     place.dir = to ? 'rtl' : 'ltr'
   }
   read(rtl)
-  const look = optionsButton(words.look)
+  const look = optionsButton(words.look, false)
   /** @param {boolean} to */
   function open(to) {
     tastes.hidden = !to
@@ -867,14 +867,13 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     opens(to)
   }
   look.addEventListener('click', () => open(tastes.hidden))
-  look.ariaExpanded = 'false'
   // A finger pinches and a mouse has its wheel: only a controller needs it here.
   const nearer = Object.assign(document.createElement('button'), { type: 'button', textContent: words.zoom, onclick: zoom })
   nearer.hidden = true
   const line = document.createElement('div')
   line.className = 'reader-line'
   const others = besideButtons(beside, words)
-  line.append(signButton('back', words.close, close, 'reader-back'), ...others.before, ...others.after, place, look, nearer, ...(song ? [song.button] : []))
+  line.append(signButton('back', words.close, close, 'reader-back'), ...others.before, ...others.after, place, nearer, ...(song ? [song.button] : []), look)
   if (menu) {
     line.append(signButton('menu', words.menu, menu, 'reader-menu'))
   }

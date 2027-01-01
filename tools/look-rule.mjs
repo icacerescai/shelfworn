@@ -26,7 +26,7 @@ export function broken({ finger }) {
   const NAMES = ['--page', '--night', '--cream', '--bright', '--ash', '--pink', '--flat', '--ash-flat', '--ink', '--pure', '--panel', '--veil', '--halo', '--shade', '--rim']
   const palette = NAMES.map((name) => ({ name, rgb: named(name) })).filter((c) => c.rgb)
   const near = (/** @type {number[]} */ a, /** @type {number[]} */ b) => [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) < 1.5)
-  const pink = /** @type {number[]} */ (named('--pink')), flat = /** @type {number[]} */ (named('--flat')), cream = /** @type {number[]} */ (named('--cream'))
+  const pink = /** @type {number[]} */ (named('--pink')), flat = /** @type {number[]} */ (named('--flat')), cream = /** @type {number[]} */ (named('--cream')), rim = /** @type {number[]} */ (named('--rim'))
   probe.remove()
 
   /** Not the page's: the paper of a book and what is printed on it, and pictures. */
@@ -70,7 +70,9 @@ export function broken({ finger }) {
   }
 
   const PANELS = 'dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial, #waits, .reader-bar, .text-reader-bar, .reader-ask, .reader-note, .reader-number'
-  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up :is(#back, #before, #play, #after, #words, #mute, #volume-before, #volume-after, #volume-play, #row-menu)'
+  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up :is(#back, #row-menu)'
+  /** What acts on what is played or read: the only thing that is pressed with nothing round it. */
+  const ACTS = '#before, #play, #after, #mute, #volume-before, #volume-after, #volume-play, #menu :is(.tbtn, .round), .reader-before, .reader-after, .reader-music'
   /** What has its shape from what it is in: a row, from its card or its list; one of a few to choose from, from the pill they are in together, and its own once it is chosen. */
   const IN = '.set-group *, .set-item, .row-action, summary, #first-languages *, #first-themes *, .choice *, .group *, #views *, #media *, .text-reader-toc *'
   const [pill, sheet, card] = ['--pill', '--sheet', '--card'].map((name) => px(root.getPropertyValue(name)))
@@ -93,10 +95,17 @@ export function broken({ finger }) {
       const good = all.every((c) => c >= half - 1 || (row && (c < 1 || Math.abs(c - card) < 1)))
       if (!good) say('corner', e, `${all.map((c) => c.toFixed(0)).join(' ')} on ${r.width.toFixed(0)}x${r.height.toFixed(0)}: a button is a pill`)
     }
-    // --- Nothing loose: a drawing that is pressed is a circle, and a word a pill, and it is seen before it is touched ---
+    // --- What is pressed: glass leaves or opens, loose acts on what is played or read, and a word is a solid pill ---
     if (e.matches('button, a[href], summary') && !e.matches(IN) && !(e.matches('a') && s.display === 'inline')) {
-      const ground = read(s.backgroundColor)[3] > 0 || colours(s.boxShadow).some((c) => read(c)[3] > 0) || (e.matches('[data-glazed]') && e.matches(GLASS))
-      if (!ground) say('loose', e, 'it is pressed, and has nothing round it')
+      const glassy = e.matches('[data-glazed]') || colours(s.boxShadow).some((c) => near(read(c), rim))
+      const solid = read(s.backgroundColor)[3] > 0
+      // The letters of a book are a sign, as a drawing is.
+      const word = !e.matches('.reader-letters') && [e, ...e.querySelectorAll('span')].some((part) => writes(part) && part.getClientRects().length)
+      if (e.matches(ACTS)) {
+        if (glassy) say('glass', e, 'it acts on what is played or read, and that is loose: glass is for what leaves or opens')
+      } else if (word && e.closest(`${PANELS}, #close-up`)) {
+        if (glassy || !solid) say('glass', e, `a word in a panel is a solid pill, and this one ${glassy ? 'is glass' : 'has no ground'}`)
+      } else if (!solid && !glassy) say('loose', e, 'it is pressed, and has nothing round it')
       else if (!writes(e) && e.childElementCount === 1 && e.firstElementChild?.matches('svg') && Math.abs(r.width - r.height) > 1) say('loose', e, `${r.width.toFixed(0)}x${r.height.toFixed(0)}: a drawing that is pressed is in a circle`)
     }
     const panel = e.matches(PANELS) && !(e.matches('dialog') && e.parentElement?.closest('dialog'))

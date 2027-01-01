@@ -246,14 +246,14 @@ export function openTextReader({
   const closeBtn = signButton('back', reads.close, () => shut(), 'reader-back')
   const tocBtn = signButton('chapters', w.chapters, () => {}, 'reader-chapters')
   const others = besideButtons(beside, reads)
-  const typeBtn = optionsButton(reads.look)
+  const typeBtn = optionsButton(reads.look, true)
   /** What the button of the music says: another language changes it in its place. */
   const playWords = { ...reads }
   const song = music ? createPlayButton(music, playWords) : null
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: reads.zoom, hidden: true })
   const menuBtn = menu ? make('button', { type: 'button', className: 'reader-menu', ariaLabel: reads.menu, title: reads.menu }, icon('menu')) : null
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, ...others.after, slider, tocBtn, typeBtn, zoomBtn, ...(song ? [song.button] : []), ...(menuBtn ? [menuBtn] : []))
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, ...others.after, slider, zoomBtn, ...(song ? [song.button] : []), tocBtn, typeBtn, ...(menuBtn ? [menuBtn] : []))
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
