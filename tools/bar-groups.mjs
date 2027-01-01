@@ -109,13 +109,14 @@ for (const way of values.only?.split(',') ?? ['phone', 'pc']) {
     if (!has) assert.notEqual(await first(), 'Chapters', `${way}: ${what} has no chapters, and the menu offers them`)
     else {
       assert.equal(await first(), 'Chapters', `${way}, ${what}: the first row of the menu`)
-      // It is pressed like the one of Settings, and looks it: with its line round it, its sign, its word and the arrow, and on nothing grey.
+      // It is pressed like the one of Settings, and looks it: with its line round it, its sign, its word and the arrow, and on nothing grey. As tall as it asks
+      // to be: with a file that could not be opened Settings has a second line, and is drawn taller.
       const [row, settings] = await page.evaluate(() => ['.chapters-btn', '.settings-row'].map((name) => {
         const e = /** @type {HTMLElement} */ (document.querySelector(`#menu ${name}`))
         const [css, word, panel] = [getComputedStyle(e), getComputedStyle(/** @type {Element} */ (e.querySelector(':scope span:not(:has(span))'))), /** @type {HTMLElement} */ (document.getElementById('menu'))]
         const under = []
         for (let up = e.parentElement; up && up !== panel; up = up.parentElement) under.push(getComputedStyle(up).backgroundColor)
-        return { line: css.boxShadow, fill: css.backgroundColor, under: under.filter((c) => c !== 'rgba(0, 0, 0, 0)'), round: css.borderRadius, tall: Math.round(e.offsetHeight), word: [word.color, word.fontSize, word.fontWeight].join(' '), signs: e.querySelectorAll('svg').length, arrow: e.lastElementChild?.innerHTML }
+        return { line: css.boxShadow, fill: css.backgroundColor, under: under.filter((c) => c !== 'rgba(0, 0, 0, 0)'), round: css.borderRadius, tall: css.minHeight, word: [word.color, word.fontSize, word.fontWeight].join(' '), signs: e.querySelectorAll('svg').length, arrow: e.lastElementChild?.innerHTML }
       }))
       assert.deepEqual(row, settings, `${way}, ${what}: Chapters is not the same row as Settings`)
       await shot(`${what}-menu`)

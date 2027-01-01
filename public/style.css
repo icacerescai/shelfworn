@@ -968,7 +968,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 @media (max-width: 350px) {
   .reader-line, .bar:not(.of-left) { --ring: 40px; --apart: 4px; } /* seven of them in a line, of a book with others beside it and music: in two, the bar would lie over the case */
   .bar :is(#words, #read) { padding-inline: 8px; }
-  #bar-moves button { min-width: 32px; } /* nothing is drawn round them */
+  .bar.of-disc #bar-moves button { min-width: 32px; } /* nothing is drawn round them; the song that is offered again has room */
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
   #menu { padding-inline: 12px; }
   #menu .now-jump span { display: none; }
