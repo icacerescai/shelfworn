@@ -14,12 +14,43 @@ export function slider(label, most, value, act) {
   return s
 }
 
-/** Letters where they are what is chosen, and the sign of the settings where the pages are pictures. @param {string} label @param {boolean} letters */
-export function optionsButton(label, letters) {
+/** One sign for what there is to choose while reading, the same whatever is read. @param {string} label */
+export function optionsButton(label) {
   const button = Object.assign(document.createElement('button'), { type: 'button', ariaLabel: label, title: label, ariaExpanded: 'false' })
-  if (letters) Object.assign(button, { className: 'reader-letters', textContent: 'Aa' })
-  else button.append(icon('sliders'))
+  button.append(icon('sliders'))
   return button
+}
+
+/**
+ * The chapters, in a panel over the bar. The menu opens it: in the bar its sign would be taken for the menu's.
+ * @param {string} label @param {(which: number) => void} go
+ */
+export function chaptersPanel(label, go) {
+  const title = panelTitle(label)
+  const list = Object.assign(document.createElement('ul'), { className: 'text-reader-toc' })
+  const panel = Object.assign(document.createElement('div'), { className: 'reader-panel text-reader-panel', hidden: true })
+  panel.append(title, list)
+  return {
+    panel,
+    /** @param {string} to */
+    says: (to) => void (title.textContent = to),
+    /** @param {string[]} titles @param {(which: number) => boolean} here whether it is the one that is read */
+    list(titles, here) {
+      list.replaceChildren(...titles.map((text, i) => {
+        const row = document.createElement('li')
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text, className: here(i) ? 'current' : '', onclick: () => go(i) })
+        if (here(i)) button.ariaCurrent = 'true'
+        row.append(button)
+        return row
+      }))
+    },
+    /** Open, on the one that is read. */
+    look() {
+      const at = /** @type {HTMLElement | null} */ (list.querySelector('.current') ?? list.querySelector('button'))
+      at?.scrollIntoView({ block: 'nearest' })
+      at?.focus({ preventScroll: true })
+    }
+  }
 }
 
 /** What the panel is, in full, over what it has. @param {string} label */

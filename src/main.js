@@ -3642,6 +3642,10 @@ const panels = {
       // The sheet of a window held upright lies over them.
       if (reads && sheet.matches) menu.close()
     },
+    chapters() {
+      menu.close()
+      comics?.reader()?.openChapters()
+    },
     folders: () => collectionFolders(),
     touches: () => void turnTouches(),
     help() {
@@ -3718,7 +3722,7 @@ const panels = {
     return {
       light: themed ? isLight() : undefined,
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
-      playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
+      chapters: Boolean(comics?.reader()?.chapters()), playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
       full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }

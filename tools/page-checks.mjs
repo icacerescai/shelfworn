@@ -113,7 +113,7 @@ export const PARTS = {
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.
   // And what is over a case that is out, as this part is short.
-  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs', 'node tools/menu-everywhere.mjs', 'node tools/bar.mjs'],
+  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/together.mjs', 'node tools/menu-everywhere.mjs', 'node tools/bar.mjs', 'node tools/bar-groups.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   // And few of them, a series in its parts, and a jacket that is one picture.
   shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],

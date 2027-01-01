@@ -217,3 +217,27 @@ test('a PDF of more than a thousand pages in one list is read a few parts at a t
     globalThis.fetch = fetch
   }
 })
+
+test('the chapters of a PDF are those its file lists that lead to a page of it, with those inside each after it', async () => {
+  const body = [
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /Dests << /named [4 0 R /Fit] >> >>', '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>',
+    ...Array(3).fill('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 60 80] >>'),
+    '<< /Type /Outlines /First 7 0 R /Last 11 0 R /Count 4 >>',
+    '<< /Title (One) /Parent 6 0 R /Next 9 0 R /First 8 0 R /Last 8 0 R /Count 1 /Dest [3 0 R /Fit] >>', '<< /Title (  Inside\n one ) /Parent 7 0 R /Dest /named >>',
+    '<< /Title (Nowhere) /Parent 6 0 R /Prev 7 0 R /Next 10 0 R /Dest (lost) >>', '<< /Title (Too far) /Parent 6 0 R /Prev 9 0 R /Next 11 0 R /Dest [70 /Fit] >>', '<< /Title (Last) /Parent 6 0 R /Prev 10 0 R /Dest [2 /Fit] >>'
+  ]
+  const all = async () => {
+    let text = '%PDF-1.4\n'
+    const at = body.map((one, i) => { const from = text.length; text += `${i + 1} 0 obj\n${one}\nendobj\n`; return from })
+    const table = text.length
+    file = Buffer.from(`${text}xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`, 'latin1')
+    answer = whole
+    const session = createPdfSession(/** @type {any} */ ({ id: 'listed' }), false)
+    try { return await session.chapters() } finally { await session.close() }
+  }
+  try {
+    assert.deepEqual(await all(), [{ title: 'One', page: 0 }, { title: 'Inside one', page: 1 }, { title: 'Last', page: 2 }])
+    body[0] = '<< /Type /Catalog /Pages 2 0 R >>'
+    assert.deepEqual(await all(), [], 'one that lists none')
+  } finally { file = SOUND }
+})

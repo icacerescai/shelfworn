@@ -51,38 +51,29 @@ async function opened(page) {
   await wait(500)
 }
 /**
- * Where the music's button and those of the volumes are in the bar in sight, how far each button is from the next, and their signs. @param {import('puppeteer-core').Page} page @param {string} bar
- * @typedef {{ row: string[], first: number, gap: number, gaps: number[], signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
- * @returns {Promise<Groups>} `row`: what is in it from left to right; `first`: the middle of the first volume's button; `gap`: the pixels between the two volumes
+ * Where the music's button and those of the volumes are in the bar in sight, and their signs. @param {import('puppeteer-core').Page} page @param {string} bar
+ * @typedef {{ row: string[], first: number, signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
+ * @returns {Promise<Groups>} `row`: what is in it from left to right; `first`: the middle of the first volume's button
  */
 const groups = (page, bar) => page.evaluate((bar) => {
   const of = (/** @type {Element} */ e) => ({ 'volume-before': 'before', 'volume-after': 'after', 'volume-play': 'music', 'row-menu': 'menu' })[e.id] ?? (/reader-(before|after|music|menu)/.exec(e.className)?.[1] || (e.matches('input') ? 'line' : 'other'))
   const all = [.../** @type {Element} */ (document.querySelector(bar)).querySelectorAll('button, input')].filter((e) => e.getClientRects().length && !e.closest('.reader-panel')).map((e) => ({ is: of(e), r: e.getBoundingClientRect(), sign: e.querySelector('path')?.getAttribute('d') })).sort((a, b) => a.r.x - b.r.x)
   const one = (/** @type {string} */ is) => all.find((e) => e.is === is)
   const [before, after] = ['before', 'after'].map(one)
-  const pressed = all.filter((e) => e.is !== 'line')
-  return { row: all.map((e) => e.is), first: before ? before.r.x + before.r.width / 2 : 0, gap: before && after ? after.r.left - before.r.right : 0, gaps: pressed.slice(1).map((e, i) => Math.round(e.r.left - pressed[i].r.right)), signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
+  return { row: all.map((e) => e.is), first: before ? before.r.x + before.r.width / 2 : 0, signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
 }, bar)
 /**
- * The volumes are one after the other and with a sign of their own, in one place under the cover and while reading. The music is the last of what acts on
- * what is read, and after it, together, is what opens something: the chapters of a book, the options and the menu.
- * @param {string} what @param {Groups} hand @param {Groups} read @param {boolean} [upright] on a telephone held upright the rest is spread evenly between back and those
+ * The volumes are beside back and with a sign of their own, and the music is the first of what is at the right, before Read or the options and the menu.
+ * tools/bar-groups.mjs measures how far they are. @param {string} what @param {Groups} hand @param {Groups} read
  */
-function apart(what, hand, read, upright = false) {
-  for (const [{ row, gap, gaps, signs, track }, opens] of /** @type {const} */ ([[hand, 1], [read, what === 'comic' ? 2 : 3]])) {
-    const beside = row.filter((is) => is === 'before' || is === 'after')
-    assert.deepEqual(beside, what === 'comic' ? ['before', 'after'] : [])
-    if (beside.length) assert.equal(row.indexOf('after'), row.indexOf('before') + 1, `they are not together: ${row}`)
-    assert.deepEqual(row.slice(-1 - opens), ['music', ...Array(opens - 1).fill('other'), 'menu'], `what opens is not together at the right: ${row}`)
-    const [loose, together] = [gaps.slice(0, gaps.length - opens + 1), gaps.slice(gaps.length - opens + 1)]
-    for (const one of together) assert.ok(one >= 8 && one <= 16, `what opens is ${together} px from each other`)
-    if (upright) assert.ok(Math.max(...loose) - Math.min(...loose) <= 1, `from one to the next there are ${loose} px`)
-    else assert.ok(gap >= 0 && gap <= 16, `${gap} px between them`)
+function apart(what, hand, read) {
+  for (const { row, signs, track } of [hand, read]) {
+    const pressed = row.filter((is) => is !== 'line')
+    assert.deepEqual(pressed, ['other', ...(what === 'comic' ? ['before', 'after'] : []), 'music', 'other', 'menu'])
     for (const sign of signs) assert.ok(!sign || !track.includes(sign), 'a volume has the sign of a song')
   }
   assert.deepEqual(hand.signs, read.signs)
-  // Spread, they give way to the word Read, which is wider than what is there while reading.
-  if (hand.first) assert.ok(Math.abs(hand.first - read.first) < (upright ? 16 : 3), `the volumes are at ${hand.first} under the cover and at ${read.first} while reading`)
+  assert.ok(Math.abs(hand.first - read.first) < 3, `the volumes are at ${hand.first} under the cover and at ${read.first} while reading`)
 }
 /** The buttons in sight of the bar under the cover, from left to right, and what the one of the music says. @param {import('puppeteer-core').Page} page */
 const underCover = (page) => page.evaluate(() => {
@@ -123,7 +114,7 @@ try {
     await toHand(page, title)
     await check(`${what}: the music's button is under the cover too, and pauses and plays from there`, async () => {
       const { order, says } = await underCover(page)
-      assert.deepEqual([order.filter((id) => !/^volume-(before|after)$/.test(id)), says], [['back', 'read', 'volume-play', 'row-menu'], 'Pause'])
+      assert.deepEqual([order.filter((id) => !/^volume-(before|after)$/.test(id)), says], [['back', 'volume-play', 'read', 'row-menu'], 'Pause'])
       for (const [plays, then] of /** @type {const} */ ([[false, 'Play'], [true, 'Pause']])) {
         await page.tap('#volume-play')
         await page.waitForFunction((then) => document.getElementById('volume-play')?.ariaLabel?.startsWith(then), { timeout: 5000 }, then)
@@ -160,7 +151,7 @@ try {
       await page.waitForFunction((bar) => document.querySelector(`${bar}.shown`), { timeout: 10000 }, bar)
     }
     await bring()
-    await check(`${what}: on a telephone what opens is together at the right, and the rest is spread evenly`, async () => apart(what, under, await groups(page, bar), true))
+    await check(`${what}: on a telephone the volumes are beside back, and the music before what is at the right`, async () => apart(what, under, await groups(page, bar)))
     /** Writes down each thing the button says, from now on, and what Android had said by then. */
     await page.evaluate((bar) => {
       const w = /** @type {any} */ (window)

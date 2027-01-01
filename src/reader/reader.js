@@ -8,7 +8,7 @@ import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { clearDesk, createPainter, prepareDesk } from './paint.js'
 import { filled } from '../parts.js'
-import { besideButtons, optionsButton, panelTitle, sideLine, slider, tasteLines, signButton } from './options.js'
+import { besideButtons, chaptersPanel, optionsButton, panelTitle, sideLine, slider, tasteLines, signButton } from './options.js'
 import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
 import { createPlayButton } from './play-button.js'
@@ -44,13 +44,15 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, beside?: Beside, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean
- * }} how `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, beside?: Beside, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean, chapters?: () => Promise<import('./pdf-pages.js').Chapter[]>
+ * }} how `chapters`: those of a file that lists them, asked for once there is a page to read; `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, beside, language = 'en', paper: lent = null, sounds, limp = false, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, beside, language = 'en', paper: lent = null, sounds, limp = false, chapters = async () => [], still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   let words = WORDS[language]
+  /** @type {import('./pdf-pages.js').Chapter[]} */
+  let listed = []
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
   const make = (/** @type {string} */ tag, /** @type {Record<string, unknown>} */ props = {}, /** @type {Node[]} */ ...inside) => {
@@ -292,6 +294,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     clearTimeout(waits)
     first = false
     root.classList.add('open')
+    void chapters().then((all) => { if (all.length > 1) listed = all })
   }
   let kept = -1
   function keep() {
@@ -576,7 +579,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
   const makeBar = () => createBar({
     words, language, pages: volume.pages, rtl: way < 0, barred, opens: makeWay, menu, beside, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
-    go: goTo, close: shut, reads: readTo, gone() { stir.settle(); settled() },
+    go: goTo, chapters: () => listed, close: shut, reads: readTo, gone() { stir.settle(); settled() },
     zoom() {
       bar.go()
       nearer()
@@ -800,6 +803,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   return {
     turn, readTo, goTo, close: shut, end, wake, back,
+    /** Whether there are any to choose from, for the menu, which opens them. */
+    chapters: () => listed.length > 1,
+    openChapters: () => bar.chapters(),
     /** Changed from outside it: in Settings, over the page. @param {keyof Tastes} which @param {number} level */
     taste(which, level) {
       mode[which] = level
@@ -833,9 +839,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void, barred: (on: boolean) => void, opens: (on: boolean) => void, menu: (() => void) | null, beside?: Beside }} how `beside`: the volumes before and after it; `opens`: told as its options open and shut; `menu`: opens the menu of the shelf, where there is one; `zoom`: for a controller, which has no button of its own for it
+ * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, chapters: () => import('./pdf-pages.js').Chapter[], close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void, barred: (on: boolean) => void, opens: (on: boolean) => void, menu: (() => void) | null, beside?: Beside }} how `beside`: the volumes before and after it; `opens`: told as its options open and shut; `menu`: opens the menu of the shelf, where there is one; `zoom`: for a controller, which has no button of its own for it
  */
-function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted, barred, opens, menu, beside }) {
+function createBar({ words, language, pages, rtl, music, mode, title, go, chapters, close, reads, zoom, gone, tasted, barred, opens, menu, beside }) {
   const root = document.createElement('div')
   root.className = 'reader-bar'
   root.setAttribute('role', 'toolbar')
@@ -859,9 +865,15 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     place.dir = to ? 'rtl' : 'ltr'
   }
   read(rtl)
-  const look = optionsButton(words.look, false)
+  const look = optionsButton(words.look)
+  const list = chaptersPanel(words.chapters, (i) => {
+    set(false)
+    go(chapters()[i].page)
+  })
+  const shut = () => tastes.hidden && list.panel.hidden
   /** @param {boolean} to */
   function open(to) {
+    list.panel.hidden = true
     tastes.hidden = !to
     look.ariaExpanded = String(to)
     opens(to)
@@ -880,7 +892,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   const head = document.createElement('p')
   head.className = 'reader-title'
   head.append(Object.assign(document.createElement('span'), { textContent: title }), said)
-  root.append(head, tastes, line)
+  root.append(head, list.panel, tastes, line)
 
   let [shown, at] = [false, 0]
   /** The mouse brought it, and nobody asked for it: going back is not about it. */
@@ -894,7 +906,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   let timer = null
   const stay = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => (!tastes.hidden || root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
+    timer = setTimeout(() => (!shut() || root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
   }
   /** @param {boolean} to */
   function set(to) {
@@ -921,7 +933,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     tastes: its.tell,
     sing: () => song?.sing(),
     opened: () => !tastes.hidden,
-    passing: () => passing && tastes.hidden,
+    passing: () => passing && shut(),
     /** @param {boolean} [byMouse] only because the mouse moved */
     come(byMouse = false) {
       if (!shown || !byMouse) passing = byMouse
@@ -929,6 +941,16 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       stay()
     },
     go: () => set(false),
+    chapters() {
+      const all = chapters()
+      passing = false
+      set(true)
+      open(false)
+      list.list(all.map(({ title }) => title), (i) => i === all.findLastIndex(({ page }) => page <= at))
+      list.panel.hidden = false
+      list.look()
+      stay()
+    },
     stay: () => { if (shown) stay() },
     /** @param {boolean} [byKey] then its first button has the focus */
     toggle(byKey = false) {
