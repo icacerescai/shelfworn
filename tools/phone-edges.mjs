@@ -1,4 +1,4 @@
-// What an upright telephone draws an open case with, and what it keeps of a slow day: a hidden browser that says it is one,
+// What an upright telephone draws an open case with, still and with its disc turning, and what it keeps of a slow day: a hidden browser that says it is one,
 // with a finger, on the processor's own graphics. Muted: nobody hears it. With a made-up collection.
 //
 //   node tools/phone-edges.mjs
@@ -51,7 +51,8 @@ try {
   })
   await wait(4000)
   const turning = await seen()
-  console.log(`    with its disc turning: fine picture ${turning.fine}, ${turning.samples} samples, at level ${turning.level} of ${turning.last}`)
+  assert.ok(turning.samples >= 2, `with its disc turning a case in the hand has ${turning.samples} samples, at level ${turning.level} of ${turning.last}`)
+  ok(`with its disc turning it keeps ${turning.samples} samples, even at level ${turning.level} of ${turning.last}`)
 } finally {
   await close()
 }

@@ -364,8 +364,16 @@ function lookBehind(dt) {
   }, dt)
 }
 /** Makes the picture's buffers for the window and the quality of now, or for less when the card has no room. */
+/** Whether the buffers were made with a case in the hand. */
+let heldDrawn = false
+/** The level drawn with. A case in the hand never has fewer than two samples: with none its edges turn to dots while its disc turns. */
+function drawnWith() {
+  const level = fixed ?? levels[quality.level()]
+  heldDrawn = Boolean(state.chosen)
+  return heldDrawn && level.samples < 2 ? { ...level, samples: 2 } : level
+}
 function fit() {
-  while (!stage.resize(fixed ?? levels[quality.level()]) && quality.worse(performance.now()));
+  while (!stage.resize(drawnWith()) && quality.worse(performance.now()));
   taken = need()[quality.level()]
   calm = 0
 }
@@ -885,6 +893,11 @@ function drawBeams() {
   }), serpent.room(), serpent.floor)
 }
 
+/**
+ * How much of a view may be left to come, by its share, for all to be where it will be within a pixel or two: its spring takes
+ * most of a second more to stop altogether, and what is drawn finer at rest waits for that.
+ */
+const THERE = 0.0012
 /** Returns whether any case is still on its way to the view. */
 function travel(/** @type {number} */ dt) {
   clock += dt
@@ -909,7 +922,11 @@ function travel(/** @type {number} */ dt) {
   if (far < 0.0006 && !sorting && !trail.length) return false
   trail.push({ at: clock, mix, shares: rows.shares() })
   while (trail.length && clock - trail[0].at > 0.5) trail.shift()
-  if (trail.every((s) => s.mix[state.view] === 1 && s.shares[rows.newest()] === 1)) {
+  // No case looks back further than twelve places.
+  const looked = trail.filter((s) => s.at >= clock - LAG * 13)
+  if (!sorting && looked.every((s) => 1 - (s.mix[state.view] ?? 0) < THERE && s.shares[rows.newest()] === 1)) {
+    mix = goal
+    mixSpeed = only()
     trail = []
     rows.settle()
   }
@@ -1963,6 +1980,8 @@ function frame(/** @type {number} */ t) {
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
   const turnsBehind = lookBehind(dt)
+  // A case taken or put back: at a level with no samples the buffers are made again, once it all stands still.
+  if (heldDrawn !== Boolean(state.chosen) && (fixed ?? levels[quality.level()]).samples < 2) owed ||= Infinity
   // New buffers wipe the canvas: they are made before the picture, or the screen would be given an empty one. So slow that it stands
   // still by itself: at once.
   if (owed && (!moving || t - owed > 1000 || (owed < Infinity && lastWhole && t - lastWhole > 100))) {
