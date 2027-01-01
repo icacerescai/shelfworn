@@ -4,10 +4,10 @@ import { lineUp } from './shelf-line.js'
 import { PACE, restFor } from './spring.js'
 import { FOOT, PITCH, riseFor, roomFor, roomNow, setRoom } from './views/shelf.js'
 
-/** How many rows can be asked for, and how many there are until somebody does. More would be too small to read, and too much to draw. */
-export const SHELF_ROWS = /** @type {const} */ ([1, 2, 3])
-/** What was written down of it. @param {string | null | undefined} text */
-export const shelfRowsFrom = (text) => SHELF_ROWS.find((n) => String(n) === text) ?? 1
+/** How many rows can be asked for, and how many there are until somebody does. With more the spines are not read. */
+export const SHELF_ROWS = /** @type {const} */ ([1, 2])
+/** What was written down of it. Some trials had three: who asked for them has the most there are. @param {string | null | undefined} text */
+export const shelfRowsFrom = (text) => SHELF_ROWS.find((n) => String(n) === text) ?? (text === '3' ? 2 : 1)
 
 /** How thick a case is, and one of two discs. */
 const CASE = { one: 1.26, two: 2.18 }
@@ -41,11 +41,10 @@ export function createShelfRows({ row, count, aspect, normal, free = () => undef
     const things = was?.sized === sized() ? was.things : items.map(thingOf)
     const tall = things.reduce((most, t) => Math.max(most, t.tall), 0) || 2 * FOOT
     const { full } = lineUp(things)
-    // Few things do not fill the rows that were asked for: there are as many rows as they do fill.
-    let n = count
     const roomOf = (/** @type {number} */ n) => roomFor(n, tall, aspect(), normal(), free(), rise * riseFor(n, tall, free()))
-    let room = roomOf(n)
-    while (n > 1 && full <= (n - 1) * room.long) room = roomOf(--n)
+    let [n, room] = [count, roomOf(count)]
+    // Few things do not fill a second row: then there is one.
+    if (n > 1 && full <= room.long) [n, room] = [1, roomOf(1)]
     const known = { things, of, sized: sized(), line: lineUp(things, n * room.long) }
     lines.set(items, known)
     if (items === row()) setRoom(room)

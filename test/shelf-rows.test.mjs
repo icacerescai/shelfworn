@@ -53,9 +53,9 @@ const rowsOf = (/** @type {number} */ n, /** @type {number} */ count, aspect = 1
   return { items, ...it }
 }
 
-test('one row until somebody says, and never more than three', () => {
-  assert.deepEqual([null, undefined, '', '0', '4', 'many', '1', '2', '3'].map(shelfRowsFrom), [1, 1, 1, 1, 1, 1, 1, 2, 3])
-  assert.deepEqual([...SHELF_ROWS], [1, 2, 3])
+test('one row until somebody says, and never more than two: who had three in a trial has two', () => {
+  assert.deepEqual([null, undefined, '', '0', '4', 'many', '1', '2', '3'].map(shelfRowsFrom), [1, 1, 1, 1, 1, 1, 1, 2, 2])
+  assert.deepEqual([...SHELF_ROWS], [1, 2])
 })
 
 test('in one row a case is as tall in the picture as in the other views, in any window, and the row goes to its edges', () => {
@@ -68,6 +68,18 @@ test('in one row a case is as tall in the picture as in the other views, in any 
     assert.ok(before + after >= least && before + after <= most, `${before + after} in a window ${aspect.toFixed(2)} times as wide as high`)
     assert.ok(12.4 / high > 0.42 && 12.4 / high < 0.56, `a case takes ${(12.4 / high).toFixed(2)} of its height`)
     for (const tall of [12.4, 16]) assert.ok(Math.abs(roomFor(1, tall, aspect).high / high - 1) < 0.05, 'and it is as near whatever is beside it')
+  }
+})
+
+test('two rows are seen as near as they fit in what the controls leave free', () => {
+  const free = { over: 0.11, under: 0.18, beside: 0.04 }
+  for (const [aspect, normal] of [[16 / 9, 1], [360 / 740, 0.8]]) for (const [tall, share] of [[12.4, 0.27], [16, 0.22]]) {
+    const { high, frame, apart } = roomFor(2, tall, aspect, normal, free)
+    assert.ok(12.4 / high > share, `a case takes ${(12.4 / high).toFixed(3)} of the height`)
+    close(frame.high, 1 - 2 * free.over, 'the row over the other begins where the controls end')
+    close(frame.low, 2 * free.under - 1, 'and the one under it ends where its name begins')
+    assert.ok((apart - tall) / high < 0.08, 'with little between them')
+    assert.equal(frame.across, 1)
   }
 })
 
@@ -107,7 +119,7 @@ test('on a telephone, whose normal size is under 1, no row is drawn out of the p
 })
 
 test('a row down is what stands under it, and back up is where it was', () => {
-  const it = rowsOf(500, 3)
+  const it = rowsOf(500, 2)
   const under = it.down(120, 1)
   assert.ok(under > 121)
   close(it.down(under, -1), 120, 'up again')
@@ -139,9 +151,21 @@ test('all the rows are in the picture whole, and the one that rises is inside to
       const low = pose.position.y - FOOT
       const [head, feet] = [low + tall, low].map((y) => seen(new Vector3(0, y, -back), normal))
       assert.ok(head < 0.97 && feet > -0.93, `${rows} rows of ${tall}: row ${k} goes from ${feet.toFixed(2)} to ${head.toFixed(2)}`)
-      if (k === front) assert.ok(Math.abs(low - foot - rise) < 1e-9 && rise + tall < apart - 1.5, 'it does not reach what is over it')
+      if (k === front) assert.ok(Math.abs(low - foot - rise) < 1e-9 && rise + tall < apart - 1.2, 'it does not reach what is over it')
       else assert.ok(low < 0, 'its feet are under the eye')
     }
+  }
+  setRoom(was)
+})
+
+test('the one in front is seen to rise, in one row and in two', () => {
+  const was = roomNow()
+  for (const rows of SHELF_ROWS) for (const tall of [12.4, 16]) for (const [aspect, normal] of [[16 / 9, 1], [360 / 740, 0.8]]) {
+    setRoom(roomFor(rows, tall, aspect, normal))
+    const { back, foot } = roomNow()
+    const { position } = shelf.place(0, { chance: [0.5, 0.5, 1], slot: 0, side: 0, line: { x: 0, row: 0, thick: 1.26 } })
+    const [feet, head] = [0, tall].map((y) => seen(new Vector3(0, position.y - FOOT + y, position.z + DEEP), normal) - seen(new Vector3(0, foot + y, -back), normal))
+    assert.ok(feet > 0 && head > 0.035, `of ${rows} rows of ${tall}, its feet are ${feet.toFixed(3)} over the others', and its head ${head.toFixed(3)}`)
   }
   setRoom(was)
 })

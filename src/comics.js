@@ -91,8 +91,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   let items = []
   const WIDE = handheld ? 360 : 512 // pixels across a cover
   const NEAR = handheld ? 960 : 1280 // and in the hand
-  /** How many spines of the shelf are drawn as large as they are seen, from the middle out, and how tall at most, in pixels. */
-  const [KEENEST, TALLEST] = handheld ? [12, 1400] : [40, 2000]
+  /** How tall a spine of the shelf is drawn at most, in pixels, and how much they are all together, from the middle out: with two rows each is less tall, and there are more. */
+  const [TALLEST, ALL_TALL] = handheld ? [1400, 16800] : [2000, 80000]
   const TRIES = 3 // times that a cover is tried
   const CALM = 400 // milliseconds without the shelf moving until the rest is seen to
   const LATE = handheld ? 700 : 250 // milliseconds without its cover until its name stands in its place
@@ -473,14 +473,16 @@ export async function createComics({ stage, send, handheld, wake, words, languag
    * @param {number} dots how many pixels a centimetre of the shelf takes, and 0 away from it
    */
   async function sharpen(dots) {
-    const those = dots ? near.slice(0, KEENEST) : []
+    /** @param {number} tall centimetres */
+    const highOf = (tall) => Math.min(TALLEST, dots * tall)
+    const those = dots ? near.slice(0, Math.floor(ALL_TALL / highOf(onShelf({ kind: 'comic', height: 1, thickness: 1 }).tall))) : []
     for (const id of keen.keys()) if (!those.some((i) => i.id === id) && !outs().some((o) => o.item.id === id)) asOthers(id, ['spine'])
     if (keening || document.hidden || travels) return
     for (const item of those) {
       const it = objects.get(item.id)
       const { kind, height, width } = it?.object.metrics ?? {}
       if (!it || !kind || !height || !width || outs().some((o) => o.item === item)) continue
-      const needs = Math.min(TALLEST, dots * onShelf({ kind, height, thickness: 1 }).tall)
+      const needs = highOf(onShelf({ kind, height, thickness: 1 }).tall)
       const tall = Math.ceil(needs / 100) * 100
       if (needs < 1.08 * Math.round((WIDE * height) / width) || keen.get(item.id)?.tall === tall) continue
       keening = true

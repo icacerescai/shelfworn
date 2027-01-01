@@ -98,7 +98,7 @@ export const SECTIONS = [
       },
       { kind: 'switch', id: 'full', name: word('menu_full'), value: ({ now }) => now.full, set: ({ page }) => page.act.full(), shown: ({ now }) => now.canFill },
       { kind: 'switch', id: 'awake', name: word('set_awake'), value: ({ now }) => Boolean(now.awake), set: ({ page }, on) => page.awake?.(on), shown: ({ page }) => Boolean(page.awake) },
-      { kind: 'choice', id: 'shelfRows', name: word('set_shelf_rows'), hint: word('set_shelf_rows_hint'), options: SHELF_ROWS.map(String), says: (_, n) => n, value: ({ now }) => String(now.shelfRows ?? 2), set: ({ page }, n) => page.shelfRows?.(Number(n)), shown: ({ page }) => Boolean(page.shelfRows) },
+      { kind: 'choice', id: 'shelfRows', name: word('set_shelf_rows'), hint: word('set_shelf_rows_hint'), options: SHELF_ROWS.map(String), says: (_, n) => n, value: ({ now }) => String(now.shelfRows ?? 1), set: ({ page }, n) => page.shelfRows?.(Number(n)), shown: ({ page }) => Boolean(page.shelfRows) },
       { kind: 'switch', id: 'guides', name: word('menu_guides'), value: ({ now }) => now.guides, set: ({ page }) => page.act.guides() }
     ] },
     { rows: [

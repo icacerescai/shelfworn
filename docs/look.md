@@ -93,6 +93,12 @@ How it is not used:
 
 `node --test test/theme.test.mjs` fails where a style leaves the scale, the sizes or the weights. The words of a song and what is drawn over the picture are measured with the picture, and have their own.
 
+## The Shelf
+
+- It has one row, and two for whoever asks for them in Settings, on any device. Never more: from so far the spines are not read.
+- It is seen as near as its rows let it. One row is as near as the other views, and two take all the height that the controls leave free.
+- A row goes from one edge of the window to the other, and comes out of the page only inside the margin that the controls keep.
+
 ## Everything else
 
 - With a finger, 44 px at least.

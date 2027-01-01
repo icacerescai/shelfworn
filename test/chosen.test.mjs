@@ -22,7 +22,7 @@ for (const view of VIEWS) test(`${view.id}: the one in front is not as the other
   for (const rows of view.id === 'shelf' ? SHELF_ROWS : [0]) {
     if (rows) setRoom(roomFor(rows, 26, 16 / 9))
     const much = apart(view)
-    assert.ok(much > 0.15 && much < 1.2, `${view.id}${rows ? `, ${rows} rows` : ''}: it is ${much.toFixed(2)} of half a picture from its place among the others`)
+    assert.ok(much > 0.1 && much < 1.2, `${view.id}${rows ? `, ${rows} rows` : ''}: it is ${much.toFixed(2)} of half a picture from its place among the others`)
   }
   setRoom(was)
 })

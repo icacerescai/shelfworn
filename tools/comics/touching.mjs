@@ -1,5 +1,5 @@
 // node tools/comics/touching.mjs [pc|phone] [along|out]: on the Shelf nothing goes into anything else, whatever it is and however thin: standing
-// still, going along, going down a row, and while one is taken out and put back; with one, two and three rows, all kinds together and
+// still, going along, going down a row, and while one is taken out and put back; with one and two rows, all kinds together and
 // each by itself. The clock of the page is moved by hand and nothing is drawn, so it is as quick on a slow machine. One hidden
 // Chrome at a time, without the graphics card.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -118,7 +118,7 @@ for (const place of places) {
       await page.evaluate((kind) => { const { cds } = /** @type {any} */ (window); cds.freeze(false); if (cds.collection !== kind) cds.showCollection(kind) }, kind)
       await page.waitForFunction((kind) => { const { cds } = /** @type {any} */ (window); return cds.collection === kind && !cds.state.then && cds.state.since > 1.5 }, { timeout: 20000 }, kind)
       await settled(app)
-      for (const rows of [1, 2, 3]) {
+      for (const rows of [1, 2]) {
         const worst = await page.evaluate((rows) => {
           const { cds, touching } = /** @type {any} */ (window)
           cds.freeze(true)
@@ -137,7 +137,7 @@ for (const place of places) {
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.showCollection('all') })
     await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'all' && !cds.state.then && cds.state.since > 1.5 }, { timeout: 20000 })
     await settled(app)
-    for (const rows of parts.includes('out') ? [1, 2, 3] : []) {
+    for (const rows of parts.includes('out') ? [1, 2] : []) {
       const slots = await page.evaluate((rows) => {
         const { cds, touching } = /** @type {any} */ (window)
         cds.freeze(true)

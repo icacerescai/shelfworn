@@ -1,5 +1,5 @@
 // node tools/comics/name.mjs [pc|phone]: on the Shelf the one in front has its name under it, in two lines, and the name never touches the bar
-// of the views: with one, two and three rows, on a PC and on telephones, with a long title and with nobody's name. All of it stands in the
+// of the views: with one and two rows, on a PC and on telephones, with a long title and with nobody's name. All of it stands in the
 // middle of what the controls leave free, and nothing is under them: in a window of any shape, from a telephone to a screen of 4K. In the other views there is none, and it goes
 // as the controls do. One hidden Chrome at a time, without the graphics card, and nothing is drawn.
 import process from 'node:process'
@@ -35,8 +35,8 @@ async function stands(page, view, named = true) {
 const check = (good, says) => { if (!good) bad++; console.log(`  ${good ? 'ok ' : 'BAD'} ${says}`) }
 
 const PLACES = [
-  { place: 'pc', sizes: [[1920, 1080, 1], [1920, 1080, 2], [1366, 768, 3], [1000, 640, 1], [3440, 1440, 1], [3840, 2160, 1]] },
-  { place: 'phone', sizes: [[360, 740, 1], [360, 740, 2], [360, 740, 3], [360, 640, 1], [740, 360, 1], [820, 1180, 1], [1180, 820, 1]] }
+  { place: 'pc', sizes: [[1920, 1080, 1], [1920, 1080, 2], [1366, 768, 2], [1000, 640, 1], [3440, 1440, 1], [3840, 2160, 1]] },
+  { place: 'phone', sizes: [[360, 740, 1], [360, 740, 2], [360, 640, 1], [360, 640, 2], [740, 360, 1], [820, 1180, 1], [1180, 820, 1]] }
 ]
 for (const { place, sizes } of PLACES.filter(({ place }) => !process.argv[2] || place === process.argv[2])) {
   const [width, height] = sizes[0]
