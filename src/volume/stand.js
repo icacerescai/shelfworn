@@ -23,6 +23,8 @@ const STANDS = { manga: 13.8, comic: 16, book: 15 }
  * purpose, with their name on it. In the hand each is as thick as its pages are.
  */
 export const LEAST_THICK = 0.9
+/** From how much nearer than the card would choose the words of a spine are read there: half way between two copies of them, one too small, they come out soft. */
+export const KEEN = -0.6
 
 /** What a volume takes of the shelf, and how tall it is there, in centimetres. @param {Pick<VolumeMetrics, 'kind' | 'height' | 'thickness'>} m @returns {{ thick: number, tall: number }} */
 export function onShelf(m) {

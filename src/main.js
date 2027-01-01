@@ -1855,7 +1855,7 @@ function arrange() {
     const beyond = (/** @type {number} */ k) => rows.album(k > 0 ? Math.max(...at) + k : Math.min(...at) + k)
     const next = at.length ? Array.from({ length: isShelf() ? 4 * AHEAD : AHEAD }, (_, i) => beyond(way ? way * (i + 1) : i % 2 ? -(i + 1) / 2 : i / 2 + 1)) : []
     const volumes = (/** @type {(Album | null | undefined)[]} */ all) => [...new Set(all.flatMap((album) => (album && volumeOf(album)) || []))]
-    comics.want(volumes(nearest.map(({ album }) => album)), volumes(next), isShelf(), !travels())
+    comics.want(volumes(nearest.map(({ album }) => album)), volumes(next), isShelf(), !travels(), stage.finest() / shelfRows.room().high)
   }
   wantTitles(nearest)
   if (!state.scroll && !state.goal && state.view === VIEWS[0].id) for (const { slot } of nearest) first.add(slot)

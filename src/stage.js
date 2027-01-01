@@ -12,6 +12,7 @@ import { wearMap } from './worn.js'
 import { around, inLayers, touch } from './layers.js'
 import { depthsFor, lensFor } from './layouts.js'
 import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
+import { KEEN } from './volume/stand.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { createCast } from './footing.js'
 import { createJoined } from './volume/joined.js'
@@ -231,6 +232,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     uSpin: { value: 0 },
     uFocus: { value: 0 },
     uLit: { value: 0 },
+    uKeen: { value: 0 },
     uPlain: { value: new Vector4(0, 0, 0, 0) },
     uDim: { value: 0 },
     uRoom: { value: roomMap.texture },
@@ -1397,6 +1399,7 @@ void main() {
     renderer.clear()
     if (under) renderer.render(under, flat)
     stands = Boolean(view.stands)
+    shared.uKeen.value = stands ? KEEN : 0
     if (view.feet && !alone) renderer.render(view.feet, camera)
     drawn = 0
     const depth = (/** @type {Vector3} */ p) => (p.x * p.x + p.y * p.y) * (1 - view.flat) + p.z * p.z
@@ -1971,5 +1974,5 @@ void main() {
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, plasticUnder, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, /** How many pixels tall the picture is when nothing moves. */ finest: () => Math.max(soloSize.y, whole.y), setLight, renew, refuses, shed, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, plasticUnder, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }

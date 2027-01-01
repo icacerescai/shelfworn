@@ -40,7 +40,7 @@ const PLACES = [
 ]
 for (const { place, sizes } of PLACES.filter(({ place }) => !process.argv[2] || place === process.argv[2])) {
   const [width, height] = sizes[0]
-  const app = await openApp({ discs: 160, width, height, mobile: place === 'phone' })
+  const app = await openApp({ discs: 320, width, height, mobile: place === 'phone' })
   const { page } = app
   try {
     await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds?.begun && cds.comics?.items.length }, { timeout: 60000 })

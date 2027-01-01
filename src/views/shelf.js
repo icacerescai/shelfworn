@@ -29,10 +29,6 @@ const AIR = 2.4
 const FREE = { over: 0.114, under: 0.188, beside: 0.016 }
 /** The least that is seen of the room, in centimetres: in one row a case is as tall in the picture as in the other views, whatever is beside it. */
 const LEAST = 23.5
-/** How many times the height that is free a row is long at most: in a wide window there are a few things seen well, and not as many as there is room for. */
-const WIDEST = 1.56
-/** Over how much of its half a row comes out of the page at each end. */
-const COMES = 0.24
 /** How far over the feet of the highest row the eye is, as a part of the row: its feet are seen from above, and never from under. */
 const EYE = 0.62
 /** How far the fronts are from being flush, in centimetres. */
@@ -62,11 +58,10 @@ export function roomFor(rows, tall, aspect, normal = 1, free = FREE, rise = rise
   const front = rows - 1
   const middle = top + (tall + rise + tops) / 2 - ((rows - 1) * apart) / 2
   const half = all / high
-  const across = Math.min(1 - 2 * free.beside, (WIDEST * takes) / aspect)
   const back = (high * normal) / 2 / Math.tan((LENS / 2) * DEG)
   return {
-    rows, tall, rise, apart, high, wide: aspect / normal, front, foot: top - front * apart, back, long: high * aspect * across + EDGE / 2, lift: (over - middle / (high / 2)) / normal,
-    frame: { across, soft: across * COMES, low: over - half, high: over + half, under: (2 * (AIR + rise)) / high, over: (2 * AIR) / high, far: back + 2 * DEEP + 20 }
+    rows, tall, rise, apart, high, wide: aspect / normal, front, foot: top - front * apart, back, long: high * aspect + EDGE / 2, lift: (over - middle / (high / 2)) / normal,
+    frame: { across: 1, soft: 2 * free.beside, low: over - half, high: over + half, under: (2 * (AIR + rise)) / high, over: (2 * AIR) / high, far: back + 2 * DEEP + 20 }
   }
 }
 /** @typedef {ReturnType<typeof roomFor>} Room */

@@ -285,6 +285,7 @@ uniform float uBlank;
 uniform float uWide;
 uniform vec4 uPlain;     // the colour it has until its own paper comes, and how much of that
 uniform float uLit;      // how much more light it takes than the others
+uniform float uKeen;     // on the shelf its words are there to be read: how far from the smaller copies of them
 uniform float uCard;     // the paper that is not printed is the black card of the classic skin
 #ifdef WORN
 uniform float uWear;
@@ -295,7 +296,8 @@ void main() {
   // What is painted may be wider than this side of the strip: its middle is seen, as large as it was painted.
   vec2 size = vec2(textureSize(uLabel, 0));
   float across = (vUv.x - 0.5) * uWide * size.y / (size.x * ${SPINE_TALL}) + 0.5;
-  vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
+  vec2 words = vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y);
+  vec4 t = texture2D(uLabel, words, uKeen);
   if (t.a < 0.5) discard;
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;

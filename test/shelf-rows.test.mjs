@@ -58,10 +58,12 @@ test('one row until somebody says, and never more than three', () => {
   assert.deepEqual([...SHELF_ROWS], [1, 2, 3])
 })
 
-test('in one row a few things are seen, and a case is as tall in the picture as in the other views, in any window', () => {
-  for (const [aspect, least, most] of [[16 / 9, 14, 24], [21 / 9, 14, 24], [4 / 3, 14, 24], [360 / 740, 6, 10], [820 / 1180, 9, 15]]) {
+test('in one row a case is as tall in the picture as in the other views, in any window, and the row goes to its edges', () => {
+  for (const [aspect, least, most] of [[16 / 9, 30, 42], [21 / 9, 40, 56], [32 / 9, 54, 76], [4 / 3, 22, 32], [360 / 740, 7, 12], [820 / 1180, 11, 17]]) {
     const it = rowsOf(400, 1, aspect)
-    const { high } = it.room()
+    const { high, long, frame } = it.room()
+    assert.ok(long >= high * aspect, 'the row is as long as what is seen')
+    assert.ok(frame.across === 1 && frame.soft < 0.1, 'and comes out of the page at its very end')
     const [before, after] = it.reach(100, 0, 1)
     assert.ok(before + after >= least && before + after <= most, `${before + after} in a window ${aspect.toFixed(2)} times as wide as high`)
     assert.ok(12.4 / high > 0.42 && 12.4 / high < 0.56, `a case takes ${(12.4 / high).toFixed(2)} of its height`)

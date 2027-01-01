@@ -41,6 +41,14 @@ test('the joined shaders are the same ones, with each of their numbers and pictu
   assert.ok(!/texture2D\((uMap|uVolumeWearMap),/.test(joined.fragmentShader))
 })
 
+test('the words of a spine are read as finely among the others as alone', () => {
+  const { vertexShader, fragmentShader } = cover({ rounded: true })
+  assert.match(fragmentShader, /texture2D\(uMap, uvTex, uKeen\)/)
+  const joined = joinedShaders(vertexShader, fragmentShader).fragmentShader
+  assert.match(joined, /picked\(uMapIs, uvTex, dFdx\(uvTex\) \* exp2\(uKeen\), dFdy\(uvTex\) \* exp2\(uKeen\)\)/)
+  assert.ok(!/uniform float uKeen/.test(joined))
+})
+
 test('only what looks away is left out: the cut at the other end of a cover, and at both of one at the height of the eye', () => {
   for (const shape of [shapes.spine, shapes.frontCover, createComicGeometry(metricsOf(/** @type {any} */ ({ ...volume, pages: 32 }))).spine]) {
     const { head, tail, none, high } = seenOf(shape)

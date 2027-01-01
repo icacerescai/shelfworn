@@ -216,8 +216,11 @@ function blockOf(volume) {
   return pixels
 }
 
+/** Its spine again, with its own colours and other pixels. @param {Parameters<typeof spineOf>} what @returns {Pixels} */
+export const spineAgain = (...what) => risen(spineOf(...what))
+
 /**
- * What is seen of a volume from outside. @param {Volume} volume @param {CanvasImageSource & { width: number, height: number }} picture its first page
+ * What is seen of a volume from outside, and the `inks` of its spine. @param {Volume} volume @param {CanvasImageSource & { width: number, height: number }} picture its first page
  * @param {{ width: number, height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres; its real `thickness` @param {number} pixels across its cover
  */
 export function outsideOf(volume, picture, size, pixels) {
@@ -228,7 +231,7 @@ export function outsideOf(volume, picture, size, pixels) {
   const half = picture.width / 2
   return {
     front, spine: spineOf(volume, colours, size, Math.round(pixels * tall)),
-    back: isJacket(picture) ? filling(picture, { x: left ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
+    back: isJacket(picture) ? filling(picture, { x: left ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper), inks: colours
   }
 }
 /** What stands for the cover of a volume that has none to show: its name on a colour of its series. @param {{ series: string, title: string }} volume @param {number} wide */

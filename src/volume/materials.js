@@ -215,6 +215,9 @@ uniform float uFlatness;
 uniform float uFocus;
 uniform vec4 uPlain;     // the colour it has until its cover comes, and how much of that
 uniform float uLit;      // how much more light it takes than the others
+#ifdef ROUNDED
+uniform float uKeen;     // on the shelf its words are there to be read: how far from the smaller copies of them
+#endif
 uniform float uSoftPad;
 uniform float uNight;
 // By night the page is ash, and a cover of its colour would have no end: there its edge takes some light, and more the more it is like the page.
@@ -225,7 +228,11 @@ void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
+#ifdef ROUNDED
+  vec3 ink = mix(texture2D(uMap, uvTex, uKeen).rgb, uPlain.rgb, uPlain.a);
+#else
   vec3 ink = mix(texture2D(uMap, uvTex).rgb, uPlain.rgb, uPlain.a);
+#endif
   if (uVolumeWear > 0.0) {
     vec4 mark = texture2D(uVolumeWearMap, uvTex);
     ink = mix(ink, mark.rgb, mark.a * uVolumeWear);
@@ -342,7 +349,7 @@ void main() {
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
       uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 }, uNight: night,
-      uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uLit: { value: 0 }, uPlain: { value: new Vector4(0, 0, 0, 0) }, uOpenSign: { value: openSign },
+      uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uLit: { value: 0 }, uKeen: { value: 0 }, uPlain: { value: new Vector4(0, 0, 0, 0) }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) }
     },
     side: doubleSided ? DoubleSide : FrontSide, transparent: true, blending: NormalBlending, depthWrite: true

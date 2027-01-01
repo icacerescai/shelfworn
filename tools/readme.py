@@ -981,11 +981,11 @@ def views(theme, lang):
     p = Picture(760, 420, round(each * 5, 1), each * 3 + 1, {'en': 'CDs, comics, manga and books go from one view to another: Cascade, Wave, Shelf, Crate and Floor.',
                                                            'es': 'CD, cómics, mangas y libros pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Suelto.'}[lang], theme, True)
     p.near = .9
-    row = standing({o: MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)] for o in range(-12, 13)}, 1.72, 320)
+    row = standing({o: MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)] for o in range(-18, 19)}, 1.72, 320)
 
     def on_shelf(t, late=0.):
         return ease(t, each * 2 - 1 + late, each * 2 - .25 + late) - ease(t, each * 3 - 1, each * 3 - .4)
-    for far in range(12, 5, -1):  # what only the Shelf has room for: it comes up to its feet, the middle first
+    for far in range(18, 5, -1):  # what only the Shelf has room for: it comes up to its feet, the middle first
         for o in (-far, far):
             media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
 
@@ -993,7 +993,7 @@ def views(theme, lang):
                 return at[0], at[1] + 60 * (1 - on_shelf(t, late)), *at[2:]
 
             def there(t, far=far, late=.012 * far):
-                return on_shelf(t, late) * clamp((13 - far) / 3)
+                return on_shelf(t, late) * clamp((19 - far) / 2)
             p.add(book_box(p, item_id, rises, lang, there) if media == 'book' else box(p, item_id, rises, lang, there))
     for o in range(5, -6, -1):  # the farthest first
         media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]

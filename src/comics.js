@@ -28,7 +28,7 @@ import { createWaits } from './waits.js'
 /** What stands in the row for a volume: named as a disc is, so that it is sorted with them. @typedef {Album & { volume: Shelved }} Item */
 /** The lens and the window it is seen through. @typedef {{ fov: number, aspect: number }} Eye */
 /** @typedef {ReturnType<typeof createVolumeObject>} VolumeObject */
-/** @typedef {{ object: VolumeObject, scene: Scene, shadow: Scene, box: Box3, open: Box3, rtl: boolean, left: boolean | null, hard: boolean, sent: { ok: boolean }, used: number }} Made `sent`: every texture reached the card while the page was visible */
+/** @typedef {{ object: VolumeObject, scene: Scene, shadow: Scene, box: Box3, open: Box3, rtl: boolean, left: boolean | null, hard: boolean, sent: { ok: boolean }, used: number, says: (pixels: number) => import('./volume/wear-worker.js').Again }} Made `says`: what its spine is drawn from again; `sent`: every texture reached the card while the page was visible */
 /**
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
@@ -37,7 +37,7 @@ import { createWaits } from './waits.js'
  */
 
 /** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean, hard: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
-/** @typedef {Record<'front' | 'spine' | 'back' | 'paper', import('./volume/dress.js').Picture>} Outside */
+/** @typedef {Record<'front' | 'spine' | 'back' | 'paper', import('./volume/dress.js').Picture> & { inks: import('./volume/wear-worker.js').Again[1] }} Outside */
 
 const UNDER = 136 // pixels that the bar takes at the foot of a phone held upright, with what it keeps from the edge
 /** A bound volume with a square glued spine from so many pages on. */
@@ -91,6 +91,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   let items = []
   const WIDE = handheld ? 360 : 512 // pixels across a cover
   const NEAR = handheld ? 960 : 1280 // and in the hand
+  /** How many spines of the shelf are drawn as large as they are seen, from the middle out, and how tall at most, in pixels. */
+  const [KEENEST, TALLEST] = handheld ? [12, 1400] : [40, 2000]
   const TRIES = 3 // times that a cover is tried
   const CALM = 400 // milliseconds without the shelf moving until the rest is seen to
   const LATE = handheld ? 700 : 250 // milliseconds without its cover until its name stands in its place
@@ -391,7 +393,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     })
     const [x, y, z] = halfExtentsOf(size)
     // Open, its cover is at the other side of the spine, and while it goes there, in front.
-    return { object, scene, shadow, box: new Box3(new Vector3(-x, -y, -z), new Vector3(x, y, z)), open: new Box3(new Vector3(-3 * x, -y, -z), new Vector3(3 * x, y, z + 2 * x)), rtl: it.rtl, left: it.left ?? null, hard: it.hard, sent, used: performance.now() }
+    return { object, scene, shadow, box: new Box3(new Vector3(-x, -y, -z), new Vector3(x, y, z)), open: new Box3(new Vector3(-3 * x, -y, -z), new Vector3(3 * x, y, z + 2 * x)), rtl: it.rtl, left: it.left ?? null, hard: it.hard, sent, used: performance.now(), says: (pixels) => [it, outside.inks, spineOnShelf(size), pixels] }
   }
   /** What stands in a volume's place until its cover comes. @type {Map<string, Made>} */
   const plain = new Map()
@@ -458,8 +460,48 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     names.set(item.id, { item, body, outside })
     wake()
   }
+  /** Those of the shelf whose spine is drawn again as large as it is seen there, and how tall, in pixels. @type {Map<string, { tall: number, bytes: number }>} */
+  const keen = new Map()
+  let keening = false
+  /** What it wears among the others, without a finer spine. @param {string} id @param {readonly ('front' | 'spine' | 'back')[]} [parts] */
+  function asOthers(id, parts) {
+    keen.delete(id)
+    objects.get(id)?.object.resetCover(parts)
+  }
+  /**
+   * The spines nearest the middle get as many pixels as the screen has for them, one at a time, and give them back as they go away: what all of them wear is enough for the other views.
+   * @param {number} dots how many pixels a centimetre of the shelf takes, and 0 away from it
+   */
+  async function sharpen(dots) {
+    const those = dots ? near.slice(0, KEENEST) : []
+    for (const id of keen.keys()) if (!those.some((i) => i.id === id) && !outs().some((o) => o.item.id === id)) asOthers(id, ['spine'])
+    if (keening || document.hidden || travels) return
+    for (const item of those) {
+      const it = objects.get(item.id)
+      const { kind, height, width } = it?.object.metrics ?? {}
+      if (!it || !kind || !height || !width || outs().some((o) => o.item === item)) continue
+      const needs = Math.min(TALLEST, dots * onShelf({ kind, height, thickness: 1 }).tall)
+      const tall = Math.ceil(needs / 100) * 100
+      if (needs < 1.08 * Math.round((WIDE * height) / width) || keen.get(item.id)?.tall === tall) continue
+      keening = true
+      const drawn = await madeApart({ again: it.says(tall) }).catch(() => null)
+      const spine = drawn && makeTexture(drawn, stage().anisotropy)
+      if (spine) await send(spine)
+      keening = false
+      if (spine && objects.get(item.id) === it && asSpines && near.some((i) => i.id === item.id) && !document.hidden && !outs().some((o) => o.item === item)) {
+        letGo(spine)
+        it.object.setCover({ spine })
+        keen.set(item.id, { tall, bytes: (drawn.width * drawn.height * 16) / 3 })
+      } else {
+        spine?.dispose()
+        if (!drawn) keen.set(item.id, { tall, bytes: 0 }) // it is not asked for with each picture
+      }
+      return wake()
+    }
+  }
   /** @param {string} id */
   function drop(id) {
+    keen.delete(id)
     for (const each of [objects, named]) {
       each.get(id)?.object.dispose()
       each.delete(id)
@@ -839,6 +881,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         const it = objects.get(o.item.id)
         if (it && !over(o) && !document.hidden) {
           all.forEach(letGo)
+          keen.delete(o.item.id)
           it.object.setCover({ front, spine, back })
           o.near = 'yes'
           wake()
@@ -964,9 +1007,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Back to its place, from wherever it is. */
   function putBack() {
     if (!out || reader) return
-    const it = objects.get(out.item.id)
     // Restore shelf resolution when going back in.
-    it?.object.resetCover(['spine'])
+    asOthers(out.item.id, ['spine'])
     if (out.near === 'yes') out.near = 'no'
     Object.assign(out, { reads: null, ready: false, held: false })
     document.body.classList.remove('reading')
@@ -1080,7 +1122,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     ahead = []
     trim(new Set(near.map((i) => i.id)), 0)
     if (o.near !== 'yes') return
-    objects.get(o.item.id)?.object.resetCover(['spine', 'back'])
+    asOthers(o.item.id, ['spine', 'back'])
     o.near = 'no'
   }
   /** The reader is closed: the volume has its last picture, is where the reader was, and goes back. @param {Out} o @param {import('./reader/reader.js').Last} last */
@@ -1167,7 +1209,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       o.print = { before: null, after: null }
       wear(o)
       const it = objects.get(o.item.id)
-      it?.object.resetCover()
+      asOthers(o.item.id)
       if (handheld) it?.object.setFine(false)
       return false
     })
@@ -1228,8 +1270,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     rtl: (item) => rtlOf(item.volume) === true,
     /** What the words of its spine are drawn from, or null for one that has its own. @param {Item} item */
     wordsOf: (item) => (objects.has(item.id) ? null : spineOf(item)),
-    /** What is in reach, the nearest first: it is made in that order. @param {Item[]} seen @param {Item[]} next and after those, the ones that would come into it @param {boolean} [shelf] there each has its name on its spine already @param {boolean} [still] nothing moves: more than one may be made with a picture */
-    want(seen, next, shelf = false, still = false) {
+    /** What is in reach, the nearest first: it is made in that order. @param {Item[]} seen @param {Item[]} next and after those, the ones that would come into it @param {boolean} [shelf] there each has its name on its spine already @param {number} [dots] how many pixels a centimetre of that shelf takes @param {boolean} [still] nothing moves: more than one may be made with a picture */
+    want(seen, next, shelf = false, still = false, dots = 0) {
       if (seen.length !== near.length || seen[0]?.id !== near[0]?.id) sought = performance.now()
       near = seen
       ahead = next
@@ -1244,6 +1286,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       void bring()
       later()
       trim(new Set([...seen, ...next].map((i) => i.id)), kept())
+      void sharpen(shelf ? dots : 0)
     },
     /** The shelf shows none of them from now on: what was still to come for it is let go. */
     leave() {
@@ -1254,6 +1297,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       queue.clear()
       waiting.clear()
       names.clear()
+      void sharpen(0)
       later()
     },
     step,
@@ -1404,7 +1448,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     reset,
     /** For the checks. */
     state: () => ({
-      volumes: items.length, made, settled: settled.size, objects: objects.size, coming: coming.size + waiting.size, warm, holds: holds(), going: back.length, reader: reader?.state() ?? null,
+      volumes: items.length, made, settled: settled.size, objects: objects.size, coming: coming.size + waiting.size, warm, holds: holds(), going: back.length, keen: { many: keen.size, bytes: [...keen.values()].reduce((sum, { bytes }) => sum + bytes, 0) }, reader: reader?.state() ?? null,
       ready: warm && near.every(({ id }) => objects.has(id) || blind.has(id)), out: out && { id: out.item.id, at: out.at, ...out.state, wears: out.near === 'yes', bend: bends.get(out)?.body ?? 0, side: objects.get(out.item.id)?.object.metrics.spineSide ?? -1 }
     }),
     reader: () => reader,

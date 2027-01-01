@@ -77,6 +77,7 @@ export function joinedShaders(vertex, fragment) {
   let drawn = f.left
   for (const name of pickedIn(fragment)) {
     drawn = drawn.replace(`uniform sampler2D ${name};`, `#define ${name}At(p) picked(${which(name)}, p, dFdx(p), dFdy(p))`)
+      .replace(new RegExp(`texture2D\\(${name}, (\\w+), (\\w+)\\)`, 'g'), (_, at, keen) => `picked(${which(name)}, ${at}, dFdx(${at}) * exp2(${keen}), dFdy(${at}) * exp2(${keen}))`)
       .replaceAll(`texture2D(${name}, `, `${name}At(`).replaceAll(`textureSize(${name}, 0)`, `sized(${which(name)})`)
   }
   return {

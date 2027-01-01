@@ -6,6 +6,7 @@ import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry,
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, FINISHES, grain } from './materials.js'
 import { metricsOf, pageHalfDepthOf } from './metrics.js'
 import { linesOf, sliced } from './soft.js'
+import { KEEN } from './stand.js'
 
 /**
  * @typedef {import('./metrics.js').Volume} Volume
@@ -331,6 +332,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     // Its wire stays as thin as it is, and goes in under the name.
     staples?.scale.set(1 - 0.02 * much, 1, 1 / thicker)
     shelved = much
+    spineMat.uniforms.uKeen.value = KEEN * much
     if (paper && !plainNow) spineMat.uniforms.uPlain.value.set(...paper, 1 - shelved)
   }
   /** @param {boolean} on */
