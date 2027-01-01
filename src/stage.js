@@ -14,6 +14,7 @@ import { depthsFor, lensFor } from './layouts.js'
 import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { createCast } from './footing.js'
+import { createJoined } from './volume/joined.js'
 import { ROOM, BEFORE, BLUR, FINISH, FULL, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
 import { inksOf } from './inks.js'
 import { CREAM, isLight, lit, NIGHT, onTheme, themed } from './theme.js'
@@ -1068,57 +1069,36 @@ void main() {
     for (const mesh of scene.children) /** @type {InstancedMesh} */ (mesh).count = n
     return scene
   }
-  /** The volumes of a shelf, as one scene. */
-  const shelfful = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
-  /** What draws the pieces of a volume that is in more than one place, in each of them. @type {Mesh[]} */
-  const twins = []
+  const [volumesJoined, papersJoined] = [createJoined(kindOf), createJoined(() => 0)]
   /**
-   * Draws volumes that stand between others in one go. One by one, each changed the card's program three times, and that was most of what a shelf of comics took on graphics without a card of their own.
+   * Draws volumes that stand between others all together. One by one, each changed the card's program three times, its shape and its numbers, and that was most of what a shelf took on graphics without a card of their own.
    * @param {Placed[]} volumes the farthest first
    */
-  function shelve(volumes) {
-    /** The same one can be in more than one place, and those with no cover yet share what stands for them. @type {Map<Scene, number>} */
-    const times = new Map()
-    for (const { book } of volumes) if (book) times.set(book.scene, (times.get(book.scene) ?? 0) + 1)
-    /** @type {{ mesh: Mesh, order: number }[]} */
-    const were = []
-    /** @type {Mesh[]} */
-    const list = []
-    let used = 0
-    /** Which one what is shared is like now. @type {Map<Scene, Placed>} */
-    const like = new Map()
+  const shelve = (volumes) => volumesJoined.draw(renderer, camera, (add) => {
     for (const c of volumes) {
       setMatrices(c)
-      const { scene } = dressed(c)
-      const twice = (times.get(scene) ?? 0) > 1
-      scene.traverseVisible((mesh) => {
-        if (!(mesh instanceof Mesh)) return
-        let one = mesh
-        if (twice) {
-          one = twins[used++] ??= Object.assign(new Mesh(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false })
-          Object.assign(one, { geometry: mesh.geometry, material: mesh.material })
-          one.matrixWorld.copy(mesh.matrixWorld)
-          // Its uniforms are those of the last one it was: it is made this one again, right before.
-          one.onBeforeRender = () => {
-            if (like.get(scene) !== c) {
-              setMatrices(c)
-              dressed(c)
-              like.set(scene, c)
-            }
-            /** @type {ShaderMaterial} */ (one.material).uniformsNeedUpdate = true
-          }
-        } else were.push({ mesh, order: mesh.renderOrder })
-        // What is nearer hides what is farther whatever the order: those of a kind go one after another.
-        one.renderOrder = kindOf(one)
-        list.push(one)
-      })
+      // The same one can be in more than one place, and those with no cover yet share what stands for them: each is given as it is there.
+      dressed(c).scene.traverseVisible((mesh) => { if (mesh instanceof Mesh) add(mesh) })
     }
-    shelfful.children = list
-    renderer.render(shelfful, camera)
-    shelfful.children = []
-    for (const { mesh, order } of were) mesh.renderOrder = order
-    // Nothing of a volume that goes is held here.
-    for (let i = 0; i < used; i++) Object.assign(twins[i], { geometry: full, material: dark, onBeforeRender: () => {} })
+  })
+  /** And the papers of the spines of cases that stand so. @param {Placed[]} cases @param {boolean} close */
+  const label = (cases, close) => papersJoined.draw(renderer, camera, (add) => {
+    for (const c of cases) {
+      setMatrices(c)
+      const { all } = (c.double && edges.double) || edges.single
+      const worn = setWear(c, close || !least)
+      labelled(c)
+      add(/** @type {Mesh} */ (((worn && all.wornLabel) || all.label).children[0]))
+      shared.uPlain.value.w = 0
+    }
+  })
+  /** What the paper of a spine says, and how wide it is. @param {Placed} c */
+  function labelled(c) {
+    shared.uLabel.value = c.skin.label
+    if (c.waits && c.tint) shared.uPlain.value.set(c.tint[0], c.tint[1], c.tint[2], 1)
+    sidePaper.uniforms.uBlank.value = 0
+    sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
+    bare.uniforms.uCard.value = c.skin.front ? 1 : 0
   }
   /** One number for all that is drawn with the same program. @param {Mesh} mesh */
   function kindOf({ material }) {
@@ -1146,12 +1126,8 @@ void main() {
     const worn = setWear(c, close || !least)
     if (edged(c)) {
       const edge = (c.double && edges.double) || edges.single
-      shared.uLabel.value = c.skin.label
-      if (c.waits && c.tint) shared.uPlain.value.set(c.tint[0], c.tint[1], c.tint[2], 1)
-      sidePaper.uniforms.uBlank.value = 0
-      sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
-      bare.uniforms.uCard.value = c.skin.front ? 1 : 0
-      renderer.render(among ? (worn && edge.all.wornLabel) || edge.all.label : (worn && edge.worn) || edge.papers, camera)
+      labelled(c)
+      if (!among) renderer.render((worn && edge.worn) || edge.papers, camera)
       shared.uPlain.value.w = 0
       if (!c.skin.front) return
       shared.uFront.value = c.skin.front
@@ -1463,6 +1439,8 @@ void main() {
     const among = new Set()
     const every = edges.double ? [edges.single, edges.double] : [edges.single]
     for (const { all } of every) all.count = all.high = 0
+    /** @type {Placed[]} */
+    const labels = []
     if (first) for (const s of [...seen].reverse()) {
       const { c } = s
       if (c.book) continue
@@ -1471,12 +1449,14 @@ void main() {
       const joins = all.count < all.most && edged(c)
       if (joins) {
         among.add(s)
+        labels.push(c)
         all.tints.array.set(c.tint ?? NONE, 3 * all.count)
         caseMatrix.toArray(all.places.array, 16 * all.count++)
         all.high = Math.max(all.high, s.rect[3])
       }
       printed(c, view.close === 1, joins)
     }
+    if (labels.length) label(labels, view.close === 1)
     for (const { all } of every) if (all.count) {
       for (const [list, each] of /** @type {const} */ ([[all.places, 16], [all.tints, 3]])) {
         list.clearUpdateRanges()
@@ -1651,7 +1631,7 @@ void main() {
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   async function compile() {
     for (const scene of groups) await compiled(scene, camera, on.target)
-    for (const scene of [edges.single.papers, edges.single.shell, edges.single.all.insides, edges.single.all.far]) await compiled(scene, camera, on.target)
+    for (const scene of [edges.single.papers, edges.single.shell, edges.single.all.insides, edges.single.all.far, papersJoined.ahead(edges.single.all.label)]) await compiled(scene, camera, on.target)
     for (const scene of [blur.scene, veil, night]) await compiled(scene, flat, on.target)
     for (const scene of [finish.scene, plainly.scene, stretch.scene]) await compiled(scene, flat, null)
   }
@@ -1968,8 +1948,11 @@ void main() {
     return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)]
   }
 
-  /** The program a volume is drawn with, before it is first seen. @param {Scene} scene */
-  const prepare = (scene) => compiled(scene, camera, on.target)
+  /** The programs a volume is drawn with, before it is first seen. @param {Scene} scene @param {boolean} [among] also those it is drawn with among others on a shelf */
+  async function prepare(scene, among = false) {
+    await compiled(scene, camera, on.target)
+    if (among) await compiled(volumesJoined.ahead(scene), camera, on.target)
+  }
 
   /** Sends a texture to the card right away, while the page is visible. @param {Texture} texture @returns {boolean} whether the card took it */
   function upload(texture) {

@@ -277,7 +277,10 @@ void main() {
 #ifdef FINE
   // It is for what is looked at from near: where a pixel is as wide as its grains, they would come and go as the shelf moves.
   float near = 1.0 - smoothstep(0.035, 0.085, max(length(dFdx(cm)), length(dFdy(cm))));
-  vec2 tooth = (texture2D(uGrain, cm / ${GRAIN.wide.toFixed(1)}).rg - 0.5) * near;
+  // And where there is none of it, it is not looked up. Its slopes are given, for inside a choice the card cannot tell them.
+  vec2 grains = cm / ${GRAIN.wide.toFixed(1)}, across = dFdx(grains), down = dFdy(grains);
+  vec2 tooth = vec2(0.0);
+  if (near > 0.0) tooth = (textureGrad(uGrain, grains, across, down).rg - 0.5) * near;
   lean += (vAcross * tooth.x + vUp * tooth.y) * uFinish.x * 2.0;
 #ifndef ROUNDED
   lean += (vAcross * (0.020 * sin(cm.y * 0.31 + cm.x * 0.17 + 1.3) + 0.012 * sin(cm.y * 0.83 - cm.x * 0.52)) + vUp * 0.016 * sin(cm.x * 0.45 + cm.y * 0.21)) * still * uFinish.y;

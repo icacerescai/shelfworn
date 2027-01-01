@@ -656,7 +656,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const kinds = [...new Map(items.map(({ volume }) => [plainKey(volume), volume])).values()]
     void (async () => {
       const [{ scene, shadow }] = await Promise.all(kinds.map((volume) => plainAhead(volume)))
-      await stage().prepare(scene)
+      await stage().prepare(scene, true)
       await stage().prepare(shadow)
       // The fine cover is compiled before a person can take a volume out.
       const fine = await plainAhead(items[0].volume, true)
