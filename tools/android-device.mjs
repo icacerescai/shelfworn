@@ -706,7 +706,12 @@ try {
   }
   await page(() => Object.assign(/** @type {any} */ (window).cds.state, { goal: 0 }))
   await page('cds.wake()')
-  await wait(2500)
+  // It is touched where it is once it is there: a slow machine is still bringing the view after the seconds that it takes on others.
+  await until(() => page(() => {
+    const { state, mixAt } = /** @type {any} */ (window).cds
+    return Math.abs(state.scroll - state.goal) < 0.001 && mixAt(Math.round(state.scroll))[state.view] > 0.999
+  }), 'the shelf at rest, before a disc is touched')
+  await wait(1000)
   await tap(await front())
   await until(async () => { const s = await state(); return s.out && s.list === 4 }, 'a tap takes a disc out')
   await wait(2500)
