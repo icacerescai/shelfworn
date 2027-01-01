@@ -51,6 +51,8 @@ export async function visit({ screen = 'phone', path = '/', query = '', hash = '
   if ('isMobile' in SCREENS[screen]) await page.setUserAgent((await browser.userAgent()).replace('HeadlessChrome', 'Chrome').replace(/\(.*?\)/, '(Linux; Android 10; K)').replace(' Safari/', ' Mobile Safari/'))
   // Said either way: a machine can have it off for everybody, as GitHub's do.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }])
+  // A check is not a visit to count: with no place told, nothing is (web/app/measure.js), on this machine as on GitHub's.
+  await page.emulateTimezone('UTC')
   if (before) await before(page)
   await page.goto(`${origin}${path}?${query}${hash}`, gate ? { waitUntil: 'domcontentloaded' } : undefined)
   return {

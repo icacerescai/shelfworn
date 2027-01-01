@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
+import { writeBook } from './books.mjs'
 import { SAYS } from './app/words.js'
 import { buildMine, PLACES } from './mine/build.mjs'
 
@@ -54,7 +55,10 @@ const lines = new Map([
   ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }],
   ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }],
   // Nothing is unpacked here, so there is nobody to ask how it goes.
-  ['await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)', { to: 'null', used: false }]
+  ['await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)', { to: 'null', used: false }],
+  // A PDF is a file of the site, read by its parts; and on the shelf it wears the cover drawn for it, or pdf.js would be brought for that.
+  ['const res = await fetch(`/api/comic-range/${id}?from=${from}&length=${length}`)', { to: 'const res = await globalThis.__webRange(id, from, length)', used: false }],
+  ["if (volume.mode === 'pdf') return renderSinglePdfPage(id, n, maxSide)", { to: "if (volume.mode === 'pdf' && n > 0) return renderSinglePdfPage(id, n, maxSide)", used: false }]
 ])
 const signed = (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => path.replace(/\.\w+$/, (end) => `.${createHash('sha256').update(bytes).digest('hex').slice(0, 8).toUpperCase()}${end}`)
 function readdress(/** @type {string} */ text) {
@@ -84,7 +88,17 @@ for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/sc
   assets.set(path, { bytes, to: signed(path.startsWith('/static/') ? path : `/static${path}`, bytes), used: false })
 }
 const [painter, listen, decode, wearWorker] = await Promise.all(['src/painter.js', 'src/players/listen.js', 'src/reader/decode.js', 'src/volume/wear-worker.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
+const choice = (await build({ ...shared, entryPoints: [join(WEB, 'app/choice.js')], write: false })).outputFiles[0]
 const readerStyle = Buffer.from(readdress(await readFile(join(ROOT, 'src/reader/reader.css'), 'utf8')))
+// It brings reader.css by a name beside its own, and here that file goes by its signed one.
+const textSource = readdress(await readFile(join(ROOT, 'src/reader/text-reader.css'), 'utf8'))
+if (!textSource.includes("@import 'reader.css';")) throw new Error('text-reader.css no longer imports reader.css the way the site rewrites it')
+const textStyle = Buffer.from(textSource.replace("@import 'reader.css';", `@import '${signed('/src/reader/reader.css', readerStyle)}';`))
+// pdf.js, for the sample PDF, and the app's own worker of it.
+const [pdf, pdfWorking] = await Promise.all(['pdf.min.mjs', 'pdf.worker.min.mjs'].map((file) => readFile(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', file))))
+const pdfWorkingTo = signed('/vendor/pdfjs/build/pdf.worker.min.mjs', pdfWorking)
+assets.set('/vendor/pdfjs/build/pdf.worker.min.mjs', { bytes: pdfWorking, to: pdfWorkingTo, used: false })
+const pdfWorker = Buffer.from(readdress((await build({ ...shared, external: ['/vendor/*'], entryPoints: [join(ROOT, 'src/reader/pdf-worker.js')], write: false })).outputFiles[0].text))
 const [softPaper, crispPaper] = await Promise.all(['public/paper/soft.mp3', 'public/paper/crisp.mp3'].map((file) => readFile(join(ROOT, file))))
 const softPaperTo = signed('/paper/soft.mp3', softPaper)
 const crispPaperTo = signed('/paper/crisp.mp3', crispPaper)
@@ -95,11 +109,16 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/reader/decode.js', decode.contents],
   ['/src/volume/wear-worker.js', wearWorker.contents],
   ['/src/reader/reader.css', readerStyle],
+  ['/src/reader/text-reader.css', textStyle],
+  ['/src/reader/pdf-worker.js', pdfWorker],
+  ['/vendor/pdfjs/build/pdf.min.mjs', pdf],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
-  ['/theme-start.js', await readFile(join(ROOT, 'public/theme-start.js'))],
+  // The app's, and after it what only the site has to know before its first picture.
+  ['/theme-start.js', Buffer.concat(await Promise.all([join(ROOT, 'public/theme-start.js'), join(WEB, 'app/straight.js')].map((file) => readFile(file))))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/discord.jpg', await readFile(join(WEB, 'static/discord.jpg'))],
   ['/discord.js', await readFile(join(WEB, 'app/discord.js'))],
+  ['/choice.js', choice.contents],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
@@ -117,7 +136,7 @@ const app = await build({
   ...shared, entryPoints: { app: join(WEB, 'app/main.js'), site: join(WEB, 'app/site.css') }, outdir: DIST, splitting: true, metafile: true, plugins: [seams, addresses],
   entryNames: '[name].[hash]', chunkNames: 'part.[hash]', assetNames: '[name].[hash]', loader: { '.woff2': 'file', '.ogg': 'file' }, external: ['/static/*'],
   // The app tells its server the language by a cookie: here there is no server to tell.
-  define: { 'document.cookie': 'globalThis.untold' }
+  define: { 'document.cookie': 'globalThis.untold', SHELFWORN_VERSION: JSON.stringify(JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version) }
 })
 // Verify no three.js module is ever duplicated across chunks (and core three.js lives in exactly one shared chunk).
 const threeSeen = new Map()
@@ -141,7 +160,8 @@ if (missing.length) console.warn(`${missing.length} tracks have no music here ye
 const json = (/** @type {string} */ at, /** @type {unknown} */ what) => writeFile(join(DIST, 'api', at), JSON.stringify(what))
 /** The name each disc's cover goes by. @type {Map<string, string>} */
 const covers = new Map()
-for (const file of await readdir(join(WEB, 'discs/covers'))) {
+// Only those of the discs on the shelf go out: the tools of tools/ paint with others there too.
+for (const file of (await readdir(join(WEB, 'discs/covers'))).filter((f) => discs.some((d) => f === `${d.id}.webp`))) {
   const whole = await readFile(join(WEB, 'discs/covers', file))
   const small = await sharp(whole).resize(512, 512).webp({ quality: 80, effort: 6 }).toBuffer()
   const name = signed(file, Buffer.concat([whole, small]))
@@ -149,7 +169,7 @@ for (const file of await readdir(join(WEB, 'discs/covers'))) {
   await Promise.all([writeFile(join(DIST, 'covers/whole', name), whole), writeFile(join(DIST, 'covers/small', name), small)])
 }
 await json('albums', discs.map(({ id, title, artist, year, tracks, licence, page }) => ({ id, title, artist, year, tracks: tracks.length, hasCover: covers.get(id), licence, page: page ?? (tracks.some((t) => t.file) ? '/credits.txt' : undefined) })))
-/** Sample comics, manga and a book with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', samplePages: number, mark: string }[]} */
+/** Sample comics, manga and a book with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', samplePages?: number, mark: string, file?: string }[]} */
 const comicDefs = await read('comics.json')
 await mkdir(join(DIST, 'comics/covers'), { recursive: true })
 await mkdir(join(DIST, 'comics/pages'), { recursive: true })
@@ -160,13 +180,15 @@ for (const vol of comicDefs) {
   const coverName = signed(`/comics/covers/${vol.id}.webp`, smallCover)
   await writeFile(join(DIST, coverName), smallCover)
   const pageUrls = [coverName]
-  for (let i = 1; i <= vol.samplePages; i++) {
+  // A whole book has its own file in web/books, and of the others only a few drawn pages are here.
+  const whole = vol.file ? await writeBook(DIST, vol.id, join(WEB, 'books', vol.file)) : null
+  for (let i = 1; i <= (vol.samplePages ?? 0); i++) {
     const bytes = await readFile(join(WEB, 'comics/pages', `${vol.id}-${i}.webp`))
     const name = signed(`/comics/pages/${vol.id}-${i}.webp`, bytes)
     await writeFile(join(DIST, name), bytes)
     pageUrls.push(name)
   }
-  comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls })
+  comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls, ...whole })
 }
 await json('comics', comicsApi)
 await json('config', { output: 'direct', away: true })
@@ -198,6 +220,11 @@ await Promise.all([
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),
   writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/es/</loc></url>\n</urlset>\n`),
+  // What the site counts, in words, in each language.
+  ...[['privacy.html', 'privacy'], ['privacy.es.html', 'es/privacy']].map(([from, to]) => readFile(join(WEB, from), 'utf8').then(async (page) => {
+    await mkdir(join(DIST, to), { recursive: true })
+    await writeFile(join(DIST, to, 'index.html'), readdress(page).replaceAll('{{here}}', SITE))
+  })),
   readFile(join(WEB, 'discord.html'), 'utf8').then(async (page) => {
     await mkdir(join(DIST, 'discord'))
     await writeFile(join(DIST, 'discord/index.html'), readdress(page).replaceAll('{{here}}', SITE))
@@ -218,6 +245,10 @@ const languages = {
   en: { path: '/', title: 'Music player, comic reader and EPUB reader | Shelfworn', share_title: 'Shelfworn: music player, comic and manga reader, EPUB reader', description: 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.', share_alt: 'The Shelfworn logo, Your collection, back on the shelf, and Music, Comics and manga, Books, beside a CD case, a manga volume and a book', locale: 'en_US', alternate_locale: 'es_AR', noscript_description: 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.', noscript_javascript: 'The interactive collection on this page needs JavaScript.', artists: 'other people', features: ['Plays FLAC, WAV, MP3, M4A, Ogg Vorbis and Opus files as CD cases on a 3D shelf', 'Opens comics and manga in CBZ, CBR, CB7, CBT, ZIP, PDF and image folders, in either reading direction', 'Opens EPUB and PDF books', 'Shows lyrics from the song or from an .lrc file'] },
   es: { path: '/es/', title: 'Reproductor de música, lector de cómics y EPUB | Shelfworn', share_title: 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB', description: 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.', share_alt: 'El logo de Shelfworn y, en inglés, Tu colección, de vuelta en el estante, y Música, Cómics y manga, Libros, junto a una caja de CD, un tomo de manga y un libro', locale: 'es_AR', alternate_locale: 'en_US', noscript_description: 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.', noscript_javascript: 'La colección interactiva de esta página necesita JavaScript.', artists: 'otras personas', features: ['Reproduce archivos FLAC, WAV, MP3, M4A, Ogg Vorbis y Opus como cajas de CD en un estante 3D', 'Abre cómics y manga en CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, en los dos sentidos de lectura', 'Abre libros EPUB y PDF', 'Muestra la letra que está en la canción o en un archivo .lrc'] }
 }
+/** The covers of the made-up shelf, a volume among every few discs, as many as fill the largest window behind the door. */
+const hung = [...covers.values()].map((name) => `/covers/small/${name}.webp`)
+for (const [i, { cover }] of comicsApi.entries()) hung.splice(i * 3 + 1, 0, cover)
+const wall = Array.from({ length: 84 }, (_, i) => `<img src="${hung[i % hung.length]}" alt="">`).join('')
 const support = await read('support.json')
 const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
 /** @param {'en' | 'es'} lang */
@@ -226,7 +257,7 @@ function page(lang) {
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.portable, support.links.android].filter(Boolean), softwareVersion: version, inLanguage: ['en', 'es'], license: 'https://spdx.org/licenses/GPL-3.0-or-later.html', image: `${SITE}${/** @type {{ to: string }} */ (assets.get('/static/share.jpg')).to}`, featureList: words.features, sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
   const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
   const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
-  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, own_shelf_at: PLACES[lang], url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
+  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, own_shelf_at: PLACES[lang], wall, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)
 }

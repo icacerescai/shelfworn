@@ -120,11 +120,15 @@ if (does('start')) {
       await page.waitForSelector('#main:enabled', { timeout: SLOW })
       const words = (await page.evaluate(() => document.body.innerText)).split(/\s*\n\s*|(?<=\S) (?=Windows|Android|Privac|Español|English)/).map((w) => w.trim()).filter(Boolean)
       // On a telephone nothing is dropped.
-      assert.deepEqual(words, [t.title, t.lead, t.choose, ...(screen === 'desk' ? [t.drop] : []), t.made, t.other_language, 'Windows', 'Android', t.privacy])
+      // On a telephone there is seldom a folder to choose: there the sample shelf is the first and the strong one.
+      assert.deepEqual(words, [t.title, t.lead, ...(screen === 'desk' ? [t.choose, t.drop, t.made] : [t.made, t.choose]), t.other_language, 'Windows', 'Android', t.privacy])
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'it does not fit')
       if (screen === 'desk') assert.equal(await page.$$eval('#ways a', (all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size), 1, 'the last row is broken in two')
+      assert.deepEqual(await page.evaluate(() => ['main', 'sample'].map((id) => document.getElementById(id)?.classList.contains('plain'))), screen === 'phone' ? [true, false] : [false, true])
+      const strong = screen === 'phone' ? '#sample' : '#main'
+      assert.deepEqual(await beat(page, screen === 'phone' ? '#main' : '#sample'), [], 'both beat')
       await page.screenshot({ path: join(SHOTS, `start-${lang}-${screen}.png`) })
-      assert.deepEqual(await beat(page, '#main'), theirs, 'it does not beat as the door of the site')
+      assert.deepEqual(await beat(page, strong), theirs, 'it does not beat as the door of the site')
       if (screen === 'desk') {
         const box = await (await page.$('#main'))?.boundingBox()
         assert.ok(box)
@@ -154,7 +158,7 @@ if (does('desk')) {
   try {
     await until(page, 'drop', t.drop)
     assert.equal(await says(page, 'main'), t.choose)
-    assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/')
+    assert.equal(await page.$eval('#sample', (e) => e.getAttribute('href')), '/#look')
     await lay(page, 'Mine', files, files.map((f) => relative(folder, f).replaceAll('\\', '/')))
     await lay(page, 'Notes', ['dist/mine-made/odd/notes.txt'], ['notes.txt'])
     await lay(page, 'Broken', ['dist/mine-made/odd/broken.cbz'], ['broken.cbz'])
@@ -284,7 +288,7 @@ if (does('desk')) {
     await page.mouse.move(1000, 200, { steps: 4 })
     await app.click('#more')
     await app.waitForSelector('#menu a[target="_top"]', { visible: true, timeout: SLOW })
-    assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/')
+    assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/#look')
     await v.wait(600)
     const [foot, ...rows] = await app.$$eval('#menu .sheet-foot, #menu .sheet-foot > .row-action:not([hidden])', (all) => all.map((e) => e.getBoundingClientRect().width))
     assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)
@@ -339,7 +343,7 @@ if (does('phone')) {
   const { page } = v
   try {
     assert.equal(await says(page, 'main'), t.choose)
-    assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/es/')
+    assert.equal(await page.$eval('#sample', (e) => e.getAttribute('href')), '/es/#look')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'it is wider than the screen')
     await page.screenshot({ path: join(SHOTS, 'phone-start.png') })
     // A tap before the page can answer would be lost: until then the button is not one.
@@ -394,7 +398,7 @@ if (does('unable')) for (const [what, text, how] of /** @type {[string, string, 
     await until(v.page, 'cannot', text)
     await v.page.waitForFunction(() => document.getElementById('cannot')?.checkVisibility(), { timeout: SLOW })
     assert.equal(await says(v.page, 'main'), '', 'there is a button that does nothing')
-    assert.ok((await says(v.page, 'made')) || (await says(v.page, 'sample')), 'there is no way to the made-up shelf')
+    assert.ok(await says(v.page, 'sample'), 'there is no way to the made-up shelf')
     ok(`${what}: it says so, and the made-up shelf is one tap away`)
   } finally {
     await v.close()

@@ -130,6 +130,40 @@ async function everywhere(where) {
       assert.equal(await place(page), was, `${where}, ${name}: the menu left the person somewhere else`)
       ok(`${where}, ${name}: the menu is there, and leaves all as it was`)
     }
+    /**
+     * The room between the letters of the tabs and the first box is the room between the last box and the buttons, as it
+     * is seen: from the foot of the letters, and to the edge of a button, not to what a finger is given.
+     */
+    async function even() {
+      await page.keyboard.press('o')
+      await until("document.querySelector('#menu[open]')", 'O does not open the menu')
+      await wait(600)
+      const got = await page.evaluate(() => {
+        const menu = /** @type {HTMLElement} */ (document.querySelector('#menu'))
+        const seen = (/** @type {string} */ of) => /** @type {HTMLElement[]} */ ([...menu.querySelectorAll(of)]).filter((e) => e.checkVisibility())
+        const word = /** @type {Element} */ (menu.querySelector('.shows button[aria-pressed="true"] span'))
+        // A thing of no size that stands on the line the letters stand on.
+        const foot = Object.assign(document.createElement('i'), { style: 'display: inline-block; width: 0; height: 0' })
+        word.append(foot)
+        const baseline = foot.getBoundingClientRect().bottom
+        foot.remove()
+        const list = /** @type {HTMLElement} */ (menu.querySelector('.menu-pages'))
+        const boxes = seen('.menu-pages > section')
+        list.scrollTop = 0
+        const top = boxes[0].getBoundingClientRect().top - baseline
+        list.scrollTop = list.scrollHeight
+        const bottom = seen('.sheet-foot button')[0].getBoundingClientRect().top - /** @type {Element} */ (boxes.at(-1)).getBoundingClientRect().bottom
+        list.scrollTop = 0
+        return { top, bottom, tab: /** @type {Element} */ (word.parentElement).getBoundingClientRect().height }
+      })
+      await page.screenshot({ path: `${shots}/${where}-menu-gaps.png` })
+      console.log(`${where}: from the letters of the tabs to the first box ${got.top.toFixed(1)} px, from the last box to the buttons ${got.bottom.toFixed(1)} px`)
+      assert.ok(Math.abs(got.top - got.bottom) <= 1.5, `${where}: the two gaps of the menu differ: ${JSON.stringify(got)}`)
+      if (phone) assert.ok(got.tab >= 44, `${where}: a tab is ${got.tab} px high`)
+      await back()
+      await until("!document.querySelector('dialog[open]')", 'the menu does not close')
+      await wait(200)
+    }
     /** What is over the shelf leaves and returns whole, a button with its glass, also where each picture takes longer than the button does. */
     async function together() {
       const glass = () => page.evaluate(() => /** @type {any} */ (window).cds.glass.draw())
@@ -212,6 +246,7 @@ async function everywhere(where) {
     const goes = (/** @type {string} */ name) => until("![...document.querySelectorAll('#more, #row-menu, .reader-menu')].some((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))", `${name}: the button never goes`)
 
     await has('the shelf')
+    await even()
     await turns('the shelf', true)
     await together()
     await page.evaluate(() => {
