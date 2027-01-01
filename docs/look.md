@@ -68,7 +68,7 @@ With something in the hand, open or being read, there is one bar at the foot, al
 - With the case open it is what a player is for, and the case leaves its room at the foot: without it there would be a hole.
 - It is the same on a telephone, a PC and the page of Shelfworn. All of it goes together, and a finger, the mouse, a key or a controller brings all of it back. Over the words of a song too, where it comes with Lyrics lit, which is the way out of them.
 - It stays while a menu or a panel is open, while the mouse is on it, and while the keys have chosen one of its buttons.
-- Nothing that is looked at moves as it comes and goes: neither the case, nor the page, nor the words.
+- It goes out of sight and keeps its room, so nothing that is looked at moves: neither the case, nor the page, nor the words. Out of sight it takes neither a finger nor the keys.
 - The table is `LEAVES`, in `src/hud.js`, and `node tools/bar-hides.mjs` goes through the five.
 
 ## The block and the pill

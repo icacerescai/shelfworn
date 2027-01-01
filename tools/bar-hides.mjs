@@ -50,10 +50,11 @@ async function look(name, screen) {
     const round = (/** @type {number[]} */ all) => all.map((n) => Math.round(n * 500) / 500)
     const at = cds.placed()[cds.slots().indexOf(Math.round(cds.state.goal))]
     const box = (/** @type {string} */ of) => { const r = document.querySelector(of)?.getBoundingClientRect(); return r && round([r.x, r.y, r.width, r.height]) }
-    return JSON.stringify({ case: at && round([...at.position.toArray(), ...at.quaternion.toArray()]), lens: round(cds.stage.camera.projectionMatrix.elements), words: box('#lyrics'), page: box('.reader canvas'), seat: cds.comics?.state().reader?.seat ?? null })
+    return JSON.stringify({ case: at && round([...at.position.toArray(), ...at.quaternion.toArray()]), seen: at && round(Object.values(cds.stage.discAt(at)).filter((n) => typeof n === 'number')), lens: cds.lens(), words: box('#lyrics'), page: box('.reader canvas'), seat: cds.comics?.state().reader?.seat ?? null })
   })
   const still = async () => { let was = ''; for (let i = 0; i < 40; i++) { const now = await where(); if (now === was) return now; was = now; await wait(300) } return was }
 
+  // Each does nothing else here: a touch on nothing, a movement, a key and a button that are for nothing.
   /** @type {Record<string, () => Promise<unknown>>} */
   const TOUCH = {
     'a finger': async () => page.touchscreen.tap(screen.width / 2, (await page.evaluate(() => /** @type {any} */ (window).cds.comics?.holds() === 'reading')) ? screen.height / 2 : await empty())
@@ -61,9 +62,9 @@ async function look(name, screen) {
   /** @type {Record<string, () => Promise<unknown>>} */
   const MOUSE = {
     'the mouse': async () => { await page.mouse.move(500, 20); await page.mouse.move(560, 24, { steps: 4 }) },
-    'a key': async () => page.keyboard.press((await page.evaluate(() => /** @type {any} */ (window).cds.comics?.holds() === 'reading')) ? 'Enter' : 'PageUp')
+    'a key': async () => page.keyboard.press((await page.evaluate(() => /** @type {any} */ (window).cds.comics?.holds() === 'reading')) ? 'Enter' : 'F9')
   }
-  const PAD = { 'a controller': async () => press((await page.evaluate(() => /** @type {any} */ (window).cds.comics?.holds() === 'reading')) ? 9 : 4) }
+  const PAD = { 'a controller': async () => press((await page.evaluate(() => /** @type {any} */ (window).cds.comics?.holds() === 'reading')) ? 9 : 10) }
   /** A height where a finger touches neither a case nor the words. */
   const empty = () => page.evaluate(() => {
     const { stage, placed } = /** @type {any} */ (window).cds
@@ -92,6 +93,8 @@ async function look(name, screen) {
   /** @param {keyof typeof LEAVES} place */
   async function check(place) {
     const at = `${name}, ${place}`
+    const had = wrong.length
+    const say = (/** @type {string} */ what) => console.log(wrong.length > had ? `BAD ${wrong.slice(had).join('\nBAD ')}` : `ok  ${at}: ${what}`)
     if (!(await comes())) wrong.push(`${at}: they are not there as it begins`)
     const before = await still()
     await shot(`${place}-shown`)
@@ -99,21 +102,28 @@ async function look(name, screen) {
     if (left !== LEAVES[place]) wrong.push(`${at}: left alone, they ${left ? 'leave' : 'stay'}`)
     await shot(`${place}-left`)
     if (await still() !== before) wrong.push(`${at}: something moves as they leave: ${before} ${await where()}`)
-    if (!LEAVES[place]) return console.log(`ok  ${at}: they stay`)
-    if (!left) return
+    if (!LEAVES[place]) return say('they stay')
+    if (!left) return say('')
+    if (place !== 'read') {
+      const kept = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('#close-up, #views')].filter((e) => e.checkVisibility())
+        const takes = all.some((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })
+        return { room: all.length > 0, takes, keys: all.some((e) => e.contains(document.activeElement)) }
+      })
+      if (!kept.room || kept.takes || kept.keys) wrong.push(`${at}: out of sight they have to keep their room, and take neither a finger nor the keys: ${JSON.stringify(kept)}`)
+    }
     for (const [what, act] of Object.entries({ ...screen.mobile ? TOUCH : MOUSE, ...PAD })) {
       const pad = what in PAD
       if (pad) await plug(true)
       await act()
       if (!(await comes())) { wrong.push(`${at}: ${what} does not bring them`); if (pad) await plug(false); continue }
-      // Over the shelf a key or a button also goes along it.
-      if (place !== 'explore' && await still() !== before) wrong.push(`${at}: something moves as ${what} brings them: ${before} ${await where()}`)
+      if (await still() !== before) wrong.push(`${at}: something moves as ${what} brings them: ${before} ${await where()}`)
       // A key and a controller choose a button of the bar of what is read: it stays for them until they let go of it.
       if (place === 'read' && what !== 'a finger' && what !== 'the mouse') await page.keyboard.press('Escape')
       if (!(await leaves())) wrong.push(`${at}: they do not leave after ${what}`)
       if (pad) await plug(false)
     }
-    console.log(`ok  ${at}: they leave, and come back with ${Object.keys({ ...screen.mobile ? TOUCH : MOUSE, ...PAD }).join(', ')}`)
+    say(`they leave, and come back with ${Object.keys({ ...screen.mobile ? TOUCH : MOUSE, ...PAD }).join(', ')}`)
   }
 
   try {
@@ -129,6 +139,14 @@ async function look(name, screen) {
       w.cds.player.position = () => (w.cds.now.trackId ? { at: 72, of: 200 } : null)
       w.cds.hud.come(3000)
     })
+    // What a click leaves chosen is not kept once it is out of sight.
+    if (!screen.mobile) {
+      await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(3000))
+      await wait(500)
+      const on = await page.$eval('#views [aria-pressed="true"], #views button', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+      await page.mouse.click(on.x, on.y)
+      await page.mouse.move(on.x, 200, { steps: 4 })
+    }
     await check('explore')
 
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
@@ -169,7 +187,9 @@ async function look(name, screen) {
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.comics.take(cds.comics.items[0], Math.round(cds.state.goal)) })
     await is("window.cds.comics.holds() === 'hand'")
     await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
-    await is("window.cds.comics.holds() === 'reading' && window.cds.comics.state().reader")
+    await is('document.querySelector("dialog.comic-ask[open]") || window.cds.comics.holds() === "reading"')
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('.comic-ask .ways button:last-child'))?.click())
+    await is('window.cds.comics.holds() === "reading" && window.cds.comics.reader()?.state().ready')
     await wait(1500)
     if (screen.mobile) await TOUCH['a finger']()
     else await MOUSE['the mouse']()

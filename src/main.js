@@ -2871,6 +2871,8 @@ const hud = createHud({
     if (shown) setTimeout(() => classList.remove('coming'), 350)
     else if (!keyboard.used) reachFor(-1)
     if (!shown) trayRises(false)
+    // They go out of sight and keep their room, or the case would take it. What a click left on one of them is let go: the next Enter is not for what is not seen.
+    if (!shown && onControl(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur()
     bar?.draw()
   }
 })

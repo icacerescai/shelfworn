@@ -222,7 +222,8 @@ try {
   assert.ok(turn.own >= 4 && turn.again <= 2, `the held case kept drawing: ${JSON.stringify(turn)}`)
   await page.touchscreen.tap(196, 400)
   await until((s) => s.open === 1, 'another opens it')
-  await buttonsGone()
+  // With it open they stay, and are still once they have come.
+  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.hud.shown() && !cds.glass.changing() })
   // Open, a finger across its lid moves nothing, and does nothing else.
   const lies = () => page.evaluate(() => { const { yaw, pitch, opening } = /** @type {any} */ (window).cds.state.chosen; return { yaw, pitch, opening } })
   await swipe(118, 511)

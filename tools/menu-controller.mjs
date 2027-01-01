@@ -128,7 +128,8 @@ try {
   await pad(9)
   assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
   for (const selector of ['.view-pad-left', '.view-pad-right', '.menu-pad-hint']) assert.equal(await page.$eval(selector, (e) => getComputedStyle(e).display === 'none'), false)
-  // They leave with a controller too, and its next button brings them: tools/bar-hides.mjs goes through every place.
+  // They leave with a controller too, and its next button brings them: tools/bar-hides.mjs goes through every place. Here they were asked to stay for a minute.
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
   await page.waitForFunction(() => Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('more'))).opacity) === 0, { timeout: 20000 })
   const view = await page.evaluate(() => /** @type {any} */ (window).cds.state.view)
   await pad(5)
