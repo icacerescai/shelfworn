@@ -63,7 +63,7 @@ const SAYS = {
   music: { artist: 'artist', album: 'album', year: 'year', recent: 'order_played', most: 'order_most_played' },
   comics: { artist: 'order_series', author: 'order_author', year: 'year', recent: 'order_read', most: 'order_most_read' },
   books: { author: 'order_author', album: 'order_title', year: 'year', recent: 'order_read', most: 'order_most_read' },
-  all: { artist: 'order_name', album: 'order_title', year: 'year', recent: 'order_used', most: 'order_most_used' }
+  all: { artist: 'order_author', album: 'order_title', year: 'year', recent: 'order_used', most: 'order_most_used' }
 }
 /** @param {Order} by @param {Medium} medium */
 export const orderSays = (by, medium) => SAYS[medium][by] ?? by

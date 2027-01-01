@@ -141,8 +141,8 @@ for (const screen of screens.length ? screens : /** @type {const} */ (['desk', '
     if (screen === 'phone') {
       await app.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
       await v.wait(900)
-      const first = await app.$$eval('#menu .sheet-foot > *', (all) => all.filter((e) => e.checkVisibility()).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => /** @type {HTMLElement} */ (e).innerText.trim())[0])
-      assert.equal(first, 'Home', 'the way home is the first at the foot of the menu')
+      const first = await app.$$eval('#menu .sheet-foot > a', (all) => all.filter((e) => e.checkVisibility()).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((e) => /** @type {HTMLElement} */ (e).innerText.trim())[0])
+      assert.equal(first, 'Home', 'the way home is the first of the pages at the foot of the menu')
       await ok('the way home is in the menu')
     }
 
