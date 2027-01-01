@@ -565,6 +565,8 @@ try {
      * Where the page is, and whether what is on the shelf is 16 from each of its sides. @param {string} where
      */
     const margins = async (where) => {
+      // At a first start the signature is still over the shelf: what is under it can be measured, and not seen.
+      await until(async () => (await state()).shown, `${where}: the shelf in sight`, 90000)
       await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('all'); cds.hud.come(4000) })
       await wait(2000)
       const on = await page(() => {
