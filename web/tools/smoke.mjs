@@ -49,8 +49,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     }), true, 'Settings offers a guide that is not here')
     await grounds(v)
     // The bar: the logo and three words in this order, whole on the screen, none over another.
-    const bar = await v.page.$$eval('#tabs > :not(#other)', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { says: e.textContent || e.getAttribute('aria-label'), left: r.left, right: r.right, inside: r.left >= 0 && r.right <= innerWidth } }))
-    assert.deepEqual(bar.map((w) => w.says), path === '/' ? ['Home', 'Use my folder', 'Download', 'Support'] : ['Inicio', 'Usar mi carpeta', 'Descarga', 'Apoya'])
+    const bar = await v.page.$$eval('#home, #pages > *', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { says: /** @type {HTMLElement} */ (e).innerText || e.getAttribute('aria-label'), left: r.left, right: r.right, inside: r.left >= 0 && r.right <= innerWidth } }))
+    assert.deepEqual(bar.map((w) => w.says), (path === '/' ? ['Home', screen === 'desk' ? 'Use my folder' : 'My folder', 'Download', 'Support'] : ['Inicio', screen === 'desk' ? 'Usar mi carpeta' : 'Mi carpeta', 'Descargar', 'Apoyar']))
     assert.ok(bar.every((w, i) => w.inside && (i === 0 || w.left >= bar[i - 1].right - 1)), `the words of the bar do not fit: ${JSON.stringify(bar)}`)
     // The die is beside the views, at their height.
     const [views, die] = await v.page.$$eval('#views, #surprise', (all) => all.map((e) => e.getBoundingClientRect().toJSON()))

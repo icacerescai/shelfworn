@@ -82,28 +82,32 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 /* The tabs are words, and the one that is out has the box on its first letter: the app's own block (public/style.css). Try Shelfworn is a word among them that leaves the page. */
 /* Where the app has its bar of media, with its measures: here it says which page one is on. */
 /* What stands in a corner is a circle of glass, all of one size: that of the pill of the views, and as far from the edges. */
-:root { --round: max(2.75rem, calc(min(var(--big), 3.2vw) * 2.7)); --gap: 0.6rem; --edge-side: 2.6vh; }
+:root { --round: max(2.75rem, calc(min(var(--big), 3.2vw) * 2.7)); --gap: 0.5rem; --edge-side: 2.6vh; }
 body.controller-connected { --pad-hint: calc(7.5 * var(--big)); }
 .web-round, #more, #help-button { box-sizing: border-box; width: var(--round); height: var(--round); }
 #more, #help-button { font-size: calc(var(--round) / 3); }
 #tabs, #other { --from-top: max(2.6vh, calc(var(--safe-top) + 4px)); }
-#tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; height: var(--round); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
-/* The words at the top lie on the app's bar, so that they are read over any disc and nothing is veiled. */
-#tabs, #other { background: rgb(var(--panel) / calc(1 - 0.22 * var(--thin))); box-shadow: var(--edge); border-radius: var(--pill); }
-#tabs > :is(button, a) { position: relative; min-height: 2.75rem; padding: 1em 0.75em; font-weight: 540; line-height: 1; white-space: nowrap; }
-#tabs > a { display: flex; align-items: center; box-sizing: border-box; color: var(--ash); text-decoration: none; }
-#tabs > a:hover { color: var(--cream); }
-/* The logo is the way home, and the one thing that brings a person's own files stands out from the words by a thin ring. */
-#home img { display: block; width: 1.75rem; height: 1.75rem; margin: -0.875rem 0; }
-/* The mark of where one is stands on the first letter of a word; the logo has none. */
+#tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; gap: var(--gap); height: var(--round); font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
+/* The logo, in a circle of glass of its own, and then the words together in one pill, which lies on the app's bar, so that
+   they are read over any disc and nothing is veiled. The space at the ends of the pill is that of a word, and what is left
+   over is shared out between them. */
+#pages, #other { background: rgb(var(--panel) / calc(1 - 0.22 * var(--thin))); box-shadow: var(--edge); border-radius: var(--pill); }
+#pages { display: flex; justify-content: space-evenly; padding-inline: 0.75rem; }
+#pages > :is(button, a) { position: relative; box-sizing: border-box; min-width: 3rem; padding: 0 0.75rem; color: var(--cream); font-weight: 540; line-height: 1; white-space: nowrap; }
+#pages > a { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+#home { position: relative; flex: none; padding: 0; }
+/* The size of the logo in its circle on the page of a person's own folder (web/mine/inner.css). */
+#home img { display: block; width: calc(var(--round) * 7 / 12); height: calc(var(--round) * 7 / 12); }
+#home:is(:hover, :focus-visible) img { scale: 1.12; }
+/* The block says where one is, on a word and nowhere else: the logo has none. */
 #tabs #home[aria-current]::before { content: none; }
-#tabs > #own { color: var(--cream); margin-inline: 0.25rem; border-radius: var(--pill); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.3); }
-/* What is pressed goes beyond the word: up to the top of the window, and the first one to its side. */
+/* What is pressed goes beyond the word: up to the top of the window, and the logo to its side. */
 /* Not smaller while pressed, as the app's buttons are: an edge would leave from under the pointer, and the click would be nobody's. */
 #tabs button:active { scale: 1; }
-#tabs > :is(button, a)::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
-#tabs button:first-child::after { left: calc(-2.6vh - 0.5em); }
-#tabs [aria-current] { color: var(--cream); }
+:is(#home, #pages > :is(button, a))::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
+#home::after { left: calc(-1 * var(--edge-side)); }
+#own .short { display: none; }
+#pages > :is(button, a):is(:hover, :focus-visible), #pages > [aria-current] { color: var(--bright); }
 /* The language is the site's own: it stands before the help and the menu, which are the app's. */
 #help-button, body.controller-connected #help-button { right: calc(var(--edge-side) + var(--round) + var(--gap) + var(--pad-hint, 0px)); }
 #tabs #other { position: fixed; top: var(--from-top); right: calc(var(--edge-side) + 2 * (var(--round) + var(--gap)) + var(--pad-hint, 0px)); display: grid; place-items: center; min-height: 0; padding: 0; color: var(--cream); background: var(--glass); font-size: calc(var(--round) / 3.2); font-weight: 640; transition: right var(--goes) var(--quick), opacity var(--comes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
@@ -251,25 +255,23 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 
 /* A telephone has the app's buttons where the app puts them, a finger wide. */
 @media (pointer: coarse) {
-  :root { --round: 48px; --gap: 6px; --edge-side: calc(var(--pad-right) + 4px); --low: calc(var(--pad-bottom) + 6px); }
+  :root { --round: 48px; --gap: 8px; --edge-side: calc(var(--pad-right) + 4px); --low: calc(var(--pad-bottom) + 6px); }
   #tabs, #other { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
+  #tabs { left: calc(var(--pad-left) + 4px); }
   #more, #help-button { font-size: 16px; }
 }
 /* Too narrow for the pages beside the three circles without smaller letters: the pages have a row of their own, under those. */
 @media (max-width: 40rem) {
-  /* One row at the top, from side to side: the logo, the folder, the two pages and the menu. The language and the help are
-     in the menu. */
-  body:not(.flat) #tabs { top: var(--from-top); left: var(--edge-side); right: calc(var(--edge-side) + var(--round) + 8px); width: auto; margin: 0; padding: 0; font-size: min(14px, 3.75vw); }
+  /* One row at the top, from side to side: the logo, the words and the menu. The language and the help are in the menu. */
+  body:not(.flat) #tabs { top: var(--from-top); left: var(--edge-side); right: calc(var(--edge-side) + var(--round) + var(--gap)); width: auto; margin: 0; padding: 0; font-size: 0.875rem; }
   body:not(.flat):has(#more[hidden]):not([data-page='support'], [data-page='download'], .thanks-open) #tabs { right: var(--edge-side); }
   /* On a page the app takes the menu out of its corner for the case, and no row under it comes in its place: it stays,
      with the language in it. */
   body:not(.flat, .outside, .arriving):is([data-page='support'], [data-page='download'], .thanks-open) #more[hidden] { display: grid; opacity: 1; pointer-events: auto; }
-  body:not(.flat) #tabs > :is(button, a) { flex: 1 0 auto; justify-content: center; min-width: 48px; min-height: var(--round); padding: 0 clamp(2px, calc(5vw - 15px), 8px); }
-  body:not(.flat) #tabs > #home { flex: none; display: grid; place-items: center; width: 48px; padding: 0; }
-  #tabs > :is(button, a)::after { inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
-  /* The ring of the folder stands inside the row, and what is pressed is the whole of its height. */
-  body:not(.flat) #tabs > #own { margin: 0; box-shadow: none; }
-  body:not(.flat) #tabs > #own::before { content: ''; position: absolute; inset: 6px 2px; border-radius: var(--pill); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.3); pointer-events: none; }
+  /* The words keep their size: what room is left is the same at the ends of the pill and between them. */
+  body:not(.flat) #pages { flex: 1 1 auto; min-width: 0; padding: 0; }
+  body:not(.flat) #pages > :is(button, a) { min-width: 0; padding: 0; }
+  body:not(.flat) #pages > :is(button, a)::after { inset-inline: -4px; }
   body:not(.flat) :is(#tabs #other, #help-button) { display: none; }
   #menu .narrow-row { display: flex; font: inherit; background: none; border: 0; cursor: pointer; }
   #out, #privacy { display: none; }
@@ -278,17 +280,22 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
   #licence::before { content: attr(data-short); font-size: 0.8125rem; }
 }
-/* Narrower than any telephone of today, the row slides, as the app's bars do. */
+/* Under this the three words do not fit whole with the circles beside them: the folder is said in two words. */
+@media (max-width: 25rem) {
+  body:not(.flat) #own .long { display: none; }
+  body:not(.flat) #own .short { display: inline; }
+}
+/* Narrower than any telephone of today, the words slide, as the app's bars do. */
 @media (max-width: 21rem) {
-  body:not(.flat) #tabs { overflow-x: auto; scrollbar-width: none; }
+  body:not(.flat) #pages { flex: 1 1 0; min-width: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
 }
 @media (max-width: 30rem) {
-  #tabs > :is(button, a) { padding-inline: 0.5rem; }
   body:has(#menu[open]) :is(#tabs, #tabs #other) { opacity: 0; pointer-events: none; }
 }
 @media (max-aspect-ratio: 4/5) {
   #tabs { font-size: min(var(--ui), 17px, 4.1vw); }
-  #tabs > :is(button, a) { padding: 8px min(0.5rem, 6px); }
+  #pages { padding-inline: 0.5rem; }
+  #pages > :is(button, a) { padding-inline: 0.5rem; }
   /* Portrait phone: the open case stays in view and the words scroll strictly inside its lid's inner edges. */
   .page { --p-lid: min(85vw, 62vh); --fade-top: 14px; --fade-bottom: 24px; left: var(--lid-left, calc(50vw - var(--p-lid) / 2)); top: var(--lid-top, calc(100vh - var(--p-lid) - 22px)); width: var(--lid-width, var(--p-lid)); height: var(--lid-height, var(--p-lid)); font-size: 1rem; padding: var(--fade-top) min(0.85rem, 14px) 2.25rem; }
   .page .title { font-size: 1.5rem; }
