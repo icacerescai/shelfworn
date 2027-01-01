@@ -53,8 +53,8 @@ export function startTurn() {
     const mean = (/** @type {string} */ key) => +(rows.reduce((s, r) => s + r[key], 0) / rows.length).toFixed(2)
     return {
       frames: rows.length, poses: new Set(yaw).size,
-      /** Pictures nobody but the case can have asked for, how many show it where it already was, and whether all have its tracks. */
-      own: own.length, again: own.filter((r) => r.yaw === rows[rows.indexOf(r) - 1]?.yaw).length, printed: own.every((r) => r.lists === 1),
+      /** Pictures nobody but the case can have asked for, and how many show it where it already was. */
+      own: own.length, again: own.filter((r) => r.yaw === rows[rows.indexOf(r) - 1]?.yaw).length,
       rotation: Math.max(...yaw) - Math.min(...yaw),
       median: gaps[gaps.length >> 1], p90: gaps[Math.floor(gaps.length * 0.9)], stageMs: mean('ms'),
       calls: mean('calls'), triangles: mean('triangles'), ...Object.fromEntries(Object.keys(counts).map((k) => [k, mean(k)])),

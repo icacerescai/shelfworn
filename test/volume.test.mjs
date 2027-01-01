@@ -8,7 +8,7 @@ import { VIEWS } from '../src/views/index.js'
 import { auditViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { bindingOf, effectivePages, hasSpineName, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
-import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
+import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy, turns } from '../src/volume/motion.js'
 import { shelfTurn, standing, stepThickness } from '../src/volume/stand.js'
 
 const mangaRtl = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns', pages: 192, rtl: true, at: 0 }
@@ -288,6 +288,22 @@ test('the hand turns it as far as its back, a throw dies away, and it opens stra
     settle(st)
     assert.ok(Math.abs(evaluateOpenPose(st, shelfPose, metrics, frame).quaternion.dot(new Quaternion())) > 0.9999)
   }
+})
+
+test('a hand turns it only while it is shut, and it is shut straight, also when it was not open yet', () => {
+  const st = createOpenState()
+  beginTake(st)
+  settle(st)
+  assert.equal(turns(st), true)
+  turnBy(st, 2, 0.5, 0.1)
+  beginOpen(st)
+  assert.equal(turns(st), false)
+  for (let i = 0; i < 6; i++) stepOpen(st, 0.016)
+  assert.ok(Math.abs(st.yaw) > 0.3, 'half way')
+  beginShut(st)
+  assert.equal(turns(st), false)
+  settle(st)
+  assert.deepEqual([st.phase, st.yaw, st.pitch, turns(st)], ['held', 0, 0, true])
 })
 
 test('in the hand it is whole in any window, comes as close as it may and no closer, and a hand that rests on it stops it', () => {

@@ -12,7 +12,7 @@ import { createPaper } from './reader/paper.js'
 import { insideOf, isJacket, nameCover, outsideOf, shapeOf } from './volume/dress.js'
 import { sheetIn } from './volume/geometry.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
-import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
+import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy, turns } from './volume/motion.js'
 import { coverFrom, isHard, stepBend, straight } from './volume/soft.js'
 import { standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject, makeTexture } from './volume/volume.js'
@@ -1262,34 +1262,34 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     inHand: () => (holds() === 'hand' && out ? out.item : null),
     /** The hand turns it, by parts of its whole way across the window. @param {number} across @param {number} down @param {number} dt */
     turnBy(across, down, dt) {
-      if (holds() !== 'hand' || !out) return
+      if (holds() !== 'hand' || !out || !turns(out.state)) return
       turnBy(out.state, across * HAND, down * HAND, dt)
       wake()
     },
     /** A key's push, that dies away, in radians a second; with less motion it is one step. @param {number} yaw @param {number} pitch */
     push(yaw, pitch) {
-      if (holds() !== 'hand' || !out) return
+      if (holds() !== 'hand' || !out || !turns(out.state)) return
       if (still()) return this.nudge(yaw / 14, pitch / 14)
       Object.assign(out.state, yaw ? { yawSpeed: yaw } : { pitchSpeed: pitch })
       wake()
     },
     /** It is turned so much and stays, in radians: a wheel, or a stick, which stop by themselves. @param {number} yaw @param {number} pitch */
     nudge(yaw, pitch) {
-      if (holds() !== 'hand' || !out) return
+      if (holds() !== 'hand' || !out || !turns(out.state)) return
       turnBy(out.state, yaw, pitch, 1)
       Object.assign(out.state, { yawSpeed: 0, pitchSpeed: 0 })
       wake()
     },
     /** How the hand has turned it, and to turn it so again. @param {{ yaw: number, pitch: number }} [to] */
     facing(to) {
-      if (out && to) Object.assign(out.state, to)
+      if (out && to && turns(out.state)) Object.assign(out.state, to)
       return out ? { yaw: out.state.yaw, pitch: out.state.pitch } : undefined
     },
     /** A hand is on it, or has let go: `stops`, without a throw. @param {boolean} on @param {boolean} [stops] */
     hold(on, stops = on) {
       if (!out) return
       out.held = on
-      if (stops) Object.assign(out.state, { yawSpeed: 0, pitchSpeed: 0 })
+      if (stops && turns(out.state)) Object.assign(out.state, { yawSpeed: 0, pitchSpeed: 0 })
       wake()
     },
     /** It is held closer, or as at first when nothing is said. @param {number} [times] @returns {number} how much of it was done */

@@ -38,6 +38,7 @@ function harness(initial = {}) {
     still: () => state.still,
     view: () => ({
       chosen: state.chosen,
+      turns: !state.opening,
       opening: state.opening,
       open: state.open,
       zoom: state.zoom,
@@ -250,7 +251,7 @@ test('a case that the finger held still does not turn on when the finger slips a
 })
 
 test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fingers, and ignores remaining finger on lift', () => {
-  const { state, log, gestures } = harness({ chosen: true, opening: true, open: 1 })
+  const { state, log, gestures } = harness({ chosen: true })
   // Finger 1 moves slightly, then finger 2 lands within 120 ms -> rolls back tentative orbit.
   gestures.down({ id: 1, x: 140, y: 400, time: 0 })
   gestures.move({ id: 1, x: 155, y: 400, time: 30 })
@@ -335,12 +336,22 @@ test('near-miss on the open tracklist plays a hit row and NEVER closes the lid o
   assert.ok(bezel.log.includes('toggleLid'))
 })
 
-test('nothing round the disc moves the song: a drag from its rim turns the case, and a tap there plays the disc', () => {
+test('nothing round the disc moves the song or the open case: a drag from its rim does nothing, and a tap there plays the disc', () => {
   const drag = harness({ chosen: true, opening: true, open: 1, picked: 0, disc: 0 })
   drag.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
   drag.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
   drag.gestures.up({ id: 1, x: 270, y: 220, time: 50 })
-  assert.ok(drag.log.includes('orbit'))
+  assert.deepEqual(drag.log.filter((l) => l !== 'dragging:false' && l !== 'stopInertia' && l !== 'wake'), [], 'neither turned, nor shut, nor played')
+  const near = harness({ chosen: true, opening: true, open: 1, picked: 0, zoom: 2 })
+  near.gestures.down({ id: 1, x: 200, y: 200, time: 0 })
+  near.gestures.move({ id: 1, x: 236, y: 180, time: 25 })
+  near.gestures.up({ id: 1, x: 236, y: 180, time: 50 })
+  assert.deepEqual([near.state.zoomX, near.state.zoomY], [72 / near.state.width, 40 / near.state.height], 'made bigger, its picture goes with the finger')
+  assert.ok(!near.log.some((l) => /orbit|toggleLid|play/.test(l)))
+  const shut = harness({ chosen: true, picked: 0 })
+  shut.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
+  shut.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
+  assert.ok(shut.log.includes('orbit'), 'shut, it goes round with the finger')
 
   const tap = harness({ chosen: true, opening: true, open: 1, picked: 0, disc: 0 })
   tap.gestures.down({ id: 1, x: 250, y: 200, time: 0 })

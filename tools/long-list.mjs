@@ -182,7 +182,7 @@ async function touching({ page }) {
 
 /** The list with a finger, on any screen that has one. @param {At} at @param {string} name */
 async function withFinger(at, name) {
-  const { now, until, onPage, take, back, shoot, ev } = at
+  const { now, until, onPage, take, back, shoot } = at
   const finger = await touching(at)
   await take(LONG)
   let s = await now()
@@ -205,12 +205,10 @@ async function withFinger(at, name) {
   s = await until((s) => s.at === s.goal, `${name}: and comes to rest`)
   assert.ok(s.at > before + 6 && !s.playing && s.yaw === 0, `${name}: a throw is longer than the finger's way`)
   await shoot(`${name}-middle`)
-  // Sideways on it, the case turns.
+  // Sideways on it nothing moves: the case is open.
   await finger.drag(middle, 60, 4, { rests: true })
   const turned = await now()
-  assert.ok(Math.abs(turned.yaw) + Math.abs(turned.pitch) > 0.1 && turned.at === s.at, `${name}: sideways the case turns and the list stays`)
-  await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); cds.wake() })
-  await wait(200)
+  assert.deepEqual([turned.yaw, turned.pitch, turned.at, turned.opening, turned.playing], [0, 0, s.at, true, false], `${name}: a drag sideways moved the case or the list, shut it or played`)
   // A tap plays the song under it.
   s = await now()
   const row = s.rows.findIndex((/** @type {any} */ r) => r.y > s.at + 5)
@@ -522,7 +520,7 @@ const CHECKS = {
       s = await until((s) => s.at > 8 && s.at === s.goal, 'a page down')
       await page.keyboard.press('Home')
       await until((s) => s.at === 0, 'and to the top')
-      // Dragged with the mouse it goes with it, and sideways the case turns.
+      // Dragged with the mouse it goes with it, and sideways nothing moves.
       const drag = async (/** @type {number} */ dx, /** @type {number} */ dy) => {
         const { x, y } = await onPage(5, 9)
         await page.mouse.move(x, y)
@@ -537,8 +535,7 @@ const CHECKS = {
       const { at: there } = s
       await drag(120, 6)
       s = await now()
-      assert.ok(Math.abs(s.yaw) > 0.1 && s.at === there, 'sideways the case turns and the list stays')
-      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); cds.wake() })
+      assert.deepEqual([s.yaw, s.pitch, s.at, s.opening, s.playing], [0, 0, there, true, false], 'a drag sideways moved the case or the list, shut it or played')
       await page.mouse.move(table.x, table.y)
       await page.keyboard.press('Home')
       await until((s) => s.at === 0, 'and to the top once more')

@@ -16,6 +16,7 @@ export const EDGE_COMMIT_MS = 120
  * @typedef {{ id: number, x: number, y: number, time: number }} TouchSample
  * @typedef {{
  *   chosen: boolean,
+ *   turns: boolean, // whether what is out goes round with the finger: not a case that is open
  *   opening: boolean,
  *   open: number,
  *   zoom: number,
@@ -207,7 +208,7 @@ export function createTouchGestures(hooks) {
     }
     if (far < TAP_SLOP) return
 
-    // Up or down a list that is longer than its lid, the finger takes the list, for as long as it is down. Sideways it turns the case.
+    // Up or down a list that is longer than its lid, the finger takes the list, for as long as it is down.
     if (slideArmed) {
       slideArmed = false
       if (Math.abs(y - ptr.startY) >= Math.abs(x - ptr.startX) * 0.8) {
@@ -221,8 +222,13 @@ export function createTouchGestures(hooks) {
     }
 
     moved = true
+    // An open case stays where it is. Made bigger, it is its picture that goes with the finger.
+    const stays = v.chosen && !v.turns
+    if (stays && v.zoom <= v.normal) return
     hooks.dragging(true)
-    if (v.chosen) {
+    if (stays) {
+      hooks.moveZoom((2 * dx) / Math.max(1, v.width), (-2 * dy) / Math.max(1, v.height))
+    } else if (v.chosen) {
       hooks.orbit(dx, dy, dt)
     } else {
       hooks.scroll(...along(v, dx, dy))

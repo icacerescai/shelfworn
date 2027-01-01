@@ -15,7 +15,7 @@ const SPIN_UP = 0.25
  * @param {{
  *   open: () => (import('./stage.js').Placed & { album: string }) | null,
  *   project: Awaited<ReturnType<typeof import('./stage.js').createStage>>['roundDisc'],
- *   wake: () => void, stop: () => void, restful: () => boolean, tap: () => void,
+ *   wake: () => void, restful: () => boolean, tap: () => void,
  *   fingers: ReturnType<typeof import('./touch-gestures.js').createTouchGestures>
  * }} hooks
  */
@@ -67,7 +67,6 @@ export function bindScratch(canvas, player, now, hooks) {
       e.stopImmediatePropagation()
       canvas.setPointerCapture(e.pointerId)
       canvas.classList.add('dragging')
-      hooks.stop()
       session = player.position()?.session
       held = e
       start = e
