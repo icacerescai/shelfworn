@@ -122,7 +122,7 @@ for (const screen of screens.length ? screens : /** @type {const} */ (['desk', '
     await page.waitForSelector('#app.in', { timeout: SLOW })
     const app = page.frames().find((f) => f.url().endsWith('/app.html'))
     assert.ok(app, 'the app')
-    await app.waitForSelector('#home', { visible: true, timeout: SLOW })
+    await app.waitForSelector('#more', { visible: true, timeout: SLOW })
     await v.wait(2000)
     // The controls hide when nothing moves: the mouse, or a touch at the bottom edge, brings them back.
     const room = /** @type {{ width: number, height: number }} */ (page.viewport())
@@ -131,16 +131,26 @@ for (const screen of screens.length ? screens : /** @type {const} */ (['desk', '
     await v.wait(1200)
     await ok("one's own folder is on the shelf, picked from the front page")
     // One line at the top: the logo, the types and the circles, none over another, and the logo as big as the menu's button.
+    // A telephone held upright has no room for the logo: there the way home is in the menu.
     const bar = await app.evaluate(() => ['home', 'media', 'search-button', 'more'].map((id) => { const r = /** @type {Element} */ (document.getElementById(id)).getBoundingClientRect(); return { id, left: r.left, right: r.right, middle: (r.top + r.bottom) / 2, width: r.width } }).filter((r) => r.width))
     assert.ok(bar.every((r, i) => (!i || r.left >= bar[i - 1].right) && Math.abs(r.middle - bar[0].middle) < 1), `the bar: ${JSON.stringify(bar)}`)
-    assert.ok(Math.abs(bar[0].width - /** @type {{ width: number }} */ (bar.at(-1)).width) < 1, `the logo and the menu's button: ${JSON.stringify(bar)}`)
+    assert.deepEqual(bar.map((r) => r.id), screen === 'phone' ? ['media', 'search-button', 'more'] : ['home', 'media', 'search-button', 'more'])
+    if (screen === 'desk') assert.ok(Math.abs(bar[0].width - /** @type {{ width: number }} */ (bar.at(-1)).width) < 1, `the logo and the menu's button: ${JSON.stringify(bar)}`)
     assert.deepEqual(await app.$$eval('#menu .sheet-foot a.row-action', (all) => all.map((a) => a.getAttribute('href'))), ['/#look', '/#download', '/#support', '/privacy/'])
 
+    if (screen === 'phone') {
+      await app.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
+      await v.wait(900)
+      const first = await app.$$eval('#menu .sheet-foot > *', (all) => all.filter((e) => e.checkVisibility()).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => /** @type {HTMLElement} */ (e).innerText.trim())[0])
+      assert.equal(first, 'Home', 'the way home is the first at the foot of the menu')
+      await ok('the way home is in the menu')
+    }
+
     step = 'inicio'
-    await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#home', (a) => /** @type {HTMLElement} */ (a).click())])
+    await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval(screen === 'phone' ? '#menu .sheet-foot a[href="/#look"]' : '#home', (a) => /** @type {HTMLElement} */ (a).click())])
     assert.equal(new URL(page.url()).pathname, '/')
     await inside()
-    await ok('home by the logo, with no door')
+    await ok(`home by the ${screen === 'phone' ? 'menu' : 'logo'}, with no door`)
 
     step = 'recargar'
     await page.reload()

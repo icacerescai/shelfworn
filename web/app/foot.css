@@ -12,13 +12,13 @@ body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: non
 /* The views are at the foot, on every screen: the menu does not say them again. The kinds stay in it. */
 body:has(> #foot) #menu .view-block { display: none; }
 @media (pointer: coarse) {
-  #foot { bottom: calc(var(--pad-bottom) + 6px); left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2); max-width: calc(100vw - var(--pad-left) - var(--pad-right)); gap: 8px; font-size: 14px; }
+  #foot { bottom: calc(var(--pad-bottom) + 4px); left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2); max-width: calc(100vw - var(--pad-left) - var(--pad-right)); gap: 8px; font-size: 14px; }
   #foot > #views { max-width: none; min-width: 0; font-size: min(14px, 3.75vw); }
   body:has(> #foot) > #foot > #surprise { width: 48px; height: 48px; font-size: 16px; }
 }
 /* Upright on a telephone the row at the foot is as wide as the one at the top, 16 from the sides and from the foot. */
 @media (pointer: coarse) and (max-width: 40rem) {
-  #foot { left: calc(var(--pad-left) + 4px); right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 2px); translate: none; max-width: none; }
+  #foot { left: calc(var(--pad-left) + 4px); right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); translate: none; max-width: none; }
   #foot > #views { flex: 1; justify-content: space-between; }
-  #close-up { bottom: calc(var(--pad-bottom) + 2px); }
+  #close-up { bottom: calc(var(--pad-bottom) + 4px); }
 }

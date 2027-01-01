@@ -20,16 +20,19 @@ const make = (tag, how, ...children) => {
   e.append(...children)
   return e
 }
-const made = make('a', { className: 'row-action', target: '_top' })
+const [sample, front_] = [make('span', { className: 'of-sample' }), make('span', { className: 'of-home' })]
+const made = make('a', { className: 'row-action to-front', target: '_top' }, sample, front_)
 const [download, support_, privacy] = [make('a', { className: 'row-action', target: '_top' }), make('a', { className: 'row-action', target: '_top' }), make('a', { className: 'row-action', target: '_top' })]
-// The logo, before the types: the way back to the front page's shelf, always in sight.
+// The logo, before the types: the way back to the front page's shelf. A telephone held upright has it in the menu.
 const home = make('a', { id: 'home', target: '_top' }, make('img', { src: '/icon.svg', alt: '' }))
 const part = make('div', { className: 'in-app' })
 /** The way back to the made-up shelf, at the logo and in the foot of the menu, with the download and the support beside it; and one quiet place in Settings: the apps, and how to leave nothing here. */
 function write() {
   const t = text()
   const front = document.documentElement.lang === 'es' ? '/es/' : '/'
-  Object.assign(made, { href: `${front}#look`, textContent: t.made })
+  made.href = `${front}#look`
+  sample.textContent = t.made
+  front_.textContent = t.home // where the logo has no room (inner.css)
   Object.assign(download, { href: `${front}#download`, textContent: t.download })
   Object.assign(support_, { href: `${front}#support`, textContent: t.support })
   Object.assign(privacy, { href: `${front}privacy/`, textContent: t.privacy })

@@ -251,7 +251,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 
 /* A telephone has the app's buttons where the app puts them, a finger wide. */
 @media (pointer: coarse) {
-  :root { --round: 48px; --gap: 6px; --edge-side: calc(var(--pad-right) + 4px); --low: calc(var(--pad-bottom) + 6px); }
+  :root { --round: 48px; --gap: 6px; --edge-side: calc(var(--pad-right) + 4px); --low: calc(var(--pad-bottom) + 4px); }
   #tabs, #other { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
   #more, #help-button { font-size: 16px; }
 }
