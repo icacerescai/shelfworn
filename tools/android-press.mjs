@@ -3,6 +3,16 @@
 // the page never knows of it. On a slow machine one can also last so long that it selects a word instead.
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Where the page begins, in the screen's pixels: Android's black strips come before it. @param {(command: string) => Promise<string>} shell */
+export async function pageAt(shell) {
+  // An app that is busy does not answer in time, and what Android says of it then has no views.
+  for (let time = 0; time < 20; time++, await wait(500)) {
+    const found = [...(await shell('dumpsys activity top')).matchAll(/android\.webkit\.WebView\{\S+ \S+ \S+ (\d+),(\d+)-/g)].at(-1)
+    if (found) return { x: Number(found[1]), y: Number(found[2]) }
+  }
+  throw new Error('there is no page among what is on the screen')
+}
+
 /**
  * What the page says of a button: where its middle is when it can be pressed, whether it was since the first time this was
  * asked, and whether something began: the button rests, its panel is gone or the page is another one.

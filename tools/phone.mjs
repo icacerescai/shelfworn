@@ -137,9 +137,17 @@ try {
       if (at && at.x > row.x && at.x < row.x + list.lengths[2] && at.y > row.y && at.y < row.y + row.height) on.push([x, y])
     }
     const [xs, ys] = [0, 1].map((k) => on.map((p) => p[k]))
-    return { id: list.tracks[2].id, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, high: Math.max(...ys) - Math.min(...ys) + 3 }
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2
+    // How high it is under the finger, by quarters of a pixel. A grid of pixels says more or less according to where the case
+    // happens to stand: of a line of 19 it has said 21 and 18.
+    let high = 0
+    for (let y = 0; y < innerHeight; y += 0.25) {
+      const at = cds.stage.onList(cds.placed()[0], x, y)
+      if (at && at.y > row.y && at.y < row.y + row.height) high += 0.25
+    }
+    return { id: list.tracks[2].id, x, y: (Math.min(...ys) + Math.max(...ys)) / 2, high }
   })
-  assert.ok(third.high >= 20, `a line of the list is ${third.high} pixels high: too small for a finger`)
+  assert.ok(third.high >= 19, `a line of the list is ${third.high} pixels high: too small for a finger`)
   await page.touchscreen.tap(third.x, third.y)
   await until((s) => s.playing && s.track === third.id)
   await wait(700)

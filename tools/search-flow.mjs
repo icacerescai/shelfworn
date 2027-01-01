@@ -58,6 +58,18 @@ for (const phone of [false, true]) {
     // Of the glass over the shelf only the menu's is left, and the field's: nothing of what the panel covers.
     await page.waitForFunction(() => /** @type {any} */ (window).cds.glass.draw() === 2, { timeout: 15000, polling: 250 })
     // What is shown and in what order are asked with the pills of the menu, not with the browser's lists.
+    // On a telephone the field is at the top, in the line of the menu, and what is found is as far from the sides as they are.
+    if (phone) {
+      // Its stretch from the lupa is over.
+      await page.waitForFunction(() => !document.getAnimations().some((a) => a.id === 'stretch'), { timeout: 15000 })
+      const at = await page.evaluate(() => {
+        const box = (/** @type {string} */ of) => /** @type {Element} */ (document.querySelector(of)).getBoundingClientRect()
+        const [menu, field, card] = [box('#more'), box('#search-panel .search-field'), box('#search-panel .search-card')]
+        const round = Math.round
+        return { line: round(field.top - menu.top), left: round(field.left), beside: round(menu.left - field.right), right: round(innerWidth - menu.right), card: [round(card.left), round(innerWidth - card.right)] }
+      })
+      assert.deepEqual(at, { line: 0, left: at.right, beside: 8, right: at.right, card: [at.right, at.right] }, 'the search is not at the top, or not as far from the sides as the menu')
+    }
     assert.equal(await page.$$eval('#search-panel select', (e) => e.length), 0)
     assert.deepEqual(await page.$$eval('#search-panel .shows button', (all) => all.map((e) => e.textContent)), phone ? ['Todo', 'Música', 'Cómics', 'Libros'] : ['All', 'Music', 'Comics', 'Books'])
     assert.equal(await page.$$eval('#search-panel .order-choice button:not([hidden])', (all) => all.length), 5)

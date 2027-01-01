@@ -116,16 +116,14 @@ function eyes(page) {
       if (!back.found || !back.out || (away && Math.abs(back.size - 1) > 0.001)) bad.push(`${when}: a touch of the bottom edge does not bring '${button}': ${JSON.stringify(back)}`)
     },
     /**
-     * The bars of the telephone come and go with the whole screen: they move the buttons, and the window is as large as it was. An open
+     * The bars of the telephone come and go with the whole screen, and the page's window is shorter while they are there: an open
      * case, held upright, gives way to them and takes the room again. @param {string} what
      */
     async bars(what) {
       /** @type {number[]} */
       const tall = []
       for (const bar of [0, 60, 0]) {
-        await page.evaluate((bar) => document.documentElement.style.setProperty('--android-inset-top', `${bar}px`), bar)
-        await new Promise((resolve) => setTimeout(resolve, 300))
-        await rests()
+        await at.size(WIDTH, HEIGHT - bar)
         tall.push(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); const [, low, , high] = cds.stage.extent(cds.placed().slice(0, 1)); return Math.round(((high - low) / 2) * innerHeight) }))
         await at.over(`${what}, open, with a bar of ${bar}`, true)
       }

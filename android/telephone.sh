@@ -25,10 +25,11 @@ ffmpeg() {
   done
   return 1
 }
-# An app of Android's own that hangs puts a window over ours, and takes its touches: there are to be none. There is no graphics
+# An app of Android's own that hangs puts a window over ours, and takes its touches: there are to be none. So does the note that
+# Android shows the first time an app takes the whole screen, as ours does when it is new: it has been seen. There is no graphics
 # card either: a picture of 360 by 800 points is drawn with fewer pixels.
 set_up() {
-  "$adb" shell 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; [ "$(settings get global hide_error_dialogs)" = 1 ] && wm size 720x1600 && wm density 320'
+  "$adb" shell 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put secure immersive_mode_confirmations confirmed; [ "$(settings get global hide_error_dialogs)" = 1 ] && wm size 720x1600 && wm density 320'
 }
 # Out of the hands of who asks for it: a child that ended would still be counted as there until its parent asks after it.
 turn_on() { (nohup bash "$0" turn-on > shots/emulator.txt 2>&1 & echo $! > shots/emulator.pid); }

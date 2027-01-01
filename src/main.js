@@ -46,7 +46,7 @@ import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
 import { createSearch } from './search-panel.js'
-import { clock as lasting, icon, pct } from './parts.js'
+import { clock as lasting, icon, pct, sayButtons } from './parts.js'
 import { createSettings } from './settings.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
@@ -1472,8 +1472,7 @@ function controlsTop() {
  */
 function freeNow() {
   const high = canvas.clientHeight || 1
-  const bar = parseFloat(document.documentElement.style.getPropertyValue('--android-inset-top')) || 0
-  const over = Math.max(bar, wordsOut ? corner : 0, ...[$('more'), $('help-button')].filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
+  const over = Math.max(wordsOut ? corner : 0, ...[$('more'), $('help-button')].filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
   const under = Math.min(high, controlsTop())
   return { top: over / high, bottom: under / high, across: touched ? 0.9 : 0.72, air: handheld ? 16 / high : 0.04 }
 }
@@ -3905,9 +3904,11 @@ function drawTutorial() {
   if (count) count.textContent = `${step + 1} / ${TUTORIAL_STEPS.length}`
   const skipBtn = tutorialEl.querySelector('.tut-skip')
   if (skipBtn) skipBtn.textContent = step === TUTORIAL_STEPS.length - 1 ? words.tutorial_done : words.tutorial_skip
-  if (pad) text = text.replace(/\{(\w+)\}/g, (all, key) => /** @type {Record<string, string>} */ (pad)[key] ?? all)
   const msg = tutorialEl.querySelector('.tut-msg')
-  if (msg) msg.textContent = text
+  if (msg) {
+    if (pad) sayButtons(msg, text, pad)
+    else msg.textContent = text
+  }
 }
 
 // Any touch calms Serpent, and does nothing else; so do Escape and Enter. The other keys do their own too, and
