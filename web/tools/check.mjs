@@ -39,8 +39,8 @@ const unpainted = (v) => SOFT && v.page.evaluate(() => {
 })
 
 /**
- * Comes in on a slow processor and looks at every frame: the box of the door goes out where it is, and the pink piece
- * is only ever seen whole and on its pile. Before, the box jumped to the edge of the window and faded there, cut.
+ * Comes in on a slow processor and looks at every frame: the box of the door goes out where it is, whole, before the
+ * signature is there. Before, the box jumped to the edge of the window and faded there, cut.
  * @param {Visit} v
  */
 async function watched(v) {
@@ -50,18 +50,18 @@ async function watched(v) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const { width, height } = /** @type {{ width: number, height: number }} */ (v.page.viewport())
   await v.page.evaluate(() => {
-    /** @typedef {{ where: string, pink: boolean, seen: number, box: number[] }} Piece */
+    /** @typedef {{ where: string, seen: number, box: number[] }} Piece */
     /** @type {{ ms: number, pieces: Piece[] }[]} */
     const frames = []
     Object.assign(window, { frames })
     let tap = 0
     const look = () => {
-      const pieces = [...document.querySelectorAll('#enter .box, #signature rect, #pieces rect')].flatMap((e) => {
+      const pieces = [...document.querySelectorAll('#enter .box, #signature canvas')].flatMap((e) => {
         let seen = 1
         for (let n = /** @type {Element | null} */ (e); n; n = n.parentElement) seen *= getComputedStyle(n).display === 'none' ? 0 : Number(getComputedStyle(n).opacity)
         const { left, top, right, bottom } = e.getBoundingClientRect()
-        const where = e.matches('.box') ? 'door' : e.closest('#pieces') ? 'pieces' : 'signature'
-        return seen > 0.02 && right > left && !e.closest('defs') ? [{ where, pink: where === 'door' || ['rgb(224, 86, 143)', 'rgb(194, 49, 111)'].includes(getComputedStyle(e).fill) /* the brand draws it deeper in the light */, seen, box: [left, top, right, bottom].map(Math.round) }] : []
+        const where = e.matches('.box') ? 'door' : 'signature'
+        return seen > 0.02 && right > left ? [{ where, seen, box: [left, top, right, bottom].map(Math.round) }] : []
       })
       frames.push({ ms: tap && Math.round(performance.now() - tap), pieces })
       requestAnimationFrame(look)
@@ -74,22 +74,21 @@ async function watched(v) {
   else await v.page.click('#enter')
   await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-  const frames = /** @type {{ ms: number, pieces: { where: string, pink: boolean, seen: number, box: number[] }[] }[]} */ (await v.page.evaluate('window.frames'))
+  const frames = /** @type {{ ms: number, pieces: { where: string, seen: number, box: number[] }[] }[]} */ (await v.page.evaluate('window.frames'))
   const door = frames[0].pieces.find((p) => p.where === 'door')?.box ?? []
   assert.ok(door.length, 'there was no box at the door')
-  let [gone, piled] = [0, 0]
+  let [gone, signed] = [0, 0]
   for (const { ms, pieces } of frames) {
-    for (const { where, pink, box } of pieces.filter((p) => p.pink)) {
-      const said = `${ms} ms after the tap, ${where}, at ${box} of ${width}x${height}`
+    for (const { box } of pieces.filter((p) => p.where === 'door')) {
+      const said = `${ms} ms after the tap, at ${box} of ${width}x${height}`
       assert.ok(box[0] >= 0 && box[1] >= 0 && box[2] <= width && box[3] <= height, `the pink piece is cut: ${said}`)
-      if (where === 'door') assert.ok(box.every((at, i) => Math.abs(at - door[i]) < 9), `the door’s box went somewhere: ${said}`)
-      if (where === 'door') gone = ms
-      if (where === 'signature') assert.equal(pieces.filter((p) => p.where === 'signature').length >= 5, pink, `the pink piece is alone: ${said}`)
-      if (where === 'signature') piled++
+      assert.ok(box.every((at, i) => Math.abs(at - door[i]) < 9), `the door’s box went somewhere: ${said}`)
+      gone = ms
     }
+    if (pieces.some((p) => p.where === 'signature')) signed++
     assert.ok(!pieces.some((p) => p.where === 'door') || !pieces.some((p) => p.where !== 'door'), `${ms} ms after the tap the door is still there with the signature`)
   }
-  assert.ok(piled > 20, 'the signature never had its pink piece')
+  assert.ok(signed > 20, 'the signature was never there')
   return { gone, frames: frames.length }
 }
 
@@ -121,7 +120,7 @@ const VISITS = {
       const from = Date.now()
       await v.page.tap('#enter')
       if (skips) {
-        await v.page.waitForSelector('#signature svg', { timeout: SLOW })
+        await v.page.waitForSelector('#signature canvas', { timeout: SLOW })
         await v.page.touchscreen.tap(196, 390)
       }
       await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
@@ -140,11 +139,11 @@ const VISITS = {
     const first = await watched(v)
     await v.page.reload()
     const again = await watched(v)
-    return `its box goes out where it is, ${first.gone} and ${again.gone} ms after the tap, and the pink piece is only seen on its pile (${first.frames + again.frames} frames)`
+    return `its box goes out where it is, ${first.gone} and ${again.gone} ms after the tap, before the signature (${first.frames + again.frames} frames)`
   }],
   'the door of a computer, frame by frame': [{ screen: 'desk' }, async (v) => {
     const { gone, frames } = await watched(v)
-    return `its box goes out where it is, ${gone} ms after the tap, and the pink piece is only seen on its pile (${frames} frames)`
+    return `its box goes out where it is, ${gone} ms after the tap, before the signature (${frames} frames)`
   }],
   'the words at the top, with a mouse': [{ screen: 'desk', reduced: true }, async (v) => {
     const { page } = v
@@ -212,37 +211,6 @@ const VISITS = {
     await cds(v, `state.chosen?.album.id === 'download'`, 4000).catch(async () => wrong.push(`Support and at once Download: ${await open()} is open`))
     assert.deepEqual(wrong, [])
     return 'at 100, 150 and 200%, in both languages, what is pressed is what opens, and the mark is on its first letter as in the row below'
-  }],
-  'nothing but the pile, until its moment': [{ screen: 'desk' }, async (v) => {
-    const { page } = v
-    await page.waitForSelector('#enter.ready', { timeout: SLOW })
-    // The picture there is while the pieces of the signature become cases, with nothing over it.
-    await page.evaluate(() => {
-      document.body.classList.remove('outside')
-      document.body.classList.add('arriving')
-      document.getElementById('door')?.classList.add('gone') // as a press leaves it, without its covers
-      document.getElementById('enter')?.style.setProperty('visibility', 'hidden')
-    })
-    await v.wait(600)
-    /** @type {string[]} */
-    const wrong = []
-    for (const [width, height] of [[1603, 859], [1920, 1080], [2400, 1000], [1000, 800], [500, 900]]) {
-      await page.setViewport({ width, height })
-      await page.evaluate('window.cds.fit(), window.cds.render()')
-      const { data, info } = await sharp(await page.screenshot({ type: 'png' })).greyscale().raw().toBuffer({ resolveWithObject: true })
-      let [beside, pile] = [0, 0]
-      for (let i = 0; i < data.length; i += info.channels) {
-        if (Math.abs(data[i] - data[0]) < 14) continue // the ground, as the corner has it, light or dark
-        const x = (i / info.channels) % info.width / info.width
-        if (Math.abs(x - 0.5) * width > Math.max(0.3 * width, 0.24 * height)) beside++
-        else pile++
-      }
-      if (process.argv.includes('--shots')) await page.screenshot({ path: `shots/pile-${width}.jpg`, type: 'jpeg', quality: 80 })
-      if (beside) wrong.push(`${width}x${height}: ${beside} pixels beside the pile`)
-      assert.ok(pile > 2000, `${width}x${height}: there is no pile`)
-    }
-    assert.deepEqual(wrong, [])
-    return 'in wide, square and tall windows only the five cases of the pile are seen'
   }],
   'a desk, by keyboard, in Spanish': [{ screen: 'desk', language: 'es-AR', reduced: true }, async (v) => {
     await enter(v)
@@ -500,29 +468,29 @@ const VISITS = {
   }, async (v, extra) => {
     await v.page.waitForSelector('#enter', { timeout: SLOW })
     await v.page.click('#enter')
-    await v.page.waitForSelector('#signature svg', { timeout: 15000 })
+    await v.page.waitForSelector('#signature canvas', { timeout: 15000 })
     await v.wait(800)
     extra.release(false)
     await v.page.waitForSelector('body.flat #plain li button', { timeout: 15000 })
     await v.wait(1000)
     const after = await v.page.evaluate(() => {
       const w = /** @type {any} */ (window)
-      const leftOver = ['#door', '#signature', '#pieces'].filter((sel) => {
+      const leftOver = ['#door', '#signature'].filter((sel) => {
         const el = document.querySelector(sel)
         if (!el) return false
         const r = el.getBoundingClientRect()
-        return getComputedStyle(el).display !== 'none' && (el.querySelector('svg') || (r.width > 0 && r.height > 0))
+        return getComputedStyle(el).display !== 'none' && (el.querySelector('canvas, svg') || (r.width > 0 && r.height > 0))
       })
       return {
         flat: document.body.classList.contains('flat'),
-        signatureSvg: Boolean(document.querySelector('#signature svg')),
+        drawing: Boolean(document.querySelector('#signature canvas, #signature svg')),
         leftOver,
         openContexts: w.__contexts.map((/** @type {AudioContext} */ c) => c.state).filter((/** @type {string} */ s) => s !== 'closed'),
         unhandled: w.__unhandled
       }
     })
     assert.equal(after.flat, true, 'flat page not shown')
-    assert.equal(after.signatureSvg, false, 'signature SVG left over the flat page')
+    assert.equal(after.drawing, false, 'the signature is left over the flat page')
     assert.deepEqual(after.leftOver, [], `door/signature elements left visible: ${after.leftOver.join(', ')}`)
     assert.deepEqual(after.openContexts, [], `door audio context still open: ${after.openContexts.join(', ')}`)
     assert.deepEqual(after.unhandled, [], `unhandled rejections: ${after.unhandled.join('; ')}`)
@@ -556,53 +524,22 @@ const VISITS = {
     const timer = setTimeout(() => extra.release(true), 15000)
     try {
       await v.page.click('#enter')
-      await v.page.waitForSelector('#signature svg', { timeout: 15000 })
-      // Wait for the ~6 s signature animation to finish while the 15 s load is still pending.
-      await v.page.waitForFunction(() => {
-        const svg = document.querySelector('#signature svg')
-        if (!svg) return false
-        const bars = [...svg.querySelectorAll('svg > g:last-of-type > rect')].slice(-5)
-        const groups = [...svg.querySelectorAll('svg > g')]
-        const word = groups[0]
-        const tag = groups[1]
-        return bars.length === 5 && bars.every((b) => Number(b.getAttribute('opacity')) >= 0.99) && Boolean(word) && getComputedStyle(word).display !== 'none' && Boolean(tag) && getComputedStyle(tag).display !== 'none'
-      }, { timeout: 14000 })
-      // Sample the finished logo three times while the 15 s load is still pending: it must stay whole and still.
-      /** @type {{ outside: boolean, whole: boolean, boxes: number[][] }[]} */
-      const samples = []
-      for (let i = 0; i < 3; i++) {
-        await v.wait(1800)
-        samples.push(await v.page.evaluate(() => {
-          const svg = /** @type {SVGSVGElement | null} */ (document.querySelector('#signature svg'))
-          const bars = svg ? [...svg.querySelectorAll('svg > g:last-of-type > rect')].slice(-5) : []
-          const groups = svg ? [...svg.querySelectorAll('svg > g')] : []
-          const word = groups[0]
-          const tag = groups[1]
-          const boxes = [...bars, word, tag].filter(Boolean).map((el) => {
-            const r = el.getBoundingClientRect()
-            return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10)
-          })
-          const whole = Boolean(svg) && boxes.length === 7 && boxes.every(([l, t, w, h]) => w > 10 && h > 5 && l >= -1 && t >= -1 && l + w <= innerWidth + 1 && t + h <= innerHeight + 1)
-          return { outside: document.body.classList.contains('outside'), whole, boxes }
-        }))
-      }
-      assert.ok(Date.now() - pressedAt < 15000, 'samples completed before 15 s release')
-      for (const s of samples) {
-        assert.equal(s.outside, true, 'collection cut in before app was ready')
-        assert.equal(s.whole, true, `finished logo not whole while waiting: ${JSON.stringify(s.boxes)}`)
-      }
-      for (let i = 1; i < samples.length; i++) {
-        for (let b = 0; b < samples[0].boxes.length; b++) {
-          for (let c = 0; c < 4; c++) {
-            assert.ok(Math.abs(samples[i].boxes[b][c] - samples[0].boxes[b][c]) <= 0.5, `finished logo moved while waiting: ${JSON.stringify(samples[0].boxes[b])} vs ${JSON.stringify(samples[i].boxes[b])}`)
-          }
-        }
-      }
+      await v.page.waitForFunction(() => performance.getEntriesByName('signature')[0], { timeout: 14000 })
+      // The finished logo stays as it is while the app is still on its way.
+      const picture = async () => v.page.screenshot({ encoding: 'base64' })
+      await v.wait(600)
+      const first = await picture()
+      await v.wait(2500)
+      assert.equal(await picture(), first, 'something moves while it waits')
+      assert.equal(await v.page.evaluate(() => document.body.classList.contains('outside')), true, 'collection cut in before app was ready')
+      await v.page.waitForSelector('#stuck[open]', { timeout: 8000 })
+      assert.match(await v.page.$eval('#stuck-says', (e) => e.textContent ?? ''), /taking long/)
+      assert.ok(Date.now() - pressedAt < 15000, 'seen before the 15 s release')
       await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
       await v.page.waitForFunction(() => !document.body.classList.contains('outside') && Boolean(/** @type {any} */ (window).cds?.shown?.()), { timeout: SLOW })
       const unhandled = await v.page.evaluate(() => /** @type {any} */ (window).__unhandled)
       assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join('; ')}`)
-      return `finished logo stayed whole and still across ${samples.length} samples during a 15 s load, then entered the collection cleanly`
+      return 'the finished logo stayed still during a 15 s load, it was said that it takes long, and the collection came cleanly'
     } finally {
       clearTimeout(timer)
       extra.release(true)

@@ -76,3 +76,9 @@ How it is not used:
 - With the largest letters of the telephone nothing is cut: a bar slides, and buttons go to another line.
 - A panel is never higher than the screen: what does not fit rolls.
 - Paths go one on each line. One that does not fit is cut in the middle, and its last folder is read. In the list of folders they are read whole: they have the width of the row, with what there is under them, and break at the slashes.
+
+## The opening
+
+- One signature, the app's, in the app and on the site: the same drawing, time and sound. A press ends it. With less movement asked for there is none.
+- On the site the things fall, the word slides out, and that is all. It never goes on to the cases and the rattle, whether the shelf is ready or not. If it is not, the finished logo stays still until it is, and goes as in the app. Nothing loops.
+- A wait longer than ten seconds is said under the logo, in the words the app has for it, with its button to try again.
