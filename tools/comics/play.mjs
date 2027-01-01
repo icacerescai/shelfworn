@@ -79,8 +79,9 @@ function apart(what, hand, read, even = false) {
     for (const sign of signs) assert.ok(!sign || !track.includes(sign), 'a volume has the sign of a song')
   }
   assert.deepEqual(hand.signs, read.signs)
-  // Spread, they give way to the word Read, which is wider than the circle that is there while reading.
-  for (const one of /** @type {const} */ (['first', 'music'])) assert.ok(Math.abs(hand[one] - read[one]) < (even ? 8 : 3), `${one} is at ${hand[one]} under the cover and at ${read[one]} while reading`)
+  // Spread, they give way to the word Read, which is wider than the circle that is there while reading, and in a book to the list of its chapters too.
+  const near = !even ? 3 : hand.row.length === read.row.length ? 8 : 24
+  for (const one of /** @type {const} */ (['first', 'music'])) assert.ok(Math.abs(hand[one] - read[one]) < near, `${one} is at ${hand[one]} under the cover and at ${read[one]} while reading`)
 }
 /** The buttons in sight of the bar under the cover, from left to right, and what the one of the music says. @param {import('puppeteer-core').Page} page */
 const underCover = (page) => page.evaluate(() => {
