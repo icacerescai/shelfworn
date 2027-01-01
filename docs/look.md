@@ -27,7 +27,7 @@ By night a cover as dark as the page would be lost on it: its edge takes the col
 | A symbol that acts on what you are playing or reading | loose, on the solid panel | before, play and after, the sound, the volumes beside it, the music while reading |
 | A word | a solid pill | Lyrics, Read, and every other word in the bar, the menu, Settings, a notice and the guide |
 
-**Glass is only for symbols: inside a panel there is no glass on a pill.** With all of it in glass the bar is crowded, and it tires the eye. Nothing else is loose. What is only read has no ground and no line, so that nobody presses it: the kind of a file is a fainter word.
+**Glass is only for symbols: inside a panel there is no glass on a pill.** With all of it in glass the bar is crowded, and it tires the eye. Nothing else is loose. What is only read has no ground and no line, so that nobody presses it: the kind of a file is a fainter word. **On the site too, what is pressed has the shape of a button**: a word in a page, in the menu of one's own shelf or on a card is in a pill, never loose in a line of text. Privacy, the licences and the sources are the exception: at the foot of a page they are text, underlined, as everywhere.
 
 - **Pill**: everything that is pressed or chosen, whatever its size. One that only has a drawing is as wide as it is high, and that is the circle. A row of a list is the one exception: it is as wide as its card, and has its card's corners. One of a few to choose from is in a pill with the others, and has its own once it is chosen.
 - **Sheet**, 28 px: a panel, a notice, a question, the bar.

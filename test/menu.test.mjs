@@ -531,7 +531,7 @@ test('what is under the medium follows it: its controls and its orders', () => {
     Object.assign(state, { medium: 'all', collection: 'all', order: 'recent' })
     menu.draw()
     assert.deepEqual(out('play-block'), [true])
-    assert.deepEqual(offered(), ['Name', 'Title', 'Year', 'Last used', 'Most used'])
+    assert.deepEqual(offered(), ['Author', 'Title', 'Year', 'Last used', 'Most used'])
 
     // With nothing to choose between, there is no choice.
     Object.assign(state, { medium: 'music', collection: null, order: 'artist' })

@@ -69,15 +69,13 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 .arriving #under { visibility: hidden; }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
-#door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--ash); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
-#door-sound:hover { color: var(--cream); }
+#door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--cream); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
+#door-sound:hover { color: var(--bright); }
 #door-sound svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #door-sound .icon-off { display: none; }
 #door-sound[aria-pressed='true'] .icon-on { display: none; }
 #door-sound[aria-pressed='true'] .icon-off { display: block; }
 #door.gone #door-sound { opacity: 0; pointer-events: none; }
-/* It stands over a cover: its own ground, so that it is read on any of them. */
-#door-sound { border-radius: var(--pill); background: color-mix(in srgb, var(--page) 85%, transparent); }
 .arriving #door-sound { visibility: hidden; opacity: 0; pointer-events: none; }
 
 /* The tabs are words, and the one that is out has the box on its first letter: the app's own block (public/style.css). Try Shelfworn is a word among them that leaves the page. */
@@ -193,6 +191,10 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .page a.main:active { opacity: 0.8; }
 .page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+/* Every other word that is pressed in a page: a pill with a line, as the second buttons. */
+.page .pill { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5em 1em; border: 0; border-radius: var(--pill); background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--cream); font-family: inherit; font-size: 1em; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: break-word; cursor: pointer; }
+.page .pill:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+#ways li:has(.pill) { align-items: center; }
 /* What is new is a full pill: the pink block only says where one is. */
 .page .main b, #today h4 b { padding: 0.22em 0.6em; border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: 0.82em; font-weight: 640; }
 .page .main:not(.side, .soon) b { color: var(--cream); background: var(--night); }
@@ -241,18 +243,10 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .thanks-credit { margin: 0; font-size: max(0.875rem, 0.84em); }
 .page .free-ways { margin: 1.15em 0 0.4em; }
 .page .free-ways h3 { margin: 0 0 0.5em; }
-.page .free-way { display: flex; align-items: center; justify-content: space-between; gap: 0.9em; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.6em 0.35em; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
-.page .free-way:last-child { border-bottom: 1px solid var(--line); }
-.page .free-action { cursor: pointer; transition: background-color 0.16s; }
-.page .free-action:hover, .page .free-action:focus-visible { background: var(--wash); }
-.page .free-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
-.page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; overflow-wrap: break-word; }
-.page .free-action:hover .free-name { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
-.page .free-desc { color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; overflow-wrap: break-word; }
-.page .free-right { flex: none; display: inline-flex; align-items: center; gap: 0.5em; }
-.page .free-note { color: var(--cream); font-size: max(0.875rem, 0.84em); font-weight: 500; white-space: normal; text-align: right; }
-.page .free-cue { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: var(--ash); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.16s, transform 0.16s; }
-.page .free-action:hover .free-cue { stroke: var(--cream); }
+.page .free-way { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em 0.75em; margin: 0 0 1em; }
+.page .free-desc { flex: 1 0 100%; margin: 0; color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; overflow-wrap: break-word; }
+.page .free-note { color: var(--cream); font-size: max(0.875rem, 0.84em); font-weight: 500; }
+.page .free-cue { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .page .foot-support[hidden] { display: none; }
 .page .get-discord { font-size: max(0.9375rem, 0.92em); }
 
@@ -338,7 +332,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .reader .sample-end-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--cream); }
 .reader .sample-end-says { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; color: var(--ash); line-height: 1.4; }
 .reader .sample-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
-.reader .sample-end button { min-height: 2.75rem; padding: 0.55rem 1.05rem; border: 0; border-radius: 0.5rem; font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
+.reader .sample-end button { min-height: 2.75rem; padding: 0.5rem 1rem; border: 0; border-radius: var(--pill); font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
 .reader .sample-main { background: var(--cream); color: var(--night); }
 .reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
 .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
