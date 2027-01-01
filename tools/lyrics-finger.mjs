@@ -146,7 +146,7 @@ try {
   // A button that makes room for the words leaves whole: its glass is drawn apart, and it must not stay behind, nor take a tap.
   const glassOf = () => page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
-    const all = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise, #close-up button'))]
+    const all = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise, #close-up :is(#back, #row-menu)'))]
     const seen = all.filter((e) => e.getClientRects().length && Number(getComputedStyle(e).opacity) * Number(getComputedStyle(/** @type {Element} */ (e.parentElement)).opacity) > 0.004)
     return { drawn: cds.glass.draw(), seen: seen.length, dice: seen.some((e) => e.id === 'surprise'), taps: getComputedStyle(/** @type {Element} */ (document.getElementById('surprise'))).pointerEvents }
   })

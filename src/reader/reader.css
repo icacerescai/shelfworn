@@ -104,6 +104,11 @@
   .reader-line > [aria-expanded] + :is([aria-expanded], .reader-menu) { margin-left: var(--apart, 12px); }
   .reader-line > input[type="range"] { order: -1; flex: 1 0 calc(100% - 32px); margin: -8px 16px -4px; }
 }
+/* A book with all it can have, seven of them, in one line on a narrow telephone: what is loose has nothing drawn round it, and can be narrower. */
+@media (max-width: 392px) and (orientation: portrait) {
+  .reader-line:has(.reader-before):has(.reader-after):has(.reader-music):has(.reader-chapters) { --ring: 40px; --apart: 4px; }
+  .reader-line:has(.reader-before):has(.reader-after):has(.reader-music):has(.reader-chapters) > :is(.reader-before, .reader-after, .reader-music) { width: 32px; min-width: 32px; }
+}
 /* On its side there is width and no height: one line, as the bar under what is in the hand. */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   :is(.reader-bar, .text-reader-bar) { grid-template-columns: auto minmax(0, 1fr) auto auto minmax(80px, 1fr) repeat(5, auto) auto; padding: 4px 8px; }
