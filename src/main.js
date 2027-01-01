@@ -1986,7 +1986,7 @@ function stepName(dt) {
 function roomForName(e) {
   const under = (offered() ? $('close-up') : $('foot')).getBoundingClientRect()
   const foot = (1 - (shelfRows.room().frame.low * zoom.z) / normalSize() - zoom.y) * 0.5 * canvas.clientHeight
-  return { y: (foot + under.top) / 2, fits: under.top - foot > e.getBoundingClientRect().height * 1.5 }
+  return { y: (foot + under.top) / 2, fits: under.top - foot >= e.getBoundingClientRect().height + 2 * 8 }
 }
 /** How much the shelf is there, where the one in front is: as much as the last of those round it. @param {number} slot */
 function frontLanded(slot) {
