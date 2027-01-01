@@ -345,5 +345,17 @@ for (const phone of [false, true]) {
     await found('lantern', 3)
     await found('amber', 0)
     console.log('a song that was renamed is found by its new name')
+    // The browser says that a dialog shut at its next picture, which a slow machine takes long to draw. Shut and opened
+    // again before that, the search looks through the songs all the same.
+    await page.keyboard.press('/')
+    await page.waitForSelector('#search-panel[open] .search-result')
+    await page.evaluate(() => {
+      const panel = /** @type {HTMLDialogElement} */ (document.querySelector('#search-panel'))
+      panel.close()
+      ;/** @type {HTMLButtonElement} */ (document.querySelector('#search-button')).click()
+    })
+    await page.type('#search-panel input', 'lantern')
+    await page.waitForFunction(() => document.querySelector('.search-status')?.textContent === '' && document.querySelectorAll('.search-result').length === 3, { timeout: 30000 })
+    console.log('a search opened again at once looks through the songs')
   } finally { await close() }
 }

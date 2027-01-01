@@ -345,7 +345,8 @@ export function createSearch(opener, panel, page) {
     else if (hit(0) && document.activeElement instanceof HTMLButtonElement) document.activeElement.click()
   }
   // Back where it was opened from; with something taken out, the next press is for that and not for the search again.
-  panel.addEventListener('close', () => { generation++; if (chosen) opener.blur(); else opener.focus() })
+  // It is heard at the browser's next picture: one that was opened again by then is a new search, and goes on.
+  panel.addEventListener('close', () => { if (panel.open) return; generation++; if (chosen) opener.blur(); else opener.focus() })
   /** @param {Thing} thing */
   function coverOf(thing) {
     return thing.hasCover ? `/api/cover/${encodeURIComponent(thing.id)}${page.away ? '?size=512' : ''}` : ''
