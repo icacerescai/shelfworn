@@ -90,7 +90,10 @@ async function harness(discs, mode, slow = () => {}) {
       })
     }
   }
+  /** The reels that were made, the one that sounds last. @type {any[]} */
+  const reels = []
   class FakeNode {
+    constructor() { reels.push(this) }
     gain = { value: 1, cancelScheduledValues() {}, setTargetAtTime() {} }
     port = { onmessage: null, postMessage() {} }
     connect(/** @type {any} */ to) { return to }
@@ -132,6 +135,13 @@ async function harness(discs, mode, slow = () => {}) {
       await player.skip(by)
       await settle()
       return now.trackId
+    },
+    /** The last song of the line ends by itself, as the reel says it. */
+    async runsOut() {
+      const session = asked.findLast((m) => m.run).run
+      // A gain or a filter has a port here too, and only the reel listens to its own.
+      for (const reel of reels) reel.port.onmessage?.({ data: { session, played: 48000 * 60, rate: 1, done: true } })
+      await settle()
     },
     async set(/** @type {import('../src/shuffle.js').Mode} */ to) {
       await player.setShuffle(to)
@@ -244,6 +254,36 @@ test('shuffling the collection, the first song does not wait for the songs of ev
       assert.deepEqual([...h.ids()].sort(), meanwhile === 'disc' ? discs.a : Object.values(discs).flat(), `${meanwhile}: every song is in the line, once`)
       if (meanwhile !== 'nothing') continue
       assert.deepEqual((await h.toEnd()).sort(), Object.values(discs).flat())
+    } finally { h.restore() }
+  }
+})
+
+test('the choice made as the last song ends: the music goes on with it when the songs have come', async () => {
+  /** By case: what is chosen, the discs, the one whose songs are late, and what may sound then. @type {['all' | 'disc', Record<string, string[]>, string, string[]][]} */
+  const cases = [
+    ['all', { a: ['a1', '!a2'], b: ['b1', 'b2'] }, 'b', ['b1', 'b2']],
+    ['disc', { a: ['a1', 'a2'] }, 'a', ['a1']],
+    ['all', { a: ['a1'] }, 'a', []]
+  ]
+  for (const [mode, discs, waits, may] of cases) {
+    let come = () => {}
+    let held = false
+    const h = await harness(discs, 'off', (disc) => (held && disc === waits ? new Promise((resolve) => { come = resolve }) : undefined))
+    try {
+      await h.play('a', 'a1')
+      // In its own order a disc goes on to its next song: the one that ends is the last of the line.
+      if (mode === 'disc') await h.play('a', 'a2')
+      held = true
+      const chosen = h.player.setShuffle(mode)
+      await settle()
+      await h.runsOut()
+      assert.equal(h.now().trackId, null)
+      held = false
+      come()
+      await chosen
+      await settle()
+      const sounds = h.now().trackId
+      assert.ok(may.length ? may.includes(sounds ?? '') : sounds === null, `${mode}: ${sounds}`)
     } finally { h.restore() }
   }
 })
