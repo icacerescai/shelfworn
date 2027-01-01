@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { isLight, LINE, onTheme, PANEL, parts } from './theme.js'
 
-const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, .web-round'
+const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #pages, .web-round'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
