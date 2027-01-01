@@ -42,7 +42,7 @@ They travel to our own server through Cloudflare. Both see your internet address
 
 They leave about a minute after the shelf appears. With no connection they wait for another day, four weeks at most.
 
-Isaias Cáceres is responsible for this. Contact: [NEED: contact e-mail]
+Isaias Cáceres is responsible for this. Contact: [hello@shelfworn.dev](mailto:hello@shelfworn.dev)
 
 ## New versions
 
