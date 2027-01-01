@@ -98,7 +98,8 @@ export function createMenu(opener, panel, page, settings) {
   const miniBlock = make('section', 'mini-block', make('div', 'mini-row', miniTitle, miniPlay))
 
   // Of what is being read, where it has any: the first thing there, as it is what is in front of them.
-  const chaptersBlock = make('section', 'chapters-block', button('chapters', 'row-action chapters-btn'))
+  const chaptersRow = button('chapters', 'row-action chapters-btn')
+  chaptersRow.append(icon('chevR'))
 
   // --- The shelf -------------------------------------------------------------------------------------
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
@@ -131,7 +132,7 @@ export function createMenu(opener, panel, page, settings) {
   const orderLabel = make('p', 'sec-label')
   const order = choice(['artist', 'album', 'author', 'year', 'recent', 'most'], (by) => { page.order(by); draw() })
   order.classList.add('order-choice')
-  const content = make('div', 'menu-pages', chaptersBlock, playBlock, miniBlock, shelfActs, coversBlock, viewBlock, make('section', 'shelf-block', orderLabel, order))
+  const content = make('div', 'menu-pages', chaptersRow, playBlock, miniBlock, shelfActs, coversBlock, viewBlock, make('section', 'shelf-block', orderLabel, order))
 
   // --- The head, with the bar it is pulled by, and the foot, which is always in sight ------------------
   const shows = choice(['all', 'music', 'comics', 'books'], (key) => { page.show?.(key); draw() })
@@ -236,7 +237,7 @@ export function createMenu(opener, panel, page, settings) {
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute, '')
     shape('lyrics', 'lyrics', words.menu_lyrics)
     shape('chapters', 'chapters', words.menu_chapters)
-    chaptersBlock.hidden = !now.chapters
+    chaptersRow.hidden = !now.chapters
     shape('quit', 'quit', words.menu_quit, words.set_quit)
     // It says what a press gives, not what there is. Where the theme is not chosen, there is none.
     b('look').hidden = now.light === undefined

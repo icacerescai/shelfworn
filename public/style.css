@@ -446,7 +446,7 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 #menu[open] { display: flex; }
 #menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; }
 #menu section { padding: 0.75em; border-radius: var(--card); background: var(--wash); }
-#menu section:not([hidden]) ~ section:not([hidden]) { margin-top: 0.5em; }
+#menu :is(section, .chapters-btn):not([hidden]) ~ section:not([hidden]) { margin-top: 0.5em; }
 :is(#menu, #settings, #search-panel) button { color: var(--cream); touch-action: manipulation; }
 :is(#menu, #settings) button[disabled] { opacity: 0.38; cursor: default; }
 :is(#menu, #settings) [hidden] { display: none !important; }
@@ -489,7 +489,7 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 #menu .row-action svg { flex: none; width: 1.25em; height: 1.25em; }
 #menu .row-action > span { flex: 1; min-width: 0; }
 #menu .row-action .row-text { display: flex; flex-direction: column; gap: 0; }
-#menu .row-action .row-title { color: var(--cream); font-weight: 540; }
+#menu :is(.row-action .row-title, .chapters-btn > span) { color: var(--cream); font-weight: 540; }
 #menu .row-action .row-sub { font-size: 0.875em; color: var(--ash); font-weight: 400; }
 #menu .row-action svg:last-child { width: 1em; height: 1em; color: var(--ash); }
 
@@ -574,7 +574,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #menu .count-row .row-sub { margin-top: 0.25em; font-size: 0.875em; font-weight: 400; color: var(--ash); }
 #menu .count-row .count-more { margin-left: 1.5em; color: var(--ash); font-size: 0.875em; min-height: max(2.5em, var(--hit)); padding: 0 0.5em; text-decoration: underline; text-underline-offset: 0.2em; }
 #menu .settings-row { flex: 1 1 9em; width: auto; min-width: 0; }
-#menu .sheet-foot :is(.look-btn, .help-btn, .settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; box-shadow: var(--outline); }
+#menu :is(.chapters-btn, .sheet-foot :is(.look-btn, .help-btn, .settings-row, .quit-btn)) { min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; box-shadow: var(--outline); }
 #menu .sheet-foot :is(.look-btn, .help-btn) { flex: 1 1 9em; width: auto; }
 #menu .sheet-foot .quit-btn { flex: 0 0 auto; width: auto; }
 #menu .refresh-btn { justify-content: center; font-weight: 640; box-shadow: var(--outline); }
