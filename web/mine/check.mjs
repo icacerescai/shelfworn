@@ -123,7 +123,8 @@ if (does('start')) {
       // On a telephone there is seldom a folder to choose: there the sample shelf is the first and the strong one.
       assert.deepEqual(words, [t.title, t.lead, ...(screen === 'desk' ? [t.choose, t.drop, t.made] : [t.made, t.choose]), t.other_language, 'Windows', 'Android', t.privacy])
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'it does not fit')
-      if (screen === 'desk') assert.equal(await page.$$eval('#ways a', (all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size), 1, 'the last row is broken in two')
+      const tops = await page.$$eval('#ways a', (all) => all.map((a) => Math.round(a.getBoundingClientRect().top)))
+      assert.deepEqual([...new Set(tops)].map((top) => tops.filter((t) => t === top).length), screen === 'desk' ? [4] : [2, 2], 'a pill is left alone at the foot')
       assert.deepEqual(await page.evaluate(() => ['main', 'sample'].map((id) => document.getElementById(id)?.classList.contains('plain'))), screen === 'phone' ? [true, false] : [false, true])
       const strong = screen === 'phone' ? '#sample' : '#main'
       assert.deepEqual(await beat(page, screen === 'phone' ? '#main' : '#sample'), [], 'both beat')
@@ -346,7 +347,7 @@ if (does('desk')) {
     assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/#look')
     await v.wait(600)
     const [foot, ...rows] = await app.$$eval('#menu .sheet-foot, #menu .sheet-foot > .row-action:not([hidden])', (all) => all.map((e) => e.getBoundingClientRect().width))
-    assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)
+    assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.45), `what is at the foot of the menu is squeezed, it goes two by two at least: ${rows} of ${foot}`)
     await page.screenshot({ path: join(SHOTS, 'desk-menu.png') })
     await page.keyboard.press('Escape')
     await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu .settings-row')).click())

@@ -57,7 +57,7 @@ test('built search pages expose localized content, metadata and crawlable links'
       assert.ok(image)
       assert.ok((await readFile(new URL(`../web/dist${image}`, import.meta.url))).length > 0)
       assert.ok(html.includes(path === '/' ? 'Your collection, back on the shelf' : 'Tu colección, de vuelta en el estante'))
-      assert.ok(html.includes('<a class="act" href="/discord/">Discord</a>'))
+      assert.ok(html.includes('<a id="discord" class="web-round brand" href="/discord/"'))
     }
     const invitation = await (await fetch(`${origin}/discord/`)).text()
     const to = 'https://discord.gg/RUcyUeeeKd'
