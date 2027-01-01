@@ -405,7 +405,7 @@ class MainActivity : ComponentActivity() {
         val loading = held == null && c != null && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING && c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
         return JSONObject().put("playing", held != null || c?.isPlaying ?: false).put("loading", loading).put("albumId", extra?.getString("albumId") ?: JSONObject.NULL)
             .put("trackId", song?.mediaId ?: JSONObject.NULL).put("at", held?.seconds ?: ((c?.currentPosition ?: 0L) / 1000.0))
-            .put("of", of)
+            .put("of", of).put("ended", held == null && c?.playbackState == Player.STATE_ENDED)
     }
     /** What the page asks of the screen: on while something is read, and while a disc that sounds is to be seen. */
     private var reads = false

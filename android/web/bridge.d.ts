@@ -25,7 +25,8 @@ export type Song = {
   to?: number
 }
 /** The truth and not the wish: `playing` is sound coming out. `at` and `of` are seconds of the track, when it was sent */
-export type Now = { playing: boolean, loading: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
+/** `ended`: the queue ran out, and its last song is still the one named */
+export type Now = { playing: boolean, loading: boolean, ended?: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
 export type Hello = {
   version: string
   /** As a report of a problem says it: "15 (API 35)" */

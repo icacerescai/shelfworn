@@ -51,7 +51,7 @@ git diff --name-only --no-renames origin/main...HEAD | node tools/what-changed.m
 
 | It says | Run here before asking for a look |
 | --- | --- |
-| `page` | `node tools/page-checks.mjs` and the part you touched: `keys`, `symbols`, `looks`, `rule` and `rule-phone` (what is on the screen, by [how it looks](docs/look.md)), `hand`, `zoom`, `mouse`, `away`, `trouble`, `more`, `settings`, `bar`, `shelves`, `folders`, `shuffle`, `reading`, `memory` or `asleep`. What each one runs, and how to add a check, is in [that file](tools/page-checks.mjs) |
+| `page` | `node tools/page-checks.mjs` and the part you touched: `keys`, `symbols`, `looks`, `rule` and `rule-phone` (what is on the screen, by [how it looks](docs/look.md)), `hand`, `zoom`, `mouse`, `signature`, `away`, `trouble`, `more`, `settings`, `bar`, `shelves`, `folders`, `shuffle`, `reading`, `memory` or `asleep`. What each one runs, and how to add a check, is in [that file](tools/page-checks.mjs) |
 | `program` | `node tools/controller-first.mjs` and `node tools/controller-electron.mjs` |
 | `site` | `npm run web`, then `node web/tools/smoke.mjs` |
 | `upgrade` | leave it to GitHub: it installs and updates the program |
