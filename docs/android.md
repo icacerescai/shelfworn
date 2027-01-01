@@ -87,7 +87,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `release` | the disc goes back to normal speed from where it is, and the music goes on. With `still` it stops first: it was not thrown. `rate` is how fast the hand went as it lifted, signed: the disc goes on from that, and not from the speed it has at that moment, because the moves of a finger come in bursts |
 | `volume` | the telephone's own music volume, from 0 to 1 |
 | `open` | a new report, or one of the links of Settings, in the person's browser: those of `src/links.js`, as on the PC, and no other |
-| `usage` | the usage numbers: `hello` asks whether there is a way out (`bad` without one), `send` hands over some, and `stop` leaves what is on its way. They go through `Usage.kt`, to one address and not through `/native/ask`. `away` is only what never left |
+| `usage` | the telemetry: `hello` asks whether there is a way out (`bad` without one), `send` hands over some, and `stop` leaves what is on its way. They go through `Usage.kt`, to one address and not through `/native/ask`. `away` is only what never left |
 | `leave` | to the home screen, with the music as it was |
 
 | `event` | When |

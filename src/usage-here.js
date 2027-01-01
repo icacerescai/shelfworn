@@ -1,5 +1,5 @@
 // The counting of this page: src/usage.js, with what is kept on this device and the way out that the program or the telephone
-// gives. A browser gives none, nor does a Shelfworn with nowhere to send it: then it does nothing, and nobody is asked.
+// gives. A browser gives none, nor does a Shelfworn with nowhere to send it: then it does nothing, and has no switch.
 import { createKeep } from './reader/keep.js'
 import { createUsage } from './usage.js'
 

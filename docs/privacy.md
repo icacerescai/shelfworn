@@ -2,11 +2,11 @@
 
 This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 31 December 2026.
 
-Shelfworn plays and opens the music, comic and book files on your PC. It does not change or upload them, and there is no account. It sends a few anonymous [usage numbers](#usage-numbers), and you can turn that off. In Europe, South Korea and China they are off until you turn them on. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
+Shelfworn plays and opens the music, comic and book files on your PC. It does not change or upload them, and there is no account. It sends anonymous [telemetry](#telemetry) unless you turn it off, and in some places it starts off. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
 On a PC, what it knows of your collection is kept in one folder, called *Shelfworn's folder* from here on. For the installed Shelfworn it is `%LOCALAPPDATA%\Shelfworn`. For the portable, `Shelfworn-Portable.exe`, it is `Shelfworn-data`, beside that file: if it is on a USB stick, it goes with the stick. The two share nothing.
 
-What you play and read is counted on your device, and the count is sent nowhere. The [usage numbers](#usage-numbers) are kept apart from it. For each of the 500 discs, comics and books you used last, it keeps when you last used it, how many seconds you listened and how many pages you read. Each one is written down under a code, not its name. The count is kept in the app's own storage (on a PC, inside Shelfworn's folder). It is used to draw the wear of the shelf and to sort it, and Shelfworn keeps counting when the wear is turned off.
+What you play and read is counted on your device, and the count is sent nowhere. The [telemetry](#telemetry) is kept apart from it. For each of the 500 discs, comics and books you used last, it keeps when you last used it, how many seconds you listened and how many pages you read. Each one is written down under a code, not its name. The count is kept in the app's own storage (on a PC, inside Shelfworn's folder). It is used to draw the wear of the shelf and to sort it, and Shelfworn keeps counting when the wear is turned off.
 
 So that you can go on with a disc, Shelfworn also keeps where you left the music: the disc, the song, the second and when, with the disc and the song under codes, not their names. It is one record, kept in the app's own storage (on a PC, inside Shelfworn's folder), and sent nowhere. The × in the bar that offers to go on deletes it, and so does a disc that plays to its end.
 
@@ -22,11 +22,13 @@ Some comics are packed in a way that no page can be read without the ones before
 
 The program shows its pages from your own PC (`127.0.0.1`, which only your PC can reach) and, apart from what follows, makes no connection to anywhere.
 
-## Usage numbers
+## Telemetry
 
-From version [NEED: version], Shelfworn sends a few numbers about how it is used. They tell us how many people use it, which parts they use and what fails.
+From version [NEED: version], Shelfworn sends a few facts about how it is used. They tell us how many people use it, which parts they use and what fails.
 
-In Europe, South Korea and China they are off until you turn them on. Elsewhere they are on until you turn them off. To know which applies, Shelfworn looks at the time zone and the region set on your device. It does not send them. If it cannot tell, the numbers are off. Nothing is counted or sent before you have seen the box that turns them on or off: it is on the first screen, and for those who already had Shelfworn it is in the menu, once.
+It is on from the start, also when you update, except in the places named below. To turn it off or on, open *Settings*, then *About*, and press *Telemetry*. *See what is sent*, there, shows the last facts as they were sent. Turning it off deletes what Shelfworn kept on your device to count, and only your choice stays.
+
+In Europe, Canada, South Korea and China it is off until you turn it on. To know whether you are there, Shelfworn looks at the time zone and the region set on your device. It does not send them. If it cannot tell, telemetry is off. What you choose counts more than where you are.
 
 - **Each week:** that it was used, and on roughly how many days; whether you opened music, comics or books; which views and features you used; whether you finished a disc, a comic or a book; whether you used a mouse, a keyboard, touch or a controller; whether you changed the theme, the language or the online lookups; roughly how long the shelf took to appear, and the picture quality.
 - **Once:** whether the first thing you opened was a song, a comic or a book, and roughly how long it took.
@@ -36,13 +38,11 @@ With each one go the version of Shelfworn, whether it is installed, portable or 
 
 What we keep is anonymous. It has no number for you or your device and no address, and each fact is stored on its own with only the week. We cannot tell which ones are yours, so we cannot find or delete them one by one.
 
-They travel to our own server through Cloudflare. Both see your internet address, as with any connection. Our server uses it for a moment to stop abuse and does not store it. Cloudflare follows [its privacy policy](https://www.cloudflare.com/privacypolicy/). The numbers are deleted after 13 months, and backups can hold them a few weeks more.
+They travel to our own server through Cloudflare. Both see your internet address, as with any connection. Our server uses it for a moment to stop abuse and does not store it. Cloudflare follows [its privacy policy](https://www.cloudflare.com/privacypolicy/). They are deleted after 13 months, and backups can hold them a few weeks more.
 
 They leave about a minute after the shelf appears. With no connection they wait for another day, four weeks at most.
 
-To turn them on or off, open *Settings*, then *General*, and press *Send usage numbers*. *See what is sent*, there, shows the last ones as they were sent. Turning them off deletes what Shelfworn kept on your device to count, and only your choice stays.
-
-[NEED: who is responsible, and a contact e-mail]
+Isaias Cáceres is responsible for this. Contact: [NEED: contact e-mail]
 
 ## New versions
 
@@ -87,7 +87,7 @@ What is above holds for the app for Android too, with these differences:
 - What it knows of your discs is kept in the app's own storage, which other apps cannot read and which is left out of Android's backups. Uninstalling the app deletes it.
 - The unpacked pages of large comics are kept in the app's own storage too, up to 512 MiB in all. Android closes an app when it wants, so they stay for the next time you read, until those of other comics take their place. Uninstalling the app, or clearing its storage in Android's settings, deletes them.
 - The same three services are asked, only if you turn lookups on, with the same words and the same name of the program. For those lookups the app refuses any other address.
-- The usage numbers work in the same way, with the same switch. They go to one address, and the app adds neither the model of the phone nor anything else to them.
+- Telemetry works in the same way, with the same switch. It goes to one address, and the app adds neither the model of the phone nor anything else to it.
 - New versions are looked for in the same way, with the same switch. Android asks you to confirm each update, and once whether Shelfworn may install it.
 - It asks Android to say when there is a connection (the permission `ACCESS_NETWORK_STATE`, which Android grants without a question), only to go on with the lookups. Which network it is goes nowhere.
 - They use mobile data too, when that is the connection there is.

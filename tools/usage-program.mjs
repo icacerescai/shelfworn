@@ -45,12 +45,12 @@ const address = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} *
 const open = (/** @type {Record<string, string>} */ env = {}) => openProgram({ program: values.program ?? resolve('node_modules/electron/dist/electron.exe'), flags: values.program ? [] : [resolve('.')], env: { SHELFWORN_DATA: data, LOCALAPPDATA: data, SHELFWORN_USAGE: '', ...env } })
 /** @param {import('puppeteer-core').Page} page */
 const begun = (page) => page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && !document.getElementById('signature'), { timeout: 60000 })
-/** Keeps what the person said, as if they had seen the box before. @param {import('puppeteer-core').Page} page */
-const seen = (page) => page.evaluate(() => new Promise((done) => {
+/** Keeps what the person said, wherever this PC is. @param {import('puppeteer-core').Page} page */
+const yes = (page) => page.evaluate(() => new Promise((done) => {
   const base = indexedDB.open('shelfworn-reader', 1)
   base.onsuccess = () => {
     const change = base.result.transaction('kept', 'readwrite')
-    change.objectStore('kept').put({ seen: true, choice: true }, 'usage')
+    change.objectStore('kept').put({ choice: true }, 'usage')
     change.oncomplete = () => { base.result.close(); done(null) }
   }
 }))
@@ -63,12 +63,10 @@ try {
     const { page, close } = await open()
     await begun(page)
     assert.equal(await page.evaluate(() => 'usage' in /** @type {any} */ (window).shelfworn), false)
-    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#more')).click())
-    assert.equal(await page.$eval('.count-row', (e) => /** @type {HTMLElement} */ (e).hidden), true)
-    await seen(page)
+    await yes(page)
     await close()
     assert.equal(asked.length, 0)
-    step('with no address the page does not hear of it, and has neither box nor switch')
+    step('with no address the page does not hear of it, and has no switch')
   }
   {
     const { page, close } = await open({ SHELFWORN_USAGE: address })
@@ -104,7 +102,7 @@ try {
     await begun(page)
     await wait(1500)
     assert.equal(asked.length, before, 'off, nothing more leaves')
-    await seen(page)
+    await yes(page)
     await close()
     step('what leaves the PC is of the list, and with the switch off nothing does')
   }

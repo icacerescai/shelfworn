@@ -46,6 +46,13 @@ function device(where = HERE) {
   }
   return it
 }
+/** The first screen, and the folder is chosen. @param {ReturnType<typeof device>} d */
+async function begins(d) {
+  const usage = await d.open()
+  usage.fresh()
+  await turnOver()
+  usage.leave()
+}
 /** Opens it, uses it, and closes it. @param {ReturnType<typeof device>} d */
 async function useIt(d) {
   const usage = await d.open()
@@ -58,23 +65,21 @@ async function useIt(d) {
 
 // --- Where it starts off -------------------------------------------------------------------------------
 
-test('in Europe, South Korea and China it starts off, by the zone or by the country', () => {
-  for (const zone of ['Europe/Madrid', 'Europe/London', 'Europe/Zurich', 'Europe/Istanbul', 'Atlantic/Reykjavik', 'Atlantic/Canary', 'Atlantic/Azores', 'Atlantic/Madeira', 'Africa/Ceuta', 'Arctic/Longyearbyen', 'Asia/Nicosia', 'America/Cayenne', 'America/Martinique', 'America/Guadeloupe', 'Indian/Reunion', 'Indian/Mayotte', 'Asia/Seoul', 'Asia/Shanghai', 'Asia/Urumqi']) assert.equal(startsOff(zone, 'PY'), true, zone)
-  for (const country of ['ES', 'FR', 'DE', 'IE', 'NO', 'IS', 'LI', 'CH', 'GB', 'TR', 'CY', 'RE', 'KR', 'CN', 'es']) assert.equal(startsOff('America/Asuncion', country), true, country)
-  for (const [zone, country] of [['America/Asuncion', 'PY'], ['America/New_York', 'US'], ['America/Argentina/Buenos_Aires', 'AR'], ['Asia/Tokyo', 'JP'], ['Australia/Sydney', 'AU'], ['Africa/Lagos', 'NG'], ['America/Toronto', 'CA'], ['America/Lima', '']]) assert.equal(startsOff(zone, country), false, zone)
+test('in Europe, Canada, South Korea and China it starts off, by the zone or by the country', () => {
+  for (const zone of ['Europe/Madrid', 'Europe/London', 'Europe/Zurich', 'Europe/Istanbul', 'Atlantic/Reykjavik', 'Atlantic/Canary', 'Atlantic/Azores', 'Atlantic/Madeira', 'Africa/Ceuta', 'Arctic/Longyearbyen', 'Asia/Nicosia', 'America/Cayenne', 'America/Martinique', 'America/Guadeloupe', 'Indian/Reunion', 'Indian/Mayotte', 'America/Toronto', 'America/Montreal', 'America/Vancouver', 'America/Edmonton', 'America/Winnipeg', 'America/Regina', 'America/Halifax', 'America/St_Johns', 'America/Iqaluit', 'America/Whitehorse', 'America/Dawson_Creek', 'Canada/Eastern', 'Asia/Seoul', 'Asia/Shanghai', 'Asia/Urumqi']) assert.equal(startsOff(zone, 'PY'), true, zone)
+  for (const country of ['ES', 'FR', 'DE', 'IE', 'NO', 'IS', 'LI', 'CH', 'GB', 'TR', 'CY', 'RE', 'CA', 'KR', 'CN', 'es']) assert.equal(startsOff('America/Asuncion', country), true, country)
+  for (const [zone, country] of [['America/Asuncion', 'PY'], ['America/New_York', 'US'], ['America/Argentina/Buenos_Aires', 'AR'], ['Asia/Tokyo', 'JP'], ['Australia/Sydney', 'AU'], ['Africa/Lagos', 'NG'], ['America/Detroit', 'US'], ['America/Anchorage', 'US'], ['America/Sao_Paulo', 'BR'], ['America/Lima', '']]) assert.equal(startsOff(zone, country), false, zone)
 })
 
 test('with no zone, or one that is nowhere, it starts off', () => {
   for (const zone of ['', undefined, null, 'UTC', 'GMT', 'Etc/UTC', 'Etc/GMT+3', 'Nowhere', 'EST']) assert.equal(startsOff(zone, 'PY'), true, String(zone))
 })
 
-test('the texts name every place where it starts off', () => {
-  for (const [file, names] of /** @type {[string, Record<string, string>][]} */ ([
-    ['docs/privacy.md', {}], ['README.md', {}], ['docs/guide.md', {}], ['README.es.md', { Europe: 'Europa', 'South Korea': 'Corea del Sur' }], ['docs/guide.es.md', { Europe: 'Europa', 'South Korea': 'Corea del Sur' }]
-  ])) {
-    const said = readFileSync(file, 'utf8').split('\n').filter((line) => /usage numbers|datos de uso/i.test(line)).join('\n')
-    for (const { name } of OFF) assert.ok(said.includes(names[name] ?? name), `${file} names ${name}`)
-  }
+test('the privacy page names every place where it starts off, and the others lead to it', () => {
+  const privacy = readFileSync('docs/privacy.md', 'utf8')
+  const section = privacy.slice(privacy.indexOf('## Telemetry')).split('\n## ')[0]
+  for (const { name } of OFF) assert.ok(section.includes(name), name)
+  for (const file of ['README.md', 'README.es.md', 'docs/guide.md', 'docs/guide.es.md']) assert.match(readFileSync(file, 'utf8'), /privacy\.md#telemetry\)/, file)
 })
 
 // --- What the person says ------------------------------------------------------------------------------
@@ -85,56 +90,64 @@ test('what a person chose counts more than where they are', async () => {
   assert.equal(spain.usage.on(), false)
   await spain.usage.turn(true)
   await useIt(spain)
-  assert.ok(spain.sent.length, 'ticked in Spain, it sends')
+  assert.ok(spain.sent.length, 'turned on in Spain, it sends')
 
   const here = device()
   await here.open()
   assert.equal(here.usage.on(), true)
   await here.usage.turn(false)
   for (let week = 0; week < 3; week++, here.time += 7 * DAY) await useIt(here)
-  assert.equal(here.sent.length, 0, 'unticked in Paraguay, it does not')
+  assert.equal(here.sent.length, 0, 'turned off in Paraguay, it does not')
 })
 
-test('nothing leaves, nor is anything written down, before the box was seen', async () => {
-  const d = device()
-  for (let week = 0; week < 5; week++, d.time += 7 * DAY) await useIt(d)
-  assert.equal(d.usage.asks(), true)
-  assert.equal(d.sent.length, 0)
-  assert.deepEqual(d.kept.get('usage') ?? null, null)
-  await d.usage.seen()
-  await turnOver()
-  await useIt(d)
-  assert.ok(d.sent.length)
-  assert.equal(d.usage.asks(), false, 'it is asked once')
-})
-
-test('where it starts off, nothing leaves before the tick, seen or not', async () => {
-  for (const where of [SPAIN, { zone: 'America/Asuncion', country: 'ES' }, { zone: 'Europe/Madrid', country: 'PY' }, { zone: '', country: 'PY' }, { zone: 'UTC', country: '' }, { zone: 'Asia/Seoul', country: 'KR' }]) {
-    const d = device(where)
+test('it is on from the start, for whoever begins and for whoever updates', async () => {
+  for (const [fresh, tenure] of /** @type {const} */ ([[true, 'first week'], [false, 'before']])) {
+    const d = device()
+    if (fresh) await begins(d)
     await d.open()
-    await d.usage.seen()
+    assert.equal(d.usage.on(), true)
+    d.usage.leave()
+    await useIt(d)
+    assert.ok(d.sent.length)
+    assert.ok(d.all().every((n) => n.tenure === tenure), tenure)
+  }
+})
+
+test('whoever had it before and is left with no collection does not begin again', async () => {
+  const d = device()
+  await useIt(d)
+  await begins(d)
+  d.time += 7 * DAY
+  await useIt(d)
+  assert.ok(d.all().every((n) => n.tenure === 'before'))
+})
+
+test('where it starts off, nothing leaves until it is turned on', async () => {
+  for (const where of [SPAIN, { zone: 'America/Asuncion', country: 'ES' }, { zone: 'Europe/Madrid', country: 'PY' }, { zone: '', country: 'PY' }, { zone: 'UTC', country: '' }, { zone: 'America/Toronto', country: 'CA' }, { zone: 'Asia/Seoul', country: 'KR' }]) {
+    const d = device(where)
+    const usage = await d.open()
+    usage.fresh()
     for (let week = 0; week < 5; week++, d.time += 7 * DAY) await useIt(d)
     assert.equal(d.sent.length, 0, JSON.stringify(where))
-    assert.deepEqual(d.kept.get('usage'), { seen: true }, 'and nothing was counted')
+    assert.equal(d.kept.size, 0, 'and nothing was counted')
+    await d.usage.turn(true)
+    await useIt(d)
+    assert.ok(d.sent.length)
   }
 })
 
 test('whoever goes to Europe without having chosen stops sending', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen()
   await useIt(d)
   const before = d.sent.length
   d.where = SPAIN
   for (let week = 0; week < 3; week++) { d.time += 7 * DAY; await useIt(d) }
   assert.equal(d.sent.length, before)
-  assert.deepEqual(d.kept.get('usage'), { seen: true })
+  assert.deepEqual(d.kept.get('usage'), {})
 })
 
 test('turning it off deletes what was kept and stops what was on its way', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen()
   await useIt(d)
   const before = d.sent.length
   const usage = await d.open()
@@ -142,7 +155,7 @@ test('turning it off deletes what was kept and stops what was on its way', async
   usage.note('view', 'crate')
   usage.turn(false)
   await turnOver()
-  assert.deepEqual(d.kept.get('usage'), { seen: true, choice: false })
+  assert.deepEqual(d.kept.get('usage'), { choice: false })
   assert.equal(d.kept.has('opening'), false)
   assert.equal(d.stopped, 1)
   assert.deepEqual(usage.last(), [])
@@ -153,7 +166,6 @@ test('turning it off deletes what was kept and stops what was on its way', async
 
 test('a choice made before what was kept is read is not written over by it', async () => {
   const d = device()
-  d.kept.set('usage', { seen: true })
   /** @type {(value: unknown) => void} */
   let answer = () => {}
   const usage = createUsage({
@@ -163,7 +175,7 @@ test('a choice made before what was kept is read is not written over by it', asy
   })
   const begun = usage.begin()
   usage.turn(false)
-  answer({ seen: true, choice: true })
+  answer({ choice: true })
   await begun
   await turnOver()
   assert.equal(usage.on(), false)
@@ -192,8 +204,7 @@ test('what cannot be read is taken for a no, and nothing leaves', async () => {
 
 test('only what is in the list leaves, whatever is said of a collection full of words of its own', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen({ fresh: true })
+  await begins(d)
   for (let day = 0; day < 15; day++, d.time += DAY) {
     const usage = await d.open()
     usage.shelf(900)
@@ -230,8 +241,7 @@ test('a notice with anything else in it is not one', () => {
 
 test('two notices have nothing in common but version, system, how long ago it began and the week', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen({ fresh: true })
+  await begins(d)
   await useIt(d)
   d.time += 8 * DAY + 3723456
   await useIt(d)
@@ -257,8 +267,6 @@ test('ten devices for three weeks are ten a week', async () => {
   const all = []
   for (let i = 0; i < 10; i++) {
     const d = device()
-    await d.open()
-    await d.usage.seen()
     for (let day = 0; day < 21; day++, d.time += DAY) for (let times = 0; times <= i % 3; times++) await useIt(d)
     all.push(...d.all())
   }
@@ -271,15 +279,12 @@ test('ten devices for three weeks are ten a week', async () => {
 
 test('how long ago it began is told roughly, and the first song only of whoever began with it', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen({ fresh: true })
+  await begins(d)
   const seen = []
   for (let week = 0; week < 14; week++, d.time += 7 * DAY) { await useIt(d); seen.push(d.all().findLast((n) => n.name === 'used').tenure) }
   assert.deepEqual(seen, ['first week', ...Array(3).fill('2-4'), ...Array(8).fill('5-12'), '13+', '13+'])
   assert.deepEqual(d.all().filter((n) => n.name.startsWith('first')).map((n) => [n.name, n.value]).sort(), [['first', 'song'], ['first-took', '5 min']])
   const old = device()
-  await old.open()
-  await old.usage.seen()
   await useIt(old)
   assert.deepEqual(old.all().filter((n) => n.name.startsWith('first')), [])
   assert.ok(old.all().every((n) => n.tenure === 'before'))
@@ -287,8 +292,6 @@ test('how long ago it began is told roughly, and the first song only of whoever 
 
 test('an opening that never got to the shelf is told the next time, and one that was closed is not', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen()
   await useIt(d)
   const told = () => d.all().filter((n) => n.name === 'error' && n.value === 'no shelf').length
   await d.open()
@@ -300,10 +303,22 @@ test('an opening that never got to the shelf is told the next time, and one that
   assert.equal(told(), 1)
 })
 
+test('the first screen has no shelf to get to: left there, nothing is told of it', async () => {
+  for (const late of [false, true]) {
+    const d = device()
+    const opening = d.open()
+    if (late) await opening
+    d.usage.fresh()
+    await opening
+    assert.equal(d.kept.has('opening'), false)
+    await useIt(d)
+    assert.deepEqual(d.all().filter((n) => n.name === 'error' && n.value === 'no shelf'), [])
+    assert.ok(d.all().every((n) => n.tenure === 'first week'))
+  }
+})
+
 test('no more than five errors a week', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen()
   await d.open()
   d.usage.shelf(1000)
   for (const file of ['mp3', 'flac', 'm4a', 'ogg', 'opus', 'wav', 'aiff']) for (let i = 0; i < 9; i++) d.usage.note('error', 'format', file)
@@ -314,8 +329,6 @@ test('no more than five errors a week', async () => {
 
 test('with no connection it is tried at the next opening, and what may have got there is not sent twice', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen()
   d.answers = 'away'
   await useIt(d)
   const [lost] = d.sent
@@ -331,8 +344,6 @@ test('with no connection it is tried at the next opening, and what may have got 
 
 test('nothing is sent before the shelf is seen', async () => {
   const d = device()
-  await d.open()
-  await d.usage.seen()
   const usage = await d.open()
   usage.note('view', 'wave')
   await turnOver()

@@ -1,6 +1,6 @@
-// The numbers of how Shelfworn is used, in a real page: the box of the first screen, the one of the menu for whoever had it
-// before, the switch of Settings, and what is sent. Where there is nowhere to send them, as in the one for people today, none
-// of it is seen. What leaves ends here, in this file: the page is given a made-up way out, and its minute is a moment.
+// The telemetry, in a real page: it is on from the start, or off where it has to be, the first screen and the menu say nothing
+// of it, and Settings has its switch and what was sent. Where there is nowhere to send it, as in the one for people today,
+// there is no switch. What leaves ends here, in this file: the page is given a made-up way out, and its minute is a moment.
 //
 //   node tools/usage.mjs [--only pc,phone] [--shots folder]
 import assert from 'node:assert/strict'
@@ -19,12 +19,14 @@ if (values.shots) await mkdir(values.shots, { recursive: true })
 const LOOKS = /** @type {const} */ ([['en', 'light'], ['en', 'dark'], ['es', 'light'], ['es', 'dark']])
 const HERE = 'America/Asuncion'
 
-/** @typedef {{ name: string, page: import('puppeteer-core').Page, sent: unknown[][], stopped: () => number, way: (on: boolean) => Promise<unknown> }} Place `way`: whether it has where to send them, from the next load on */
+/** @typedef {{ name: string, page: import('puppeteer-core').Page, sent: unknown[][], stopped: () => number, way: (on: boolean) => Promise<unknown> }} Place `way`: whether it has where to send it, from the next load on */
 
 /** @param {Place} place */
 async function journey({ name, page, sent, stopped, way }) {
   const step = (/** @type {string} */ text) => console.log(`ok  ${name}: ${text} (${(performance.now() / 1000).toFixed(0)} s)`)
-  const shot = async (/** @type {string} */ what) => void (values.shots && (await wait(350), await page.screenshot({ path: join(String(values.shots), `${what}-${name}.png`) })))
+  /** A change of theme takes a moment, more on a busy PC. */
+  const settled = async () => { await wait(350); await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'), { timeout: 10000 }) }
+  const shot = async (/** @type {string} */ what) => void (values.shots && (await settled(), await page.screenshot({ path: join(String(values.shots), `${what}-${name}.png`) })))
   const press = (/** @type {string} */ at) => page.$eval(at, (e) => /** @type {HTMLElement} */ (e).click())
   const kept = () => page.evaluate(() => new Promise((done) => {
     const asked = indexedDB.open('shelfworn-reader', 1)
@@ -42,51 +44,28 @@ async function journey({ name, page, sent, stopped, way }) {
     await page.waitForSelector('#music[open] #choose:enabled', { timeout: 60000 })
   }
   const begun = () => page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && !document.getElementById('signature'), { timeout: 60000 })
-  const box = (/** @type {string} */ at) => page.$eval(at, (e) => {
-    const r = e.getBoundingClientRect()
-    return { ticked: /** @type {HTMLInputElement} */ (e).checked, seen: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }
-  })
-
-  await way(false)
-  await first(HERE)
-  assert.deepEqual(await box('#count'), { ticked: false, seen: false })
-  step('with nowhere to send them, there is no box')
-
-  await way(true)
-  for (const [zone, ticked] of /** @type {const} */ ([['Europe/Madrid', false], ['Asia/Seoul', false], ['Asia/Shanghai', false], ['UTC', false], [HERE, true]])) {
-    await first(zone)
-    assert.deepEqual(await box('#count'), { ticked, seen: true }, zone)
+  /** Whether the switch is on, or null with none there; and what the first screen or the menu say of it. */
+  const is = () => page.$eval('[data-set=usage]', (e) => e.getAttribute('aria-checked'))
+  const silent = async (/** @type {string} */ at) => assert.doesNotMatch(await page.$eval(at, (e) => /** @type {HTMLElement} */ (e).innerText), /telemetr|anonym|anónim|which parts you use|qué partes usas/i, at)
+  const about = async () => {
+    await press('#more')
+    await page.waitForSelector('#menu[open]')
+    await silent('#menu')
+    await press('#menu .settings-row')
+    await page.waitForSelector('#settings[open]')
+    await page.waitForSelector('#settings [data-section=about]')
+    await press('#settings [data-section=about]')
+    await page.focus('#settings [data-section=about]').catch(() => {})
+    await wait(300)
   }
-  for (const [lang, theme] of LOOKS) {
-    await press(`#first-languages [lang=${lang}]`)
-    await press(`#first-themes [value=${theme}]`)
-    await page.$eval('#music', (e) => void (e.scrollTop = 0))
-    await shot(`box-${lang}-${theme}`)
+  const shown = (/** @type {string} */ at) => page.$eval(at, (e) => e.checkVisibility())
+  const reload = async (/** @type {string} */ zone) => {
+    await page.emulateTimezone(zone)
+    await page.reload()
+    await begun()
   }
-  await press('#counting summary')
-  await page.$eval('#count', (e) => e.scrollIntoView({ block: 'start' }))
-  await shot('box-open-es-dark')
-  await press('#counting summary')
-  await wait(800)
-  assert.equal(sent.length, 0, 'nothing leaves while it is asked')
-  assert.equal(await kept(), null, 'nor is anything written')
-  step('the box is in sight, as the place says, and nothing leaves before it is answered')
-
-  await press('#choose')
-  await page.waitForSelector('#done:not([hidden]):enabled', { timeout: 60000 })
-  await page.waitForSelector('#again[aria-disabled=false]')
-  await page.$eval('#music', (e) => void (e.scrollTop = 0))
-  await shot('box-folder-es-dark')
-  await press('#done')
-  await begun()
-  await until(() => sent.length, 'once seen and ticked, it is sent')
-  assert.ok((await kept()).began > 0, 'whoever begins with it is known by this device alone')
-  for (const notice of sent.flat()) assert.deepEqual(clean(notice), notice)
-  assert.ok(sent.flat().some((n) => /** @type {any} */ (n).name === 'used' && /** @type {any} */ (n).tenure === 'first week'))
-  step('once on the shelf it is told, with nothing outside the list')
-
-  // Somebody who had it before: nothing of this was kept.
-  const forget = async () => {
+  /** Somebody of whom nothing of this was kept: who updates. */
+  const forget = async (/** @type {string} */ zone) => {
     await page.evaluate(() => new Promise((done) => {
       const asked = indexedDB.open('shelfworn-reader', 1)
       asked.onsuccess = () => {
@@ -96,60 +75,74 @@ async function journey({ name, page, sent, stopped, way }) {
       }
     }))
     sent.length = 0
-    await page.reload()
-    await begun()
+    await reload(zone)
   }
-  await forget()
-  await press('#surprise')
-  await wait(1500)
-  assert.equal(sent.length, 0, 'nothing leaves before the menu was opened')
-  const menu = async () => { await press('#more'); await page.waitForSelector('#menu[open]'); await wait(450) }
-  await page.reload()
-  await begun()
-  await menu()
-  for (const [lang, theme] of LOOKS) {
-    await press(`[data-set=language] [data-key=${lang}]`)
-    await page.evaluate((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
-    assert.deepEqual(await box('.count-row input'), { ticked: true, seen: true })
-    await shot(`menu-${lang}-${theme}`)
-  }
-  await press('.count-row input')
-  await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
-  await until(async () => (await kept())?.choice === false, 'the no is written')
-  await wait(800)
-  assert.deepEqual([await kept(), sent.length, stopped() > 0], [{ seen: true, choice: false }, 0, true])
-  await menu()
-  assert.equal(await page.$eval('.count-row', (e) => /** @type {HTMLElement} */ (e).hidden), true)
-  step('whoever had it before is asked once, in the menu, and a no is a no')
 
-  await press('#menu .settings-row')
-  await page.waitForSelector('#settings[open]')
-  const general = async () => { if (await page.$eval('#settings', (e) => e.classList.contains('listed'))) await press('#settings [data-section=general]') }
-  await general()
-  const is = () => page.$eval('[data-set=usage]', (e) => e.getAttribute('aria-checked'))
-  assert.equal(await is(), 'false')
-  await press('[data-set=usage]')
+  await way(true)
+  await first(HERE)
+  await silent('#music')
+  await until(async () => (await kept())?.began > 0, 'whoever begins with it is known by this device alone')
+  await wait(800)
+  assert.equal(sent.length, 0, 'nothing leaves before the shelf')
+  await press('#choose')
+  await page.waitForSelector('#done:not([hidden]):enabled', { timeout: 60000 })
+  await page.waitForSelector('#again[aria-disabled=false]')
+  await silent('#music')
+  await press('#done')
+  await begun()
+  await until(() => sent.length, 'it is on from the start')
+  for (const notice of sent.flat()) assert.deepEqual(clean(notice), notice)
+  assert.ok(sent.flat().every((n) => /** @type {any} */ (n).tenure === 'first week'))
+  step('whoever begins with it is told nothing in the first screen, and it is on')
+
+  await forget(HERE)
+  await until(() => sent.length, 'it is on for whoever updates')
+  assert.ok(sent.flat().every((n) => /** @type {any} */ (n).tenure === 'before'))
+  await about()
   assert.equal(await is(), 'true')
+  assert.ok(await shown('[data-set=usage]'))
   for (const [lang, theme] of LOOKS) {
-    await press(`[data-set=language] [data-key=${lang}]`)
+    await page.evaluate((lang) => /** @type {HTMLElement} */ (document.querySelector(`[data-set=language] [data-key=${lang}]`)).click(), lang)
     await page.evaluate((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
-    await page.$eval('[data-set=usage]', (e) => e.scrollIntoView({ block: 'center' }))
     await shot(`switch-${lang}-${theme}`)
   }
-  await until(() => sent.length, 'turned on in Settings, it is sent')
   await press('[data-set=usageSent]')
   await wait(400)
   assert.equal(await page.$$eval('.set-own.sent li.set-row', (all) => all.length), sent.at(-1)?.length, 'what was sent is there to be read')
-  for (const [lang, theme] of /** @type {const} */ ([['es', 'dark'], ['es', 'light']])) {
+  for (const [lang, theme] of LOOKS) {
+    await page.evaluate((lang) => /** @type {HTMLElement} */ (document.querySelector(`[data-set=language] [data-key=${lang}]`)).click(), lang)
     await page.evaluate((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
     await shot(`sent-${lang}-${theme}`)
   }
   await press('#settings .set-back')
   await press('[data-set=usage]')
   await until(async () => (await kept())?.choice === false, 'the no is written')
-  assert.deepEqual(await kept(), { seen: true, choice: false }, 'nothing that was counted stays')
-  step('the switch of Settings does the same, and shows what was sent')
+  assert.deepEqual(await kept(), { choice: false }, 'nothing that was counted stays')
+  assert.ok(stopped() > 0)
+  sent.length = 0
+  await reload(HERE)
+  await wait(800)
+  assert.equal(sent.length, 0)
+  step('whoever updates has it on, sees in Settings what was sent, and a no is a no')
+
+  for (const zone of ['Europe/Madrid', 'America/Toronto']) {
+    await forget(zone)
+    await wait(800)
+    assert.deepEqual([sent.length, await kept()], [0, null], zone)
+  }
+  await about()
+  assert.equal(await is(), 'false')
+  await press('[data-set=usage]')
+  assert.equal(await is(), 'true')
+  await until(() => sent.length, 'turned on, it is sent')
   for (const notice of sent.flat()) assert.deepEqual(clean(notice), notice)
+  step('where it starts off nothing is counted or sent until it is turned on')
+
+  await way(false)
+  await reload(HERE)
+  await about()
+  assert.equal(await page.$$eval('[data-set=usage], [data-set=usageSent]', (all) => all.filter((e) => e.checkVisibility()).length), 0)
+  step('with nowhere to send it, there is no switch')
 }
 
 /** The minute that it waits for is a moment here. */

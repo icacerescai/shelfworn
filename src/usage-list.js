@@ -3,10 +3,11 @@
 
 /**
  * Where it stays off until the person turns it on, by the country the device is set to or by its time zone. One line each:
- * a line taken out is a place where it starts on, and the texts that name it change with it.
+ * a line taken out is a place where it starts on, and docs/privacy.md, which names it, changes with it.
  */
 export const OFF = [
   { name: 'Europe', zones: /^(Europe\/|Arctic\/|Atlantic\/(Reykjavik|Faroe|Faeroe|Canary|Madeira|Azores)$|Africa\/Ceuta$|Asia\/(Nicosia|Famagusta|Istanbul)$|America\/(Cayenne|Guadeloupe|Martinique|Marigot)$|Indian\/(Reunion|Mayotte)$)/, countries: 'AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GF GG GI GP GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MF MK MQ MT NL NO PL PT RE RO RS RU SE SI SJ SK SM TR UA VA XK YT' },
+  { name: 'Canada', zones: /^(Canada\/|America\/(Toronto|Montreal|Nipigon|Thunder_Bay|Rainy_River|Atikokan|Coral_Harbour|Iqaluit|Pangnirtung|Vancouver|Creston|Dawson_Creek|Fort_Nelson|Edmonton|Yellowknife|Inuvik|Cambridge_Bay|Winnipeg|Rankin_Inlet|Resolute|Regina|Swift_Current|Halifax|Glace_Bay|Moncton|Goose_Bay|Blanc-Sablon|St_Johns|Whitehorse|Dawson)$)/, countries: 'CA' },
   { name: 'South Korea', zones: /^Asia\/Seoul$/, countries: 'KR' },
   { name: 'China', zones: /^Asia\/(Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$/, countries: 'CN' }
 ]

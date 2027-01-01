@@ -9,9 +9,9 @@ import { clean, dayOf, LIST, startsOff, tenureOf, weekOf, weeksBetween } from '.
  * @typedef {{ app: string, version: string, system: string, country: string, send: (notices: Notice[]) => Promise<'sent' | 'away'>, stop: () => void, fell?: boolean }} Bridge `country`: as the device is set; it is looked at here and never sent. `fell`: the page before this one fell
  */
 /**
- * What is kept. Until it is counting there are only the first two.
- * @typedef {{ seen?: boolean, choice?: boolean, began?: number, first?: boolean, week?: string, days?: string[], facts?: string[], errors?: string[], due?: Notice[], last?: Notice[] }} Kept
- *   `seen`: the box was in front of the person; `began`: when, of whoever began with it; `facts`: those of this week, told in the next; `due`: to be sent; `last`: what was sent the last time
+ * What is kept. While it is off there is only the first.
+ * @typedef {{ choice?: boolean, began?: number, first?: boolean, week?: string, days?: string[], facts?: string[], errors?: string[], due?: Notice[], last?: Notice[] }} Kept
+ *   `began`: when, of whoever began with it; `facts`: those of this week, told in the next; `due`: to be sent; `last`: what was sent the last time
  */
 
 const KEY = 'usage'
@@ -37,6 +37,11 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
   let said = {}
   /** It could not be read: what they said is not known, and it is taken for a no. */
   let unknown = false
+  /** Nothing of this was kept when the page opened. */
+  let blank = false
+  /** The person has no collection yet. */
+  let begins = false
+  let left = false
   let shelf = false
   let waits = false
   /** @type {Promise<unknown>} */
@@ -44,8 +49,8 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
 
   const chosen = () => said.choice ?? kept?.choice
   const on = () => bridge !== null && (chosen() ?? (!unknown && !startsOff(zone(), bridge.country)))
-  /** Whether it may count: the box was seen, and it is on. */
-  const counts = () => kept?.seen === true && on()
+  /** Whether it may count: what the person said is known, and it is on. */
+  const counts = () => kept !== null && on()
   const save = () => {
     const what = structuredClone(kept)
     return (writing = writing.then(() => keep.put(KEY, what)).catch(() => {}))
@@ -91,13 +96,20 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
       mark.set(false)
       // Somewhere else, or off: nothing that was counted stays.
       if (kept?.week) {
-        kept = { seen: true, ...(kept.choice === undefined ? {} : { choice: kept.choice }) }
+        kept = kept.choice === undefined ? {} : { choice: kept.choice }
         void save()
       }
       return false
     }
     roll()
     return true
+  }
+
+  /** Whoever begins with it: how long ago is known from now on, and what is already to be told says so. */
+  function newcomer() {
+    if (!begins || !blank || !kept?.week || kept.began !== undefined) return
+    kept.began = opened
+    for (const notice of kept.due ?? []) notice.tenure = tenureOf(0)
   }
 
   /** Sends what there is, a while after the shelf is seen. */
@@ -131,51 +143,45 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
   }
 
   return {
-    /** Whether there is a way out at all: without one, nobody is asked. */
+    /** Whether there is a way out at all: without one, there is no switch. */
     there: bridge !== null,
     on,
-    /** Whether the box has not been in front of the person yet. */
-    asks: () => bridge !== null && kept !== null && !unknown && !kept.seen,
     /** What was sent the last time. @returns {Notice[]} */
     last: () => kept?.last ?? [],
 
     /** As the page opens: reads what was kept. Nobody waits for it. */
     async begin() {
       if (!bridge) return
+      const fell = mark.get()
       try {
-        kept = { ...await keep.get(KEY) ?? {}, ...said }
+        const had = await keep.get(KEY)
+        blank = !had
+        kept = { ...had ?? {}, ...said }
       } catch {
         kept = { ...said }
         unknown = true
       }
-      if (said.seen) void save()
-      const fell = mark.get()
+      if (said.choice !== undefined) void save()
       if (!start()) return
+      newcomer()
       if (bridge.fell) wrong('page fell')
       else if (fell) wrong('no shelf')
-      mark.set(!shelf)
+      mark.set(!shelf && !left)
       await save()
       soon()
     },
-    /** The box was there, and the person went on. @param {{ fresh?: boolean }} [how] `fresh`: they begin with it @returns {Promise<unknown>} once it is written */
-    seen({ fresh = false } = {}) {
-      if (!bridge || kept?.seen && !fresh) return writing
-      said.seen = true
-      if (!kept) return writing
-      kept.seen = true
-      if (start() && fresh) {
-        kept.began = opened
-        kept.due = []
-        owe(/** @type {string} */ (kept.week), 'used', 'yes')
-      }
-      const written = save()
-      soon()
-      return written
+    /** The first screen is there, with no collection yet: no shelf is waited for. */
+    fresh() {
+      this.leave()
+      begins = true
+      if (!counts()) return
+      newcomer()
+      void save()
     },
     /** @param {boolean} to */
     turn(to) {
       if (!bridge) return writing
-      said = { seen: true, choice: to }
+      said = { choice: to }
       if (!to) bridge.stop()
       if (!kept) return writing
       kept = to ? { ...kept, ...said } : { ...said }
@@ -216,6 +222,9 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
       soon()
     },
     /** It is being closed. */
-    leave: () => mark.set(false)
+    leave() {
+      left = true
+      mark.set(false)
+    }
   }
 }

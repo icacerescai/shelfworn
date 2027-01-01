@@ -7,14 +7,14 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
-  general: ['language', 'unopened', 'left', 'folders', 'usage', 'usageSent', 'usage_what', 'usage_once', 'usage_with', 'usage_never', 'sent', 'forgetUses'],
+  general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
   appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'size', 'full', 'awake', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'opening', 'touchLevel'],
   reading: ['side', 'light', 'sound', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
   support: ['support'],
-  about: ['version', 'credit', 'discord', 'github', 'privacy', 'report']
+  about: ['version', 'credit', 'usage', 'usageSent', 'usage_what', 'usage_once', 'usage_with', 'usage_never', 'sent', 'discord', 'github', 'privacy', 'report']
 }
 
 /** A PC with music, comics and books, as the page tells it. @returns {any} */

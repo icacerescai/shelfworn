@@ -79,13 +79,6 @@ export const SECTIONS = [
       { kind: 'page', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), title: word('unopened_title'), rows: [{ kind: 'own', id: 'left' }], shown: ({ now }) => Boolean(now.unopened) },
       { kind: 'held', id: 'folders', name: word('where_collection'), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders }
     ] },
-    { rows: [
-      { kind: 'switch', id: 'usage', name: word('usage_switch'), hint: word('usage_says'), value: ({ page }) => Boolean(page.usage?.on()), set: ({ page }, on) => void page.usage?.turn(on), shown: ({ page }) => Boolean(page.usage) },
-      { kind: 'page', id: 'usageSent', name: word('usage_see'), rows: [
-        .../** @type {const} */ (['usage_what', 'usage_once', 'usage_with', 'usage_never']).map(/** @returns {Text} */ (key) => ({ kind: 'text', id: key, name: word(key) })),
-        { kind: 'own', id: 'sent' }
-      ], shown: ({ page }) => Boolean(page.usage) }
-    ] },
     { rows: [{ kind: 'action', id: 'forgetUses', name: word('forget_uses'), hint: word('forget_uses_hint'), act: ({ page }) => page.act.forgetUses() }] }
   ] },
   { id: 'appearance', icon: 'look', groups: [
@@ -158,6 +151,13 @@ export const SECTIONS = [
         }
       },
       { kind: 'link', id: 'credit', name: word('menu_credit'), href: () => CREDIT }
+    ] },
+    { rows: [
+      { kind: 'switch', id: 'usage', name: word('usage_switch'), hint: word('usage_says'), value: ({ page }) => Boolean(page.usage?.on()), set: ({ page }, on) => void page.usage?.turn(on), shown: ({ page }) => Boolean(page.usage) },
+      { kind: 'page', id: 'usageSent', name: word('usage_see'), rows: [
+        .../** @type {const} */ (['usage_what', 'usage_once', 'usage_with', 'usage_never']).map(/** @returns {Text} */ (key) => ({ kind: 'text', id: key, name: word(key) })),
+        { kind: 'own', id: 'sent' }
+      ], shown: ({ page }) => Boolean(page.usage) }
     ] },
     { rows: [
       { kind: 'link', id: 'discord', name: () => 'Discord', href: () => DISCORD },
