@@ -1971,45 +1971,25 @@ function render(onlyDiscs = false) {
   placeVerses()
 }
 
-/** In which views the one in front is named, and in which of two shapes. Only for trying them, in the tools and with `?naming=shelf,line`: it is not a setting. */
-const naming = {
-  views: /** @type {'off' | 'shelf' | 'all'} */ ((query.get('naming') ?? '').match(/off|all/)?.[0] ?? 'shelf'),
-  line: /line/.test(query.get('naming') ?? '')
-}
-/** Where a view leaves the page bare beside the views: there its name can be read. The others have things all over. @type {Record<string, 'left' | 'right' | undefined>} */
-const BARE = { skewed: 'right', wave: 'left', crate: 'left' }
 const frontName = {
   ...createFrontName(), now: { slot: 0, much: 0, aside: 0 }, was: 0, id: '',
   /** Where there is room for it in the picture: looked for as the shelf stops, and not for each picture. */
-  room: { key: '', at: 0, y: 0, fits: false }
+  room: { key: '', y: 0, fits: false }
 }
 /** @param {number} dt @returns {boolean} whether it goes on by itself */
 function stepName(dt) {
   const { moving, ...now } = frontName.step({ scroll: state.scroll, goal: state.goal, moved: state.scroll - frontName.was, dt })
   Object.assign(frontName, { was: state.scroll, now })
-  return moving && naming.views !== 'off'
+  return moving && state.view === 'shelf'
 }
-/** Half way between the foot of the shelf and what is under it, or in another view beside the views. @param {HTMLElement} e @param {'left' | 'right' | undefined} side */
-function roomForName(e, side) {
+/** Under the feet of the one in front, half way to what is at the foot of the page. @param {HTMLElement} e */
+function roomForName(e) {
   const under = (offered() ? $('close-up') : $('foot')).getBoundingClientRect()
-  const { height } = e.getBoundingClientRect()
-  if (!side) {
-    // Its line begins where the first word of the views does.
-    const first = $('views').querySelector('button')
-    if (first && naming.line) e.style.setProperty('--from', `${(first.getBoundingClientRect().left + parseFloat(getComputedStyle(first).paddingLeft) - $('foot').getBoundingClientRect().left).toFixed(1)}px`)
-    const foot = (1 - (shelfRows.room().frame.low * zoom.z) / normalSize() - zoom.y) * 0.5 * canvas.clientHeight
-    return { y: (foot + under.top) / 2, fits: under.top - foot > height * 1.5 }
-  }
-  // A telephone has no page beside its views: there it is over them.
-  const beside = canvas.clientWidth - under.width > under.width
-  const y = beside ? (under.top + under.bottom) / 2 : under.top - height
-  const { left, right } = e.getBoundingClientRect()
-  const free = [0, 0.25, 0.5, 0.75, 1].every((k) => [-0.5, 0.5].every((j) => stage.pick(placed, left + (right - left) * k, y + height * j) < 0))
-  return { y, fits: free }
+  const foot = (1 - (shelfRows.room().frame.low * zoom.z) / normalSize() - zoom.y) * 0.5 * canvas.clientHeight
+  return { y: (foot + under.top) / 2, fits: under.top - foot > e.getBoundingClientRect().height * 1.5 }
 }
 /** How much the shelf is there, where the one in front is: as much as the last of those round it. @param {number} slot */
 function frontLanded(slot) {
-  if (state.view !== 'shelf') return 1
   let least = slots.includes(slot) ? 1 : 0
   for (const [i, p] of placed.entries()) {
     const o = slots[i] - state.scroll
@@ -2019,34 +1999,28 @@ function frontLanded(slot) {
   }
   return least
 }
-/** The one that is in front now. While one is out its name is in the bar. */
+/** In the Shelf the one in front is named, as only its spine is seen. While one is out its name is in the bar. */
 function nameFront() {
   const e = document.getElementById('front-name')
   if (!e) return
   const { slot, much, aside } = frontName.now
-  const onShelf = state.view === 'shelf'
-  const side = onShelf ? undefined : BARE[state.view]
-  const seen = naming.views !== 'off' && (onShelf || (naming.views === 'all' && Boolean(side))) && !state.then && !snake.on && !serpent.here() && !rows.changing()
+  const seen = state.view === 'shelf' && !state.then && !snake.on && !serpent.here() && !rows.changing()
   const album = seen ? rows.album(slot) : null
-  // From one view to another it is not there: each has its place for it, and it waits for the one it names to be in its own.
-  const there = album ? much * eased(Math.max(0, (mix[state.view] - 0.9) / 0.1)) * frontLanded(slot) : 0
+  // From another view it is not there until the one it names is in its place.
+  const there = album ? much * eased(Math.max(0, (mix.shelf - 0.9) / 0.1)) * frontLanded(slot) : 0
   if (there < 0.01 || !album) return void e.style.setProperty('--much', '0')
   if (frontName.id !== album.id) {
     const { title, by } = saidOf(album)
-    Object.assign(frontName, { id: album.id })
+    frontName.id = album.id
     e.children[0].textContent = title
     e.children[1].textContent = by
   }
-  const { classList } = e
-  classList.toggle('line', naming.line)
-  for (const way of ['left', 'right']) classList.toggle(way, side === way)
-  const key = [state.view, album.id, naming.line, zoom.z, canvas.clientWidth, canvas.clientHeight, Boolean(offered())].join()
-  const { room } = frontName
-  if (room.key !== key || (side && performance.now() - room.at > 250)) {
-    Object.assign(room, roomForName(e, side), { key, at: performance.now() })
-    e.style.setProperty('--at', `${room.y.toFixed(1)}px`)
+  const key = [zoom.z, zoom.y, shelfRows.room().frame.low, canvas.clientWidth, canvas.clientHeight, Boolean(offered())].join()
+  if (frontName.room.key !== key) {
+    frontName.room = { ...roomForName(e), key }
+    e.style.setProperty('--at', `${frontName.room.y.toFixed(1)}px`)
   }
-  e.style.setProperty('--much', room.fits ? there.toFixed(3) : '0')
+  e.style.setProperty('--much', frontName.room.fits ? there.toFixed(3) : '0')
   e.style.setProperty('--aside', restful.matches ? '0' : `${(aside * 2).toFixed(3)}em`)
 }
 
@@ -4054,7 +4028,12 @@ bar = createBar($('close-up'), {
 })
 /** What the bar offers over the views is no wider than they are, with the die beside them. */
 const foot = document.getElementById('foot') ?? $('views')
-new ResizeObserver(() => { if (foot.offsetWidth) for (const id of ['close-up', 'front-name']) document.getElementById(id)?.style.setProperty('--foot-wide', `${foot.offsetWidth}px`) }).observe(foot)
+const atFoot = new ResizeObserver(() => {
+  if (foot.offsetWidth) $('close-up').style.setProperty('--foot-wide', `${foot.offsetWidth}px`)
+  frontName.room.key = '' // what it stands over is of another height
+  wake()
+})
+for (const e of [foot, $('close-up')]) atFoot.observe(e)
 const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
 const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
@@ -5011,7 +4990,7 @@ Object.assign(window, {
       turnDiscs(dt)
       render()
     },
-    placed: () => placed, slots: () => slots, hud, naming(/** @type {Partial<typeof naming>} */ how) { Object.assign(naming, how); wake() }, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
+    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: isDressed,
     /** How many of the cases in the picture have their own print. */

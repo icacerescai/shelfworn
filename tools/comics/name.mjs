@@ -1,0 +1,101 @@
+// node tools/comics/name.mjs: on the Shelf the one in front has its name under it, in two lines, and the name never touches the bar
+// of the views: on a PC and on telephones, with a long title and with nobody's name. In the other views there is none, and it goes
+// as the controls do. One hidden Chrome at a time, without the graphics card, and nothing is drawn.
+import process from 'node:process'
+import { openApp, settled, wait } from './app.mjs'
+
+/** What is left between the name and the bar, at least, in pixels. */
+const APART = 8
+const ROW = 2
+/** What the one in front is called: what it has, what does not fit, and no author. */
+const CALLED = [
+  { what: 'its own', own: {} },
+  { what: 'a long name', own: { title: 'The songs nobody asked for, recorded in a single take in the last winter of all (the whole edition)', artist: 'The Municipal Orchestra of Sundays and of All Its Friends' } },
+  { what: 'no author', own: { title: 'Broken Lamps', artist: '' } }
+]
+let bad = 0
+/** Until the view is in its place and its name in sight, or for as long as a slow machine may take. @param {import('puppeteer-core').Page} page @param {string} view @param {boolean} [named] */
+async function stands(page, view, named = true) {
+  await wait(400) // what is there at first is the name of the one before
+  await page.waitForFunction((view, named) => {
+    const { cds } = /** @type {any} */ (window)
+    return cds.mixAt(Math.round(cds.state.scroll))[view] > 0.999 && Math.abs(cds.state.scroll - cds.state.goal) < 0.001 && (!named || Number(document.getElementById('front-name')?.style.getPropertyValue('--much')) > 0.99)
+  }, { timeout: 20000, polling: 100 }, view, named).catch(() => {})
+  await wait(named ? 200 : 1500)
+}
+/** @param {boolean} good @param {string} says */
+const check = (good, says) => { if (!good) bad++; console.log(`  ${good ? 'ok ' : 'BAD'} ${says}`) }
+
+for (const { place, sizes } of [{ place: 'pc', sizes: [[1920, 1080], [1366, 768], [1000, 640]] }, { place: 'phone', sizes: [[360, 740], [393, 851], [740, 360]] }]) {
+  const [width, height] = sizes[0]
+  const app = await openApp({ discs: 60, width, height, mobile: place === 'phone' })
+  const { page } = app
+  try {
+    await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds?.begun && cds.comics?.items.length }, { timeout: 60000 })
+    await page.evaluate((rows) => {
+      const { cds } = /** @type {any} */ (window)
+      cds.tutorial.dismiss?.()
+      // Nothing is drawn: without a card each picture takes seconds, and all that is asked here is where things are.
+      cds.stage.draw = (/** @type {any[]} */ all, /** @type {any} */ view) => { cds.stage.lookFrom(view, all); for (const one of all) one.seen = true }
+      cds.showCollection('all')
+      cds.askShelfRows(rows)
+    }, ROW)
+    await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'all' && !cds.state.then && cds.state.since > 1.5 }, { timeout: 60000 })
+    for (const [w, h] of sizes) {
+      await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: place === 'phone', hasTouch: place === 'phone' })
+      await page.evaluate(() => /** @type {any} */ (window).cds.show('shelf'))
+      await settled(app)
+      for (const [k, { what, own }] of CALLED.entries()) {
+        const slot = 14 + 3 * k
+        await page.evaluate((slot, own) => {
+          const { cds } = /** @type {any} */ (window)
+          Object.assign(cds.rows.album(slot), own)
+          cds.state.scroll = cds.state.goal = slot
+          cds.hud.come(60000)
+          cds.wake()
+        }, slot, own)
+        await stands(page, 'shelf', h >= 700)
+        const at = await page.evaluate((slot) => {
+          const { cds } = /** @type {any} */ (window)
+          const name = /** @type {HTMLElement} */ (document.getElementById('front-name'))
+          const [title, by] = [...name.children].map((e) => ({ says: e.textContent, high: e.getBoundingClientRect().height, font: parseFloat(getComputedStyle(e).fontSize), box: e.getBoundingClientRect().toJSON() }))
+          const i = cds.slots().indexOf(slot)
+          let foot = 0
+          for (let y = 0; y < innerHeight; y++) if (cds.stage.pick(cds.placed(), innerWidth / 2, y) === i) foot = y
+          const { title: called, artist } = cds.rows.album(slot)
+          return { much: Number(name.style.getPropertyValue('--much')), title, by, foot, called, artist, bar: /** @type {HTMLElement} */ (document.getElementById('foot')).getBoundingClientRect().top, wide: innerWidth }
+        }, slot)
+        const where = `${place} ${w}x${h}, ${what}`
+        const ends = at.by.says ? at.by.box.bottom : at.title.box.bottom
+        // Where it has no room it is not there, and that is a screen of little height only.
+        if (h < 700) { check(at.much === 0 || (at.foot < at.title.box.top && at.bar - ends >= APART), `${where}: ${at.much ? 'it has room' : 'there is no room, and it is not there'}`); continue }
+        check(at.much > 0.99 && at.title.says === at.called, `${where}: «${at.title.says.slice(0, 30)}» is under the one in front (${at.much})`)
+        check(at.foot > 0 && at.title.box.top > at.foot && at.title.box.top - at.foot < 60, `${where}: right under it, ${(at.title.box.top - at.foot).toFixed(0)} below its feet`)
+        check(at.bar - ends >= APART, `${where}: ${(at.bar - ends).toFixed(0)} over the bar`)
+        check([at.title, at.by].every((line) => line.high < line.font * 1.6) && at.title.box.left >= 0 && at.title.box.right <= at.wide, `${where}: a line each, inside the page`)
+        if (what === 'no author') check(at.by.high === 0, `${where}: and nothing where the author would be`)
+      }
+    }
+    const [w, h] = sizes[0]
+    await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: place === 'phone', hasTouch: place === 'phone' })
+    await wait(1000)
+    for (const view of ['skewed', 'wave', 'crate', 'floor', 'shelf']) {
+      await page.evaluate((view) => { const { cds } = /** @type {any} */ (window); cds.show(view); cds.hud.come(60000) }, view)
+      await settled(app)
+      await stands(page, view, view === 'shelf')
+      const much = await page.evaluate(() => Number(document.getElementById('front-name')?.style.getPropertyValue('--much')))
+      check(view === 'shelf' ? much > 0.99 : much === 0, `${place}, ${view}: ${much ? 'it is there' : 'there is none'}`)
+    }
+    const gone = await page.evaluate(async () => {
+      document.body.classList.add('quiet')
+      await new Promise((then) => setTimeout(then, 1200))
+      return ['front-name', 'views'].map((id) => getComputedStyle(/** @type {HTMLElement} */ (document.getElementById(id))).opacity)
+    })
+    check(gone.every((v) => v === '0'), `${place}: it goes with the controls`)
+    if (app.wrong.length) check(false, `${place}: ${app.wrong.join('; ')}`)
+  } finally {
+    await app.close()
+  }
+}
+console.log(bad ? `${bad} bad` : 'all well')
+process.exit(bad ? 1 : 0)
