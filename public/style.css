@@ -232,10 +232,11 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 /* The bar that says how far one is, is thin, of the palette, and inside the panel: not over its corner. */
 #search-panel .search-results { position: relative; flex: 0 1 auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 4px; min-height: 0; margin-top: 8px; overflow-y: auto; scroll-padding-block: 4px; }
 #search-panel .search-result { display: flex; align-items: center; gap: 0.75em; width: 100%; min-width: 0; min-height: 44px; padding: 4px 8px 4px 4px; border-radius: var(--card); color: var(--cream); background: var(--wash); text-align: left; }
-#search-panel .search-result:focus-visible { --ash: var(--cream); --ash-flat: var(--cream); background: rgb(var(--ink) / 0.12); }
-@media (hover: hover) { #search-panel .search-result:hover { --ash: var(--cream); --ash-flat: var(--cream); background: rgb(var(--ink) / 0.12); } }
+/* Its line of less is read whole while it is lighter, and the square under its cover adds nothing to it. */
+#search-panel .search-result:focus-visible { --ash: var(--cream); --ash-flat: var(--cream); --line: none; background: rgb(var(--ink) / 0.12); }
+@media (hover: hover) { #search-panel .search-result:hover { --ash: var(--cream); --ash-flat: var(--cream); --line: none; background: rgb(var(--ink) / 0.12); } }
 #search-panel .search-picture { position: relative; flex: none; display: grid; place-items: center; width: 3.5em; height: 3.5em; overflow: hidden; border-radius: var(--key); background: var(--line); }
-#search-panel .search-result:active .search-picture { background: none; } /* the row is lighter by then, and both together would be too much for its drawing */
+#search-panel .search-result:active { --line: none; }
 #search-panel .search-picture img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 #search-panel .search-result > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 #search-panel .search-result strong, #search-panel .search-result small { display: block; }
