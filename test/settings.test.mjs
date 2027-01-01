@@ -94,7 +94,7 @@ test('each row says how it is, and asks the page for the change', () => {
     ['worn', false, true, ['wear', { on: false, level: 0.5 }]],
     ['wornLevel', 1, 0.5, ['wear', { on: true, level: 1 }]],
     ['full', true, false, ['act.full']],
-    ['shelfRows', '3', '2', ['shelfRows', 3]],
+    ['shelfRows', '2', '1', ['shelfRows', 2]],
     ['guides', true, false, ['act.guides']],
     ['preset', 'low', 'auto', ['preset', 'low']],
     ['usage', true, false, ['usage', true]],
