@@ -1926,7 +1926,7 @@ let settling = 0
 /** Whether the shelf is drawn as what stands still. */
 let standing = false
 /** The person's own quality is kept to, and `?sharp=` always draws the same. */
-const mayRest = () => !fixed && video.preset === 'auto' && stage.canRest() && canRest(needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, [STILL])[0], roomLeft)
+const mayRest = () => !fixed && video.preset === 'auto' && stage.canRest(state.near > DARK) && canRest(needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, [STILL])[0], roomLeft)
 /** When the last whole picture was drawn, if it was the one before. */
 let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
