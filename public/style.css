@@ -324,15 +324,15 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 .path > :last-child { flex: none; }
 #folders li:has(> button:not([hidden])) { padding-bottom: 0.75em; }
 #folders li > button { margin-left: 3em; }
-#lookups { margin: 1.5em 0 0; padding: 1em 1em 0.5em; border-radius: var(--card); background: var(--wash); }
-#look-up { display: flex; gap: 0.75em; cursor: pointer; color: var(--cream); }
-#look-up input { flex: none; margin-top: 0; }
-#look-up small { display: block; margin-top: 0.25em; font-size: 0.875em; color: var(--ash); }
-#lookups details { margin: 0.25em 0 0 calc(2em / 0.875); font-size: 0.875em; color: var(--ash); }
-#lookups summary { width: fit-content; padding: 0.25em 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
-#lookups details p { margin: 0.25em 0 0.5em; }
-#lookups a { color: inherit; }
-#lookups :is(summary, a):focus-visible, .one-by-one > summary:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.asked { margin: 1.5em 0 0; padding: 1em 1em 0.5em; border-radius: var(--card); background: var(--wash); }
+.asked label { display: flex; gap: 0.75em; cursor: pointer; color: var(--cream); }
+.asked input { flex: none; margin-top: 0; }
+.asked small { display: block; margin-top: 0.25em; font-size: 0.875em; color: var(--ash); }
+.asked details { margin: 0.25em 0 0 calc(2em / 0.875); font-size: 0.875em; color: var(--ash); }
+.asked summary { width: fit-content; padding: 0.25em 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.asked details p { margin: 0.25em 0 0.5em; }
+.asked a { color: inherit; }
+.asked :is(summary, a):focus-visible, .one-by-one > summary:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .one-by-one > summary:focus-visible { outline-offset: -2px; }
 #add { display: flex; gap: 0.5em; margin: 0.5em 0 0; }
 #path { flex: 1 1 18em; min-width: min(16em, 100%); padding: 0.5em 1em; border: 1px solid rgb(var(--ink) / 0.35); border-radius: var(--pill); font: inherit; color: var(--cream); background: rgb(var(--pure) / 0.07); }
@@ -344,7 +344,7 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 #add { flex-wrap: wrap; }
 #music.new #add { justify-content: center; margin-top: 1em; }
 #music.new .one-by-one { margin-top: 1.5em; }
-#path:focus-visible, #folders input:focus-visible, #look-up input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+#path:focus-visible, #folders input:focus-visible, .asked input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75em; margin: 1em 0 0; }
 .row:not(:has(> :not([hidden]))) { display: none; }
 .small { margin: 1.5em 0 0; text-align: center; font-size: 0.875em; color: var(--ash); }
@@ -571,6 +571,14 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 
 /* The foot of the menu, always in sight: the way to all the rest, and the way out. */
 #menu .sheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5em; margin-top: 0.5em; }
+/* Asked once, where telemetry starts off, of whoever had Shelfworn before: in sight with the rest of the foot. */
+#menu .count-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75em; padding: 0.75em; border-radius: var(--card); background: var(--wash); }
+#menu .count-row label { flex: 1 1 14em; display: flex; gap: 0.75em; min-height: var(--hit); cursor: pointer; }
+#menu .count-row input { flex: none; width: 1.25em; height: 1.25em; margin: 0; accent-color: var(--cream); }
+#menu .count-row input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+#menu .count-row :is(.row-title, .row-sub) { display: block; }
+#menu .count-row .row-sub { margin-top: 0.25em; font-size: 0.875em; font-weight: 400; color: var(--ash); }
+#menu .count-row .count-more { margin-left: 1.5em; color: var(--ash); font-size: 0.875em; min-height: max(2.5em, var(--hit)); padding: 0 0.5em; text-decoration: underline; text-underline-offset: 0.2em; }
 #menu .settings-row { flex: 1 1 9em; width: auto; min-width: 0; }
 #menu .sheet-foot :is(.look-btn, .help-btn, .settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
 #menu .sheet-foot :is(.look-btn, .help-btn) { flex: 1 1 9em; width: auto; }
@@ -652,7 +660,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings .set-own.pad dl { display: grid; grid-template-columns: 8em 1fr; gap: 0.5em 1em; margin: 0; font-size: 1em; }
 #settings .set-own.pad dd { margin: 0; }
 /* What it is weighs, and what it does is under it or beside it, in the second ink: they are told apart before they are read. */
-#settings .set-group:has(> :is(.set-own.gestures, .set-own.keys, .set-own.left)) { background: none; }
+#settings .set-group:has(> :is(.set-own.gestures, .set-own.keys, .set-own.left, .set-own.sent)) { background: none; }
 #settings .set-own section:first-child .set-title { margin-top: 0.5em; }
 #settings .set-own .set-group { margin: 0; padding: 0.5em 0; list-style: none; }
 #settings .set-own.left .set-row { min-height: 0; padding: 0.5em 1em; line-height: 1.35; }
@@ -896,11 +904,11 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   /* The first time, and what is asked. */
   #music { width: min(33em, calc(100vw - 24px)); max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom) - 16px); padding: 24px 16px 16px; }
   #folders label { min-height: 52px; padding: 12px 16px; gap: 0 12px; }
-  #folders input, #look-up input { font-size: 16px; }
+  #folders input, .asked input { font-size: 16px; }
   #done, #again, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #forget-uses button, #music-retry, .one button, #folders li > button { min-height: 48px; min-width: 96px; padding: 12px 16px; }
   #browse-list button { min-height: 48px; padding: 12px 16px; }
   .way-back { width: 48px; height: 48px; top: 4px; right: 4px; }
-  #lookups summary { min-height: 48px; padding: 16px 0; }
+  .asked summary { min-height: 48px; padding: 16px 0; }
   .one-by-one > summary { min-height: 48px; }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {

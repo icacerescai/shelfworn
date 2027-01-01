@@ -25,7 +25,7 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 - `src/art.js` paints the disc and the worn spine out of the cover.
 - `src/words.js` has all the texts, in English and in Spanish.
 - `src/players/` has the two ways for the sound to come out. `src/sounds/` can open each format.
-- `server/library/` reads the folders, works out the discs and keeps the index. `online.mjs` (MusicBrainz and the Cover Art Archive) and `lrclib.mjs` (lyrics) are the only files that go out to the internet.
+- `server/library/` reads the folders, works out the discs and keeps the index. `online.mjs` (MusicBrainz and the Cover Art Archive) and `lrclib.mjs` (lyrics) are the only files there that go out to the internet.
 - `server/` serves the page and the music on 127.0.0.1.
 - `desktop/` is the program: a window with no access to the PC but through the server.
 - `src/layers.js` is the copy of what is behind, shared by the cases that do not touch. `src/waking.js` makes the first pictures of a movement lighter, while the card wakes up.
@@ -52,6 +52,7 @@ It has to be usable from a cheap USB stick, where each small write can take a se
 
 The program and the Android app can look for a newer version, ask once, and put it in place. `shelfwornUpdates` in `package.json` says where the list is and which two keys are good, the one in use and its spare. Without it there is no button and no request, as in a debug or a trial APK.
 
+- The telemetry is counted by `src/usage.js`, and `src/usage-list.js` is all it can say and where it starts off: nothing else can leave. `desktop/usage.mjs` sends it on Windows and `Usage.kt` on Android, to the one address that `shelfwornUsage` in `package.json` says. Only one for people sends anything. From its source, with a version like `0.5.4-trial`, with a test id, hidden for the tools, or as Android's debug and trial packages, nothing is counted or sent, and neither the switch nor the box is there. To see it, `SHELFWORN_USAGE=http://127.0.0.1:<port>/` points a PC at a server of its own, and `SHELFWORN_USAGE=trial` sends to a place apart from that of people. No other is taken that way.
 - `desktop/update-list.mjs` reads the list, `updates/latest.json`: the version, and the size and SHA-256 of each file, signed. `desktop/updater.mjs` does the steps on Windows, `Updates.kt` on Android, and `src/updates.js` draws them.
 - `node tools/sign-update.mjs` makes the key and signs the list of a version. The key has a password, stays with whoever publishes, and is never on GitHub.
 - `node tools/update.mjs portable` makes two versions with a key of that run and updates one to the other; `setup` does it with the installer, only where Shelfworn never was. `tools/android-update.mjs` does it on an emulator. GitHub runs the three.

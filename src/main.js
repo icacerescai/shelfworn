@@ -57,7 +57,8 @@ import { createTouches } from './touches.js'
 import { browseSounds } from './browse-sounds.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
-import { keepNone, noMusic } from './kept.js'
+import { keepNone, makeSmall, noMusic, readSmall } from './kept.js'
+import { read } from './meanwhile.js'
 import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters, createTitlePainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
@@ -69,6 +70,7 @@ import { createTray } from './tray.js'
 import { VIEWS } from './views/index.js'
 import { DEEP, footOf } from './views/shelf.js'
 import { easeOut, ENTER, evenWay, GUIDE } from './views/pose.js'
+import { usage, wrongOf } from './usage-here.js'
 import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
 import { createWaits, saysWhile } from './waits.js'
@@ -263,6 +265,7 @@ $('note-close').append(icon('close'))
 $('note-close').addEventListener('click', () => void notices.close())
 /** Without the card there is nothing but black: it is said, and stays said. */
 const noCard = () => {
+  usage.note('error', 'graphics')
   document.body.classList.remove('bare')
   notices.wrong('card', () => words.no_card, { stays: true })
 }
@@ -1018,6 +1021,7 @@ function toggleLyrics() {
   if (!lyrics.now() || state.then) return
   const c = state.chosen
   reads = !showsWords()
+  if (reads) usage.note('feature', 'lyrics')
   remember('lyrics', reads ? 'on' : 'off')
   if (c?.album.id !== now.albumId) return rows.placeOf(now.albumId) < 0 ? goToSounding(true) : choose(slotOf(rows.placeOf(now.albumId)))
   if (c?.opening) return toggleLid() // which is heard by itself
@@ -1227,6 +1231,7 @@ function zoomBy(times, x, y, held = false) {
   keepSize(held)
   nearSoon()
   wake()
+  if (times > 1) usage.note('feature', 'closer')
   return zoom.asked / was
 }
 
@@ -1590,7 +1595,7 @@ const shelfRows = createShelfRows({
 })
 const isShelf = () => state.view === 'shelf'
 /** Whether anything is there, or on its way there or from there. */
-const shelfSeen = () => isShelf() || mix.shelf !== 0 || trail.some((s) => s.mix.shelf !== 0)
+const spinesSeen = () => isShelf() || mix.shelf !== 0 || trail.some((s) => s.mix.shelf !== 0)
 const footing = createFooting()
 /** How far back the shelf goes for the one that is out, in centimetres. */
 let shelfAside = 0
@@ -1683,7 +1688,7 @@ function landed({ position, scale, book }, at) {
 }
 /** What is seen under the things of the shelf, as much as they are there. */
 function feetNow() {
-  const much = shelfSeen() && !serpent.here() ? mix.shelf ** 3 * easeOut(state.since / ENTER) ** 3 * (1 - state.near) : 0
+  const much = spinesSeen() && !serpent.here() ? mix.shelf ** 3 * easeOut(state.since / ENTER) ** 3 * (1 - state.near) : 0
   if (much < 0.004 || rows.changing()) return null
   return footing.under(placed.flatMap((p, i) => {
     if (!p.seen && p.seen !== undefined || comics?.isOut(slots[i]) || p.out !== undefined) return []
@@ -1730,7 +1735,7 @@ function poseOnShelf({ album, at }, fov, wider, since = state.since) {
   const chance = chances.get(album.id) ?? [0.5, 0.5, 0.5]
   const volume = volumeOf(album)
   const rtl = Boolean(volume && comics?.rtl(volume))
-  const touching = shelfSeen()
+  const touching = spinesSeen()
   const pose = poseAmong(
     at.map((l) => ({
       share: shares[l.layer] ?? 0,
@@ -1817,7 +1822,7 @@ function arrange() {
   // While the order changes the reach is always the same, so no disc on its way is left out, or let in, half way.
   // Farther than normal more of the row comes into the picture, from the start of the way there.
   const wider = widerNow()
-  const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => (v.id !== 'shelf' ? reachOf(v, light, wider) : shelfSeen() ? shelfRows.reach(state.scroll, state.side, wider) : [0, 0])[side])))
+  const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => (v.id !== 'shelf' ? reachOf(v, light, wider) : spinesSeen() ? shelfRows.reach(state.scroll, state.side, wider) : [0, 0])[side])))
   const { fov } = view
   if (!trail.length) held.clear()
   const beside = isShelf() ? 0 : (viewOf(state.view).rows ?? 0) * state.side
@@ -1887,12 +1892,12 @@ function arrange() {
       continue
     }
     const own = skinOf(album)
-    const words = own || !shelfSeen() ? null : glimpses?.of(id) ?? titledSkin(id)
+    const words = own || !spinesSeen() ? null : glimpses?.of(id) ?? titledSkin(id)
     const skin = own ?? words ?? (waiting.has(each) || isShelf() ? meanwhile(album) : null) // on the shelf one that is missing would be a gap
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     pose.position.z -= aside
-    placed.push({ ...pose, skin, open: 0, lit: litAt(slot), ...(shelfSeen() ? { tint: spineTint(album, own), waits: !own && !words } : {}), ...discsFor(album, discOf(id).spin), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
+    placed.push({ ...pose, skin, open: 0, lit: litAt(slot), ...(spinesSeen() ? { tint: spineTint(album, own), waits: !own && !words } : {}), ...discsFor(album, discOf(id).spin), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
     slots.push(slot)
   }
 }
@@ -2420,6 +2425,7 @@ function show(/** @type {string} */ view) {
   if (view !== state.view) touches.did('view', rows.album(Math.round(state.goal)))
   state.view = view
   remember('view', view)
+  usage.note('view', view)
   state.goal = Math.round(state.goal)
   zoomRest()
   controls()
@@ -2436,6 +2442,7 @@ function orderBy(by) {
   // By use, choosing it again puts them in order again.
   if (state.then || comics?.holds() || !ordersFor(collection).includes(by) || (by === rows.by() && !byUse(by))) return
   touches.did('order', rows.album(Math.round(state.goal)))
+  usage.note('feature', 'order')
   const sounding = state.chosen ? -1 : placed.findIndex((p) => p.seen && p.album === now.albumId)
   const moved = rows.change(by, slots[sounding] ?? Math.round(state.goal))
   glimpses?.again()
@@ -2818,6 +2825,8 @@ function plays(albumId = player.coming?.()?.albumId ?? now.albumId) {
 const player = shuffledPlayer((listener) => createPlayer(output, listener, { far: away }), {
   trouble(what, about, codec = '') {
     if (codec) lastTrouble = { reason: what, codec }
+    const wrong = wrongOf(what)
+    if (wrong) usage.note('error', wrong, codec || undefined)
     snake.awaits = null
     const known = what in words ? what : 'failed'
     const text = () => words[/** @type {keyof typeof words} */ (known)].replace('{format}', codec)
@@ -2843,6 +2852,10 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     const was = now.albumId
     if (began) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
+    if (playing) {
+      usage.note('opened', 'music')
+      usage.note('first', 'song')
+    }
     if (albumId) withdrawOffer()
     tally()
     noteLeft()
@@ -2936,6 +2949,7 @@ async function surprise() {
   const held = comics?.holds()
   if (drawing || taking || state.then || held === 'reading' || held === 'asking') return
   const mine = drawing = {}
+  usage.note('feature', 'surprise')
   calmSnake()
   try {
     const all = things()
@@ -3407,7 +3421,7 @@ const fingers = createTouchGestures({
 })
 const scratch = bindScratch(canvas, player, now, {
   wake, fingers, project: stage.roundDisc, restful: () => restful.matches,
-  tap: playOrPause,
+  tap: playOrPause, grabbed: () => usage.note('feature', 'turn by hand'),
   open: () => !state.then && state.chosen?.opening && state.chosen.open > 0.9 && placed[0]?.seen ? placed[0] : null
 })
 for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']])) {
@@ -3831,6 +3845,7 @@ const panels = {
   barred: () => document.body.classList.contains('reader-bar-on'),
   idle: () => !state.then && !comics?.holds() && !hand.down && performance.now() - lastDid > BUSY_FOR,
   did,
+  usage: usage.there ? usage : undefined,
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
   taste,
@@ -3949,6 +3964,7 @@ const panels = {
   order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
   shuffle: (to) => setShuffle(modeFrom(to)),
   speak(to) {
+    if (to !== language) usage.note('changed', 'language')
     remember('language', to)
     speak(/** @type {import('./words.js').Language} */ (to))
     comics?.speak()
@@ -3958,6 +3974,7 @@ const panels = {
     look_theme: {
       now: themeChosen,
       set(theme) {
+        usage.note('changed', 'theme')
         remember('theme', theme)
         setTheme(themeFrom(theme))
         tellWindow()
@@ -4065,7 +4082,6 @@ for (const e of [foot, $('close-up'), $('more'), document.getElementById('front-
 const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
 const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
-  away,
   words: () => words,
   async things() {
     let failed = false
@@ -4077,6 +4093,15 @@ const searchPanel = searchButton && searchDialog ? createSearch(searchButton, se
   tracks: (id) => answer(`/api/tracks/${encodeURIComponent(id)}`),
   used: (id, by) => by === 'most' ? uses.much(id) : uses.at(id),
   cover: async (volume) => (await comicsNow(), /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume)),
+  disc: async (album) => {
+    const { id } = album
+    if (away) return read(`/api/cover/${id}?size=512`) // nothing is kept there
+    const url = `/api/cover/${id}`
+    const kept = await readSmall(url).catch(() => undefined)
+    if (kept) return kept
+    const whole = await read(url)
+    return whole && makeSmall(url, whole)
+  },
   choose(thing, medium, track) {
     const at = rows.placeOf(thing.id)
     if (at < 0) showCollection(medium, thing.id, true)
@@ -4480,6 +4505,7 @@ async function drawAgain() {
     if (c && c === state.chosen && c.album.id === fresh.id) void printClose(c)
   }
   glimpses?.again()
+  searchPanel?.dress()
   if (folders.away.size) return
   for (const [id, entry] of skins) {
     const [old, album] = [entry.skin, known.get(id)]
@@ -4621,7 +4647,10 @@ async function bringComics(shelf) {
         }
       },
       heard: () => (touching() && !sound.muted ? touchLevel() : 0),
-      failed: (text) => notices.wrong('comic', text)
+      failed(text) {
+        usage.note('error', 'unopened')
+        notices.wrong('comic', text)
+      }
     })).catch((error) => {
       comicsMade = null // the next that come try again
       throw error
@@ -4868,7 +4897,18 @@ function tally(leaving = false) {
   listening.hear(now.playing ? now.albumId : null, leaving)
   const open = comics?.holds() === 'reading'
   const seen = open && !document.hidden ? comics?.state() : null
-  if (seen?.reader && seen.out) pagesRead.see(seen.out.id, seen.reader.seen.filter((n) => typeof n === 'number'))
+  if (seen?.reader && seen.out) {
+    pagesRead.see(seen.out.id, seen.reader.seen.filter((n) => typeof n === 'number'))
+    const { id } = seen.out
+    const volume = comics?.items.find((item) => item.id === id)?.volume
+    if (volume && seen.reader.ready) {
+      const shelf = shelfOf(volume)
+      const one = shelf === 'books' ? 'book' : 'comic'
+      usage.note('opened', shelf)
+      usage.note('first', one)
+      if (seen.reader.end) usage.note('finished', one)
+    }
+  }
   else if (open) pagesRead.away()
   else pagesRead.close()
   // Pages turn quickly; the music only has to be asked now and then, and a change of it is told as it comes.
@@ -4886,6 +4926,9 @@ function noteLeft(atOnce = false) {
   const { albumId: album, trackId: track, playing } = now
   const place = album && track ? player.position() : null
   const line = player.line?.()
+  // Heard to the end of its last song. With the whole collection shuffled a disc has no end.
+  const ends = place && place.of > 0 && place.of - place.at < 3
+  if (playing && ends && line && player.shuffle() !== 'all' && !line.songs.slice(line.index + 1).some((song) => song.albumId === album)) usage.note('finished', 'disc')
   // The song the disc began with has none of its disc before it in the line.
   resume.hear(album && track && place ? { album, track, at: place.at, of: place.of, playing, first: !line?.songs.slice(0, line.index).some((song) => song.albumId === album) } : null, atOnce)
   if (playing) noting ||= window.setInterval(noteLeft, 1000)
@@ -5149,8 +5192,17 @@ if (left && rows.placeOf(left) >= 0) {
 if (settingsWere) settings.open(settingsWere.id ?? undefined, settingsWere.top)
 begun = true
 signature?.seen()
+/** The shelf is before the eyes: how long it took is only told if somebody was waiting for it. */
+const shelfSeen = () => {
+  usage.shelf(document.hidden ? null : performance.now())
+  usage.note('view', state.view)
+  const quality = video.preset === 'auto' ? video.picked : video.preset
+  if (quality) usage.note('quality', quality)
+}
+if (!signature) shelfSeen()
 void signature?.over.then(() => {
   reached('signature left')
+  shelfSeen()
   state.since = restful.matches ? 60 : 0
   wake()
   tutorial.start({ manual: false, hasDiscs: hasGuide && things().length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })

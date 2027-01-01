@@ -14,6 +14,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -92,6 +93,9 @@ class MainActivity : ComponentActivity() {
     }
     private val onDisc = { it: Deck.Report -> emit(JSONObject().put("event", "scratch").put("trackId", it.song).put("at", it.at).put("tape", if (it.tape.isNaN()) JSONObject.NULL else it.tape).put("rate", it.rate).put("held", it.held).put("on", it.on)) }
     private val updates by lazy { if (BuildConfig.UPDATES_LIST.isEmpty()) null else Updates(this, { deck()?.at() != null || controller?.playWhenReady == true }) { emit(it.put("event", "update")) } }
+    private val usage = Usage(addressOn(Build.HARDWARE, BuildConfig.USAGE_ADDRESS, BuildConfig.DEBUG), BuildConfig.USAGE_SITE)
+    /** Whether the page before this one fell by itself: the next one tells it. Android also ends a page when it wants the memory, and that is no fault. */
+    private var fell = false
     private val latency = if (BuildConfig.DEBUG) Latency { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() } else null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val pending = pickerReply
@@ -263,6 +267,7 @@ class MainActivity : ComponentActivity() {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 page = null
                 returned = true
+                fell = detail.didCrash()
                 pickerReply = null
                 letGo()
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -454,6 +459,12 @@ class MainActivity : ComponentActivity() {
                 "awake" -> { awake(data.getBoolean("reading"), data.getBoolean("disc")); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
                 "update" -> { val u = updates; if (u == null) fail(proxy, id, "bad") else u.ask(data.getString("what")) { reply(proxy, id, it) } }
+                "usage" -> if (!usage.there) fail(proxy, id, "bad") else when (data.getString("what")) {
+                    "hello" -> { reply(proxy, id, JSONObject().put("country", resources.configuration.locales[0].country).put("fell", fell)); fell = false }
+                    "send" -> usage.send(data.getJSONArray("notices")) { how -> runOnUiThread { reply(proxy, id, JSONObject().put("how", how)) } }
+                    "stop" -> { usage.stop(); reply(proxy, id, JSONObject()) }
+                    else -> fail(proxy, id, "bad")
+                }
                 else -> fail(proxy, id, "bad")
             }
         } catch (_: org.json.JSONException) { fail(proxy, id, "bad") }

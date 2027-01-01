@@ -60,7 +60,11 @@ export const PARTS = {
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
     'node tools/signature-return.mjs',
-    'node tools/android-remote.mjs'
+    'node tools/android-remote.mjs',
+    // The telemetry: who is asked, its switch, and that nothing leaves before a yes where it starts off. It is here because this part is short.
+    'node tools/usage.mjs',
+    // What is found of the music wears its cover there, where no server answers a picture.
+    'node tools/search-covers.mjs --shots shots/search-covers'
   ],
   // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
   list: ['node tools/long-list.mjs --only finger,small,large,side,tablet,still'],

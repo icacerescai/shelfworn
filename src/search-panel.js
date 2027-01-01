@@ -3,10 +3,11 @@
 import { ordered, orderSays, ordersFor } from './order.js'
 import { choice, controllerLabels, icon, make, mark, padGlyph, say } from './parts.js'
 import { search, searchIndex } from './search.js'
+import { usage } from './usage-here.js'
 
 /** @typedef {import('./art.js').Album & { volume?: import('./comics.js').Item['volume'] }} Thing */
 /** @typedef {import('./search.js').SearchMedium} Medium */
-/** @typedef {import('./search.js').SearchEntry & { thing: Thing, title: string, track?: string, kind: 'disc' | 'track' | 'comic' | 'book', cover: string }} Entry `track`: of a song, its own id */
+/** @typedef {import('./search.js').SearchEntry & { thing: Thing, title: string, track?: string, kind: 'disc' | 'track' | 'comic' | 'book' }} Entry `track`: of a song, its own id */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
 const MEDIA = /** @type {const} */ (['all', 'music', 'comics', 'books'])
@@ -17,7 +18,7 @@ const LAYOUT = ['1234567890', 'abcdefghij', 'klmnopqrst', 'uvwxyz']
 const [STRETCH, SHRINK] = [260, 180]
 const CURVE = 'cubic-bezier(0.32, 0.72, 0, 1)'
 
-/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ id: string, title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, cover: (volume: NonNullable<Thing['volume']>) => Promise<ImageBitmap>, choose: (thing: Thing, medium: Medium, track?: string) => void, away: boolean }} page */
+/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ id: string, title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, cover: (volume: NonNullable<Thing['volume']>) => Promise<ImageBitmap>, disc: (album: Thing) => Promise<Blob | null>, choose: (thing: Thing, medium: Medium, track?: string) => void }} page `cover`: of a volume, as the shelf has it; `disc`: of an album, small */
 export function createSearch(opener, panel, page) {
   const title = make('h1')
   title.id = 'search-title'
@@ -63,10 +64,12 @@ export function createSearch(opener, panel, page) {
   const tracksKept = new Map()
   /** A result is made once, and keeps its picture while what is typed changes. @type {Map<string, HTMLButtonElement>} */
   const rows = new Map()
-  /** The small pictures of the volumes, by volume and print: `blob:` addresses, as the page lets no other made picture in. @type {Map<string, string>} */
+  /** The small pictures, by what they are of: `blob:` addresses, as inside the Android app no server answers an `<img>`. One that could not be made is empty until the next search. @type {Map<string, string>} */
   const thumbs = new Map()
-  /** One cover at a time: the shelf makes them too. */
-  let painting = Promise.resolve()
+  /** The results that have only the drawing of their kind for now. @type {Map<Element, { picture: HTMLElement, thing: Thing }>} */
+  const bare = new Map()
+  /** Which pictures are being made: one of a volume and one of a disc at most, as the shelf makes them too. @type {Set<boolean>} */
+  const making = new Set()
   let limit = 30
   let loading = false
   let failed = false
@@ -105,6 +108,7 @@ export function createSearch(opener, panel, page) {
     keys.setAttribute('aria-label', w.search_keys)
     more.textContent = w.search_more
     rows.clear()
+    bare.clear()
     index = null
     translateChoices()
   }
@@ -123,42 +127,54 @@ export function createSearch(opener, panel, page) {
     button.dataset.entry = entry.id
     button.addEventListener('click', () => { chosen = true; panel.close(); page.choose(entry.thing, entry.medium, entry.track) })
     rows.set(entry.id, button)
-    const { volume } = entry.thing
-    if (volume) paint(picture, volume)
-    else if (entry.cover) wear(picture, entry.cover)
+    const made = thumbs.get(stampOf(entry.thing))
+    if (made) wear(picture, made)
+    else bare.set(button, { picture, thing: entry.thing })
     return button
   }
   /** @param {HTMLElement} picture @param {string} from */
   function wear(picture, from) {
     const image = make('img')
     image.alt = ''
-    image.loading = 'lazy'
     image.decoding = 'async'
     image.onerror = () => image.remove()
     image.src = from
     picture.append(image)
   }
-  /** A volume wears the cover the shelf made for it: its first page is no picture in every format. @param {HTMLElement} picture @param {NonNullable<Thing['volume']>} volume */
-  function paint(picture, volume) {
-    const stamp = `${volume.id}:${volume.mark}`
-    const made = thumbs.get(stamp)
-    if (made) return wear(picture, made)
-    const turn = generation
-    painting = painting.then(async () => {
-      if (turn !== generation) return
-      const bitmap = await page.cover(volume)
-      const canvas = make('canvas')
-      canvas.width = canvas.height = THUMB
-      const side = Math.min(bitmap.width, bitmap.height)
-      canvas.getContext('2d')?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, THUMB, THUMB)
-      bitmap.close()
-      const small = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
-      if (!small) return
-      const url = URL.createObjectURL(/** @type {Blob} */ (small))
-      thumbs.set(stamp, url)
-      wear(picture, url)
-    }).catch(() => {}) // the drawing of its kind stays
+  const stampOf = (/** @type {Thing} */ { id, volume }) => volume ? `${volume.id}:${volume.mark}` : id
+  /** A volume wears the cover the shelf made for it: its first page is no picture in every format. @param {NonNullable<Thing['volume']>} volume @returns {Promise<Blob | null>} */
+  async function smallOf(volume) {
+    const bitmap = await page.cover(volume)
+    const canvas = make('canvas')
+    canvas.width = canvas.height = THUMB
+    const side = Math.min(bitmap.width, bitmap.height)
+    canvas.getContext('2d')?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, THUMB, THUMB)
+    bitmap.close()
+    return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
   }
+  /** Dresses what is listed, in its order. What was passed over while typing is not made, and a comic that is slow to open holds up no disc. @param {boolean} volumes those, or the discs */
+  async function dressSome(volumes) {
+    if (making.has(volumes)) return
+    making.add(volumes)
+    const next = () => {
+      for (const row of results.children) {
+        const it = bare.get(row)
+        if (it && Boolean(it.thing.volume) === volumes && (volumes || it.thing.hasCover)) return bare.delete(row) && it
+      }
+    }
+    for (let it; panel.open && (it = next());) {
+      const { picture, thing } = it
+      const stamp = stampOf(thing)
+      if (!thumbs.has(stamp)) {
+        const small = await (thing.volume ? smallOf(thing.volume) : page.disc(thing)).catch(() => null)
+        thumbs.set(stamp, small ? URL.createObjectURL(small) : '')
+      }
+      const url = thumbs.get(stamp)
+      if (url) wear(picture, url)
+    }
+    making.delete(volumes)
+  }
+  const dress = () => { for (const volumes of [false, true]) void dressSome(volumes) }
   function draw() {
     const focused = document.activeElement instanceof HTMLElement && results.contains(document.activeElement) ? document.activeElement : null
     index ??= ordered(things, order, page.used).flatMap((thing) => found.get(thing.id) ?? [])
@@ -173,6 +189,7 @@ export function createSearch(opener, panel, page) {
     clear.hidden = !input.value
     status.textContent = loading ? words().search_loading : failed ? words().search_failed : matches.length ? '' : words().search_empty
     goesOn()
+    dress()
     whole()
   }
   /** The orders are one line on a telephone: at an edge they go on past, they fade into it. */
@@ -347,16 +364,14 @@ export function createSearch(opener, panel, page) {
   // Back where it was opened from; with something taken out, the next press is for that and not for the search again.
   // It is heard at the browser's next picture: one that was opened again by then is a new search, and goes on.
   panel.addEventListener('close', () => { if (panel.open) return; generation++; if (chosen) opener.blur(); else opener.focus() })
-  /** @param {Thing} thing */
-  function coverOf(thing) {
-    return thing.hasCover ? `/api/cover/${encodeURIComponent(thing.id)}${page.away ? '?size=512' : ''}` : ''
-  }
   /** @param {string} [controller] the id of the controller that asked for it */
   async function open(controller) {
     if (panel.open || document.querySelector('dialog[open]')) return
+    usage.note('feature', 'search')
     const turn = ++generation
     things = []
     found.clear()
+    for (const [stamp, url] of thumbs) if (!url) thumbs.delete(stamp)
     medium = 'all'
     loading = true
     failed = false
@@ -386,7 +401,7 @@ export function createSearch(opener, panel, page) {
     for (const thing of things) {
       const volume = thing.volume
       const of = volume ? volume.kind === 'book' || (!volume.kind && volume.book) ? 'books' : 'comics' : 'music'
-      found.set(thing.id, searchIndex([{ id: thing.id, thing, medium: of, title: thing.title, kind: volume ? of === 'books' ? 'book' : 'comic' : 'disc', cover: volume ? '' : coverOf(thing), names: [thing.title, thing.artist, volume?.series ?? '', volume?.title ?? '', volume?.author ?? '', String(volume?.number ?? '')] }]))
+      found.set(thing.id, searchIndex([{ id: thing.id, thing, medium: of, title: thing.title, kind: volume ? of === 'books' ? 'book' : 'comic' : 'disc', names: [thing.title, thing.artist, volume?.series ?? '', volume?.title ?? '', volume?.author ?? '', String(volume?.number ?? '')] }]))
     }
     index = null
     translateChoices()
@@ -404,8 +419,7 @@ export function createSearch(opener, panel, page) {
       }))
       if (turn !== generation) return
       for (const { thing, tracks } of batch) {
-        const cover = coverOf(thing)
-        found.get(thing.id)?.push(...searchIndex(tracks.map((track, n) => /** @type {Entry} */ ({ id: `${thing.id}:${n}`, thing, medium: 'music', song: true, title: track.title, track: track.id, kind: 'track', cover, names: [track.title, thing.artist, thing.title] }))))
+        found.get(thing.id)?.push(...searchIndex(tracks.map((track, n) => /** @type {Entry} */ ({ id: `${thing.id}:${n}`, thing, medium: 'music', song: true, title: track.title, track: track.id, kind: 'track', names: [track.title, thing.artist, thing.title] }))))
       }
       // Redraw periodically rather than for each disc; typing takes in what has come since.
       index = null
@@ -420,6 +434,10 @@ export function createSearch(opener, panel, page) {
   const fits = () => panel.style.setProperty('--seen', `${window.visualViewport?.height ?? window.innerHeight}px`)
   window.visualViewport?.addEventListener('resize', fits)
   opener.addEventListener('click', () => void open())
-  // A disc may have other songs now, or the same ones better named: they are asked for again the next time.
-  return { open, pad, forget: () => tracksKept.clear(), translate: () => { translate(); if (panel.open) draw() } }
+  /** A disc may have other songs now, or the same ones better named, or another cover: they are asked for again the next time. */
+  function forget() {
+    tracksKept.clear()
+    for (const { thing } of [...found.values()].map(([own]) => own.entry)) if (!thing.volume) thumbs.delete(thing.id)
+  }
+  return { open, pad, dress, forget, translate: () => { translate(); if (panel.open) draw() } }
 }
