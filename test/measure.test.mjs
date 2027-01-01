@@ -34,11 +34,13 @@ const windowWith = (navigator = {}, zone = /** @type {string | undefined} */ ('A
 const on = { ...config, on: true }
 const PERSONAL = ['My Album.flac', 'Don Quijote - scan.pdf', 'C:\\Users\\ana\\Music', '/home/ana/Comics', 'Ana’s shelf', 'letter to mum']
 
-test('the site counts nothing until its settings say so', () => {
-  assert.equal(config.on, false)
-  const { w, got } = windowWith()
-  teller(config, w).tell('door')
+test('while its settings say off, the site counts nothing', () => {
+  const { w, got, loaded } = windowWith()
+  const { tell, start } = teller({ ...config, on: false }, w)
+  start('0.0.0')
+  tell('door')
   assert.deepEqual(got, [])
+  assert.deepEqual(loaded, [])
 })
 
 test('no fact carries the name of a file, a title or anything a person typed', () => {
@@ -136,6 +138,8 @@ test('what the privacy pages say of the program is what docs/privacy.md says of 
   const version = /This describes Shelfworn (\d+\.\d+\.\d+)/.exec(doc)?.[1]
   assert.ok(version, 'docs/privacy.md says which version it describes')
   assert.match(doc, /The program sends nothing to the people who make Shelfworn/)
+  // What is published says that the site counts while the settings say so, and not otherwise.
+  assert.equal(doc.includes('## What the site counts'), config.on, 'docs/privacy.md goes with web/data/measure.json')
   assert.ok((await read('web/privacy.html')).includes(`The program for Windows and Android, in version ${version}, counts nothing.`))
   assert.ok((await read('web/privacy.es.html')).includes(`El programa para Windows y Android, en su versión ${version}, no cuenta nada.`))
 })
