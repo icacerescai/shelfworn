@@ -172,7 +172,7 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 :is(.quiet, .covered:has(#back.aside)):not(:has(dialog[open])) #hint { opacity: 1; }
 /* The name of the one in front of the Shelf, under it (src/front-name.js): letters on the page, with nothing under them. The page comes and goes with the controls; its letters go with the shelf.
    It has the height of its two lines also with one, so that a name is where the one before was. */
-#front-name { position: fixed; z-index: 1; left: 50%; top: var(--at, 0); translate: -50% -50%; width: min(34em, 100vw - 2 * var(--margin)); min-height: 2.35em; margin: 0; font: 400 var(--text) / 1.25 var(--letters); text-align: center; color: var(--cream); pointer-events: none; }
+#front-name { position: fixed; z-index: 1; left: 50%; top: var(--at, 0); translate: -50% -50%; width: min(34em, 100vw - 2 * var(--margin)); min-height: 2.5em; margin: 0; font: 400 var(--text) / 1.25 var(--letters); text-align: center; color: var(--cream); pointer-events: none; }
 /* What does not fit is cut after a whole word, and the dots that say so stand a little past the line: they have room there. */
 #front-name :is(b, span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; padding-inline: 0.5em; opacity: var(--much, 0); transform: translateX(var(--aside, 0)); }
 #front-name b { font-weight: 640; }
