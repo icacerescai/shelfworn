@@ -127,3 +127,15 @@ test('what the person chose wins over the place, both ways', () => {
   choose(inAsuncion.w, true)
   assert.equal(counts(inAsuncion.w), true)
 })
+
+// The pages say that the program counts nothing, which holds for the version docs/privacy.md describes. A change there
+// (another version, or a program that sends something) fails here until the pages are changed with it.
+test('what the privacy pages say of the program is what docs/privacy.md says of it', async () => {
+  const read = (/** @type {string} */ file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8')
+  const doc = await read('docs/privacy.md')
+  const version = /This describes Shelfworn (\d+\.\d+\.\d+)/.exec(doc)?.[1]
+  assert.ok(version, 'docs/privacy.md says which version it describes')
+  assert.match(doc, /The program sends nothing to the people who make Shelfworn/)
+  assert.ok((await read('web/privacy.html')).includes(`The program for Windows and Android, in version ${version}, counts nothing.`))
+  assert.ok((await read('web/privacy.es.html')).includes(`El programa para Windows y Android, en su versión ${version}, no cuenta nada.`))
+})
