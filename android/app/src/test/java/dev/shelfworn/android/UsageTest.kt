@@ -59,9 +59,9 @@ class UsageTest {
         assertEquals(2, body.length())
         assertFalse(body.toString().contains("Zarzamora"))
         val payload = body.getJSONObject(0).getJSONObject("payload")
-        assertEquals(setOf("website", "hostname", "url", "name", "timestamp", "data"), payload.keySet())
+        assertEquals(setOf("website", "hostname", "url", "name", "timestamp", "data"), payload.keys().asSequence().toSet())
         assertEquals("midnight of a Monday", 1799020800L, payload.getLong("timestamp"))
-        assertEquals(setOf("value", "app", "version", "system", "tenure"), payload.getJSONObject("data").keySet())
+        assertEquals(setOf("value", "app", "version", "system", "tenure"), payload.getJSONObject("data").keys().asSequence().toSet())
     }
 
     @Test fun `it says who it is without a version, a language or a cookie`() = Listener(true).use { server ->

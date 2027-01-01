@@ -10,6 +10,7 @@ files:
   - desktop/portable.mjs
   - desktop/update-list.mjs
   - desktop/updater.mjs
+  - desktop/usage.mjs
   - desktop/preload.cjs
   - desktop/version.mjs
   - server/**
