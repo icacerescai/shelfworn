@@ -278,7 +278,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
   body:not(.flat) :is(#tabs #other, #help-button) { display: none; }
   #menu .narrow-row { display: flex; font: inherit; background: none; border: 0; cursor: pointer; }
   #out, #privacy { display: none; }
-  #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); background: var(--tone); text-decoration: none; }
+  #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); box-shadow: var(--outline); text-decoration: none; }
   #menu .sheet-foot .look-btn { flex-basis: 100%; }
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
   #licence::before { content: attr(data-short); font-size: 0.8125rem; }

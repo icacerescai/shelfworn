@@ -23,11 +23,11 @@ By night a cover as dark as the page would be lost on it: its edge takes the col
 
 | | How it is | Which |
 |---|---|---|
-| A symbol that takes you out or opens something | a circle of glass | back, the chapters, the reading options, the menu; what shuts a panel or a notice |
+| A symbol that takes you out or opens something | a circle of glass | back, the reading options, the menu; what shuts a panel or a notice |
 | A symbol that acts on what you are playing or reading | loose, on the solid panel | before, play and after, the sound, the volumes beside it, the music while reading |
-| A word | a solid pill | Lyrics, Read, and every other word in the bar, the menu, Settings, a notice and the guide |
+| A word | a pill with a line, and nothing in it; full, with no line, once it is on or is what the bar is for | Lyrics, Read, and every other word in the bar, the menu, Settings, a notice and the guide |
 
-**Glass is only for symbols: inside a panel there is no glass on a pill.** With all of it in glass the bar is crowded, and it tires the eye. Nothing else is loose. What is only read has no ground and no line, so that nobody presses it: the kind of a file is a fainter word.
+**Glass is only for symbols: inside a panel there is no glass on a pill.** With all of it in glass the bar is crowded, and it tires the eye. **Nor is a pill grey:** that says that it cannot be pressed. Nothing else is loose. What is only read has no ground and no line, so that nobody presses it: the kind of a file is a fainter word.
 
 - **Pill**: everything that is pressed or chosen, whatever its size. One that only has a drawing is as wide as it is high, and that is the circle. A row of a list is the one exception: it is as wide as its card, and has its card's corners. One of a few to choose from is in a pill with the others, and has its own once it is chosen.
 - **Sheet**, 28 px: a panel, a notice, a question, the bar.
@@ -39,22 +39,26 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, what leaves or opens in the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and back and the menu are set in it as the glass buttons they are over the shelf, clearer, so that what is behind the bar is seen through them. A pill in it is a solid tone of the panel, `--tone`, with no line. What is open or chosen is full, of the colour of what is read, as the lyrics or the reading options, and so is Read, which is what a volume in the hand is for. Over a page that is read there is no picture to draw the glass in, and its circles have the colour of the page and the line round what floats. So have those of a panel. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, what leaves or opens in the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and back and the menu are set in it as the glass buttons they are over the shelf, clearer, so that what is behind the bar is seen through them. A pill in it has only its line, `--outline`. What is open or chosen is full, of the colour of what is read, as the lyrics or the reading options, and so is Read, which is what a volume in the hand is for. Over a page that is read there is no picture to draw the glass in, and its circles have the colour of the page and the line round what floats. So have those of a panel. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
 
 ## One bar
 
-With something in the hand, open or being read, there is one bar at the foot, always the same piece: **back at the left, what is its own in the middle, the menu at the right**. From one screen to another it keeps its place and its size, and only the middle changes.
+With something in the hand, open or being read, there is one bar at the foot, always the same piece, with **two groups, one at each end: back and the volumes beside it at the left; what is done and what opens at the right, with the menu last**. From one to the next, in both, there is the same small space, `--apart`. From one screen to another it keeps its place and its size.
 
-| | In the middle |
-|---|---|
-| A disc | the song and its artist, the file, the time, before, play, after, how far it is, which can be moved, the lyrics, always, and on a PC the volume |
-| A comic or a book in the hand | its name, how much is read, the volumes beside it, Read, the music if there is any |
-| Being read | its name, the page, which can be moved, the volumes beside it, the music, the chapters of a book, the reading options |
+| | At the left | Between them | At the right |
+|---|---|---|---|
+| A disc | back | before, play and after, how far it is, which can be moved, and on a PC the volume | Lyrics, always, the menu |
+| A comic, a PDF or a book in the hand | back, the volumes there are beside it | how much is read | the music if there is any, Read, the menu |
+| Being read | back, the volumes there are beside it | the page, which can be moved | the music if there is any, the reading options, the menu |
 
-- Its measures are five names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`, and of what is pressed in it `--ring`, how large, and `--apart`, how far from each other. The reader (`src/reader/reader.css`) takes them from there.
-- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is pressed is in one line under it. What opens is together at its right, `--apart` from each other, with the menu last; the three of the player are together; the rest is spread between. On its side it is one line.
-- A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is the last of what acts, before what opens.
-- **The reading options are beside the menu, always.** In a comic and a PDF their sign is that of the settings, as what they have is the light, the sound and the side; in a book it is Aa, as the letters are what is chosen there, with their size, the margins and the rest. Held upright, a page of a comic or of a PDF is as large as all of it is seen over them while they are open; the letters of a book stay as large as they are, as they are what is being chosen. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
+Over them are its name and, at the other end, its file and its time, or how much is read.
+
+- Its measures are five names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`, and of what is pressed in it `--ring`, how large, and `--apart`, how far from each other. `node tools/bar-groups.mjs` goes through every state of it, down to 320 px. The reader (`src/reader/reader.css`) takes them from there.
+- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is pressed is in one line under it. The three of the player are in the middle of what the two groups leave, and nothing else is there by itself. On its side it is one line.
+- A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. Of the first of a series there is only the next, of the last only the one before, and of one with no series neither: no room is kept for what is not there. The music is the first at the right, so that it is not alone in the middle.
+- **The reading options are beside the menu, always.** Their sign is that of the settings in a comic, a PDF and a book; in a book the letters, their size and the margins are inside.
+- **The chapters are the first row of the menu**, with their word, in a book and in a PDF that lists them, and open over the bar. In the bar their sign would be taken for that of the menu, and all that is read has the same bar.
+- Held upright, a page of a comic or of a PDF is as large as all of it is seen over them while they are open; the letters of a book stay as large as they are, as they are what is being chosen. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
 - **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
 - The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.
 - The wheel moves the volume over its control, and nowhere else.

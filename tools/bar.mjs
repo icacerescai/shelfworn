@@ -41,21 +41,27 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         if (Math.abs(r.top - pressed[0].r.top) > 1 || Math.abs(r.height - pressed[0].r.height) > 1) out.push(`${id} is not in line with ${pressed[0].id}`)
         if (id !== 'words' && Math.abs(r.width - r.height) > 1) out.push(`${id} is not as wide as it is high`)
       }
-      // Glass is for what leaves and what opens; the player is loose, and a word is solid.
+      // Glass is for what leaves and what opens; the player is loose, and a word has a line, or is full once it is on.
       for (const { id } of pressed) {
         const s = getComputedStyle(/** @type {HTMLElement} */ (document.getElementById(id)))
         const [ring, ground] = [s.boxShadow !== 'none', s.backgroundColor !== 'rgba(0, 0, 0, 0)']
-        const is = ring ? 'glass' : ground ? 'solid' : 'loose'
-        const asked = id === 'words' ? 'solid' : id === 'back' || id === 'row-menu' ? 'glass' : 'loose'
+        const on = document.getElementById(id)?.ariaPressed === 'true'
+        const is = id === 'words' ? (on ? ground && !ring : ring && !ground) ? 'right' : `${ring ? 'with' : 'without'} a line and ${s.backgroundColor}` : ring ? 'glass' : ground ? 'solid' : 'loose'
+        const asked = id === 'words' ? 'right' : id === 'back' || id === 'row-menu' ? 'glass' : 'loose'
         if (is !== asked && !document.getElementById(id)?.matches(':hover')) out.push(`${id} is ${is}, and is to be ${asked}`)
       }
+      // Two groups, one at each end, with one same space; held upright the player is in the middle of what is between them.
+      const at = Object.fromEntries(pressed.map(({ id, r }) => [id, r]))
+      const one = menu.left - words.right
+      if (one < 3.5 || one > 16.5) out.push(`the lyrics are ${one} px from the menu`)
+      for (const [a, b] of [['before', 'play'], ['play', 'after']]) if (Math.abs(at[b].left - at[a].right - one) > 1) out.push(`from ${a} to ${b} there are ${at[b].left - at[a].right} px, and ${one} at the right`)
       if (innerWidth < 601) {
-        const apart = pressed.slice(1).map(({ r }, i) => Math.round(r.left - pressed[i].r.right))
-        const [player, rest] = [apart.slice(1, 3), [apart[0], ...apart.slice(3)]]
-        if (apart.length !== 5 || [player, rest].some((all) => Math.max(...all) - Math.min(...all) > 1) || player[0] > rest[0]) out.push(`from one to the next there are ${apart} px`)
+        const [left, right] = [at.before.left - at.back.right, words.left - at.after.right]
+        if (Math.abs(left - right) > 1) out.push(`the player is ${left} px from back and ${right} from the lyrics`)
       }
-      if (words.width && menu.left - words.right < 7.5) out.push(`the lyrics are ${menu.left - words.right} px from the menu`)
-      if (matchMedia('(pointer: coarse)').matches) for (const { id, r } of boxes) if (!id.startsWith('bar-') && Math.min(r.width, r.height) < 44) out.push(`${id} is small for a finger`)
+      // On the narrowest they are drawn smaller, and take the finger as far round as the others.
+      const least = innerWidth > 350 ? 44 : 40
+      if (matchMedia('(pointer: coarse)').matches) for (const { id, r } of boxes) if (!id.startsWith('bar-') && Math.min(r.width, r.height) < least) out.push(`${id} is small for a finger`)
       return out
     })
     assert.deepEqual(wrong, [], `${name}, ${when}`)
@@ -241,6 +247,16 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     await shot('long')
     assert.equal(await page.$eval('#words', (e) => e.getAttribute('aria-disabled')), 'true')
     step(`${name}: the lyrics come and go from the bar, and a long name does not push anything out`)
+    if (name === 'phone') {
+      await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))
+      for (const width of [360, 320]) {
+        await page.setViewport({ width, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+        await wait(700)
+        await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(9000))
+        await fits(`${width} px in Spanish`)
+      }
+      step('phone: all of it fits down to 320 px, in Spanish')
+    }
   } finally {
     await close()
   }

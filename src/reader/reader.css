@@ -1,7 +1,7 @@
 /* theme */
 /* The colours of the page (public/style.css), and those it has by night where there is no such page: the trial on the site. */
 .reader, .text-reader {
-  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cfc6bc); --lit: var(--ink, 245 235 221); --board: var(--flat, #4a4242); --on: var(--night, #3b3435); --room: var(--page, #3b3435); --pressed: var(--tone, rgb(245 235 221 / 0.14));
+  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cfc6bc); --lit: var(--ink, 245 235 221); --board: var(--flat, #4a4242); --on: var(--night, #3b3435); --room: var(--page, #3b3435); --line-of: var(--outline, inset 0 0 0 1px rgb(245 235 221 / 0.24));
   --round: var(--edge, inset 0 0 0 1px #7e7272); --float: var(--round), 0 12px 32px rgb(var(--shade, 0 0 0) / calc(0.32 * var(--deep, 1)));
 }
 /* end of theme */
@@ -28,7 +28,7 @@
 .reader-note { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 12px 24px; text-align: center; pointer-events: none; }
 .reader-ask { position: absolute; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--low, 18px); translate: -50% 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(40%, 8em), 1fr)); gap: 8px; width: min(440px, calc(100% - 24px - var(--clear-left) - var(--clear-right))); padding: 16px; }
 .reader-ask p { grid-column: 1 / -1; margin: 0 0 4px; text-align: center; }
-.reader-ask button { min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--pill, 99px); background: var(--pressed); color: inherit; font: inherit; cursor: pointer; }
+.reader-ask button { min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--pill, 99px); box-shadow: var(--line-of); background: none; color: inherit; font: inherit; cursor: pointer; }
 .reader-ask button:focus-visible { outline: 2px solid var(--read); outline-offset: 2px; }
 
 /* The bar of a comic and that of a book are one, and it is the one under what is in the hand (.bar, in public/style.css): the same place, the same
@@ -46,7 +46,7 @@
 .reader-line > :not(.reader-back) { margin-left: var(--apart, 12px); }
 .reader-line > .reader-back { grid-column: 1; }
 .reader-line > .reader-menu { grid-column: -2; }
-/* The volumes beside it together, where they are under its cover. */
+/* The volumes beside it are with back, where they are under its cover. */
 .reader-line > .reader-before { grid-column: 2; }
 .reader-line > .reader-after { grid-column: 3; }
 .reader-line > input[type="range"] { grid-column: 4; width: calc(100% - var(--apart, 12px)); margin: 0 0 0 var(--apart, 12px); }
@@ -58,18 +58,16 @@
 .reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
 :is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
 @media (hover: hover) { .reader-panel button:hover { background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
-/* As in the other: what leaves or opens something is a circle of glass, what acts on what is read is loose, and a word is a solid pill. */
-.reader-line > button { position: relative; min-width: var(--ring, 44px); height: var(--ring, 44px); min-height: 0; background: var(--pressed); font-weight: 640; }
-.reader-line > :is(.reader-before, .reader-after, .reader-music) { background: none; }
+/* As in the other: what leaves or opens something is a circle of glass, what acts on what is read is loose, and a word is a pill with a line. */
+.reader-line > button { position: relative; min-width: var(--ring, 44px); height: var(--ring, 44px); min-height: 0; box-shadow: var(--line-of); font-weight: 640; }
+.reader-line > :is(.reader-before, .reader-after, .reader-music) { box-shadow: none; }
 .reader-line > :is(.reader-back, .reader-menu, [aria-expanded]) { background: var(--room); box-shadow: var(--round); }
-.reader-line > button:is(:has(> svg), .reader-letters) { width: var(--ring, 44px); padding: 0; }
+.reader-line > button:has(> svg) { width: var(--ring, 44px); padding: 0; }
 .reader-line > button[aria-expanded="true"] { color: var(--on); background: var(--read); }
 @media (hover: hover) { .reader-line > button:not([aria-expanded="true"]):hover { background-image: linear-gradient(rgb(var(--lit) / 0.12) 0 0); } }
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
 .reader-line > button[aria-expanded="true"]:focus-visible { outline-offset: 2px; }
 :is(.reader-bar, .text-reader-bar) button:has(> svg) { display: grid; place-items: center; }
-/* A sign made of letters: as big as those that are drawn. */
-:is(.reader-bar, .text-reader-bar) .reader-letters { font-size: 1.25em; }
 :is(.reader-bar, .text-reader-bar) svg { display: block; width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 :is(.reader-bar, .text-reader-bar) input { width: calc(100% - 1.5em); min-width: 0; height: max(2.75em, var(--hit, 0px)); margin: 0 0.75em; border-radius: var(--pill, 99px); accent-color: var(--read); cursor: pointer; touch-action: none; }
 .reader-panel { --row: max(44px, calc(var(--hit, 0px) + 4px)); grid-area: 1 / 1 / auto / -1; display: grid; gap: 4px; padding: 12px 12px 16px; font-size: 14px; line-height: 1.3; }
@@ -86,6 +84,13 @@
 .reader-opt .group button { flex: 1 0 auto; min-height: max(36px, calc(var(--hit, 0px) - 4px)); color: var(--faint); font-weight: 540; }
 .reader-opt .group button[aria-pressed="true"] { color: var(--on); background: var(--read); font-weight: 640; }
 .reader-opt .group button:focus-visible { outline-offset: 2px; }
+/* The chapters, which the menu opens over the bar: they roll, as many as they are. */
+.text-reader-panel { max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 100px); overflow-y: auto; --bar-ink: var(--lit); }
+.text-reader-panel[hidden] { display: none; }
+@media (max-width: 680px) { .text-reader-panel { max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 176px); } }
+.text-reader-toc { max-height: 44vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; --bar-ink: var(--lit); }
+.text-reader-toc button { width: 100%; padding: 12px 16px; text-align: left; }
+.text-reader-toc button.current { font-weight: 640; }
 /* Three choices beside their name, in Spanish too, down to 360 px. */
 @media (max-width: 680px) { .reader-opt .group button { padding: 0 8px; } }
 @media (pointer: coarse) {
@@ -99,23 +104,15 @@
   .reader-title { margin: 0 16px; }
   .reader-panel { order: -1; padding: 4px 16px 16px; }
   .reader-line { display: flex; flex-wrap: wrap; align-items: center; }
-  .reader-line > :not(.reader-back) { margin-left: auto; }
-  /* What opens is together at the right, with the menu. */
-  .reader-line > [aria-expanded] + :is([aria-expanded], .reader-menu) { margin-left: var(--apart, 12px); }
+  /* What leaves and the volumes beside it at one end, and the rest at the other. */
+  .reader-line > :is(.reader-back, .reader-before, .reader-after):not(:has(+ :is(.reader-before, .reader-after))) { margin-right: auto; }
   .reader-line > input[type="range"] { order: -1; flex: 1 0 calc(100% - 32px); margin: -8px 16px -4px; }
-}
-/* A book with all it can have, seven of them, in one line on a narrow telephone: what is loose has nothing drawn round it, and can be narrower. */
-@media (max-width: 392px) and (orientation: portrait) {
-  .reader-line:has(.reader-before):has(.reader-after):has(.reader-music):has(.reader-chapters) { --ring: 40px; --apart: 4px; }
-  .reader-line:has(.reader-before):has(.reader-after):has(.reader-music):has(.reader-chapters) > :is(.reader-before, .reader-after, .reader-music) { width: 32px; min-width: 32px; }
 }
 /* On its side there is width and no height: one line, as the bar under what is in the hand. */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  :is(.reader-bar, .text-reader-bar) { grid-template-columns: auto minmax(0, 1fr) auto auto minmax(80px, 1fr) repeat(5, auto) auto; padding: 4px 8px; }
-  .reader-title { grid-area: 2 / 2; margin: 0 0 0 8px; }
+  :is(.reader-bar, .text-reader-bar) { grid-template-columns: auto auto auto minmax(0, 1fr) minmax(80px, 1fr) repeat(5, auto) auto; padding: 4px 8px; }
+  .reader-title { grid-area: 2 / 4; margin: 0 0 0 8px; }
   .reader-line > * { grid-row: 2; }
-  .reader-line > .reader-before { grid-column: 3; }
-  .reader-line > .reader-after { grid-column: 4; }
   .reader-line > input[type="range"] { grid-column: 5; }
   .reader-line { --after: 6; }
 }
