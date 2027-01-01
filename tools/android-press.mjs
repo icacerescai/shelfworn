@@ -5,9 +5,12 @@ const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(r
 
 /** Where the page begins, in the screen's pixels: Android's black strips come before it. @param {(command: string) => Promise<string>} shell */
 export async function pageAt(shell) {
-  const found = [...(await shell('dumpsys activity top')).matchAll(/android\.webkit\.WebView\{\S+ \S+ \S+ (\d+),(\d+)-/g)].at(-1)
-  if (!found) throw new Error('there is no page among what is on the screen')
-  return { x: Number(found[1]), y: Number(found[2]) }
+  // An app that is busy does not answer in time, and what Android says of it then has no views.
+  for (let time = 0; time < 20; time++, await wait(500)) {
+    const found = [...(await shell('dumpsys activity top')).matchAll(/android\.webkit\.WebView\{\S+ \S+ \S+ (\d+),(\d+)-/g)].at(-1)
+    if (found) return { x: Number(found[1]), y: Number(found[2]) }
+  }
+  throw new Error('there is no page among what is on the screen')
 }
 
 /**
