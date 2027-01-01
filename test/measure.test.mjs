@@ -130,16 +130,16 @@ test('what the person chose wins over the place, both ways', () => {
   assert.equal(counts(inAsuncion.w), true)
 })
 
-// The pages say that the program counts nothing, which holds for the version docs/privacy.md describes. A change there
-// (another version, or a program that sends something) fails here until the pages are changed with it.
+// The pages say what the program sends, which holds for the version docs/privacy.md describes. A change there fails here
+// until the pages are changed with it.
 test('what the privacy pages say of the program is what docs/privacy.md says of it', async () => {
   const read = (/** @type {string} */ file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8')
   const doc = await read('docs/privacy.md')
   const version = /This describes Shelfworn (\d+\.\d+\.\d+)/.exec(doc)?.[1]
   assert.ok(version, 'docs/privacy.md says which version it describes')
-  assert.match(doc, /The program sends nothing to the people who make Shelfworn/)
+  assert.match(doc, /It sends anonymous \[telemetry\]\(#telemetry\) unless you turn it off, and in some places it starts off\./)
   // What is published says that the site counts while the settings say so, and not otherwise.
   assert.equal(doc.includes('## What the site counts'), config.on, 'docs/privacy.md goes with web/data/measure.json')
-  assert.ok((await read('web/privacy.html')).includes(`The program for Windows and Android, in version ${version}, counts nothing.`))
-  assert.ok((await read('web/privacy.es.html')).includes(`El programa para Windows y Android, en su versión ${version}, no cuenta nada.`))
+  assert.ok((await read('web/privacy.html')).includes(`From version ${version}, the program for Windows and Android sends telemetry unless you turn it off, and in some places it starts off.`))
+  assert.ok((await read('web/privacy.es.html')).includes(`Desde la versión ${version}, el programa para Windows y Android envía telemetría salvo que la apagues, y en algunos lugares viene apagada.`))
 })
