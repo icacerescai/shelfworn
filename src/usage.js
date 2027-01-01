@@ -146,6 +146,8 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
     /** Whether there is a way out at all: without one, there is no switch. */
     there: bridge !== null,
     on,
+    /** Whether the person is to be asked: it starts off where they are, and they have not said. */
+    asks: () => bridge !== null && kept !== null && !unknown && chosen() === undefined && startsOff(zone(), bridge.country),
     /** What was sent the last time. @returns {Notice[]} */
     last: () => kept?.last ?? [],
 
@@ -185,7 +187,7 @@ export function createUsage({ bridge, keep, mark, zone, now = Date.now, after = 
       if (!to) bridge.stop()
       if (!kept) return writing
       kept = to ? { ...kept, ...said } : { ...said }
-      start()
+      if (start()) newcomer()
       const written = save()
       soon()
       return written

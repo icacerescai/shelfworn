@@ -9,7 +9,7 @@ import { controllerLabels, sayButtons } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
 import { setTheme, themeChosen, themeFrom, THEMES } from './theme.js'
-import { usage } from './usage-here.js'
+import { usage, usageKnown } from './usage-here.js'
 import { saysWhile } from './waits.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -21,6 +21,7 @@ const dialog = /** @type {HTMLDialogElement} */ ($('music'))
 const consent = /** @type {HTMLDialogElement} */ ($('lookup-consent'))
 const path = /** @type {HTMLInputElement} */ ($('path'))
 const online = /** @type {HTMLInputElement} */ ($('online'))
+const count = /** @type {HTMLInputElement} */ ($('count'))
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** @param {string} what @param {object} [body] @param {AbortSignal} [signal] @param {string} [of] */
 async function ask(what, body = {}, signal, of = 'library') {
@@ -467,6 +468,14 @@ async function followLookups() {
   following = false
 }
 
+/** Whether the box of the telemetry was before the eyes: on a small screen the list of folders may have it further down, and then the menu asks. */
+let countSeen = false
+if (usage.there) {
+  new IntersectionObserver((all) => { countSeen ||= all.some((e) => e.isIntersecting) }, { threshold: 0.9 }).observe(count)
+  count.addEventListener('change', () => void usage.turn(count.checked))
+  $('count-privacy').setAttribute('href', PRIVACY)
+}
+
 /** To the shelf. What is new on it is there once the page starts again. */
 function goOn() {
   if (onScreen === null) {
@@ -474,7 +483,9 @@ function goOn() {
     try {
       if (told.comics?.volumes && (!told.music.discs || !localStorage.getItem('collection'))) localStorage.setItem('collection', told.music.discs ? 'all' : 'comics')
     } catch { /* then it starts with the music */ }
-    return location.reload()
+    const again = () => location.reload()
+    // Left as it is, the box is a no: it is written down before the page goes, and never holds it for long.
+    return countSeen && dialog.open && usage.asks() ? void Promise.race([usage.turn(false), wait(500)]).then(again) : again()
   }
   // Read while the shelf is seen, it says by itself when there are new ones.
   if (told.music.version !== onScreen && !mustEnd()) return location.reload()
@@ -533,6 +544,8 @@ export async function openCollection(to, version, inside) {
   translate()
   online.checked = told.music.online
   if (version === null && !placesNow().length) usage.fresh()
+  // It stays once it is ticked, for whoever thinks again.
+  if (version === null) void usageKnown.then(() => { if (usage.asks()) $('counting').hidden = false })
   $('asking').textContent = lookupsSay(words, told.music)
   say(told.comics?.settingsUnavailable ? words.comics_unavailable : recovering() ? words.comics_recovered : version === null && placesNow().length ? words.no_music : '')
   draw()

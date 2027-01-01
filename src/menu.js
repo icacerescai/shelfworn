@@ -142,7 +142,18 @@ export function createMenu(opener, panel, page, settings) {
     panel.close()
     settings.open()
   })
-  const foot = make('div', 'sheet-foot', button('look', 'row-action look-btn'), button('help', 'row-action help-btn'), settingsRow, button('quit', 'row-action quit-btn'))
+  // Where telemetry starts off, whoever had Shelfworn before is asked here, once.
+  const count = make('input')
+  count.type = 'checkbox'
+  count.addEventListener('change', () => void usage.turn(count.checked))
+  const [countName, countSub, countMore] = [make('span', 'row-title'), make('span', 'row-sub'), make('button', 'count-more')]
+  countMore.addEventListener('click', () => {
+    panel.close()
+    settings.open('usageSent')
+  })
+  const countRow = make('div', 'count-row', make('label', '', count, make('span', 'row-text', countName, countSub)), countMore)
+  countRow.hidden = true
+  const foot = make('div', 'sheet-foot', countRow, button('look', 'row-action look-btn'), button('help', 'row-action help-btn'), settingsRow, button('quit', 'row-action quit-btn'))
   const prompts = make('p', 'menu-prompts')
   prompts.hidden = true
   panel.append(head, content, foot, prompts)
@@ -290,6 +301,9 @@ export function createMenu(opener, panel, page, settings) {
     mark(miniPlay, 'aria-label', words[mini])
 
     say(settingsName, words.settings)
+    say(countName, words.usage_ask)
+    say(countSub, words.usage_says)
+    say(countMore, words.usage_see)
     // What could not be opened is said here and in Settings, once, and never over the shelf.
     say(settingsSub, !now.unopened ? '' : now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened)))
     settingsSub.hidden = !now.unopened
@@ -311,6 +325,9 @@ export function createMenu(opener, panel, page, settings) {
     if (panel.open) return
     had = document.activeElement
     byKeys = had?.matches?.(':focus-visible') ?? false
+    // It stays until it is closed, also once it was answered.
+    countRow.hidden = !usage.asks()
+    count.checked = false
     draw()
     content.scrollTop = 0
     panel.showModal()
@@ -465,6 +482,8 @@ export function createMenu(opener, panel, page, settings) {
   })
   panel.addEventListener('close', () => {
     stopTimer()
+    // Left as it is, the box is a no.
+    if (!countRow.hidden && usage.asks()) void usage.turn(false)
     waitUntil = 0
     accompanied = false
     freshObserver?.disconnect()

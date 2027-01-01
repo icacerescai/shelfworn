@@ -136,6 +136,60 @@ test('where it starts off, nothing leaves until it is turned on', async () => {
   }
 })
 
+test('only where it starts off is the person asked, and no answer is made for them', async () => {
+  for (const [zone, country, asked] of /** @type {const} */ ([['Europe/Madrid', 'ES', true], ['America/Toronto', 'CA', true], ['Asia/Seoul', 'KR', true], ['', 'PY', true], ['UTC', '', true], ['America/Asuncion', 'PY', false], ['America/Sao_Paulo', 'BR', false], ['America/New_York', 'US', false]])) {
+    const d = device({ zone, country })
+    const opening = d.open()
+    assert.equal(d.usage.asks(), false, 'not before it is known what they chose')
+    await opening
+    assert.deepEqual([d.usage.asks(), d.usage.on()], [asked, !asked], zone)
+  }
+})
+
+test('left as it is, the box is a no, and is not seen again', async () => {
+  const d = device(SPAIN)
+  const usage = await d.open()
+  usage.fresh()
+  await usage.turn(false) // what going on without a tick says
+  for (let week = 0; week < 3; week++, d.time += 7 * DAY) {
+    await useIt(d)
+    assert.equal(d.usage.asks(), false)
+  }
+  assert.equal(d.sent.length, 0)
+  assert.deepEqual(d.kept.get('usage'), { choice: false })
+})
+
+test('ticked in the first screen it is on, of somebody who begins, and is not asked again', async () => {
+  const d = device(SPAIN)
+  const usage = await d.open()
+  usage.fresh()
+  await usage.turn(true)
+  assert.deepEqual([usage.on(), usage.asks(), d.sent.length], [true, false, 0])
+  usage.leave()
+  await useIt(d)
+  assert.ok(d.sent.length)
+  assert.ok(d.all().every((n) => n.tenure === 'first week'))
+  assert.equal(d.usage.asks(), false)
+})
+
+test('whoever already chose in Settings is not asked, nor where what they chose cannot be read', async () => {
+  for (const choice of [true, false]) {
+    const d = device(SPAIN)
+    d.kept.set('usage', { choice })
+    await d.open()
+    assert.equal(d.usage.asks(), false)
+  }
+  const held = createUsage({
+    bridge: { app: 'installed', version: '0.5.4', system: 'Windows 11', country: 'ES', send: async () => 'sent', stop() {} },
+    keep: { get: async () => { throw new Error('held') }, put: async () => {} }, mark: { get: () => false, set() {} }, zone: () => 'Europe/Madrid'
+  })
+  await held.begin()
+  assert.equal(held.asks(), false)
+  const closed = createUsage({ bridge: null, keep: { get: async () => null, put: async () => {} }, mark: { get: () => false, set() {} }, zone: () => 'Europe/Madrid' })
+  await closed.begin()
+  assert.equal(closed.asks(), false, 'with nowhere to send it, nobody is asked')
+})
+
 test('whoever goes to Europe without having chosen stops sending', async () => {
   const d = device()
   await useIt(d)

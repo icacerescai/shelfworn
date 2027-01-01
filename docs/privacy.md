@@ -28,7 +28,7 @@ From version [NEED: version], Shelfworn sends a few facts about how it is used. 
 
 It is on from the start, also when you update, except in the places named below. To turn it off or on, open *Settings*, then *About*, and press *Telemetry*. *See what is sent*, there, shows the last facts as they were sent. Turning it off deletes what Shelfworn kept on your device to count, and only your choice stays.
 
-In Europe, Canada, South Korea and China it is off until you turn it on. To know whether you are there, Shelfworn looks at the time zone and the region set on your device. It does not send them. If it cannot tell, telemetry is off. What you choose counts more than where you are.
+In Europe, Canada, South Korea and China it is off until you turn it on. There, Shelfworn asks you once, with a box on the first screen, or in the menu if you already had it. The box is not ticked, and if you leave it so, telemetry stays off. To know whether you are there, Shelfworn looks at the time zone and the region set on your device. It does not send them. If it cannot tell, telemetry is off. What you choose counts more than where you are.
 
 - **Each week:** that it was used, and on roughly how many days; whether you opened music, comics or books; which views and features you used; whether you finished a disc, a comic or a book; whether you used a mouse, a keyboard, touch or a controller; whether you changed the theme, the language or the online lookups; roughly how long the shelf took to appear, and the picture quality.
 - **Once:** whether the first thing you opened was a song, a comic or a book, and roughly how long it took.

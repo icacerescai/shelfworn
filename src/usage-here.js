@@ -16,8 +16,9 @@ export const usage = createUsage({
   },
   zone: () => Intl.DateTimeFormat().resolvedOptions().timeZone
 })
+/** Once it is known what the person chose. */
+export const usageKnown = usage.begin()
 if (bridge) {
-  void usage.begin()
   addEventListener('pagehide', () => usage.leave())
   // A telephone ends what is not seen without a word: that is no fault of the opening.
   document.addEventListener('visibilitychange', () => { if (document.hidden) usage.leave() })
