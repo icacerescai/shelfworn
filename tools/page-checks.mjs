@@ -51,6 +51,8 @@ export const PARTS = {
     'node tools/look.mjs --only phone --shots shots/look',
     'node tools/look.mjs --only phone --letters 1.3 --scenes shelf,menu,settings,question,first',
     'node tools/look.mjs --only phone --letters 2 --scenes shelf,menu,settings-appearance',
+    // Where the bar hides once nothing is touched, and where it stays.
+    'node tools/bar-hides.mjs',
     // What is heard as somebody goes about the app: it is here because this part is short.
     'node tools/touches.mjs'
   ],

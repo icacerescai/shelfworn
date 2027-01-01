@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { BOARD, CREAM, isLight, LINE, NIGHT, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #pages, #search-panel .search-field, #search-panel .key, #loudness:not([popover]), #close-up:not(.of-left) > :is(#back, #row-menu), .web-round'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #pages, #search-panel .search-field, #search-panel .key, #loudness:not([popover]), #close-up :is(#back, #row-menu), .web-round'
 /** What is solid under those that are set in it: nothing is seen through. */
 const SOLID = '#close-up:not(.of-left)'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way

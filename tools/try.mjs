@@ -178,10 +178,10 @@ try {
   step('a pause made elsewhere brakes the disc, and a still picture is not redrawn')
 
   const buttons = () => page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.getElementById('close-up'))).opacity)
-  await until(buttons, (o) => o === '0', 'the buttons stay')
+  await wait(4500)
+  assert.equal(await buttons(), '1', 'the buttons go with the lid open')
   await page.mouse.move(700, 400)
-  await until(buttons, (o) => o === '1', 'the buttons do not come')
-  step('the buttons hide from a still hand and come back with it')
+  step('with the lid open the buttons stay by a still hand')
   await page.mouse.down()
   await page.mouse.move(1000, 420, { steps: 12 })
   await page.mouse.up()
@@ -197,6 +197,10 @@ try {
   const turned = (await look()).chosen
   assert.ok(turned.yaw < -1, `a drag turns the case: ${turned.yaw}`)
   assert.equal(turned.open, 0)
+  await until(buttons, (o) => o === '0', 'the buttons stay')
+  await page.mouse.move(760, 420, { steps: 3 })
+  await until(buttons, (o) => o === '1', 'the buttons do not come')
+  step('with it shut they hide from a still hand and come back with it')
   await page.keyboard.press('Enter')
   await rest()
   const opened = (await look()).chosen

@@ -42,7 +42,7 @@ import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createLoudness } from './loudness.js'
 import { createReopen, placeIn } from './reopen.js'
-import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
+import { createHud, FIRST, LEAVES, LONGER, placeOf, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
 import { createSearch } from './search-panel.js'
@@ -1737,7 +1737,6 @@ function uncover() {
   const away = BUTTONS.some((e) => e.classList.contains('aside'))
   if (away === document.body.classList.contains('covered')) return
   document.body.classList.toggle('covered', away)
-  tellHint()
 }
 /** @param {Placed} c @param {HTMLElement} e */
 function reaches(c, e) {
@@ -2831,24 +2830,42 @@ const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #hel
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
+/** The fingers that are down, and whether they found the controls there. @type {Set<number>} */
+const fingersDown = new Set()
+let found = false
+const place = () => placeOf({ out: isOut(), open: Boolean(state.chosen?.opening), reads: comics?.holds() === 'reading', lyrics: showsWords() })
 const hud = createHud({
-  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || keyboard.used || keyboard.here || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
+  held: () => !LEAVES[place()] || (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
   changed(shown) {
     const { classList } = document.body
     classList.toggle('quiet', !shown)
-    // The touch that brings them is not for whatever comes up under it.
+    // The touch that brings them is not for whatever comes up under it, however long it takes to leave.
     classList.toggle('coming', shown && pointer === 'touch')
-    if (shown) setTimeout(() => classList.remove('coming'), 350)
+    if (shown) haveCome()
     else if (!keyboard.used) reachFor(-1)
     if (!shown) trayRises(false)
+    // They go out of sight and keep their room, or the case would take it. What a click left on one of them is let go: the next Enter is not for what is not seen.
+    if (!shown && onControl(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur()
     bar?.draw()
   }
 })
+function haveCome() {
+  setTimeout(() => { if (!fingersDown.size) document.body.classList.remove('coming') }, 350)
+}
+for (const what of ['pointerup', 'pointercancel']) addEventListener(what, (e) => { if (fingersDown.delete(/** @type {PointerEvent} */ (e).pointerId)) haveCome() }, { capture: true })
 for (const what of /** @type {const} */ (['pointermove', 'pointerdown'])) {
   addEventListener(what, (e) => {
     pointer = e.pointerType === 'touch' ? 'touch' : 'mouse'
     if (pointer === 'touch') {
-      if (onControl(e.target)) hud.come(TOUCH_STAY)
+      if (what === 'pointerdown') {
+        if (e.isPrimary) {
+          fingersDown.clear()
+          found = hud.shown()
+        }
+        fingersDown.add(e.pointerId)
+      }
+      // Any touch brings them, and does what it does all the same. What is read has its own way.
+      if (place() !== 'read') hud.come(TOUCH_STAY)
     } else if (what === 'pointerdown') hud.come()
     else hud.moved(e.clientX, e.clientY)
     if (!keyboard.used && !keyboard.here) return
@@ -2875,7 +2892,7 @@ addEventListener('keyup', (e) => {
   wake()
 })
 addEventListener('keydown', (e) => {
-  if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
+  if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come(LONGER)
 })
 const greeting = remember('seen') ? undefined : FIRST
 /** Away from the PC, and on the website, there is no guide. */
@@ -2885,19 +2902,6 @@ if (remember('tutorial') === null && existingUser) remember('tutorial', 'existin
 void signature?.over.then(() => {
   hud.come(greeting) // there is nothing to find under the signature
 })
-// On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
-// It is said once more the first time that what is out, made bigger, has them away.
-const hint = document.getElementById('hint')
-const hintKept = () => (document.body.classList.contains('covered') ? 'hint-bigger' : 'hint')
-function tellHint() {
-  if (hint) hint.hidden = !handheld || !things().length || remember(hintKept()) === 'seen'
-}
-tellHint()
-function hintSeen() {
-  if (!hint || hint.hidden) return
-  hint.hidden = true
-  remember(hintKept(), 'seen')
-}
 remember('seen', '1')
 
 // --- The hand ------------------------------------------------------------------------------------------
@@ -3100,14 +3104,11 @@ const fingers = createTouchGestures({
   plastic: (x, y) => plasticUnder(x, y, EDGE.touch),
   turnTray: () => void turnTray(),
   toggleLid: () => (inHand() ? comics?.open() : toggleLid()),
-  hudTap() {
-    if (!hud.shown() && !document.body.classList.contains('covered')) hintSeen()
-    hud.tapped(TOUCH_STAY)
-  },
+  // On nothing, it sends them away if they were there as it came down.
+  hudTap: () => { if (found) hud.tapped(TOUCH_STAY) },
   onEdge: (y) => handheld && y >= $(state.chosen || inHand() ? 'close-up' : 'views').getBoundingClientRect().top,
   hudBring() {
     const covered = document.body.classList.contains('covered')
-    hintSeen()
     hud.come(TOUCH_STAY)
     if (covered) inHand() ? comics?.closer() : zoomRest()
     return covered
@@ -3544,7 +3545,10 @@ const panels = {
   reading: () => comics?.holds() === 'reading',
   barred: () => document.body.classList.contains('reader-bar-on'),
   idle: () => !state.then && !comics?.holds() && !hand.down && performance.now() - lastDid > BUSY_FOR,
-  did,
+  did() {
+    did()
+    if (place() !== 'read') hud.come(LONGER)
+  },
   usage: usage.there ? usage : undefined,
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
@@ -4662,9 +4666,9 @@ function goOn() {
   touches.did('play')
   void player.play(left.album.id, left.track, undefined, left.at)
 }
-/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight: with a controller nothing goes away */
+/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight */
 function putAway() {
-  if (!offered() || !(hud.shown() || document.body.classList.contains('controller-connected'))) return false
+  if (!offered() || !hud.shown()) return false
   withdrawOffer()
   return true
 }

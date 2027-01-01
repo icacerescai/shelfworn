@@ -95,8 +95,7 @@ export function createBar(root, page) {
   })
   turnedOver(loud, louder)
   document.addEventListener('visibilitychange', () => draw())
-  /** A controller keeps it in sight, also when a mouse would have it away: style.css. */
-  const seen = () => !root.hidden && !document.hidden && !root.classList.contains('aside') && (!document.body.classList.contains('quiet') || document.body.classList.contains('controller-connected'))
+  const seen = () => !root.hidden && !document.hidden && !root.classList.contains('aside') && !document.body.classList.contains('quiet')
 
   /** @param {Held} now */
   function drawVolume(now) {

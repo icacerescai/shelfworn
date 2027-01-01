@@ -30,7 +30,7 @@
 :root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.93rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, sans-serif; }
 /* The shapes, and there are no more: docs/look.md. What is pressed is a pill, a panel is a sheet, what goes together in one is a card, and a key
    or a tick has the corner of its letters. `--hit`: the least a finger is given. */
-:root, .on-card { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --line: rgb(var(--ink) / 0.16); --hit: 0px; }
+:root, .on-card { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --line: rgb(var(--ink) / 0.16); --tone: rgb(var(--ink) / 0.14); --hit: 0px; } /* `--tone`: of a pill in a panel, solid and with no line */
 @media (pointer: coarse) { :root { --hit: 48px; --text: 15px; } }
 /* The thin line round what floats: of the page's own colour, by night as by day. */
 :root, .on-card { --edge: inset 0 0 0 1px var(--rim); }
@@ -54,13 +54,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #foot #views { position: relative; left: auto; bottom: auto; translate: none; font-size: inherit; }
 #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
 .quiet :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { opacity: 0; }
-:is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { pointer-events: none; }
+/* And the row they are in at the foot: it took the finger that was to bring them. */
+:is(.quiet, .coming) :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { pointer-events: none; }
 /* What is out, made bigger on a telephone, has reached them: src/main.js, uncover. */
 :is(#more, #fresh, #close-up).aside { opacity: 0 !important; visibility: hidden; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: none !important; } }
 .quiet #stage { cursor: none; }
 /* Until there is something on the shelf, what is over it would be over black. */
-.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #hint) { visibility: hidden; }
+.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides) { visibility: hidden; }
 #views { padding: 0 0.5em; }
 /* The website keeps this row of buttons until it takes the bar. */
 /* One goes as the other comes, in the same place. */
@@ -80,17 +81,19 @@ button:not([disabled]):active { scale: 0.97; }
 body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 /* The bar: one long piece at the foot, back at its left, what is its own in the middle, the menu at its right. `--tall` is how much of the foot it takes. */
 /* That of a comic and of a book (src/reader/reader.css) have the same place and the same size: from one screen to another it is one bar. */
-:root { --tall: calc(5.5 * var(--ui)); --bar-low: var(--low); --over-views: calc(2.7 * min(var(--big), 3.2vw) + 8px); --bar-wide: max(min(70vw, 72 * var(--ui)), min(100vw - 24px, 40 * var(--ui))); }
+:root { --tall: calc(5.5 * var(--ui)); --ring: calc(2.75 * var(--ui)); --apart: calc(0.75 * var(--ui)); --bar-low: var(--low); --over-views: calc(2.7 * min(var(--big), 3.2vw) + 8px); --bar-wide: max(min(70vw, 72 * var(--ui)), min(100vw - 24px, 40 * var(--ui))); }
+@supports (width: round(1px, 1px)) { :root { --ring: round(2.75 * var(--ui), 4px); } }
 #close-up.bar { bottom: var(--bar-low); max-width: none; }
-.bar { width: var(--bar-wide); min-height: var(--tall); padding: 0.5em 12px; grid: "back head head head menu" auto "back moves place words menu" auto / auto auto 1fr auto auto; align-items: center; align-content: center; column-gap: 1em; }
+.bar { width: var(--bar-wide); min-height: var(--tall); padding: 0.5em 12px; grid: "head head head head head" auto "back moves place words menu" auto / auto auto 1fr auto auto; align-items: center; align-content: center; column-gap: var(--apart); }
 #close-up.bar { display: grid; }
 #close-up.bar[hidden] { display: none; }
 /* What the website puts in the bar, the licence of its music, is over it, on a solid ground of its own. */
 #close-up.bar > a { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; background: rgb(var(--panel) / 0.9); }
-.bar button { padding: 0; min-width: 2.75em; min-width: round(2.75em, 4px); height: 2.75em; height: round(2.75em, 4px); display: grid; place-items: center; font-weight: 540; }
-.bar [hidden], .bar:not(.of-disc, .of-left) #bar-moves, .bar:not(.of-disc) #words, .bar:not(.of-disc, .of-volume, .of-left) :is(#bar-head, #place), .bar.of-left :is(#place, #before, #after, #row-menu) { display: none; }
+/* What is pressed in it, here and while reading (src/reader/reader.css): a circle with a drawing, or a pill with a word. `--ring`: how large they are; `--apart`: how far from each other. */
+.bar button { position: relative; padding: 0; min-width: var(--ring); height: var(--ring); display: grid; place-items: center; font-weight: 640; }
+.bar [hidden], .bar:not(.of-disc, .of-left) #bar-moves, .bar:not(.of-disc) #words, .bar:not(.of-volume) #bar-volumes, .bar:not(.of-disc, .of-volume, .of-left) :is(#bar-head, #place), .bar.of-left :is(#place, #before, #after, #row-menu) { display: none; }
 /* Of a volume: those beside it together, and by itself, before the menu, the music. */
-.bar.of-volume:where(:has(#volume-play:not([hidden]))) { grid: "back head head head head menu" auto "back moves place words music menu" auto / auto auto 1fr auto auto auto; }
+.bar.of-volume:where(:has(#volume-play:not([hidden]))) { grid: "head head head head head head" auto "back moves place words music menu" auto / auto auto 1fr auto auto auto; }
 /* What was left halfway is one row over the views, which stay, and no wider than they are: where back is, a cross that forgets
    it, then the song, the second it was left at, and play. */
 #close-up.bar.of-left:not([hidden]) { display: flex; bottom: calc(var(--bar-low) + var(--over-views)); width: max-content; max-width: var(--foot-wide, var(--bar-wide)); min-height: 0; padding: 4px; column-gap: 8px; border-radius: var(--pill); }
@@ -98,12 +101,11 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + 2 * var(--over-views) + 16px); }
 /* How loud it is, where one looks for it: at the right, before the menu. With a finger the telephone has its own buttons for it, and a narrow
    window has it in the menu. */
-#loud { grid-area: loud; display: none; align-items: center; }
-#loud #mute { min-width: 2.5em; }
+#loud { grid-area: loud; display: none; align-items: center; gap: var(--apart); }
 #loud #level { width: 6em; }
 @media (hover: hover) and (pointer: fine) and (min-width: 801px) {
   :root { --bar-wide: max(min(70vw, 72 * var(--ui)), min(100vw - 24px, 52 * var(--ui))); }
-  .bar.of-disc:has(#loud:not([hidden])) { grid: "back head head head head menu" auto "back moves place words loud menu" auto / auto auto 1fr auto auto auto; }
+  .bar.of-disc:has(#loud:not([hidden])) { grid: "head head head head head head" auto "back moves place words loud menu" auto / auto auto 1fr auto auto auto; }
   .bar.of-disc #loud:not([hidden]) { display: flex; }
 }
 /* What is said of it where no control is in sight: src/loudness.js. It is a control's word, and is of the same glass. Over what is read it is solid. */
@@ -115,23 +117,28 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 #loudness .time { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { #loudness { transition: none; } }
 #volume-play { grid-area: music; }
-@media (pointer: fine) and (min-width: 601px) { .bar.of-volume #bar-volumes:not(:has(:not([hidden]))) ~ #place { margin-left: -1em; width: calc(100% + 1em); } }
+@media (min-width: 601px) { .bar.of-volume #bar-volumes:not(:has(:not([hidden]))) ~ #place { margin-left: calc(-1 * var(--apart)); width: calc(100% + var(--apart)); } }
 .bar svg { width: 1.5em; width: round(1.5em, 4px); height: auto; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .bar .solid-icon { fill: currentColor; }
 .bar :disabled, .bar [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 #back { grid-area: back; }
 #row-menu { grid-area: menu; }
 #bar-head { grid-area: head; display: flex; align-items: center; gap: 0.75em; min-width: 0; margin: 0; line-height: 1.5; }
+.bar:not(.of-left) #bar-head { margin-inline: 12px; }
 #bar-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 540; color: var(--cream); }
 :is(#bar-quality, #bar-time) { flex: none; font-size: 0.875em; font-variant-numeric: tabular-nums; color: var(--cream); }
-#bar-quality { padding: 0 0.5em; border-radius: var(--key); box-shadow: inset 0 0 0 1px currentColor; }
-:is(#bar-moves, #bar-volumes) { grid-area: moves; display: flex; }
+/* It is only read: with a line round it, it would look like something to press. */
+#bar-quality { color: var(--ash-flat); }
+:is(#bar-moves, #bar-volumes) { grid-area: moves; display: flex; gap: var(--apart); }
 #place { grid-area: place; width: 100%; height: max(2.75em, var(--hit)); }
 /* How far a volume is read is told, and not moved. */
 .bar.of-volume #place { opacity: 1; pointer-events: none; }
 .bar.of-volume #place::-webkit-slider-thumb { opacity: 0; }
-.bar :is(#words, #read) { grid-area: words; padding: 0 1em; font-weight: 640; }
-.bar #words[aria-pressed="true"] { color: var(--night); background: var(--cream); text-shadow: none; }
+.bar :is(#words, #read) { grid-area: words; padding: 0 1em; }
+#close-up #words { background: var(--tone); text-shadow: none; }
+@media (hover: hover) { #close-up.bar :is(#before, #play, #after, #mute, #volume-before, #volume-after, #volume-play):not([aria-disabled="true"]):hover { background: var(--tone); } }
+/* Read is what a volume in the hand is for, and the words of a song are chosen: full. */
+#close-up.bar :is(#read, #words[aria-pressed="true"]) { color: var(--night); background: var(--cream); text-shadow: none; }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.5em 1em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
 /* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
@@ -162,14 +169,11 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note.wrong { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.25em 0.25em 1em; text-align: left; }
 #note-close { flex: none; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; color: var(--cream); pointer-events: auto; }
 #note-close[hidden] { display: none; }
-#note-act { flex: none; min-height: 2.5em; padding: 0.5em 1em; color: var(--bright); font-weight: 640; background: rgb(var(--ink) / 0.16); pointer-events: auto; }
+#note-act { flex: none; min-height: 2.5em; padding: 0.5em 1em; color: var(--bright); font-weight: 640; background: var(--tone); pointer-events: auto; }
 #note-act[hidden] { display: none; }
 #note:not(.on) #note-act { visibility: hidden; }
 #note:not(.on) #note-close { visibility: hidden; }
 #note-close svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
-/* It lies over whatever cover is at the foot: it has the ground of the notices. */
-#hint { position: fixed; left: 50%; bottom: var(--margin); translate: -50% 0; margin: 0; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 0.5em 1em; font: 400 14px / 1.3 var(--letters); text-align: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
-:is(.quiet, .covered:has(#back.aside)):not(:has(dialog[open])) #hint { opacity: 1; }
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }
 #guides span.on { opacity: 1; pointer-events: auto; cursor: pointer; }
@@ -336,8 +340,8 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75em; margin: 1em 0 0; }
 .row:not(:has(> :not([hidden]))) { display: none; }
 .small { margin: 1.5em 0 0; text-align: center; font-size: 0.875em; color: var(--ash); }
-.solid { min-height: max(2.75em, var(--hit)); padding: 0.5em 1.5em; font-weight: 540; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
-.solid:hover { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); }
+.solid { min-height: max(2.75em, var(--hit)); padding: 0.5em 1.5em; font-weight: 540; color: var(--cream); background: var(--tone); }
+.solid:hover { background: rgb(var(--ink) / 0.24); }
 .solid.main { font-weight: 640; text-shadow: none; color: var(--night); background: var(--cream); }
 .solid:is([disabled], [aria-disabled="true"]) { opacity: 0.4; cursor: default; }
 .solid[hidden], #fresh[hidden], #surprise[hidden] { display: none; }
@@ -360,12 +364,14 @@ body.glass [data-glazed] { --glass: none; }
 body.glass :is(#views, #media, #close-up, #fresh, #loudness:not([popover])) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass button { text-shadow: inherit; }
 body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
-#views, #media, .bar, .bar:not(.of-left) > :is(#back, #row-menu), #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
-/* The bar is solid, and the two at its ends are the glass of the buttons over the shelf, set in it: src/glass.js. */
+#views, #media, .bar, .bar :is(#back, #row-menu), #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
+/* The bar is solid. Only what leaves and what opens is glass set in it (src/glass.js); what acts on what is played or read is loose, and a word is a solid pill. */
 .bar { border-radius: var(--sheet); }
-.bar > :is(#back, #row-menu):not([data-glazed]) { --glass: var(--page); }
+.bar :is(#back, #row-menu):not([data-glazed]) { --glass: var(--page); }
+/* And what leaves a panel, where no glass is drawn. */
+#note-close, #settings .set-close, #settings.narrow .set-back, .way-back { background: var(--page); box-shadow: var(--edge); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
-dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
+dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
 /* And what is over the shelf goes as fast as the bars beside it. */
 body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { transition-duration: var(--goes); }
@@ -462,17 +468,17 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 #menu .transport-btns { display: flex; align-items: center; gap: 0.25em; }
 #menu .shuffle-row { margin: 0.5em 0 0.25em; }
 #menu .tbtn { width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; }
-#menu .tbtn.main-play { background: rgb(var(--ink) / 0.14); color: var(--bright); }
+#menu .tbtn.main-play { color: var(--bright); }
 #menu .tbtn svg { width: 1.25em; height: 1.25em; }
 /* Buttons that are only an icon: the empty label must not take a row of the grid from it. */
 #menu .tbtn span, #menu .round span { display: none; }
 
-#menu .chip { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.5em 0.75em; font-size: 0.875em; color: var(--ash); background: rgb(var(--ink) / 0.07); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); }
+#menu .chip { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.5em 0.75em; font-size: 0.875em; color: var(--ash); background: var(--tone); }
 #menu .chip svg { width: 1em; height: 1em; }
 #menu .chip[aria-pressed="true"], #menu .chip[aria-pressed="true"] span { color: var(--night); }
-#menu .chip[aria-pressed="true"] { font-weight: 640; background: var(--cream); box-shadow: none; }
+#menu .chip[aria-pressed="true"] { font-weight: 640; background: var(--cream); }
 
-#menu .round { flex: none; width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; margin-left: -0.25em; }
+#menu .round { flex: none; width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; }
 #menu .round svg { width: 1.25em; height: 1.25em; }
 
 :is(#menu, #settings, #search-panel) .choice { display: flex; flex-wrap: wrap; gap: 0.25em; }
@@ -568,7 +574,8 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #menu .count-row .row-sub { margin-top: 0.25em; font-size: 0.875em; font-weight: 400; color: var(--ash); }
 #menu .count-row .count-more { margin-left: 1.5em; color: var(--ash); font-size: 0.875em; min-height: max(2.5em, var(--hit)); padding: 0 0.5em; text-decoration: underline; text-underline-offset: 0.2em; }
 #menu .settings-row { flex: 1 1 9em; width: auto; min-width: 0; }
-#menu .sheet-foot :is(.look-btn, .help-btn, .settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
+#menu .sheet-foot :is(.look-btn, .help-btn, .settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; background: var(--tone); }
+#menu .settings-row .row-sub { color: var(--cream); } /* fainter it would not be read on that tone */
 #menu .sheet-foot :is(.look-btn, .help-btn) { flex: 1 1 9em; width: auto; }
 #menu .sheet-foot .quit-btn { flex: 0 0 auto; width: auto; }
 #menu .refresh-btn { justify-content: center; font-weight: 640; background: rgb(var(--ink) / 0.12); }
@@ -607,7 +614,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings .set-main { min-width: 0; display: flex; flex-direction: column; }
 #settings .set-head { flex: none; display: flex; align-items: center; gap: 0.5em; padding: 1.5em 4em 0.75em 1.5em; }
 #settings h2 { font-size: 1.25em; font-weight: 640; }
-#settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0 -0.5em -0.5em; padding: 0.5em 0.75em 0.5em 0.25em; }
+#settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0; padding: 0.5em 1em 0.5em 0.5em; background: var(--tone); }
 #settings .set-close, .way-back { position: absolute; top: 1.1em; right: 0.875em; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; }
 #settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; }
 #settings section { margin-bottom: 0.5em; }
@@ -631,7 +638,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings .has-slider input[disabled] { opacity: 0.35; cursor: default; }
 #settings .time { min-width: 4.2em; }
 #settings .steps { display: flex; align-items: center; gap: 0.25em; }
-#settings .step { display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; box-shadow: inset 0 0 0 1px var(--line); }
+#settings .step { display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; background: var(--tone); }
 #settings .step.normal { margin-right: 0.5em; }
 #settings .step svg { width: 1em; height: 1em; }
 #settings .step-value { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
@@ -732,7 +739,6 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 /* Beside the menu is the search: what a controller opens the menu with is said under it. */
 body:has(#search-button:not([hidden])) #more .menu-pad-hint { top: calc(100% + 0.4em); right: 0; }
 body:is(:has(#tutorial:not([hidden])), :has(#note.on)):has(#search-button) #more .menu-pad-hint { display: none; }
-body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #search-button, #help-button, #surprise) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
 
 /* --- 4-step teach-by-doing tutorial pill (no backdrop dimming) --- */
@@ -756,8 +762,8 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 #tutorial .tut-dash.done { background: rgb(var(--ink) / 0.58); }
 #tutorial .tut-dash.now { width: 1.35em; background: var(--cream); }
 #tutorial .tut-count { margin-left: 0.25em; font-size: 0.875em; color: var(--ash); font-variant-numeric: tabular-nums; }
-#tutorial .tut-skip { padding: 0.25em 0.75em; font-size: 0.875em; color: var(--ash); touch-action: manipulation; pointer-events: auto; }
-#tutorial .tut-skip:hover, #tutorial .tut-skip:focus-visible { color: var(--bright); background: rgb(var(--ink) / 0.12); }
+#tutorial .tut-skip { padding: 0.25em 0.75em; font-size: 0.875em; color: var(--cream); background: var(--tone); touch-action: manipulation; pointer-events: auto; }
+#tutorial .tut-skip:hover, #tutorial .tut-skip:focus-visible { color: var(--bright); background: rgb(var(--ink) / 0.24); }
 #tutorial .tut-msg { margin: 0; font-size: 0.875em; font-weight: 540; color: var(--bright); line-height: 1.35; }
 
 /* The folders are a page of Settings. The first time there is no Settings yet: they are the panel themselves. */
@@ -847,7 +853,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
     font-size: 16px;
   }
   #tutorial .tut-count { font-size: 12px; }
-  #tutorial .tut-skip { min-height: 48px; min-width: 48px; padding: 12px 12px; margin: -12px -8px -12px 0; font-size: 14px; }
+  #tutorial .tut-skip { min-height: 44px; min-width: 48px; padding: 12px 16px; margin: -4px -8px -4px 0; font-size: 14px; }
   #tutorial .tut-msg { font-size: 14px; }
 
   #views, #foot, #close-up {
@@ -862,14 +868,15 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   /* All six at once from 360 px across, in both languages. */
   #views button { flex: 1 0 auto; min-width: 44px; min-height: 48px; padding: 12px clamp(4px, 6.4vw - 18px, 12px); font-weight: 540; scroll-snap-align: center; }
   :root { --tall: 88px; --bar-low: calc(var(--pad-bottom) + 4px); --over-views: 56px; --bar-wide: min(100vw - var(--pad-left) - var(--pad-right) - 8px, 640px); }
-  .bar { padding: 8px 12px; font-size: 14px; column-gap: 8px; }
-  .bar button { min-width: 48px; height: 48px; }
+  :root { --ring: 44px; --apart: 8px; }
+  .bar { padding: 8px 12px; font-size: 14px; }
+  /* A finger has 48 px of it. */
+  .bar button::after { content: ""; position: absolute; inset: calc((var(--ring) - 48px) / 2); }
   #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
   #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; }
   #note-close { width: 48px; height: 48px; }
   #note-act { min-height: 48px; }
   #waits { bottom: calc(var(--pad-bottom) + 68px); }
-  #hint { bottom: calc(var(--pad-bottom) + 18px); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
@@ -913,13 +920,14 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 @media (max-width: 600px) and (orientation: portrait) {
   /* Upright there is no room for all of it in a line: how far the song is goes over what is pressed. */
   :root { --tall: 124px; --bar-wide: calc(100vw - var(--pad-left) - var(--pad-right) - 8px); }
-  .bar { padding: 12px 8px; column-gap: 8px; grid: "head head head head" auto "place place place place" auto "back moves words menu" auto / auto 1fr auto auto; }
-  .bar.of-volume { grid: "head head head head head" auto "place place place place place" auto "back moves words music menu" auto / auto auto 1fr auto auto; }
-  .bar #read { justify-self: center; }
-  #bar-head, #place { margin-inline: 16px; }
-  #place { width: auto; }
-  #bar-moves { justify-content: center; }
-  #place { margin-block: -8px -4px; }
+  #close-up.bar:not(.of-left, [hidden]) { display: flex; flex-wrap: wrap; }
+  .bar { padding: 12px 8px; column-gap: 0; }
+  /* Under the two lines that are read, what is pressed in one, spread along it. The three of the player are together. */
+  .bar.of-volume #bar-volumes { display: contents; }
+  .bar:not(.of-left) > :is(#bar-moves, #words, #read, #volume-play, #row-menu), #bar-volumes > button { margin-left: auto; }
+  .bar:not(.of-left) :is(#bar-head, #place) { order: -1; flex: 1 0 calc(100% - 32px); }
+  .bar:not(.of-left) :is(#bar-head, #place) { margin-inline: 16px; }
+  #place { width: auto; margin-block: -8px -4px; }
   /* Upright and narrow, a phone or a window: ergonomic bottom sheet leaving the upper half open to the CDs. */
   body:has(#menu[open]) :is(#close-up, #fresh) { opacity: 0; pointer-events: none; }
   #menu {
@@ -955,9 +963,8 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
 @media (max-width: 350px) {
-  .bar { column-gap: 4px; }
-  #bar-moves button { min-width: 44px; }
-  .bar :is(#words, #read) { padding-inline: 4px; }
+  .reader-line, .bar:not(.of-left) { --ring: 40px; --apart: 4px; } /* seven of them in a line, of a book with others beside it and music: in two, the bar would lie over the case */
+  .bar :is(#words, #read) { padding-inline: 8px; }
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
   #menu { padding-inline: 12px; }
   #menu .now-jump span { display: none; }
@@ -965,12 +972,11 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   /* On its side there is width and no height: the bar is one line. */
   :root { --tall: 56px; --bar-wide: calc(100vw - var(--pad-left) - var(--pad-right) - 8px); }
+  .bar:not(.of-left) #bar-head { margin-inline: 0; }
   .bar { padding: 4px 8px; grid: "back moves head place words menu" auto / auto auto fit-content(42%) minmax(80px, 1fr) auto auto; }
-  #bar-moves button { min-width: 44px; }
-  .bar :is(#words, #read) { padding-inline: 8px; }
-  .bar.of-volume { grid: "back head moves place words music menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
+  .bar.of-volume { grid: "back head moves place words menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto; }
+  .bar.of-volume:has(#volume-play:not([hidden])) { grid: "back head moves place words music menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
-  #hint { bottom: var(--low); font-size: 14px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {
     inset: var(--from-top) calc(var(--pad-right) + 4px) calc(var(--pad-bottom) + 4px) auto;
@@ -994,7 +1000,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 
 /* --- Comics and manga --- */
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
-body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #hint, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
+body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1em 1em; text-align: center; }
