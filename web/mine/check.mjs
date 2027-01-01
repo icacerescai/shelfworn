@@ -151,6 +151,61 @@ if (does('start')) {
   }
 }
 
+/** @typedef {{ what: string, box: number[] }} Piece */
+/** What is seen of the start page, and where each piece of it is: a sheet over the whole window is seen too. @param {Page} page */
+const seen = (page) => page.evaluate(() => ({
+  words: /** @type {string} */ (document.body.innerText).split('\n').map((w) => w.trim()).filter(Boolean),
+  places: [...document.querySelectorAll('main, main *')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => {
+    const { x, y, width, height } = e.getBoundingClientRect()
+    return { what: `${e.id || e.tagName} ${getComputedStyle(e).fontSize}`, box: [x, y, width, height] }
+  })
+}))
+/** The same pieces, each where it was: the browser's own rounding is not a move. @param {Piece[]} now @param {Piece[]} was */
+function still(now, was) {
+  assert.deepEqual(now.map((p) => p.what), was.map((p) => p.what))
+  for (const [i, { what, box }] of now.entries()) assert.ok(box.every((n, j) => Math.abs(n - was[i].box[j]) < 0.5), `${what} moved from ${was[i].box} to ${box}`)
+}
+// A folder held over the page: one sentence, said by the button itself, and nothing else moves.
+if (does('start')) {
+  for (const lang of /** @type {const} */ (['en', 'es'])) for (const screen of /** @type {const} */ (['desk', 'tablet'])) for (const theme of ['light', 'dark']) {
+    const t = MINE[lang]
+    const v = await visit({ path: lang === 'en' ? '/mine/' : '/es/mine/', screen, reduced: true, before: (page) => page.evaluateOnNewDocument((theme) => localStorage.setItem('theme', theme), theme).then(() => {}) })
+    const { page } = v
+    try {
+      await page.waitForSelector('#main:enabled', { timeout: SLOW })
+      const before = await seen(page)
+      const cdp = await page.createCDPSession()
+      const data = { items: [], files: [resolve('dist/mine-made/odd')], dragOperationsMask: 1 }
+      const drag = (/** @type {'dragEnter' | 'dragOver'} */ type, x = 5, y = 5) => cdp.send('Input.dispatchDragEvent', { type, x, y, data })
+      await drag('dragEnter')
+      // From the ground to the button, on to the words above it and back: it is held all along.
+      for (const id of ['main', 'lead', 'main']) {
+        const box = await (await page.$(`#${id}`))?.boundingBox()
+        assert.ok(box)
+        await drag('dragOver', box.x + box.width / 2, box.y + box.height / 2)
+        await drag('dragOver', box.x + box.width / 2, box.y + box.height / 2)
+      }
+      const held = await seen(page)
+      await page.screenshot({ path: join(SHOTS, `held-${lang}-${screen}-${theme}.png`) })
+      const without = (/** @type {string[]} */ all) => all.filter((w) => w !== t.choose && w !== t.drop && w !== t.drop_now)
+      assert.equal(await says(page, 'main'), t.drop_now, 'the button does not say it')
+      assert.equal(held.words.filter((w) => w === t.drop_now).length, 1, 'it is said twice')
+      assert.ok(!held.words.includes(t.choose) && !held.words.includes(t.drop), 'the other sentences stay')
+      assert.deepEqual(without(held.words), without(before.words))
+      still(held.places, before.places.filter((p) => !p.what.startsWith('drop ')))
+      // It leaves the window: no tool can take it out, so what the browser says then is said for it.
+      await page.$eval('#main', (e) => e.dispatchEvent(new DragEvent('dragleave', { bubbles: true })))
+      const after = await seen(page)
+      assert.deepEqual(after.words, before.words, 'it does not say again what it said')
+      still(after.places, before.places)
+      assert.deepEqual([v.outside, v.errors], [[], []])
+      ok(`a folder held over the page, ${lang}, ${screen}, ${theme}: the button says it, once, and nothing moves`)
+    } finally {
+      await v.close()
+    }
+  }
+}
+
 if (does('desk')) {
   const t = MINE.en
   const v = await visit({ path: '/mine/', screen: 'desk', reduced: true, before: standIn })

@@ -6,6 +6,15 @@
 const roots = new Map()
 /** @type {() => void} */
 let begin = () => {}
+/** The files that have said their size and date since these folders were given. The library counts a folder only once all
+ * of it has answered, which in a large one on a telephone is minutes: the page is told as they come (reading.js). */
+const answered = new Set()
+const tells = new BroadcastChannel('looked')
+let told = 0
+const tell = () => {
+  told = performance.now()
+  tells.postMessage(answered.size)
+}
 /** The library asks for its folders as soon as it is made: it waits until the page has said which ones there are. */
 const begun = new Promise((resolve) => { begin = () => resolve(null) })
 const dir = () => /** @type {Dir} */ ({ files: new Map(), dirs: new Map() })
@@ -29,6 +38,7 @@ addEventListener('message', (/** @type {MessageEvent<{ roots?: { path: string, h
   if (!data?.roots) return
   for (const { path, handle, files } of data.roots) roots.set(path, handle ? { ...dir(), handle } : treeOf(files ?? []))
   known.clear()
+  answered.clear()
   ways.clear()
   lists.clear()
   begin()
@@ -98,9 +108,14 @@ async function listNow(path) {
   const entries = await Promise.all(all.map(async ({ name, dir, file }) => {
     if (!file) return { name, dir, size: 0, mtime: 0 }
     const it = file instanceof File ? file : await file.getFile().catch(() => null)
-    if (it) known.set(`${path}/${name}`, it)
+    if (it) {
+      known.set(`${path}/${name}`, it)
+      answered.add(`${path}/${name}`)
+      if (performance.now() - told > 100) tell()
+    }
     return it && { name, dir, size: it.size, mtime: it.lastModified }
   }))
+  tell()
   return entries.filter((e) => e !== null)
 }
 
