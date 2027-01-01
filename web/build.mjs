@@ -160,7 +160,8 @@ if (missing.length) console.warn(`${missing.length} tracks have no music here ye
 const json = (/** @type {string} */ at, /** @type {unknown} */ what) => writeFile(join(DIST, 'api', at), JSON.stringify(what))
 /** The name each disc's cover goes by. @type {Map<string, string>} */
 const covers = new Map()
-for (const file of await readdir(join(WEB, 'discs/covers'))) {
+// Only those of the discs on the shelf go out: the tools of tools/ paint with others there too.
+for (const file of (await readdir(join(WEB, 'discs/covers'))).filter((f) => discs.some((d) => f === `${d.id}.webp`))) {
   const whole = await readFile(join(WEB, 'discs/covers', file))
   const small = await sharp(whole).resize(512, 512).webp({ quality: 80, effort: 6 }).toBuffer()
   const name = signed(file, Buffer.concat([whole, small]))
