@@ -1,8 +1,8 @@
 # Privacy
 
-This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 31 December 2026.
+This describes Shelfworn 0.5.4 and shelfworn.dev as they are on [NEED: the day it goes out].
 
-Shelfworn plays and opens the music, comic and book files on your PC. It does not change or upload them, and there is no account. It sends anonymous [telemetry](#telemetry) unless you turn it off, and in some places it starts off. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
+Shelfworn plays and opens the music, comic and book files on your PC. It does not change or upload them, and there is no account. It sends anonymous [telemetry](#telemetry) unless you turn it off, and in some places it starts off. The website counts visits and a short list of things done on it, [described below](#what-the-site-counts). Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
 On a PC, what it knows of your collection is kept in one folder, called *Shelfworn's folder* from here on. For the installed Shelfworn it is `%LOCALAPPDATA%\Shelfworn`. For the portable, `Shelfworn-Portable.exe`, it is `Shelfworn-data`, beside that file: if it is on a USB stick, it goes with the stick. The two share nothing.
 
@@ -99,12 +99,31 @@ What is above holds for the app for Android too, with these differences:
 
 ## Your own shelf on the site
 
-At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for.
+At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for. It also [counts a few things](#what-the-site-counts), none of them a file, a name or a title.
 
-What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; where you left the music: the disc, the song and the second; when you last used each disc and volume, and how much; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Delete listening and reading history*, in *Settings*, in *General*, deletes only when and how much you used each one, and where you left the music. *Forget this shelf*, in *Settings*, in *About*, deletes all of it but the language. Clearing the site's data in the browser deletes it too. None of these touches your files.
+What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; where you left the music: the disc, the song and the second; when you last used each disc and volume, and how much; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Delete listening and reading history*, in *Settings*, in *General*, deletes only when and how much you used each one, and where you left the music. *Forget this shelf*, in *Settings*, in *About*, deletes all of it but the language and your choice about counting. Clearing the site's data in the browser deletes it too. None of these touches your files.
 
 ## This site and downloads
 
-[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. The shelf you can try there keeps your choices in your browser, and which of its samples you used, when and how much, where you left each one, and small pictures of their covers and pages. It sends none of that. Clearing the site's data in the browser deletes it. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. The shelf you can try there keeps your choices in your browser, and which of its samples you used, when and how much, where you left each one, and small pictures of their covers and pages. None of that record is sent. Clearing the site's data in the browser deletes it. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+
+## What the site counts
+
+In Europe, South Korea and China, and where the browser gives no time zone or only UTC, nothing is counted unless you turn it on. Elsewhere it is on until you turn it off, unless your browser asks not to be followed. The switch is on [shelfworn.dev/privacy](https://shelfworn.dev/privacy/), and what you choose there wins over where you are. The site tells where you are by your browser's time zone and the region of its language, without asking anybody or looking at your address. While counting is off, the counting script is not loaded and nothing is sent. Your choice is kept in that browser.
+
+To know what works and what does not, shelfworn.dev counts:
+
+- that the front page was seen, the pink button pressed or the opening skipped, how long the shelf took (in ranges), and whether the 3D shelf could not start and why;
+- which kind of thing is opened first and after (disc, comic, book or PDF), that a song started, and that a page was turned (once for each book);
+- the view chosen, light or dark, and the language;
+- that *Use my folder* was pressed, and whether a folder was chosen, cancelled or failed; which kinds it has and how many of each, in ranges (1 to 10, 11 to 100, 101 to 1000, more);
+- downloads, by system; that Support was seen and its button to give was pressed; links to GitHub and Discord;
+- how long the shelf was used, in ranges; the version of the site; and, when you come from a link with a mark in it (`utm`), that mark. The mark is then taken out of the address.
+
+It never counts the name of a file, disc, book or folder, a title, or anything you type.
+
+The counter is [Umami](https://umami.is), installed on our own server. It uses no cookies and keeps no identifier on your device. To tell one visit from another it works out a code from your address and your browser. The code changes every month, and your address is not stored. It stores your country, and your browser, system, type of device, screen size, language and the page you came from. It is deleted after 13 months; backup copies may hold it for one month more. The site goes through Cloudflare, which does see your address.
+
+If your browser sends *Do Not Track* or *Global Privacy Control*, counting starts off, wherever you are. What you choose with the switch wins over that too, on or off. If the counter does not answer, the site works the same.
 
 [Code signing policy](code-signing-policy.md)

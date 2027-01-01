@@ -89,4 +89,4 @@ Looking up missing covers, names and lyrics on the internet is off until you tur
 - [Release notes](https://github.com/icacerescai/shelfworn/releases/latest)
 - [Build it](docs/building.md), [contribute](CONTRIBUTING.md), [how the Android app is made](docs/android.md), and [listen from a phone](docs/telephone.md) when you run it from the code
 
-<sub>Shelfworn is made with AI agents. It is free software under the [GPL, version 3 or later](LICENSE), and it uses [the work of others](docs/licences.md). The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). The covers, the names and the verses in the pictures are invented. [Donations](https://shelfworn-shop.fourthwall.com/) are accepted.</sub>
+<sub>Shelfworn is free software under the [GPL, version 3 or later](LICENSE), and it uses [the work of others](docs/licences.md). The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). The covers, the names and the verses in the pictures are invented. [Donations](https://shelfworn-shop.fourthwall.com/) are accepted.</sub>

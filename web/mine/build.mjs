@@ -6,7 +6,6 @@ import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { bundleLibrary, shared as android } from '../../android/web/build.mjs'
-import { PRIVACY } from '../../src/links.js'
 import { MINE } from './says.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -47,6 +46,14 @@ const TEXT = new Set(['.js', '.css', '.html'])
 /** Where the pages are, in each language. */
 export const PLACES = /** @type {const} */ ({ en: '/mine/', es: '/es/mine/' })
 
+/** The app's page with the die beside the views (web/app/foot.css), if it does not have it there already. @param {string} page */
+function footed(page) {
+  if (page.includes('id="foot"')) return page
+  const die = /<button id="surprise"[^>]*><\/button>\r?\n/.exec(page)?.[0]
+  const views = /<nav id="views"[^>]*><\/nav>/.exec(page)?.[0]
+  if (!die || !views) throw new Error('public/index.html changed')
+  return page.replace(die, '').replace(views, `<div id="foot">${views}${die.trim()}</div>`)
+}
 /**
  * All but the two pages goes in a folder named after what is in it: a browser may keep a file for hours (web/README.md, Cloudflare).
  * @param {string} site the folder of the site @param {{ windows: string, android: string }} links
@@ -83,8 +90,9 @@ export async function buildMine(site, links) {
   const usual = bare.replace('<html ', '<html data-usual="light" ') // as the site it is opened from
   if (bare.includes('importmap') || usual === bare) throw new Error('public/index.html changed')
   await rm(join(to, 'index.html'))
-  await writeFile(join(to, 'app.html'), usual)
-  await writeFile(join(to, 'style.css'), `${await readFile(join(to, 'style.css'), 'utf8')}\n${await readFile(join(HERE, 'inner.css'), 'utf8')}`)
+  await writeFile(join(to, 'app.html'), footed(usual))
+  const added = await Promise.all([join(HERE, 'inner.css'), join(HERE, '../app/foot.css')].map((file) => readFile(file, 'utf8')))
+  await writeFile(join(to, 'style.css'), [await readFile(join(to, 'style.css'), 'utf8'), ...added].join('\n'))
 
   const all = (await readdir(to, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort()
   const sum = createHash('sha256')
@@ -98,7 +106,7 @@ export async function buildMine(site, links) {
   const template = placed(await readFile(join(HERE, 'index.html'), 'utf8'))
   for (const lang of /** @type {const} */ (['en', 'es'])) {
     const other = lang === 'en' ? 'es' : 'en'
-    const values = { ...MINE[lang], ...links, privacy_at: PRIVACY, lang, home: lang === 'en' ? '/' : '/es/', there: PLACES[other], other_lang: other }
+    const values = { ...MINE[lang], ...links, privacy_at: lang === 'en' ? '/privacy/' : '/es/privacy/', lang, home: lang === 'en' ? '/' : '/es/', there: PLACES[other], other_lang: other }
     await mkdir(join(site, PLACES[lang]), { recursive: true })
     await writeFile(join(site, PLACES[lang], 'index.html'), template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, any>} */ (values)[key] ?? (() => { throw new Error(`Unknown text: ${key}`) })())))
   }

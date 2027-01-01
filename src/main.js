@@ -3113,7 +3113,7 @@ function moveBy(seconds) {
 
 // --- Nothing on screen but the discs ------------------------------------------------------------------
 
-const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise'
+const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, .web-round'
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'

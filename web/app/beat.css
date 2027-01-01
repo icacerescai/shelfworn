@@ -1,5 +1,5 @@
 /* The calm beat of the pink piece to press: the door of the site, and the page of a person's own shelf (web/mine). `--lean`: how each one lies. */
-#enter .box, #main:enabled { animation: door-beat 3.2s ease-in-out infinite; }
-#main:active { animation-play-state: paused; }
+#enter .box, #main:enabled:where(:not(.plain)), #sample:where(:not(.plain)) { animation: door-beat 3.2s ease-in-out infinite; }
+#main:active, #sample:active { animation-play-state: paused; }
 @keyframes door-beat { 0%, 100% { transform: rotate(var(--lean)) scale(1); } 45% { transform: rotate(var(--lean)) scale(1.038); } }
-@media (prefers-reduced-motion: reduce) { #enter .box, #main:enabled { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #enter .box, #main:enabled:where(:not(.plain)), #sample:where(:not(.plain)) { animation: none; } }

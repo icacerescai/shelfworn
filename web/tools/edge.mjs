@@ -59,7 +59,7 @@ async function look(zoom, way) {
       Object.assign(window, { clicked: [] })
       addEventListener('click', (e) => /** @type {any} */ (window).clicked.push(/** @type {Element} */ (e.target).closest('button')?.id || /** @type {Element} */ (e.target).closest('button')?.dataset.tab || 'the discs'), true)
     })
-    await page.waitForSelector('#enter', { hidden: true, timeout: 30000 })
+    await page.waitForSelector('#door', { hidden: true, timeout: 30000 })
     if (way === 'F11') await tell('key', F11)
     else await (await page.createCDPSession()).send('Runtime.evaluate', { expression: 'document.documentElement.requestFullscreen()', userGesture: true, awaitPromise: true })
     await wait(2500)

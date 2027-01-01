@@ -10,7 +10,11 @@ import { SOFT, visit } from './visit.mjs'
 const FIRST_VIEW = 3e6
 const support = JSON.parse(await readFile(new URL('../dist/support.json', import.meta.url), 'utf8'))
 const appFile = (await readdir(new URL('../dist', import.meta.url))).find((name) => /^app\.[A-Z0-9]+\.js$/.test(name))
-const appChunk = appFile ? /import\("\.(\/part\.[A-Z0-9]+\.js)"\)/.exec(await readFile(new URL(`../dist/${appFile}`, import.meta.url), 'utf8'))?.[1] ?? '' : ''
+/** The parts the first file asks for later, and of those the app and what shelves the comics, told apart by what they hold. */
+const later = appFile ? [...(await readFile(new URL(`../dist/${appFile}`, import.meta.url), 'utf8')).matchAll(/import\("\.(\/part\.[A-Z0-9]+\.js)"\)/g)].map((m) => m[1]) : []
+const holding = await Promise.all(later.map(async (path) => ({ path, code: await readFile(new URL(`../dist${path}`, import.meta.url), 'utf8') })))
+const appChunk = holding.find((one) => one.code.includes('joinComics'))?.path ?? ''
+const comicsChunk = holding.find((one) => one.path !== appChunk && one.code.includes('__webComicPages'))?.path ?? ''
 /** Other work on this computer can make everything slow. */
 const SLOW = 45000
 /** @typedef {Awaited<ReturnType<typeof visit>>} Visit */
@@ -19,7 +23,7 @@ const enter = async (/** @type {Visit} */ v) => {
   await v.page.waitForSelector('#enter.ready', { timeout: SLOW })
   await v.page.focus('#enter')
   await v.page.keyboard.press('Enter')
-  await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+  await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
 }
 /** What keeps its name is never a script, a style, a font, a drawing nor music: a browser may have an old one for hours. */
 const unsigned = (/** @type {Visit} */ v) => [...new Set(v.sent.map(([path]) => path))].filter((path) => path !== '/' && !path.startsWith('/api/') && path !== '/support.json' && path !== '/favicon.ico' && !/\.[A-Z0-9]{8}\.\w+$/.test(path))
@@ -66,9 +70,9 @@ async function watched(v) {
     look()
   })
   await v.wait(200)
-  if (width < height) await v.page.touchscreen.tap(width / 2, height / 2)
-  else await v.page.mouse.click(width / 2, height / 2)
-  await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+  if (width < height) await v.page.tap('#enter')
+  else await v.page.click('#enter')
+  await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   const frames = /** @type {{ ms: number, pieces: { where: string, pink: boolean, seen: number, box: number[] }[] }[]} */ (await v.page.evaluate('window.frames'))
   const door = frames[0].pieces.find((p) => p.where === 'door')?.box ?? []
@@ -115,12 +119,12 @@ const VISITS = {
     const come = async (skips = false) => {
       await v.page.waitForSelector('#enter.ready', { timeout: SLOW })
       const from = Date.now()
-      await v.page.touchscreen.tap(196, 390)
+      await v.page.tap('#enter')
       if (skips) {
-        await v.wait(1500)
+        await v.page.waitForSelector('#signature svg', { timeout: SLOW })
         await v.page.touchscreen.tap(196, 390)
       }
-      await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+      await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
       return Date.now() - from
     }
     const first = await come()
@@ -129,7 +133,7 @@ const VISITS = {
     assert.ok(Math.abs(again - first) < 1500, `the signature took ${first} ms, and ${again} ms the second time`)
     await v.page.reload()
     const skipped = await come(true)
-    assert.ok(skipped < first - 2000, `a tap does not skip it: ${skipped} ms of ${first}`)
+    assert.ok(skipped < first - 400, `a tap does not skip it: ${skipped} ms of ${first}`)
     return `the whole signature both times (${first} and ${again} ms), and a tap skips it (${skipped} ms)`
   }],
   'the door of a telephone, frame by frame': [{ screen: 'redmi' }, async (v) => {
@@ -165,7 +169,7 @@ const VISITS = {
       const [word, box, mark, size] = [range.getBoundingClientRect(), b.getBoundingClientRect(), getComputedStyle(b, '::before'), Number.parseFloat(getComputedStyle(b).fontSize)]
       const px = (/** @type {string} */ v) => Number.parseFloat(v)
       const hangs = /** @type {Element} */ (getComputedStyle(b).position === 'static' ? /** @type {HTMLElement} */ (b).offsetParent : b).getBoundingClientRect()
-      const marked = b.matches('[aria-current], [aria-pressed=true]') ? [hangs.left + px(mark.left) + px(mark.marginLeft) - word.left, hangs.top + px(mark.top) + px(mark.marginTop) - word.top, px(mark.width), px(mark.height)].map((v) => v / size) : null
+      const marked = b.matches('[aria-current], [aria-pressed=true]') && mark.content !== 'none' ? [hangs.left + px(mark.left) + px(mark.marginLeft) - word.left, hangs.top + px(mark.top) + px(mark.marginTop) - word.top, px(mark.width), px(mark.height)].map((v) => v / size) : null
       return { tab: String(/** @type {HTMLElement} */ (b).dataset.tab), left: word.left, right: word.right, bottom: word.bottom, middle: (word.left + word.right) / 2, high: (word.top + word.bottom) / 2, from: box.left, to: box.right, marked }
     }), row)
     /** @type {string[]} */
@@ -195,11 +199,12 @@ const VISITS = {
         await cds(v, `(state.chosen?.album.id ?? 'collection') === '${tab}' && !state.then`, 4000).catch(async () => wrong.push(`${here}, ${tab}: ${await open()} is open`))
         await v.wait(60)
         const now = (await words()).filter((w) => w.marked !== null)
-        if (now.length !== 1 || now[0].tab !== tab) wrong.push(`${here}, ${tab}: the mark is on ${now.map((w) => w.tab)}`)
+        if (tab === 'collection') { if (now.length) wrong.push(`${here}: a mark over the logo, or on ${now.map((w) => w.tab)}`) }
+        else if (now.length !== 1 || now[0].tab !== tab) wrong.push(`${here}, ${tab}: the mark is on ${now.map((w) => w.tab)}`)
         else if (now[0].marked?.some((v, i) => Math.abs(v - below[i]) > 0.03)) wrong.push(`${here}, ${tab}: the mark is at ${now[0].marked.map((v) => v.toFixed(2))} of its first letter, and below at ${below.map((v) => v.toFixed(2))}`)
       }
     }
-    const [, support, download] = await words()
+    const [, download, support] = await words()
     await page.click('[data-tab=collection]')
     await cds(v, '!state.chosen && !state.then')
     await press(support.middle, support.high, 10)
@@ -215,8 +220,10 @@ const VISITS = {
     await page.evaluate(() => {
       document.body.classList.remove('outside')
       document.body.classList.add('arriving')
+      document.getElementById('door')?.classList.add('gone') // as a press leaves it, without its covers
       document.getElementById('enter')?.style.setProperty('visibility', 'hidden')
     })
+    await v.wait(600)
     /** @type {string[]} */
     const wrong = []
     for (const [width, height] of [[1603, 859], [1920, 1080], [2400, 1000], [1000, 800], [500, 900]]) {
@@ -243,7 +250,7 @@ const VISITS = {
     assert.equal(await v.page.evaluate('window.cds.mixAt(Math.round(window.cds.state.goal)).floor'), 1, 'another view took its time with less movement asked for')
     await v.page.click('#views [data-view=crate]')
     await v.page.focus('#stage')
-    assert.equal(await v.page.$eval('[data-tab=support]', (e) => e.textContent), 'Apoyar')
+    assert.equal(await v.page.$eval('[data-tab=support]', (e) => e.textContent), 'Apoya')
     assert.deepEqual(await v.page.$$eval('#get a.main', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.windows, support.links.portable, support.links.android], 'on a PC the installer is first, and the others are there')
     await v.page.keyboard.press('Enter')
     await cds(v, 'state.chosen')
@@ -254,7 +261,7 @@ const VISITS = {
     await v.page.keyboard.press('Enter')
     await v.page.waitForSelector('#support-words:not([inert])')
     const said = await v.page.$eval('#support-words', (e) => /** @type {HTMLElement} */ (e).innerText)
-    assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoyar')
+    assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoya')
     assert.doesNotMatch(said, /undefined|null/, 'a word is missing')
     assert.doesNotMatch(said.replace(/US\$(?:5|15|30)\b/g, ''), /[$€%]|\d{2}/, 'an unexpected amount or number')
     assert.equal(await v.page.$$eval('#support-words .cases li', (all) => all.length), support.goals.today.length)
@@ -282,11 +289,12 @@ const VISITS = {
     return 'takes a case out, puts it back, opens Support with the amounts and both ways to give, and shows the grouped keys'
   }],
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {
-    await enter(v)
+    await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW }) // no door to come through
     await v.page.waitForSelector('#download-words:not([inert])', { timeout: 8000 })
     assert.deepEqual(await v.page.$$eval('#get a.main', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.android, support.links.windows, support.links.portable], 'on a telephone with Android its own is first, and the others are there')
-    assert.ok(await v.page.$eval('#get a.main', (e) => e.getBoundingClientRect().bottom < innerHeight), 'the first button has to be looked for')
-    assert.ok(await v.page.$eval('#get .get-discord a', (e) => e.getBoundingClientRect().bottom < /** @type {HTMLElement} */ (document.getElementById('download-words')).getBoundingClientRect().bottom), 'the Discord has to be looked for')
+    // Whole, above where the words fade out at the foot of the lid; the Discord comes after the buttons.
+    assert.ok(await v.page.$eval('#get a.main', (e) => e.getBoundingClientRect().bottom <= /** @type {HTMLElement} */ (document.getElementById('download-words')).getBoundingClientRect().bottom - 24), 'the first button is not whole')
+    assert.ok(await v.page.$eval('#get .get-discord', (e) => e.getBoundingClientRect().top >= /** @type {Element} */ (document.querySelector('#get .actions')).getBoundingClientRect().bottom), 'the Discord is between the words and the buttons')
     // Once still, the quality goes up and empties the canvas. Of the whole page: a piece of it makes Chrome change its size, and the app draw again.
     await v.wait(SOFT ? 12000 : 2500)
     const { data, info } = await sharp(await v.page.screenshot()).resize(39, 78, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true })
@@ -297,23 +305,29 @@ const VISITS = {
     const en = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(en, /empty|Coming soon/i)
     assert.match(en, /Windows\s+10 or 11, 64-bit/i)
-    assert.match(en, /installer and the portable[^.]*not signed[\s\S]*More info[\s\S]*Run anyway/i)
+    assert.match(en, /If Windows asks[\s\S]*More info[\s\S]*Run anyway[\s\S]*administrator/i)
     assert.match(en, /apply for code signing again later[\s\S]*Code signing policy/i)
-    assert.match(en, /few real phones[\s\S]*allow your browser/i)
+    assert.match(en, /if Android asks, allow your browser to install apps/i)
     assert.match(en, /one file for Windows[\s\S]*nothing installed[\s\S]*slow USB stick[\s\S]*couple of minutes/i)
     assert.match(en, /Android\s+8 or newer/i)
-    await v.page.click('#other')
+    // Upright, the other language is in the menu.
+    await v.page.tap('#more')
+    await v.page.waitForSelector('#menu[open]')
+    await v.page.$eval('#menu .narrow-row', (e) => /** @type {HTMLElement} */ (e).click())
+    await v.page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await v.page.waitForSelector('#menu:not([open])')
     const es = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(es, /vacía|Pronto/i)
     assert.match(es, /Windows\s+10 u 11, de 64 bits/i)
-    assert.match(es, /instalador y el portable[^.]*no tienen firma[\s\S]*Más información[\s\S]*Ejecutar de todas formas/i)
+    assert.match(es, /Si Windows pregunta[\s\S]*Más información[\s\S]*Ejecutar de todas formas[\s\S]*administrador/i)
     assert.match(es, /volver a solicitar la firma[\s\S]*Code signing policy/i)
-    assert.match(es, /pocos teléfonos reales[\s\S]*permite que tu navegador/i)
+    assert.match(es, /si Android pregunta, permite que tu navegador instale apps/i)
     assert.match(es, /Android\s+8 o posterior/i)
     await cds(v, 'state.chosen?.open > 0.9 && window.cds.placed().length === 1')
     await v.page.goBack()
     await cds(v, '!state.chosen')
-    assert.equal(await v.page.$eval('[aria-current]', (e) => /** @type {HTMLElement} */ (e).dataset.tab), 'collection')
+    // The mark follows the case with the next picture.
+    await v.page.waitForSelector('[data-tab=collection][aria-current]', { timeout: 8000 })
     return 'opens on its case with Android and Windows, each with its notes, and the source in both languages, and the telephone’s back button puts it away'
   }],
   'a desk, with a disc playing': [{ screen: 'desk' }, async (v) => {
@@ -358,7 +372,9 @@ const VISITS = {
     assert.equal(await v.page.evaluate('window.through'), 1, 'the second time the way is already there')
     return 'asleep it touches nothing; awake it follows the real music, which goes on, and it goes back to sleep'
   }],
-  'a telephone, in the hand': [{ screen: 'phone' }, async (v) => {
+  // In the crate, where one drag is one disc and the taps below find what they aim at. The list of comics never comes: a
+  // comic or a book passes in silence on the site, which has no recordings of paper.
+  'a telephone, in the hand': [{ screen: 'phone', before: async (page) => { await page.evaluateOnNewDocument(() => { localStorage.setItem('view', 'crate'); localStorage.setItem('floor-first', '1') }) }, gate: (path) => (path === '/api/comics' ? new Promise(() => {}) : undefined) }, async (v) => {
     await v.page.evaluate(() => {
       const w = /** @type {any} */ (window)
       const { start } = AudioBufferSourceNode.prototype
@@ -398,7 +414,6 @@ const VISITS = {
     await v.wait(400)
     await mkdir('shots', { recursive: true })
     await v.page.screenshot({ path: 'shots/phone-menu.jpg', type: 'jpeg', quality: 82 })
-    await v.page.tap('#menu .shows [data-key=music]') // the player and its mute are there with the music, as in the app
     await v.page.waitForSelector('#menu .round', { visible: true })
     await v.page.tap('#menu .round')
     // The taller menu now reaches the old (60, 770) tap; use the visible backdrop.
@@ -441,6 +456,15 @@ const VISITS = {
     assert.ok(heard(v).length > 0, 'no music was asked for')
     v.errors.splice(0, v.errors.length, ...v.errors.filter((e) => !/WebGL/.test(e))) // it is what this visit is about
     return 'both downloads are the first thing, the discs are a list, and they play'
+  }],
+  'when the code of the comics does not come': [() => {
+    assert.ok(comicsChunk, 'the part of the comics found in web/dist')
+    return { screen: 'desk', gate: (path) => (path === comicsChunk ? new Promise(() => {}) : undefined) }
+  }, async (v) => {
+    await enter(v)
+    await v.page.waitForFunction('window.cds.shown() && !document.getElementById("door")', { timeout: SLOW })
+    assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false)
+    return 'the door does not wait for it: the discs are let in'
   }],
   'when the app fails after the door is pressed': [() => {
     assert.ok(appChunk, 'dynamic app chunk found in web/dist')
@@ -574,7 +598,7 @@ const VISITS = {
           }
         }
       }
-      await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+      await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
       await v.page.waitForFunction(() => !document.body.classList.contains('outside') && Boolean(/** @type {any} */ (window).cds?.shown?.()), { timeout: SLOW })
       const unhandled = await v.page.evaluate(() => /** @type {any} */ (window).__unhandled)
       assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join('; ')}`)

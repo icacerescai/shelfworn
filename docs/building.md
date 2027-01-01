@@ -1,7 +1,5 @@
 # Run it, build it, and how it is made
 
-The code is written with AI.
-
 ## Run it from here
 
 It needs Node 24, and Chrome or Edge.

@@ -11,7 +11,7 @@ Para Android, mira [más abajo](#en-android). En una PC necesitas Windows 10 u 1
 
 **Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponlo en una carpeta propia, o en una memoria USB, y ábrelo. La primera vez tarda unos segundos más, y desde una memoria USB lenta unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
 
-**El código está escrito con IA.** Está todo aquí, por si prefieres leerlo antes.
+El código está todo aquí, por si prefieres leerlo antes.
 
 Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también quieres borrar lo que sabe de tus discos, cómics y libros. Tus archivos quedan como están en los dos casos.
 
