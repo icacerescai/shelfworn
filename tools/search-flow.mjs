@@ -328,7 +328,10 @@ for (const phone of [false, true]) {
       await page.keyboard.press('/')
       await page.waitForSelector('#search-panel[open] .search-result')
       await page.type('#search-panel input', typed)
-      await page.waitForFunction((many) => !/Looking/.test(document.querySelector('.search-status')?.textContent ?? '') && document.querySelectorAll('.search-result').length === many, { timeout: 30000 }, many)
+      await page.waitForFunction((many) => !/Looking/.test(document.querySelector('.search-status')?.textContent ?? '') && document.querySelectorAll('.search-result').length === many, { timeout: 30000 }, many).catch(async (error) => {
+        const seen = await page.evaluate(() => [/** @type {HTMLInputElement} */ (document.querySelector('#search-panel input')).value, ...[...document.querySelectorAll('.search-result, .search-status')].map((e) => e.textContent)])
+        throw new Error(`"${typed}" was to list ${many}; typed and listed: ${JSON.stringify(seen)}`, { cause: error })
+      })
       await page.click('#search-panel .search-close')
       await page.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.querySelector('#search-panel')).open))
     }
