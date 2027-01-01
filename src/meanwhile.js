@@ -1,12 +1,13 @@
 // What there is to see while the shelf is on its way and nothing else is there: the covers of what comes, and a word that says
 // that it does. Under the signature neither is wanted: only once it is over, or where it does not play.
-import { glimpsesKept, keepSmall, readGlimpse, readSmall, SIDE, smallOf } from './kept.js'
+import { glimpsesKept, makeSmall, readGlimpse, readSmall, SIDE, smallOf } from './kept.js'
 import { shelfOf } from './media.js'
 import { shuffled } from './shuffle.js'
 import { createWaits } from './waits.js'
 import { createWall } from './wall.js'
 
-const read = (/** @type {string} */ url) => fetch(url).then((r) => (r.ok ? r.blob() : null))
+/** A cover as it is, or null when there is none. */
+export const read = (/** @type {string} */ url) => fetch(url).then((r) => (r.ok ? r.blob() : null))
 /** @typedef {import('../server/library/comics/shelf.mjs').Shelved} Shelved */
 /** The volumes that were found, by the address of their cover. @type {Map<string, Shelved>} */
 const volumes = new Map()
@@ -16,9 +17,7 @@ const coverOf = async (volume) => new Blob([(await (await import('./book-open.js
 async function readFirst(url) {
   const volume = volumes.get(url)
   const whole = await (volume ? coverOf(volume) : read(url))
-  if (!whole) return null
-  const image = await createImageBitmap(whole, { resizeWidth: SIDE, resizeQuality: 'medium' })
-  return keepSmall(url, image).finally(() => image.close())
+  return whole && makeSmall(url, whole)
 }
 /** A cover as it is kept small on this device, or none: a whole one takes a telephone from the shelf that is waited for. @param {Cover} cover @returns {Promise<Blob | null>} */
 async function keptOf({ id, url, small }) {
