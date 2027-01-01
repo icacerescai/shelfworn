@@ -56,7 +56,7 @@ function unread(least) {
   /** What is seen of this ink, and of the place it is in without it: each thing it is in adds its ground under both, and then fades and darkens both. @param {Element} from @param {string} css */
   function told(from, css) {
     let [ink, ground] = [read(css), [0, 0, 0, 0]]
-    for (let e = /** @type {Element | null} */ (from); e && ground[3] < 0.999; e = e.parentElement) {
+    for (let e = /** @type {Element | null} */ (from); e && e !== document.body && ground[3] < 0.999; e = e.parentElement) { // the page's own ground is under the picture
       const s = getComputedStyle(e)
       const sheen = s.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/)
       const dim = Number(/brightness\(([\d.]+)\)/.exec(s.filter)?.[1] ?? 1)
