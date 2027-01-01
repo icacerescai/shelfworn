@@ -712,8 +712,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     solo = null
     soloDrawn = false
   }
-  /** Whether a shelf at rest would be drawn finer than it moves. A telephone's memory is small, and without a card one such picture takes seconds. */
-  const canRest = () => !phone && soloNeeded && !soloFailed && !isSoftware(name)
+  /** Whether what stands still would be drawn finer than it moves. A telephone's memory is small: there only what is in the hand is. Without a card one such picture takes seconds. @param {boolean} [inHand] */
+  const canRest = (inHand = false) => (!phone || inHand) && soloNeeded && !soloFailed && !isSoftware(name)
   function setCanvasScale(/** @type {number} */ shows) {
     const pw = Math.floor(baseW * shows)
     const ph = Math.floor(baseH * shows)
@@ -980,9 +980,9 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
     shared.uLabel.value = c.skin.label
     const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
-    const sideFacing = Math.abs(localEye.x) > Math.abs(localEye.z)
+    const sideFacing = -localEye.x > Math.abs(localEye.z)
     frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
-    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
+    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), localEye) ? 0 : 2
     // The double case is deeper, and its paper as much wider: the lettering is as large as on the single case.
     sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
@@ -1155,7 +1155,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     const still = !view.live || far < 0.01
     // The level is what the card can do while things move. Still, there is time for a whole picture, and it is looked at.
     // Not with letters on a canvas that the page stretches: they need all of the screen's pixels.
-    const rests = Boolean(view.rests) && canRest() && !(view.close && light)
+    // A telephone's picture is the light one, and what is in its hand has the edges that show the most.
+    const rests = Boolean(view.rests) && canRest(view.close === 1) && !(view.close && light && !phone)
     const wasSolo = soloDrawn
     let soloNow = false
     if ((alone || rests) && still && soloNeeded && !soloFailed) {
@@ -1180,7 +1181,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     if (soloNow && !holds && isSoftware(name)) holdCanvas()
     // Letters are drawn on the canvas itself: it has the screen's pixels while there are any. Without a card it would never give them back.
     letters = view.close === 1 && cases.some((c) => c.list && c.open > 0.98) && !isSoftware(name)
-    setCanvasScale(soloNow ? soloShows : letters ? Math.max(baseShows, fullShows) : baseShows)
+    const shows = soloNow ? soloShows : baseShows
+    setCanvasScale(letters ? Math.max(shows, fullShows) : shows)
     // Said for each picture anew, and not as the case is drawn: when only discs moved, or nothing did, the case is not drawn again.
     lettered = view.close === 1 && !alone ? cases.find(bareList) ?? null : null
     soloDrawn = soloNow
