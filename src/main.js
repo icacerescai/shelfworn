@@ -1862,10 +1862,10 @@ function arrange() {
   shelfAside = 0
   if (out || state.near) {
     for (const each of inReach) if (!posed.has(each)) posed.set(each, poseOf(each))
-    // As far back as it has to be for none to stand in front of it.
+    // As far back as it has to be for none to stand in front of it. From the Shelf most of that is at once, before the one that is out turns, or it would turn into those it touched.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
-    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restNow(c?.album).lens) - standBack(fov)) : 0)
+    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? mixed(state.near, 1 - (1 - state.near) ** 3, mix.shelf) * behind(REST.shut.z + standBack(restNow(c?.album).lens) - standBack(fov)) : 0)
     shelfAside = aside
   }
   /** @param {(typeof inReach)[number]} each @param {number} [since] */

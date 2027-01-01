@@ -74,7 +74,8 @@ function look() {
   /** @param {string} when */
   function see(when) {
     cds.arrange()
-    const all = boxes()
+    // Once all is dark behind the one that is out, the others are not drawn (src/stage.js): nothing is seen to go into them.
+    const all = boxes().filter((/** @type {any} */ b) => b.out || !(cds.comics?.away() > 0.996))
     worst.pictures++
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const [a, b] = [all[i], all[j]]

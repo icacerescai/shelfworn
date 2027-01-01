@@ -85,8 +85,8 @@ for (const place of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
       const { way, held, ends } = await page.evaluate(() => { const w = /** @type {any} */ (window); return { way: w.way, held: w.held(), ends: w.ends } })
       check(ends, `${place}, ${what}: it is taken out of a Shelf that has its ends`)
       check(held.points > 100 && !held.lost, `${place}, ${what}, in the hand: ${held.lost} of ${held.points} places are lost to the ends of the Shelf`)
-      // Through clear plastic the row behind it is seen, with its ends. A slow machine may have drawn none of the way.
-      if (way) check(way.points > 100 && way.lost <= 0.06 * way.points, `${place}, ${what}, on its way: ${way.lost} of ${way.points}`)
+      // On the way a disc is not looked at: through its clear plastic the row behind it is seen, with its ends. A slow machine may have drawn none of the way.
+      if (way && what !== 'disc') check(way.points > 100 && way.lost <= 0.01 * way.points, `${place}, ${what}, on its way: ${way.lost} of ${way.points}`)
       await page.keyboard.press('Escape')
       await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.near < 0.001 && !(cds.comics?.away() > 0.001) }, { timeout: 60000, polling: 100 }).catch(() => check(false, `${place}, ${what}: it goes back`))
     }
