@@ -27,7 +27,10 @@ export const follow = (around) => new Promise((done, failed) => {
   const { cover, kept } = createWall(around.wall, read, () => requestAnimationFrame(() => page.mark('first cover')))
   let [discs, volumes] = [-1, -1]
   const from = performance.now()
-  bar.hidden = false
+  // What has answered so far, ahead of what the library has counted (files.js).
+  let answered = 0
+  const hears = new BroadcastChannel('looked')
+  hears.onmessage = ({ data }) => { answered = data }
   const go = async () => {
     while (!over.aborted) {
       const [music, comics] = await Promise.all([call('/api/library'), call('/api/comics', { version: volumes })])
@@ -37,9 +40,10 @@ export const follow = (around) => new Promise((done, failed) => {
       const n = music.discs + comics.volumes
       const [read, total] = [music.read + comics.read, music.total + comics.total]
       const looking = music.phase === 'looking' || comics.phase === 'looking'
-      if (total && !looking) Object.assign(bar, { max: total, value: read })
-      else bar.removeAttribute('value')
-      say(looking && !n ? fill(words.looking, { n: music.files }) : fill(words.reading, { n, read, total }))
+      // Until there is a total there is no bar: an empty one that does not move looks stuck, and the number says it goes on.
+      bar.hidden = looking || !total
+      if (!bar.hidden) Object.assign(bar, { max: total, value: read })
+      say(looking && !n ? fill(words.looking, { n: Math.max(music.files, answered) }) : fill(words.reading, { n, read, total }))
       const ready = [music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')
       // Whether there is music, and whether there are comics, is known once all the folder was looked through.
       const discsAreIn = music.phase === 'ready' || music.phase === 'new' || (music.discs > 0 && performance.now() - from > LONG)
@@ -48,7 +52,10 @@ export const follow = (around) => new Promise((done, failed) => {
         const some = music.total > 0 || comics.folders.some((/** @type {Record<string, number>} */ f) => f.broken || f.protected || f.tooLarge || f.cloud)
         done({ n, music: Boolean(music.discs || (!ready && music.total)), comics: Boolean(comics.volumes || (!ready && comics.total)), why: shut ? 'denied' : some ? 'unread' : 'none', covers: kept })
       }
-      if (ready) return page.mark('whole read')
+      if (ready) {
+        hears.close()
+        return page.mark('whole read')
+      }
       await wait(120)
     }
   }

@@ -51,7 +51,7 @@ const es = {
   cannot: 'Este navegador no puede abrir tu estante. Prueba con un Chrome, Edge o Firefox reciente.',
   flat: 'Este navegador no puede dibujar el estante 3D. Activa la aceleración por hardware en su configuración, o prueba con otro.',
   unkept: 'El estante no se puede abrir en esta ventana. Prueba en una que no sea privada.',
-  made: 'Prueba un estante de muestra', other_language: 'English', privacy: 'Privacidad', home: 'Inicio', download: 'Descarga', support: 'Apoya',
+  made: 'Prueba un estante de muestra', other_language: 'English', privacy: 'Privacidad', home: 'Inicio', download: 'Descargar', support: 'Apoyar',
   nofolder: 'Este iPhone o iPad no puede abrir una carpeta en el navegador: hace falta iOS 18.4 o posterior.',
   forget: 'Olvidar este estante', forget_says: 'Borra este estante del navegador, no tus archivos.',
   app_windows: 'Shelfworn para Windows', app_android: 'Shelfworn para Android',

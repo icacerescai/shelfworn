@@ -52,10 +52,12 @@
 
 <a id="privacy" data-privacy href="/privacy/" data-say="privacy">Privacy</a>
 <nav id="tabs">
-  <button id="home" data-tab="collection" aria-current="page"><img src="/static/icono-32.svg" alt=""></button>
-  <a id="own" href="{{own_shelf_at}}" data-shelf data-say="use_folder">Use my folder</a>
-  <button data-tab="download" data-say="download_tab">Download</button>
-  <button data-tab="support" data-say="support_tab">Support</button>
+  <button id="home" class="web-round" data-tab="collection" aria-current="page"><img src="/static/icono-32.svg" alt=""></button>
+  <div id="pages">
+    <a id="own" href="{{own_shelf_at}}" data-shelf><span class="long" data-say="use_folder">Use my folder</span><span class="short" data-say="my_folder">My folder</span></a>
+    <button data-tab="download" data-say="download_tab">Download</button>
+    <button data-tab="support" data-say="support_tab">Support</button>
+  </div>
   <button id="other" class="web-round" data-say="other" lang="en">EN</button>
 </nav>
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
