@@ -36,7 +36,7 @@ In Europe, Canada, South Korea and China it is off until you turn it on. To know
 
 With each one go the version of Shelfworn, whether it is installed, portable or on Android, the version of Windows or Android, and roughly how long ago you began. They do not include titles, artists, file or folder names, searches, lyrics or what is in your collection.
 
-What we keep is anonymous. It has no number for you or your device and no address, and each fact is stored on its own with only the week. We cannot tell which ones are yours, so we cannot find or delete them one by one.
+What we keep is anonymous. It has no number for you or your device and no address, and each fact is stored on its own. The only date it has is the week. We cannot tell which ones are yours, so we cannot find or delete them one by one.
 
 They travel to our own server through Cloudflare. Both see your internet address, as with any connection. Our server uses it for a moment to stop abuse and does not store it. Cloudflare follows [its privacy policy](https://www.cloudflare.com/privacypolicy/). They are deleted after 13 months, and backups can hold them a few weeks more.
 
