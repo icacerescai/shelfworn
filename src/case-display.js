@@ -1,5 +1,13 @@
-/** Classic cases, of one disc or of two, show the label once, on the face nearer the viewer: both would print it twice at an angle. @param {boolean} booklet @param {boolean} sideFacing */
-export const showSideSpineLabel = (booklet, sideFacing) => !booklet || sideFacing
+/** Where the paper of a spine's side lies across the case, in centimetres of the models (blender/case.py). It is printed on the face that looks out. */
+const SIDE_AT = -6.9
+/** How far past it the eye has to be, for each centimetre in front: some 9 degrees. Seen more nearly along it, its letters are a line of marks under the front's. */
+const GRAZING = 0.15
+/**
+ * The side is lettered only for an eye that sees it: from behind there is nothing of it, and at a graze it showed as a second lettering. Classic cases,
+ * of one disc or of two, show the label once, on the face nearer the viewer: both would print it twice at an angle.
+ * @param {boolean} booklet @param {{ x: number, z: number }} eye where the eye is, as the case sees it
+ */
+export const showSideSpineLabel = (booklet, eye) => SIDE_AT - eye.x > GRAZING * Math.abs(eye.z) && (!booklet || -eye.x > Math.abs(eye.z))
 /** @param {boolean} booklet @param {boolean} sideFacing */
 export const showFrontSpineLabel = (booklet, sideFacing) => !booklet || !sideFacing
 /** The strip of paper of a spine, in centimetres of the models: how wide it is on the front, on the side of a case of one disc and of two, and how tall. */
