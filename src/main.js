@@ -23,7 +23,7 @@ import { createPlayer } from './players/player.js'
 import { shuffledPlayer } from './players/shuffled.js'
 import { createBag, MODES, modeFrom, runTo } from './shuffle.js'
 import { inMedium, media, mediumFor, shelfOf } from './media.js'
-import { canRest, createQuality, finest, isModest, LIGHT, needs, PHONE, STILL, volumesKept } from './quality.js'
+import { canRest, createQuality, finest, isModest, LIGHT, needs, PHONE, startsLast, STILL, volumesKept } from './quality.js'
 import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
@@ -318,11 +318,11 @@ let levels = away ? handheld ? PHONE : LIGHT : ladder(values).map((level) => vid
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
 /** Quality stepping and starting level for the current video settings. */
 const mode = () => qualityMode({ values, preset: video.preset, away, levels: levels.length })
-/** Where a telephone's card that could not keep up is written down, by its name: the next day it starts there. */
+/** Where a telephone's card that could not keep up is written down, by its name: the next time it starts there. */
 const LEAST = 'least'
 function newQuality() {
   const { start, modest } = mode()
-  const known = handheld && video.preset === 'auto' && remember(LEAST) === stage.card
+  const known = handheld && video.preset === 'auto' && startsLast({ read: () => remember(LEAST), write: (card) => void remember(LEAST, card) }, stage.card)
   return createQuality(levels.length, known ? levels.length - 1 : start, modest, handheld)
 }
 let quality = newQuality()
@@ -1940,6 +1940,11 @@ let letters = false
 /** The last intervals between frames, in milliseconds. @type {number[]} */
 const frames = []
 
+/** Whether all that is wanted on the card is made, and so is every other there is room for. */
+const allMade = () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a))
+/** Whether it has been so once. */
+let arrived = false
+
 function frame(/** @type {number} */ t) {
   // Fewer pictures than the screen has: this one is left for the next turn.
   if (capped(t) || (slowly && before && t - before < SLOW)) {
@@ -1977,6 +1982,11 @@ function frame(/** @type {number} */ t) {
   if (covered) arrange()
   else render(calm > 2)
   stage.feed(MOVING)
+  // While a telephone is still getting its covers, what is slow may be the getting: its card is judged again once they are there.
+  if (handheld && !arrived && allMade()) {
+    arrived = true
+    if (quality.afresh()) owed = t + finerWaits
+  }
   // Only whole pictures say what the card can do, and not the first after a rest.
   const was = quality.level()
   // What it takes to draw what stands still says nothing of how it moves.
@@ -1984,7 +1994,7 @@ function frame(/** @type {number} */ t) {
     owed = quality.level() < was ? t + finerWaits : t
     // The next one up is tried now and then, and holds for as long as nothing hard is asked: it is no proof.
     const above = levels.length - 1 - quality.level()
-    if (handheld && above !== 1) remember(LEAST, above ? '' : stage.card)
+    if (handheld && arrived && above !== 1) remember(LEAST, above ? '' : stage.card)
   }
   // On a phone it is often the page that is late, with many cases to tell the card about: fewer pixels would only be uglier.
   worked = performance.now() - from
@@ -4799,7 +4809,7 @@ Object.assign(window, {
     /** The small ones: how many there are, and whether there is nothing left to do. */
     glimpses: () => glimpses?.state(state.goal) ?? null,
     /** And so does every other there is room for. */
-    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
+    ready: allMade,
     /** What is behind the shelf, for the tools. */
     theme: { get: themeChosen, set: (/** @type {string} */ name) => setTheme(themeFrom(name)) },
     backdrop: { get: () => backdrop?.id ?? 'plain', set: (/** @type {string} */ name) => { setBackground(backgroundFrom(name)); wake() }, lamps: () => backdrop?.lamps() ?? [], adding: () => backdrop?.adding(), settled: () => !backdrop || backdrop.settled(), look: lookBehind, scene: () => backdrop?.scene ?? null },

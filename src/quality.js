@@ -102,6 +102,18 @@ const EVEN = 1000 / 60
 const middle = (/** @type {number[]} */ list) => [...list].sort((a, b) => a - b)[list.length >> 1]
 
 /**
+ * A telephone that could not keep up has its card written down, by its name, and starts at the last level the next time. That
+ * is good for the one start: a slow day is not the card's measure, and one that cannot do better writes it down again.
+ * @param {{ read: () => string | null, write: (card: string) => void }} kept @param {string} card
+ * @returns {boolean} whether to start at the last level
+ */
+export function startsLast(kept, card) {
+  const known = kept.read() === card
+  if (known) kept.write('')
+  return known
+}
+
+/**
  * @param {number} [levels] @param {number} [first] the one to start at
  * @param {boolean} [wary] the first pictures, with few covers yet, are easier than what comes: the first finer level waits a little, and the next as long as any
  * @param {boolean} [stays] the last level is another way of drawing, for a card that cannot do the one before: that it keeps up there says nothing of the others, and each try is a movement that stumbles
@@ -111,6 +123,7 @@ export function createQuality(levels = LEVELS.length, first = 0, wary = false, s
   /** @type {number[]} */
   let recent = []
   let pace = 1000 / 60 // what the screen itself takes
+  let refresh = pace
   const least = () => stays && level === levels - 1
   let patience = least() ? MOST_PATIENCE : PATIENCE
   let changed = -Infinity
@@ -193,9 +206,22 @@ export function createQuality(levels = LEVELS.length, first = 0, wary = false, s
       skip = 3
       return true
     },
+    /** What was seen while things were still arriving says nothing of the card: it is judged from the start again. @returns {boolean} whether the level changed */
+    afresh() {
+      const was = level
+      level = wished = Math.max(first, most)
+      patience = least() ? MOST_PATIENCE : PATIENCE
+      changed = rose = borne = -Infinity
+      pace = refresh
+      highest = 0
+      recent = []
+      down = []
+      skip = 3
+      return level !== was
+    },
     /** Another screen. @param {number} ms what one of its frames takes */
     screen(ms) {
-      pace = Math.max(4, Math.min(50, ms))
+      pace = refresh = Math.max(4, Math.min(50, ms))
       highest = 0
       recent = []
     }
