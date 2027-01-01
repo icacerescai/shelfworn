@@ -6,7 +6,7 @@ import { search, searchIndex } from './search.js'
 
 /** @typedef {import('./art.js').Album & { volume?: import('./comics.js').Item['volume'] }} Thing */
 /** @typedef {import('./search.js').SearchMedium} Medium */
-/** @typedef {import('./search.js').SearchEntry & { thing: Thing, title: string, kind: 'disc' | 'track' | 'comic' | 'book', cover: string }} Entry */
+/** @typedef {import('./search.js').SearchEntry & { thing: Thing, title: string, track?: string, kind: 'disc' | 'track' | 'comic' | 'book', cover: string }} Entry `track`: of a song, its own id */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
 const MEDIA = /** @type {const} */ (['all', 'music', 'comics', 'books'])
@@ -17,7 +17,7 @@ const LAYOUT = ['1234567890', 'abcdefghij', 'klmnopqrst', 'uvwxyz']
 const [STRETCH, SHRINK] = [260, 180]
 const CURVE = 'cubic-bezier(0.32, 0.72, 0, 1)'
 
-/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, cover: (volume: NonNullable<Thing['volume']>) => Promise<ImageBitmap>, choose: (thing: Thing, medium: Medium) => void, away: boolean }} page */
+/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ id: string, title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, cover: (volume: NonNullable<Thing['volume']>) => Promise<ImageBitmap>, choose: (thing: Thing, medium: Medium, track?: string) => void, away: boolean }} page */
 export function createSearch(opener, panel, page) {
   const title = make('h1')
   title.id = 'search-title'
@@ -59,7 +59,7 @@ export function createSearch(opener, panel, page) {
   const found = new Map()
   /** All of it in the order of the shelf that is chosen. @type {ReturnType<typeof searchIndex<Entry>> | null} */
   let index = null
-  /** @type {Map<string, { title: string }[]>} */
+  /** @type {Map<string, { id: string, title: string }[]>} */
   const tracksKept = new Map()
   /** A result is made once, and keeps its picture while what is typed changes. @type {Map<string, HTMLButtonElement>} */
   const rows = new Map()
@@ -121,7 +121,7 @@ export function createSearch(opener, panel, page) {
     button.type = 'button'
     button.dataset.id = entry.thing.id
     button.dataset.entry = entry.id
-    button.addEventListener('click', () => { chosen = true; panel.close(); page.choose(entry.thing, entry.medium) })
+    button.addEventListener('click', () => { chosen = true; panel.close(); page.choose(entry.thing, entry.medium, entry.track) })
     rows.set(entry.id, button)
     const { volume } = entry.thing
     if (volume) paint(picture, volume)
@@ -345,7 +345,8 @@ export function createSearch(opener, panel, page) {
     else if (hit(0) && document.activeElement instanceof HTMLButtonElement) document.activeElement.click()
   }
   // Back where it was opened from; with something taken out, the next press is for that and not for the search again.
-  panel.addEventListener('close', () => { generation++; if (chosen) opener.blur(); else opener.focus() })
+  // It is heard at the browser's next picture: one that was opened again by then is a new search, and goes on.
+  panel.addEventListener('close', () => { if (panel.open) return; generation++; if (chosen) opener.blur(); else opener.focus() })
   /** @param {Thing} thing */
   function coverOf(thing) {
     return thing.hasCover ? `/api/cover/${encodeURIComponent(thing.id)}${page.away ? '?size=512' : ''}` : ''
@@ -404,7 +405,7 @@ export function createSearch(opener, panel, page) {
       if (turn !== generation) return
       for (const { thing, tracks } of batch) {
         const cover = coverOf(thing)
-        found.get(thing.id)?.push(...searchIndex(tracks.map((track, n) => /** @type {Entry} */ ({ id: `${thing.id}:${n}`, thing, medium: 'music', song: true, title: track.title, kind: 'track', cover, names: [track.title] }))))
+        found.get(thing.id)?.push(...searchIndex(tracks.map((track, n) => /** @type {Entry} */ ({ id: `${thing.id}:${n}`, thing, medium: 'music', song: true, title: track.title, track: track.id, kind: 'track', cover, names: [track.title, thing.artist, thing.title] }))))
       }
       // Redraw periodically rather than for each disc; typing takes in what has come since.
       index = null
@@ -419,5 +420,6 @@ export function createSearch(opener, panel, page) {
   const fits = () => panel.style.setProperty('--seen', `${window.visualViewport?.height ?? window.innerHeight}px`)
   window.visualViewport?.addEventListener('resize', fits)
   opener.addEventListener('click', () => void open())
-  return { open, pad, translate: () => { translate(); if (panel.open) draw() } }
+  // A disc may have other songs now, or the same ones better named: they are asked for again the next time.
+  return { open, pad, forget: () => tracksKept.clear(), translate: () => { translate(); if (panel.open) draw() } }
 }

@@ -211,9 +211,16 @@ for (const phone of [false, true]) {
     await empty()
     await page.type('#search-panel input', 'Song 7')
     await page.waitForFunction(() => [...document.querySelectorAll('.search-result strong')].some((e) => e.textContent === 'Song 7'))
-    const id = await page.$eval('.search-result', (e) => /** @type {HTMLElement} */ (e).dataset.id)
+    const [id, entry] = await page.$eval('.search-result', (e) => [/** @type {HTMLElement} */ (e).dataset.id ?? '', /** @type {HTMLElement} */ (e).dataset.entry ?? ''])
+    // These songs have no sound in them: what is asked of the player is heard here.
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.asked = []
+      w.cds.player.play = (/** @type {string[]} */ ...what) => { w.asked.push(what); return Promise.resolve() }
+    })
     await click('.search-result')
     await page.waitForFunction((wanted) => /** @type {any} */ (window).cds.state.chosen?.album.id === wanted, {}, id)
+    assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).asked), [[id, collection.tracks(id)[Number(entry.split(':')[1])].id]], 'the song that was chosen is not the one asked for')
     // With something out, the next press is for it: the search has not taken the focus back.
     assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-button')
     const away = async () => {
@@ -303,5 +310,52 @@ for (const phone of [false, true]) {
     await page.waitForFunction(() => !/** @type {any} */ (window).cds.comics?.inHand(), { timeout: 30000 })
     assert.equal(await page.$eval('#search-panel', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
     console.log(`${phone ? 'phone' : 'PC'}: search opened and a comic chosen with a controller`)
+  } finally { await close() }
+}
+
+// A disc whose songs are better named after the page has them: the search learns it as the app learns that the library changed.
+{
+  const made = pretendCollection(3)
+  const tracks = made.tracks
+  let first = 'Amber Harbour'
+  made.tracks = (id) => tracks(id).map((track, i) => (i ? track : { ...track, title: first }))
+  let discs = 3
+  const library = /** @type {any} */ ({ status: () => ({ phase: 'ready', read: 3, total: 3, discs, version: 1, art: 0, songs: 0, online: false, folders: [{ path: 'made', trouble: null, closed: 0, discs }] }), glance() {}, again() {} })
+  const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection: made, library, query: 'auto' })
+  try {
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
+    const found = async (/** @type {string} */ typed, /** @type {number} */ many) => {
+      await page.keyboard.press('/')
+      await page.waitForSelector('#search-panel[open] .search-result')
+      await page.type('#search-panel input', typed)
+      await page.waitForFunction((many) => !/Looking/.test(document.querySelector('.search-status')?.textContent ?? '') && document.querySelectorAll('.search-result').length === many, { timeout: 30000 }, many).catch(async (error) => {
+        const seen = await page.evaluate(() => [/** @type {HTMLInputElement} */ (document.querySelector('#search-panel input')).value, ...[...document.querySelectorAll('.search-result, .search-status')].map((e) => e.textContent)])
+        throw new Error(`"${typed}" was to list ${many}; typed and listed: ${JSON.stringify(seen)}`, { cause: error })
+      })
+      await page.click('#search-panel .search-close')
+      await page.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.querySelector('#search-panel')).open))
+    }
+    await found('amber', 3)
+    first = 'Lantern at Noon'
+    discs = 4
+    // The page looks at its library every few seconds: the search asks for the songs again the next time it is opened.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await page.waitForResponse((response) => response.url().endsWith('/api/library'), { timeout: 60000 })
+    await page.waitForResponse((response) => response.url().endsWith('/api/library'), { timeout: 60000 })
+    await found('lantern', 3)
+    await found('amber', 0)
+    console.log('a song that was renamed is found by its new name')
+    // The browser says that a dialog shut at its next picture, which a slow machine takes long to draw. Shut and opened
+    // again before that, the search looks through the songs all the same.
+    await page.keyboard.press('/')
+    await page.waitForSelector('#search-panel[open] .search-result')
+    await page.evaluate(() => {
+      const panel = /** @type {HTMLDialogElement} */ (document.querySelector('#search-panel'))
+      panel.close()
+      ;/** @type {HTMLButtonElement} */ (document.querySelector('#search-button')).click()
+    })
+    await page.type('#search-panel input', 'lantern')
+    await page.waitForFunction(() => document.querySelector('.search-status')?.textContent === '' && document.querySelectorAll('.search-result').length === 3, { timeout: 30000 })
+    console.log('a search opened again at once looks through the songs')
   } finally { await close() }
 }
