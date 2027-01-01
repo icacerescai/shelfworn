@@ -1910,8 +1910,9 @@ function seenNow() {
 function shelfView() {
   const zoom = shelfZoom()
   // A volume is read as large as the window, whatever the shelf's size and place were.
-  const out = comics?.away() ?? 0
-  return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), lift: share(mix, (v) => v.lift?.() ?? 0) * (1 - out), dusk: out }
+  // That goes with it evenly: at another pace than its own, it would rush at first and then come back a little.
+  const out = Math.max(0, comics?.turned() ?? 0)
+  return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), lift: share(mix, (v) => v.lift?.() ?? 0) * (1 - out), dusk: comics?.away() ?? 0 }
 }
 /** What is over the shelf comes with the first of what is on it. */
 function dress() {

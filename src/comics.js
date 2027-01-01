@@ -1275,6 +1275,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     look: (now) => { eye = now },
     /** How far the shelf is from the eye, from 0 to 1, for the one that is out: most of it at once, or its far edge would go through the ones it turns before. */
     away: () => outs().reduce((most, { state }) => Math.max(most, 1 - (1 - Math.min(1, Math.max(0, state.turn))) ** 2), 0),
+    /** And how far that one is on its way to the eye, in the picture: what is looked at goes with it, step by step. */
+    turned: () => outs().reduce((most, { state }) => Math.max(most, Math.min(1, state.turn)), 0),
     /**
      * Where a volume is, and how it looks there. @param {Item} item @param {number} slot @param {{ position: Vector3, quaternion: import('three').Quaternion }} pose a case's, in that place @param {Mix} mix @param {number} focus @param {number} aside how far back the shelf is for the one that is out, in centimetres
      * @returns {Pick<Placed, 'position' | 'quaternion' | 'scale' | 'book' | 'focus' | 'fade'> | null}
