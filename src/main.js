@@ -5,8 +5,8 @@ import { seeded } from './art.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
-import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
+import { ACROSS, albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, frameIn, standBack, pullOf, viewOf, windowOn } from './layouts.js'
+import { FARTHEST, seenBy, settled, slack } from './zoom.js'
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { askForget, createForget } from './forget.js'
@@ -42,7 +42,7 @@ import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createLoudness } from './loudness.js'
 import { createReopen, placeIn } from './reopen.js'
-import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
+import { createHud, FIRST, LEAVES, LONGER, placeOf, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
 import { createSearch } from './search-panel.js'
@@ -764,7 +764,7 @@ const hand = { down: false, moves: false, rolls: false, slides: /** @type {boole
 /** Whether the last thing used was the keyboard; `here`: and it is on the shelf, or on what came out of it; `glow`: how much that stands out. */
 const keyboard = { used: false, here: false, glow: 0, repeats: false }
 const HELD_GLOW = 2.2 // of what is out: close, its plastic gives back a third of the light, so to the eye it is softer than on the shelf
-/** The picture's size and place, and where they are going. `asked`: the size the hand asks for, before it stops at normal. */
+/** The picture's size and place, and where they are going. `asked`: the size the hand asks for, before it stops at a limit. */
 const zoom = { z: 1, x: 0, y: 0, toZ: 1, toX: 0, toY: 0, asked: 1 }
 /** The size and place that are not in use: the shelf's while a case is out, and those the last case had while it is not. */
 const other = { ...zoom }
@@ -1106,7 +1106,7 @@ function stepZoom(dt) {
 /** The picture never shows what is outside of it, and there is always some case in its middle. */
 function holdZoom() {
   const most = zoom.toZ === normalSize() ? 0 : slack(zoom.toZ, farthest()) // at normal size it is in the middle
-  const [x0, y0, x1, y1] = stage.extent(state.chosen ? placed.slice(0, 1) : placed)
+  const [x0, y0, x1, y1] = stage.extent(placed.slice(0, 1))
   const within = (/** @type {number} */ v, /** @type {number} */ from, /** @type {number} */ to) =>
     Math.max(-most, -Math.max(0, to) * zoom.toZ, Math.min(most, -Math.min(0, from) * zoom.toZ, v))
   zoom.toX = within(zoom.toX, x0, x1)
@@ -1115,7 +1115,7 @@ function holdZoom() {
 
 /** Moves the closer picture, in half pictures. @param {number} x @param {number} y @param {boolean} [softly] instead of with the hand */
 function moveZoom(x, y, softly = false) {
-  if (zoom.toZ === normalSize()) return
+  if (!inspecting() || zoom.toZ === normalSize()) return
   const { toX, toY } = zoom
   zoom.toX += x
   zoom.toY += y
@@ -1128,22 +1128,7 @@ function moveZoom(x, y, softly = false) {
   wake()
 }
 
-/** While the discs go by, the picture goes along so that the one in front is in sight, whatever moves them. */
-function keepFront() {
-  if (state.chosen || zoom.toZ === normalSize() || fingers.pinching()) return
-  const [x, y] = spotOf(viewOf(state.view), aspect(), handheld, 0, 0, chances.get(rows.album(Math.round(state.goal))?.id ?? ''))
-  Object.assign(zoom, { toX: bringing(x, zoom.toZ, zoom.toX), toY: bringing(y, zoom.toZ, zoom.toY) })
-  holdZoom()
-  nearSoon()
-}
-/** How many times farther than at normal size a hand goes now, across and down. @param {number} [scale] what a pixel across takes, against the view's own @returns {[number, number]} */
-function heavy(scale = 1) {
-  const view = viewOf(state.view)
-  const [across, down] = strideOf(view, aspect(), handheld)
-  const pull = pullNow()
-  return [heavier(zoom.z, (across * canvas.clientWidth) / 2, pull[0] * (view.rows ? 1 : scale)), heavier(zoom.z, (down * canvas.clientHeight) / 2, pull[1])]
-}
-const pullNow = () => pullOf(viewOf(state.view), aspect(), handheld, canvas.clientWidth, canvas.clientHeight)
+const pullNow = () => pullOf(viewOf(state.view), aspect(), canvas.clientWidth, canvas.clientHeight)
 
 /** Of the view that has them, also while going to another. */
 const ROWS = Math.max(0, ...VIEWS.map((v) => v.rows ?? 0))
@@ -1183,25 +1168,27 @@ function closest(cases) {
 
 /** The words of a song are beside its case, and not under it: the two are one thing that already fills the window. */
 const wordsBeside = () => Boolean(state.chosen?.reading) && !reading().stacked
-/** The farthest it goes now: a view's own, or the one case close up, which with words beside it goes no farther than normal. */
-const farthest = () => (!state.chosen ? farthestIn(viewOf(state.view), aspect()) : wordsBeside() ? 1 : FARTHEST)
-/** Normal size now. A case is taken out to be looked at: it fills the window, at 1. */
-const normalSize = () => (state.chosen ? 1 : normalIn(aspect(), handheld))
-/** The person has a size for the collection and another for the case taken out. */
-const sizeKey = () => (state.chosen ? 'case-size' : 'size')
-
-/** What is still to be written down of the person's size. @type {[string, string] | null} */
-let unkept = null
-let keepTimer = 0
-function keep() {
-  clearTimeout(keepTimer)
-  if (unkept) remember(...unkept)
-  unkept = null
+/** Only what is taken out and shut is looked at closer or farther: the shelf is framed, and an open case stays put. */
+const inspecting = () => Boolean(state.chosen && turns(state.chosen))
+/** The farthest that goes: with the words beside it, no farther than normal. */
+const farthest = () => (wordsBeside() ? 1 : FARTHEST)
+/** What the margin and the rows of buttons take of the window: asked of the page once for each shape of it. @type {Parameters<typeof frameIn>[3] | null} */
+let rowsTaken = null
+function takenNow() {
+  if (rowsTaken) return rowsTaken
+  const [over, under] = [$('more').getBoundingClientRect(), $('views').getBoundingClientRect()]
+  const side = over.height ? Math.max(0, innerWidth - over.right) : 16
+  const top = (over.height ? over.bottom : side + 48) + side
+  const now = { side, top, bottom: under.height ? innerHeight - under.top + side : top }
+  // Before the buttons are on the page it is a guess, and is asked again.
+  if (over.height && under.height) rowsTaken = now
+  return now
 }
-function restingSize() {
-  keep()
-  return Math.max(farthest(), remembered(remember(sizeKey())) ?? normalSize())
-}
+/** How the shelf is framed, whatever is out in front of it. */
+const framed = () => frameIn(viewOf(state.view), canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, takenNow(), collection !== 'music')
+/** Normal size and place now: a case is taken out to be looked at, and fills the window at 1. */
+const normal = () => (state.chosen ? { size: 1, y: 0 } : framed())
+const normalSize = () => normal().size
 
 /** How close it can come about some of the cases, by their places, and the one in front. @param {number[]} [places] */
 function closestAt(places = []) {
@@ -1210,11 +1197,12 @@ function closestAt(places = []) {
 }
 
 /**
- * Brings the picture closer, or further, about a point of it. @param {number} times @param {number} x @param {number} y from -1 to 1
+ * Brings what is taken out closer, or further, about a point of the picture. @param {number} times @param {number} x @param {number} y from -1 to 1
  * @param {boolean} [held] by fingers, which it follows at once
  * @returns {number} how much of `times` there was room for
  */
 function zoomBy(times, x, y, held = false) {
+  if (!inspecting()) return 1
   const page = [((x + 1) / 2) * canvas.clientWidth, ((1 - y) / 2) * canvas.clientHeight]
   const under = stage.pick(placed, page[0], page[1])
   const was = zoom.asked
@@ -1225,36 +1213,18 @@ function zoomBy(times, x, y, held = false) {
   zoom.toZ = to
   holdZoom()
   if (held) Object.assign(zoom, { z: zoom.toZ, x: zoom.toX, y: zoom.toY })
-  keepSize(held)
   nearSoon()
   wake()
   if (times > 1) usage.note('feature', 'closer')
   return zoom.asked / was
 }
 
-/**
- * A size up to 1 is the person's once the hand rests there; closer is for looking at something, and ends with it.
- * Resting at normal is having no size of their own: what is normal can change as the telephone turns.
- * @param {boolean} held by fingers, which can stay still a while and go on: theirs is written down when the last one lifts
- */
-function keepSize(held) {
-  clearTimeout(keepTimer)
-  // Where it can go no farther than normal, normal says nothing of what the person likes.
-  unkept = zoom.toZ <= 1 && farthest() < 1 ? [sizeKey(), zoom.toZ === normalSize() ? '' : String(zoom.toZ)] : null
-  if (unkept && !held) keepTimer = window.setTimeout(keep, 300)
-}
-
-/** To the person's size, in the middle. @param {boolean} [atOnce] in the dark, between one thing and the next */
+/** To normal size, in the middle. @param {boolean} [atOnce] in the dark, between one thing and the next */
 function zoomRest(atOnce = false) {
-  const size = restingSize()
-  Object.assign(zoom, { toZ: size, toX: 0, toY: 0, asked: size }, atOnce ? { z: size, x: 0, y: 0 } : {})
+  const { size, y } = normal()
+  Object.assign(zoom, { toZ: size, toX: 0, toY: y, asked: size }, atOnce ? { z: size, x: 0, y } : {})
   nearSoon()
   wake()
-}
-/** To normal size, forgetting the person's own. */
-function zoomNormal() {
-  unkept = farthest() < 1 ? [sizeKey(), ''] : null
-  zoomRest()
 }
 
 let nearTimer = 0
@@ -1403,7 +1373,6 @@ function step(/** @type {number} */ dt) {
       if (restful.matches) state.fade = 1
     }
   } else state.fade = Math.min(1, state.fade + dt / EXIT)
-  if (state.scroll !== state.goal || state.side) keepFront()
   // With less motion, what is on its way is there.
   // One taken out leaves its place slower than it comes, or it would be swung past the hand.
   const pace = state.goal === state.thrown || state.chosen ? PACE.glide : PACE.step
@@ -1566,7 +1535,7 @@ function poseOnShelf({ album, at }, fov, wider, since = state.since) {
   const pose = poseAmong(
     at.map((l) => ({
       share: shares[l.layer] ?? 0,
-      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
+      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl, tall: aspect() < ACROSS })
     })),
     chance[0]
   )
@@ -1724,8 +1693,8 @@ function arrange() {
 
 /** For what asks a volume for a disc's skin: how many pixels its cover has. @type {Skin} */
 const PAPER = { ...plain.classic, native: 1000 }
-/** How the views are seen now: on a phone held upright, through a tall window. */
-const through = () => windowOn(mix, aspect(), handheld)
+/** How the views are seen now: in a window much taller than wide, through a tall window of their own picture. */
+const through = () => windowOn(mix, aspect())
 const WHOLE = { z: 1, x: 0, y: 0 }
 const mixed = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) => a + (b - a) * t
 /** The shelf's own size and place, whichever is in use. */
@@ -1785,7 +1754,6 @@ function uncover() {
   const away = BUTTONS.some((e) => e.classList.contains('aside'))
   if (away === document.body.classList.contains('covered')) return
   document.body.classList.toggle('covered', away)
-  tellHint()
 }
 /** @param {Placed} c @param {HTMLElement} e */
 function reaches(c, e) {
@@ -2535,7 +2503,7 @@ function leave() {
   sendBack(state.chosen)
   swapZoom()
   // The shelf is as it was left; only the window may have changed.
-  if (zoom.toZ <= 1) zoomRest(true)
+  zoomRest(true)
   controls()
   wake()
 }
@@ -2544,6 +2512,8 @@ function toggleLid() {
   const c = state.chosen
   if (!c) return
   c.opening = !c.opening
+  // Open it stays in its place: a size it was looked at in goes with the turn it was given.
+  if (c.opening) zoomRest()
   if (!c.opening && isDouble(c.album)) faceDisc(c, 0)
   tellQuiet(c)
   notices.gone('list')
@@ -2889,24 +2859,42 @@ const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #hel
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
+/** The fingers that are down, and whether they found the controls there. @type {Set<number>} */
+const fingersDown = new Set()
+let found = false
+const place = () => placeOf({ out: isOut(), open: Boolean(state.chosen?.opening), reads: comics?.holds() === 'reading', lyrics: showsWords() })
 const hud = createHud({
-  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || keyboard.used || keyboard.here || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
+  held: () => !LEAVES[place()] || (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
   changed(shown) {
     const { classList } = document.body
     classList.toggle('quiet', !shown)
-    // The touch that brings them is not for whatever comes up under it.
+    // The touch that brings them is not for whatever comes up under it, however long it takes to leave.
     classList.toggle('coming', shown && pointer === 'touch')
-    if (shown) setTimeout(() => classList.remove('coming'), 350)
+    if (shown) haveCome()
     else if (!keyboard.used) reachFor(-1)
     if (!shown) trayRises(false)
+    // They go out of sight and keep their room, or the case would take it. What a click left on one of them is let go: the next Enter is not for what is not seen.
+    if (!shown && onControl(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur()
     bar?.draw()
   }
 })
+function haveCome() {
+  setTimeout(() => { if (!fingersDown.size) document.body.classList.remove('coming') }, 350)
+}
+for (const what of ['pointerup', 'pointercancel']) addEventListener(what, (e) => { if (fingersDown.delete(/** @type {PointerEvent} */ (e).pointerId)) haveCome() }, { capture: true })
 for (const what of /** @type {const} */ (['pointermove', 'pointerdown'])) {
   addEventListener(what, (e) => {
     pointer = e.pointerType === 'touch' ? 'touch' : 'mouse'
     if (pointer === 'touch') {
-      if (onControl(e.target)) hud.come(TOUCH_STAY)
+      if (what === 'pointerdown') {
+        if (e.isPrimary) {
+          fingersDown.clear()
+          found = hud.shown()
+        }
+        fingersDown.add(e.pointerId)
+      }
+      // Any touch brings them, and does what it does all the same. What is read has its own way.
+      if (place() !== 'read') hud.come(TOUCH_STAY)
     } else if (what === 'pointerdown') hud.come()
     else hud.moved(e.clientX, e.clientY)
     if (!keyboard.used && !keyboard.here) return
@@ -2933,7 +2921,7 @@ addEventListener('keyup', (e) => {
   wake()
 })
 addEventListener('keydown', (e) => {
-  if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
+  if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come(LONGER)
 })
 const greeting = remember('seen') ? undefined : FIRST
 /** Away from the PC, and on the website, there is no guide. */
@@ -2943,19 +2931,6 @@ if (remember('tutorial') === null && existingUser) remember('tutorial', 'existin
 void signature?.over.then(() => {
   hud.come(greeting) // there is nothing to find under the signature
 })
-// On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
-// It is said once more the first time that what is out, made bigger, has them away.
-const hint = document.getElementById('hint')
-const hintKept = () => (document.body.classList.contains('covered') ? 'hint-bigger' : 'hint')
-function tellHint() {
-  if (hint) hint.hidden = !handheld || !things().length || remember(hintKept()) === 'seen'
-}
-tellHint()
-function hintSeen() {
-  if (!hint || hint.hidden) return
-  hint.hidden = true
-  remember(hintKept(), 'seen')
-}
 remember('seen', '1')
 
 // --- The hand ------------------------------------------------------------------------------------------
@@ -3013,11 +2988,9 @@ function letGo(along, down) {
   const smaller = Math.min(1, zoom.z)
   /** As fast as takes it there, when that is not as far as the hand threw it. @param {number} speed @param {number} far */
   const enough = (speed, far) => (speed * far > 0 ? Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(far) * PACE.glide * 1.25) : 0)
-  // Closer, a finger takes fewer of them along, but throws as many as at normal size.
   const narrow = pullScale(canvas.clientWidth)
-  const [across, below] = heavy(narrow)
   if (down) {
-    const lines = Math.max(-ROWS_THROWN, Math.min(ROWS_THROWN, restFor(state.side, (down * below) / smaller)))
+    const lines = Math.max(-ROWS_THROWN, Math.min(ROWS_THROWN, restFor(state.side, down / smaller)))
     if (lines) changeRow(lines)
     state.sideSpeed = enough(down / smaller, -state.side)
   }
@@ -3025,7 +2998,7 @@ function letGo(along, down) {
   const left = hand.left * along > 0 && performance.now() - hand.since < AGAIN ? hand.left : 0
   hand.left = 0
   // In rows a narrow window does not hurry the case under the finger, only the throw.
-  const throws = along * across * (viewOf(state.view).rows ? narrow : 1)
+  const throws = along * (viewOf(state.view).rows ? narrow : 1)
   state.goal = restFor(state.scroll + left, throws / smaller)
   state.speed = enough(along / smaller, state.goal - state.scroll)
   state.thrown = state.speed || state.sideSpeed ? state.goal : null // a hand that stopped first only puts it right
@@ -3126,7 +3099,7 @@ const fingers = createTouchGestures({
   view: () => ({
     // A volume in the hand is a case that is shut: it is turned, comes closer, and a tap on it is the next step.
     chosen: state.chosen !== null || inHand() !== null, turns: !state.chosen || turns(state.chosen), opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then) || hand.caught,
-    width: canvas.clientWidth, height: canvas.clientHeight, pull: pullNow(), heavy: heavy(pullScale(canvas.clientWidth)), rows: viewOf(state.view).rows ?? 0
+    width: canvas.clientWidth, height: canvas.clientHeight, pull: pullNow(), rows: viewOf(state.view).rows ?? 0
   }),
   pick: under,
   onList: (x, y) => listUnder(x, y) !== null,
@@ -3160,21 +3133,18 @@ const fingers = createTouchGestures({
   plastic: (x, y) => plasticUnder(x, y, EDGE.touch),
   turnTray: () => void turnTray(),
   toggleLid: () => (inHand() ? comics?.open() : toggleLid()),
-  hudTap() {
-    if (!hud.shown() && !document.body.classList.contains('covered')) hintSeen()
-    hud.tapped(TOUCH_STAY)
-  },
+  // On nothing, it sends them away if they were there as it came down.
+  hudTap: () => { if (found) hud.tapped(TOUCH_STAY) },
   onEdge: (y) => handheld && y >= $(state.chosen || inHand() ? 'close-up' : 'views').getBoundingClientRect().top,
   hudBring() {
     const covered = document.body.classList.contains('covered')
-    hintSeen()
     hud.come(TOUCH_STAY)
-    if (covered) inHand() ? comics?.closer() : zoomNormal()
+    if (covered) inHand() ? comics?.closer() : zoomRest()
     return covered
   },
   goToSounding: () => goToSounding(),
   zoomBy: (times, x, y) => (inHand() ? comics?.closer(times) ?? 1 : zoomBy(times, x, y, true)),
-  zoomNormal: () => (inHand() ? void comics?.closer() : zoomNormal()),
+  zoomNormal: () => (inHand() ? void comics?.closer() : zoomRest()),
   moveZoom: (x, y) => (inHand() ? undefined : moveZoom(x, y)),
   orbit: (dx, dy, dt) => turnCase(dx, dy, dt, Math.min(canvas.clientWidth, canvas.clientHeight)),
   stopInertia() {
@@ -3199,7 +3169,6 @@ for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['poi
     fingers[does]({ id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp })
     hand.down = fingers.active()
     if (inHand()) comics?.hold(hand.down, false)
-    if (!hand.down) keep() // also when Android took the fingers away
     if (!hand.down && !state.chosen && !Number.isInteger(state.goal)) settleSoon()
   })
 }
@@ -3253,8 +3222,8 @@ const mouse = { x: 0, y: 0 }
 const SLACK = 5
 /** How many places along, and rows down, a way of the mouse is worth. @param {number} dx @param {number} dy @returns {[number, number]} */
 function byMouse(dx, dy) {
-  const [pull, [across, down]] = [pullNow(), heavy()]
-  const [x, y] = [(dx * pull[0]) / across, (dy * pull[1]) / down]
+  const pull = pullNow()
+  const [x, y] = [dx * pull[0], dy * pull[1]]
   return viewOf(state.view).rows ? [x, y] : [x + y, 0]
 }
 canvas.addEventListener('pointerdown', (e) => {
@@ -3296,12 +3265,10 @@ canvas.addEventListener('pointermove', (e) => {
     hand.slides = Math.abs(e.clientY - from.y) > Math.abs(e.clientX - from.x) && longList() !== null && listUnder(from.x, from.y) !== null
     if (hand.slides) dragged.start(from.x, from.y)
   }
-  // Anywhere else an open case stays where it is. Made bigger, it is its picture that goes with the hand, as any that is larger than its window does.
-  const stays = c !== null && !turns(c) && !hand.slides
-  if (stays && zoom.toZ <= normalSize()) return
+  // Anywhere else an open case stays where it is.
+  if (c !== null && !turns(c) && !hand.slides) return
   canvas.classList.add('dragging')
   if (hand.slides) return dragged.move(e.clientX, e.clientY)
-  if (stays) return moveZoom((2 * dx) / canvas.clientWidth, (-2 * dy) / canvas.clientHeight)
   if (c || inHand()) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
     goAlong(...byMouse(dx, dy))
@@ -3334,7 +3301,7 @@ canvas.addEventListener('pointerup', (e) => {
     // Twice on nothing: back to normal size, or at it, to the disc that sounds.
     if (e.timeStamp - hand.missed >= 450) hud.come(LONGER)
     else if (inHand()) comics?.closer()
-    else if (zoom.toZ !== normalSize()) zoomNormal()
+    else if (zoom.toZ !== normalSize()) zoomRest()
     else goToSounding()
     hand.missed = e.timeStamp
     return
@@ -3443,14 +3410,11 @@ function enter() {
   else toggleLid()
 }
 
-/** The keys zoom about the case in front, or the middle of the one close up; up to 1, about the middle. They stop at normal. @param {number} times */
+/** The keys zoom about the middle of the case close up. They stop at normal. @param {number} times */
 function zoomKey(times) {
   const normal = normalSize()
   if ((zoom.asked - normal) * (zoom.asked * times - normal) < 0) times = normal / zoom.asked
-  if (zoom.asked * times <= 1) return zoomBy(times, 0, 0)
-  const front = placed[slots.indexOf(Math.round(state.goal))]
-  const { x, y } = state.chosen || !front ? { x: 0, y: 0 } : stage.discAt(front)
-  zoomBy(times, Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)))
+  zoomBy(times, 0, 0)
 }
 
 const browse = (/** @type {1 | -1} */ by) => {
@@ -3470,7 +3434,7 @@ const browse = (/** @type {1 | -1} */ by) => {
 /** One step back: what is wrong and in sight is closed, then what the bar offers is put away, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
   if (stopPick() || comics?.back() || notices.close() || putAway()) return true
-  if (zoom.toZ > 1) zoomRest()
+  if (zoom.toZ > normalSize()) zoomRest()
   else if (state.chosen?.opening) toggleLid()
   else if (state.chosen) leave()
   else return tutorial.skip()
@@ -3528,7 +3492,7 @@ const KEY = {
   '+': { act: () => zoomKey(1.25), held: true },
   '=': { act: () => zoomKey(1.25), held: true }, // where + needs Shift, the same key without it
   '-': { act: () => zoomKey(0.8), held: true },
-  0: { act: zoomNormal },
+  0: { act: () => zoomRest() },
   ' ': { act: playOrPause },
   MediaPlayPause: { act: playOrPause },
   '.': { act: () => skip(1) },
@@ -3610,7 +3574,10 @@ const panels = {
   reading: () => comics?.holds() === 'reading',
   barred: () => document.body.classList.contains('reader-bar-on'),
   idle: () => !state.then && !comics?.holds() && !hand.down && performance.now() - lastDid > BUSY_FOR,
-  did,
+  did() {
+    did()
+    if (place() !== 'read') hud.come(LONGER)
+  },
   usage: usage.there ? usage : undefined,
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
@@ -3667,7 +3634,7 @@ const panels = {
   },
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: () => goToSounding(), mute: KEY.m.act,
-    closer: KEY['+'].act, farther: KEY['-'].act, normal: zoomNormal, full: KEY.f.act,
+    full: KEY.f.act,
     quit: () => /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit?.(),
     guides: KEY.h.act,
     lyrics() {
@@ -3752,7 +3719,7 @@ const panels = {
       light: themed ? isLight() : undefined,
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -4090,8 +4057,12 @@ let still = 0
 function reshape() {
   if (spared) free = spared = freeNow()
   stage.reshape()
-  // A window of another shape may go farther, or not as far.
-  if (zoom.toZ <= 1 && restingSize() !== zoom.toZ) zoomRest(true)
+  // Another window is framed anew. What is looked at closer is left as it is.
+  rowsTaken = null
+  if (state.chosen) {
+    const { size, y } = framed()
+    Object.assign(other, { z: size, toZ: size, asked: size, x: 0, toX: 0, y, toY: y })
+  } else zoomRest(true)
   clearTimeout(still)
   still = window.setTimeout(async () => {
     const now = still
@@ -4724,9 +4695,9 @@ function goOn() {
   touches.did('play')
   void player.play(left.album.id, left.track, undefined, left.at)
 }
-/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight: with a controller nothing goes away */
+/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight */
 function putAway() {
-  if (!offered() || !(hud.shown() || document.body.classList.contains('controller-connected'))) return false
+  if (!offered() || !hud.shown()) return false
   withdrawOffer()
   return true
 }

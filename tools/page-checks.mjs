@@ -51,6 +51,8 @@ export const PARTS = {
     'node tools/look.mjs --only phone --shots shots/look',
     'node tools/look.mjs --only phone --letters 1.3 --scenes shelf,menu,settings,question,first',
     'node tools/look.mjs --only phone --letters 2 --scenes shelf,menu,settings-appearance',
+    // Where the bar hides once nothing is touched, and where it stays.
+    'node tools/bar-hides.mjs',
     // What is heard as somebody goes about the app: it is here because this part is short.
     'node tools/touches.mjs'
   ],
@@ -71,6 +73,8 @@ export const PARTS = {
   // And how the list reads, on the records of every colour.
   ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
+    // Nothing brings a view closer or farther, and in every shape of window the chosen thing is clear of the buttons.
+    'node tools/framing.mjs',
     'node tools/zoom.mjs',
     'node tools/letters.mjs',
     // The plastic of a case: the colours under it are those of the files, and one window crosses it as it turns.
@@ -101,9 +105,6 @@ export const PARTS = {
   // The music's button in the bar of a comic and of a book follows the press and the music: here because this part is short.
   trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs', 'node tools/comics/play.mjs'],
   more: [
-    // Closer than normal the discs still go by, with a finger and with what a PC has.
-    'node tools/closer.mjs --only phone',
-    'node tools/closer.mjs --only pc',
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs',
     'node tools/lyrics.mjs',

@@ -233,7 +233,7 @@ function buildSixView() {
   const view = VIEWS.find((v) => v.id === state.view) ?? VIEWS[0]
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
   const phone = aspect < 0.8
-  const { wide, x: slideX, back } = windowOn(only(view.id), aspect, phone)
+  const { wide, x: slideX, back } = windowOn(only(view.id), aspect)
 
   // Match src/stage.js lookFrom() camera math exactly
   stage.camera.fov = lensFor(view.fov, aspect, wide)
@@ -297,7 +297,7 @@ function buildSixView() {
     count++
   }
 
-  const audit = auditViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone }).find((a) => a.viewId === view.id)
+  const audit = auditViews({ width: canvas.clientWidth, height: canvas.clientHeight }).find((a) => a.viewId === view.id)
   const note = audit && audit.issues.length ? audit.issues.slice(0, 2).join(' · ') : 'No center-slot clipping detected'
   setCaption(
     `View: ${view.id} (unmodified src/views/${view.id}.js · 1:1 cm)`,
@@ -311,8 +311,7 @@ function buildOpenScene() {
   clearScene()
   const shelf = VIEWS.find((v) => v.id === 'shelf') ?? VIEWS[2]
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-  const phone = aspect < 0.8
-  const { wide, x: slideX, back } = windowOn(only('shelf'), aspect, phone)
+  const { wide, x: slideX, back } = windowOn(only('shelf'), aspect)
 
   stage.camera.fov = lensFor(shelf.fov, aspect, wide)
   stage.camera.near = 2
@@ -658,8 +657,7 @@ Object.assign(window, {
       return { triangles: totalTriangles, geometries: stage.renderer.info.memory.geometries, textures: stage.renderer.info.memory.textures }
     },
     audit() {
-      const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-      return auditViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone: aspect < 0.8 })
+      return auditViews({ width: canvas.clientWidth, height: canvas.clientHeight })
     },
     disposeAll() {
       clearScene()

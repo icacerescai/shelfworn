@@ -3,12 +3,12 @@ import { Buffer } from 'node:buffer'
 import sharp from 'sharp'
 
 /**
- * @param {{ pages: number, photos?: number, wide?: number, tall?: number, side?: number, quality?: number, width?: number, height?: number }} how `wide`, `tall`: of a page, in points; `width`, `height`: of a photo, in pixels, which is noise and so takes what a real one does
+ * @param {{ pages: number, photos?: number, wide?: number, tall?: number, side?: number, quality?: number, width?: number, height?: number, drawn?: Buffer[] }} how `drawn`: the photos, where they are to be looked at; `wide`, `tall`: of a page, in points; `width`, `height`: of a photo, in pixels, which is noise and so takes what a real one does
  * @returns {Promise<Buffer>}
  */
-export async function photoPdf({ pages, photos = 3, wide = 842, tall = 595, width = 900, height = 640, quality = 80 }) {
+export async function photoPdf({ pages, photos = 3, wide = 842, tall = 595, width = 900, height = 640, quality = 80, drawn }) {
   /** A few are enough: each page has its own copies in the file, as a scanned one does. @type {Buffer[]} */
-  const kinds = await Promise.all(Array.from({ length: 6 }, (_, i) => sharp({ create: { width, height, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 90 + i * 18, sigma: 26 } } }).blur(0.8).jpeg({ quality }).toBuffer()))
+  const kinds = drawn ?? await Promise.all(Array.from({ length: 6 }, (_, i) => sharp({ create: { width, height, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 90 + i * 18, sigma: 26 } } }).blur(0.8).jpeg({ quality }).toBuffer()))
   /** @type {Buffer[]} */
   const parts = [Buffer.from('%PDF-1.4\n%\xff\xff\xff\xff\n', 'latin1')]
   let at = parts[0].length

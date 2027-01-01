@@ -8,7 +8,7 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
   general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
-  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'size', 'full', 'awake', 'guides', 'preset', 'fine', ...KEYS],
+  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'full', 'awake', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'opening', 'touchLevel'],
   reading: ['side', 'light', 'sound', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
@@ -121,10 +121,6 @@ test('each row says how it is, and asks the page for the change', () => {
     row(id).act(at())
     assert.equal(last()[0], act)
   }
-  row('size').less(at())
-  row('size').more(at())
-  row('size').reset(at())
-  assert.deepEqual(asked.slice(-3).map(([a]) => a), ['act.farther', 'act.closer', 'act.normal'])
   row('textSize').more(at())
   assert.deepEqual(last(), ['text', { size: 21 }])
   row('textSize').less(at())

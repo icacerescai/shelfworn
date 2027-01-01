@@ -148,7 +148,7 @@ How long a telephone takes from the finger to the sound, only it can say. In the
 
 ## Fingers
 
-One finger goes along the discs at any size, and two zoom and move the picture. While the discs go by, the picture brings the one in front near its middle. `node tools/closer.mjs` tries it in the five views, and the same with a mouse, a wheel, a touchpad and the keys.
+One finger goes along the discs, and two zoom and move a closed case or volume that is in the hand. The shelf itself does not zoom: `node tools/zoom.mjs` tries it with fingers, and on a PC with the wheel and the keys.
 
 `src/touch-gestures.js` says what fingers do, for any page that is touched and not only this one; a mouse, a pen, the keys and a gamepad do not go through it. Back goes one step at a time: it closes what is open over the page, then takes the zoom out, shuts the lid, puts the disc back on the shelf, and leaves with the music on. With no folder chosen yet, it leaves.
 
@@ -156,7 +156,7 @@ The lyrics are the one exception, because they are words on the page and not par
 
 On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The five views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Crate and Floor stand back a little, so that case is whole. That is `windowOn`; `node tools/views-beside.mjs --gpu` draws both side by side.
 
-The controls hide by themselves. A tap on the bottom edge always brings them, with a case under it or not, and until that has been done once a line says so.
+The controls hide by themselves, where `docs/look.md` says. Any touch brings them and does what it does besides. One on the bottom edge is only for them, with a case under it or not.
 
 ## Moving evenly
 

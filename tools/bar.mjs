@@ -35,6 +35,25 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       if (Math.abs(all.left - (innerWidth - all.right)) > 1) out.push('the bar is not in the middle')
       boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0.5 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 0.5) out.push(`${a.id} lies over ${b.id}`) }))
       const [words, menu] = ['words', 'row-menu'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect())
+      // What is pressed is in one line, all of one size; on a telephone held upright the three of the player are together, and the rest as far from each other.
+      const pressed = boxes.filter(({ id }) => ['back', 'before', 'play', 'after', 'words', 'mute', 'row-menu'].includes(id)).sort((a, b) => a.r.left - b.r.left)
+      for (const { id, r } of pressed) {
+        if (Math.abs(r.top - pressed[0].r.top) > 1 || Math.abs(r.height - pressed[0].r.height) > 1) out.push(`${id} is not in line with ${pressed[0].id}`)
+        if (id !== 'words' && Math.abs(r.width - r.height) > 1) out.push(`${id} is not as wide as it is high`)
+      }
+      // Glass is for what leaves and what opens; the player is loose, and a word is solid.
+      for (const { id } of pressed) {
+        const s = getComputedStyle(/** @type {HTMLElement} */ (document.getElementById(id)))
+        const [ring, ground] = [s.boxShadow !== 'none', s.backgroundColor !== 'rgba(0, 0, 0, 0)']
+        const is = ring ? 'glass' : ground ? 'solid' : 'loose'
+        const asked = id === 'words' ? 'solid' : id === 'back' || id === 'row-menu' ? 'glass' : 'loose'
+        if (is !== asked && !document.getElementById(id)?.matches(':hover')) out.push(`${id} is ${is}, and is to be ${asked}`)
+      }
+      if (innerWidth < 601) {
+        const apart = pressed.slice(1).map(({ r }, i) => Math.round(r.left - pressed[i].r.right))
+        const [player, rest] = [apart.slice(1, 3), [apart[0], ...apart.slice(3)]]
+        if (apart.length !== 5 || [player, rest].some((all) => Math.max(...all) - Math.min(...all) > 1) || player[0] > rest[0]) out.push(`from one to the next there are ${apart} px`)
+      }
       if (words.width && menu.left - words.right < 7.5) out.push(`the lyrics are ${menu.left - words.right} px from the menu`)
       if (matchMedia('(pointer: coarse)').matches) for (const { id, r } of boxes) if (!id.startsWith('bar-') && Math.min(r.width, r.height) < 44) out.push(`${id} is small for a finger`)
       return out
@@ -138,6 +157,13 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 
     await page.evaluate(() => document.getElementById('words')?.click())
     await is('window.cds.state.chosen?.words === 1 && document.getElementById("words").getAttribute("aria-pressed") === "true"')
+    if (name === 'pc') {
+      const words = await page.$eval('#words', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, ink: getComputedStyle(e).color } })
+      await page.mouse.move(words.x, words.y)
+      await wait(400)
+      assert.equal(await page.$eval('#words', (e) => getComputedStyle(e).color), words.ink, 'under the mouse the letters of a full pill are not read')
+      await page.mouse.move(5, 5)
+    }
     await shot('words')
     await page.evaluate(() => document.getElementById('words')?.click())
     await is('document.getElementById("words").getAttribute("aria-pressed") === "false"')

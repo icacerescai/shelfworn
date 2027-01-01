@@ -1,5 +1,5 @@
-// When the controls show. At rest there is nothing on screen but the discs: they come with the mouse,
-// a tap on nothing or a key, and leave by themselves. Pure but for its clock: node --test checks it.
+// When the controls show. At rest there is nothing on screen but the discs: they come with the mouse, a tap on
+// nothing, a key or a controller, and leave by themselves where LEAVES says so. Pure but for its clock: node --test checks it.
 import { createStir } from './stir.js'
 
 const STAY = 2600 // milliseconds after the last thing that brought them
@@ -8,12 +8,22 @@ export const LONGER = 4500 // after a click on nothing, which asks for them
 export const FIRST = 9000 // the first time somebody opens it, to find out they are there
 
 /**
+ * Where they leave once nothing is touched, and where they stay: the one place that says it. With the case open they are
+ * what a player is for, and the case leaves their room at the foot, which would be a hole without them.
+ * What is read has a bar of its own, in src/reader, which leaves too.
+ */
+export const LEAVES = Object.freeze({ explore: true, inspect: true, play: false, read: true, lyrics: true })
+
+/** @param {{ out: boolean, open: boolean, reads: boolean, lyrics: boolean }} is `out`: something is in the hand; `open`: and it is a case with its lid open @returns {keyof typeof LEAVES} */
+export const placeOf = ({ out, open, reads, lyrics }) => (reads ? 'read' : open ? 'play' : lyrics ? 'lyrics' : out ? 'inspect' : 'explore')
+
+/**
  * @param {{
  *   changed: (shown: boolean) => void, held: () => boolean, now?: () => number,
  *   later?: (act: () => void, ms: number) => unknown, forget?: (timer: any) => void,
  *   doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null
  * }} how
- *   `held`: whether they have to stay: the pointer is on them, something is being dragged, a panel is open
+ *   `held`: whether they have to stay: the place is one they do not leave, the pointer is on them, something is being dragged, a panel is open
  */
 export function createHud({ changed, held, now = () => performance.now(), later = setTimeout, forget = clearTimeout, doc = typeof document === 'undefined' ? null : document }) {
   let shown = false

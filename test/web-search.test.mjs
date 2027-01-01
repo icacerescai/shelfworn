@@ -43,7 +43,9 @@ test('built search pages expose localized content, metadata and crawlable links'
       assert.match(html, /<meta property="og:image" content="https:\/\/shelfworn\.dev\/static\/share\.[A-Z0-9]{8}\.jpg"/)
       assert.match(html, /<meta name="twitter:card" content="summary_large_image"/)
       const structured = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html)?.[1] ?? '')
-      assert.equal(structured.description, path === '/' ? 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.' : 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.')
+      const says = path === '/' ? 'Try it in your browser, or get it free for Windows and Android. Your music, comics and books on a 3D shelf.' : 'Pruébalo en tu navegador, o descárgalo gratis para Windows y Android. Tu música, cómics y libros en un estante 3D.'
+      for (const meta of ['name="description"', 'property="og:description"', 'name="twitter:description"']) assert.ok(html.includes(`<meta ${meta} content="${says}" />`), meta)
+      assert.equal(structured.description, says)
       assert.equal(structured['@type'], 'SoftwareApplication')
       assert.equal(structured.name, 'Shelfworn')
       assert.equal(structured.operatingSystem, 'Windows 10, Windows 11, Android 8 or newer')
