@@ -176,7 +176,7 @@ function start(why = '') {
   show(true, 'lead', 'main', 'drop', 'sample', 'ways')
   show(back, 'second')
   sample(touch && !back, back)
-  show(false, 'reading')
+  show(false, 'reading', 'dots')
   dropsWelcome = true
   $('wall').replaceChildren(...shelf.covers.map((blob) => Object.assign(new Image(), { src: URL.createObjectURL(blob) })))
   say(why)
@@ -217,9 +217,10 @@ async function shelve(roots) {
   dropsWelcome = false
   show(false, 'main', 'second', 'drop', 'ways', 'sample')
   $('lead').textContent = ''
-  say('')
-  fetchAhead()
   const again = roots.every((r) => shelf.roots.some((was) => was.path === r.path))
+  say(again ? t.opening : fill(t.looking, { n: 0 }))
+  show(true, 'dots')
+  fetchAhead()
   if (!again) $('wall').replaceChildren()
   await give(roots)
   if (!again) await folders(roots)
@@ -228,8 +229,11 @@ async function shelve(roots) {
   const first = again ? null : await (await import('./reading.js')).follow({ say, fill, words: t, call, wall: $('wall'), bar: $('reading'), over: over.signal, wait, mark })
   if (first && !first.n) {
     // It is as if it had not been chosen: a shelf there was before is still the one to come back to.
+    tell('folder', { did: 'nothing' })
     await folders(shelf.roots)
-    return start(fill(t[first.why], { folder: names(roots) }))
+    start(fill(t[first.why], { folder: names(roots) }))
+    if (!shelf.roots.length) $('main').textContent = t.other
+    return
   }
   await keep({ roots: again ? shelf.roots.map((was) => ({ ...was, ...withHandle(roots.find((r) => r.path === was.path)) })) : roots.map((r) => ({ path: r.path, ...withHandle(r) })), n: first?.n ?? shelf.n })
   // The made-up shelf keeps its own under the same name, and that says nothing of this one.

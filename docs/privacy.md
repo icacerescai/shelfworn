@@ -91,7 +91,7 @@ To know what works and what does not, shelfworn.dev counts:
 - that the front page was seen, the pink button pressed or the opening skipped, how long the shelf took (in ranges), and whether the 3D shelf could not start and why;
 - which kind of thing is opened first and after (disc, comic, book or PDF), that a song started, and that a page was turned (once for each book);
 - the view chosen, light or dark, and the language;
-- that *Use my folder* was pressed, and whether a folder was chosen, cancelled or failed; which kinds it has and how many of each, in ranges (1 to 10, 11 to 100, 101 to 1000, more);
+- that *Use my folder* was pressed, and whether a folder was chosen, cancelled or failed, or had nothing the shelf can open; which kinds it has and how many of each, in ranges (1 to 10, 11 to 100, 101 to 1000, more);
 - downloads, by system; that Support was seen and its button to give was pressed; links to GitHub and Discord;
 - how long the shelf was used, in ranges; the version of the site; and, when you come from a link with a mark in it (`utm`), that mark. The mark is then taken out of the address.
 
