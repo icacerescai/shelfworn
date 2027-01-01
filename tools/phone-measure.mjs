@@ -9,6 +9,7 @@
 //
 // `--playing`: a disc is open and playing already, and only its part is done. Only numbers are kept, in
 // shots/phone-measure.json: a recording shows somebody's collection, and it is erased as soon as it is read.
+import './own-folder.mjs'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
