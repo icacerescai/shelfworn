@@ -43,7 +43,7 @@ class UsageTest {
         override fun close() = socket.close()
     }
 
-    @Test fun `this app has nowhere to send it, and with no address no connection is opened`() {
+    @Test fun `the one that is tried has nowhere to send it, and with no address no connection is opened`() {
         assertEquals("", BuildConfig.USAGE_ADDRESS)
         var opened = 0
         val usage = Usage(BuildConfig.USAGE_ADDRESS, BuildConfig.USAGE_SITE) { opened++; throw java.io.IOException() }
@@ -52,6 +52,11 @@ class UsageTest {
         assertEquals(0, opened)
     }
 
+    @Test fun `in a telephone that a PC makes up, the one for people sends nothing`() {
+        for (made in listOf("ranchu", "goldfish")) assertEquals("", addressOn(made, "https://shelfworn.dev/pulse/app", false))
+        assertEquals("https://shelfworn.dev/pulse/app", addressOn("qcom", "https://shelfworn.dev/pulse/app", false))
+        assertEquals("the one to be looked into says where by itself", "http://127.0.0.1:1/", addressOn("ranchu", "http://127.0.0.1:1/", true))
+    }
     @Test fun `only what looks like a notice gets out`() {
         val wrong = listOf<Pair<String, Any>>("name" to "Zarzamora", "value" to "Zarzamora", "value" to 3, "week" to "2027-01-05", "week" to "2027-01-04T10:17", "app" to "installed", "version" to "0.5.4 of Ana", "system" to "Redmi Note 12", "tenure" to "37 days", "file" to "Zarzamora.flac")
         for (change in wrong) assertNull("$change", usageBody(JSONArray().put(notice(change)), "made-up"))
@@ -60,7 +65,7 @@ class UsageTest {
         assertFalse(body.toString().contains("Zarzamora"))
         val payload = body.getJSONObject(0).getJSONObject("payload")
         assertEquals(setOf("website", "hostname", "url", "name", "timestamp", "data"), payload.keys().asSequence().toSet())
-        assertEquals("midnight of a Monday", 1799020800L, payload.getLong("timestamp"))
+        assertEquals("midday of a Monday", 1799064000L, payload.getLong("timestamp"))
         assertEquals(setOf("value", "app", "version", "system", "tenure"), payload.getJSONObject("data").keys().asSequence().toSet())
     }
 

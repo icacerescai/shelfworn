@@ -24,7 +24,7 @@ The program shows its pages from your own PC (`127.0.0.1`, which only your PC ca
 
 ## Telemetry
 
-From version [NEED: version], Shelfworn sends a few facts about how it is used. They tell us how many people use it, which parts they use and what fails.
+From version 0.5.4, Shelfworn sends a few facts about how it is used. They tell us how many people use it, which parts they use and what fails.
 
 It is on from the start, also when you update, except in the places named below. To turn it off or on, open *Settings*, then *About*, and press *Telemetry*. *See what is sent*, there, shows the last facts as they were sent. Turning it off deletes what Shelfworn kept on your device to count, and only your choice stays.
 

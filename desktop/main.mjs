@@ -34,7 +34,7 @@ try {
   const about = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
   BUILD = buildIdentity(about.shelfwornBuild)
   UPDATES = about.shelfwornUpdates ?? null
-  USAGE = about.shelfwornUsage ?? null
+  USAGE = doorFor(about.shelfwornUsage, process.env, { packaged: app.isPackaged, version: appVersion(app), build: BUILD, hidden: Boolean(process.env.SHELFWORN_HIDDEN) })
 } catch { /* ordinary builds have no test id */ }
 const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
@@ -84,7 +84,6 @@ if (updater) {
   app.on('quit', () => { if (next) spawn(next.file, next.args, { detached: true, stdio: 'ignore', cwd: PORTABLE ? dirname(next.file) : tmpdir() }).unref() })
 }
 
-USAGE = doorFor(USAGE, process.env)
 /** Whether the page before this one fell: the next that is whole tells it. */
 let fell = false
 // Apart from the page's, which can go nowhere but to its own server. With nowhere to go there is none, and the page does not ask.

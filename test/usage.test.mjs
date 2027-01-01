@@ -312,7 +312,7 @@ test('two notices have nothing in common but version, system, how long ago it be
   await sender.send(d.all())
   const [one] = JSON.parse(asked[0].body)
   assert.deepEqual(Object.keys(one.payload).sort(), ['data', 'hostname', 'name', 'timestamp', 'url', 'website'])
-  for (const { payload } of JSON.parse(asked[0].body)) assert.equal((payload.timestamp - 4 * 86400) % (7 * 86400), 0, 'midnight of a Monday')
+  for (const { payload } of JSON.parse(asked[0].body)) assert.equal((payload.timestamp - 4.5 * 86400) % (7 * 86400), 0, 'midday of a Monday: with midnight it was still Sunday in America, the week before')
   await close()
 })
 
@@ -428,9 +428,26 @@ async function listener(how = (_, res) => res.end('{}')) {
 }
 const NOTICE = { name: 'view', value: 'wave', week: '2027-01-04', app: 'installed', version: '0.5.4', system: 'Windows 11', tenure: 'before' }
 
-test('this version has no address, and with none nothing is asked of the network', async () => {
-  assert.equal(about.shelfwornUsage, null)
-  assert.equal(doorFor(about.shelfwornUsage, {}), null)
+const REAL = { address: 'https://shelfworn.dev/pulse/app', site: 'apps', trial: 'trials' }
+
+test('it goes to one address of our own, where the apps, the trials and the website are kept apart', () => {
+  const { address, site, trial } = about.shelfwornUsage
+  assert.equal(address, REAL.address)
+  for (const id of [site, trial]) assert.match(id, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+  assert.notEqual(site, trial)
+})
+
+test('only one for people counts as one: what is being made or tried sends nothing, or to the trials', () => {
+  const people = { packaged: true, version: '0.5.4', build: null, hidden: false }
+  assert.deepEqual(doorFor(REAL, {}, people), { address: REAL.address, site: 'apps' })
+  for (const change of [{ packaged: false }, { version: '0.5.4-trial' }, { build: 'abcdef123456' }, { hidden: true }]) {
+    assert.equal(doorFor(REAL, {}, { ...people, ...change }), null, JSON.stringify(change))
+    assert.deepEqual(doorFor(REAL, { SHELFWORN_USAGE: 'trial' }, { ...people, ...change }), { address: REAL.address, site: 'trials' })
+  }
+  for (const said of ['', 'apps', 'https://example.com/']) assert.equal(doorFor(REAL, { SHELFWORN_USAGE: said }, people), null, said)
+})
+
+test('with no address nothing is asked of the network', async () => {
   let asked = 0
   const sender = createSender({ where: null, fetch: async () => { asked++; throw new Error('asked') } })
   assert.equal(await sender.send([NOTICE]), 'away')
@@ -447,8 +464,8 @@ test('what the page is told of where it runs is in the list', () => {
 })
 
 test('the tools can only point it at this same PC', () => {
-  assert.deepEqual(doorFor(null, { SHELFWORN_USAGE: 'http://127.0.0.1:4000/' }), { address: 'http://127.0.0.1:4000/', site: 'made-up' })
-  for (const other of ['https://example.com/', 'http://127.0.0.1.example.com/', 'http://127.0.0.1:4000@example.com/', 'http://localhost:1/', 'http://127.0.0.1:80/../../x y', '', undefined]) assert.equal(doorFor(null, { SHELFWORN_USAGE: other }), null, other)
+  assert.deepEqual(doorFor(REAL, { SHELFWORN_USAGE: 'http://127.0.0.1:4000/' }, { packaged: false, version: '0.5.4', build: null, hidden: true }), { address: 'http://127.0.0.1:4000/', site: 'made-up' })
+  for (const other of ['https://example.com/', 'http://127.0.0.1.example.com/', 'http://127.0.0.1:4000@example.com/', 'http://localhost:1/', 'http://127.0.0.1:80/../../x y', '', 'trial', undefined]) assert.equal(doorFor(null, { SHELFWORN_USAGE: other }, { packaged: true, version: '0.5.4', build: null, hidden: false }), null, other)
 })
 
 test('there is one door: no other file says where it goes', () => {

@@ -14,6 +14,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -92,7 +93,7 @@ class MainActivity : ComponentActivity() {
     }
     private val onDisc = { it: Deck.Report -> emit(JSONObject().put("event", "scratch").put("trackId", it.song).put("at", it.at).put("tape", if (it.tape.isNaN()) JSONObject.NULL else it.tape).put("rate", it.rate).put("held", it.held).put("on", it.on)) }
     private val updates by lazy { if (BuildConfig.UPDATES_LIST.isEmpty()) null else Updates(this, { deck()?.at() != null || controller?.playWhenReady == true }) { emit(it.put("event", "update")) } }
-    private val usage = Usage(BuildConfig.USAGE_ADDRESS, BuildConfig.USAGE_SITE)
+    private val usage = Usage(addressOn(Build.HARDWARE, BuildConfig.USAGE_ADDRESS, BuildConfig.DEBUG), BuildConfig.USAGE_SITE)
     /** Whether the page before this one fell by itself: the next one tells it. Android also ends a page when it wants the memory, and that is no fault. */
     private var fell = false
     private val latency = if (BuildConfig.DEBUG) Latency { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() } else null

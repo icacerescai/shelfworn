@@ -19,7 +19,7 @@ private val LOOKS = mapOf(
     "system" to Regex("Android \\d{1,2}"), "tenure" to Regex("first week|2-4|5-12|13\\+|before"), "file" to Regex("[a-z0-9]{3,5}")
 )
 
-/** What goes out, as desktop/usage.mjs writes it: each notice by itself, with the midnight of its Monday. Null when there is nothing right to tell. */
+/** What goes out, as desktop/usage.mjs writes it: each notice by itself, with the midday of its Monday. Null when there is nothing right to tell. */
 internal fun usageBody(notices: JSONArray, site: String): String? {
     val all = JSONArray()
     for (i in 0 until minOf(notices.length(), 200)) {
@@ -36,10 +36,13 @@ internal fun usageBody(notices: JSONArray, site: String): String? {
             value.matches(looks)
         }) continue
         all.put(JSONObject().put("type", "event").put("payload", JSONObject().put("website", site).put("hostname", "app").put("url", "/").put("name", name)
-            .put("timestamp", monday.atStartOfDay(ZoneOffset.UTC).toEpochSecond()).put("data", data)))
+            .put("timestamp", monday.atTime(12, 0).toEpochSecond(ZoneOffset.UTC)).put("data", data)))
     }
     return if (all.length() == 0) null else all.toString()
 }
+
+/** Where the one for people sends it. In the telephone that a PC makes up nobody lives: one that is tried there is not a person. */
+internal fun addressOn(hardware: String, address: String, debug: Boolean) = if (!debug && hardware in setOf("ranchu", "goldfish")) "" else address
 
 /**
  * The one way out for what src/usage.js has to tell, on a phone; desktop/usage.mjs is the same on a PC. With no address there is
