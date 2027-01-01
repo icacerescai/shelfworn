@@ -565,7 +565,7 @@ try {
      * Where the page is, and whether what is on the shelf is 16 from each of its sides. @param {string} where
      */
     const margins = async (where) => {
-      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('all'); cds.hud.come(60000) })
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('all'); cds.hud.come(4000) })
       await wait(2000)
       const on = await page(() => {
         const gaps = (/** @type {string} */ selector) => {
@@ -589,7 +589,7 @@ try {
       const all = await page(() => {
         const w = /** @type {any} */ (window)
         w.low = []
-        w.cds.hud.come(60000)
+        w.cds.hud.come(8000)
         return [...document.querySelectorAll('#views button, #surprise')].filter((e) => e.checkVisibility()).map((e) => {
           const name = e.getAttribute('data-view') ?? e.id
           // It only says that it was pressed: the shelf stays as it is for the next one.
@@ -630,14 +630,17 @@ try {
       holds(came && went && moved === clear, `a swipe from the top shows the bars (${Boolean(came)}), over a page that does not move (${moved}), and they go by themselves (${went})`)
       await shell('cmd statusbar collapse')
       // One swipe goes back, as with the bars: from the disc to the shelf.
-      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music'); cds.choose(Math.round(cds.state.goal)) })
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music') })
+      await until(async () => (await state()).collection === 'music' && (await state()).shown, 'the discs', 60000)
+      await wait(2500)
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
       await until(async () => (await state()).out, 'a disc out')
       await wait(1500)
       await shell('input swipe 1 900 420 900 180')
       holds(await until(async () => !(await state()).out, 'it back', 6000).catch(() => false), 'one swipe from the side goes back')
       const after = await typed()
       holds(before.there && after.there && after.value === 'shelf' && before.value === 'shelf', `the keyboard writes: ${JSON.stringify([before, after])}`)
-      holds(givesWay(before) && givesWay(after), 'and the page ends where it begins, with the bars and without')
+      holds(givesWay(before) && givesWay(after), 'and a page that gives way to it ends where it begins, with the bars and without')
       await until(async () => !(await bars()), 'them gone after the keyboard', 9000).then(() => holds(true, 'after the keyboard there are no bars'), () => holds(false, 'the bars stay after the keyboard'))
       // Another window, and back.
       await shell('input keyevent 3')
@@ -679,7 +682,7 @@ try {
           await lowest(name)
         } else holds(stands.end < along - 40 && Math.abs((await taken())[1] - (await page('innerHeight'))) <= 1, `${name}: and ends where the buttons begin, at ${stands.end} of ${along}`)
         const got = await typed()
-        holds(got.value === 'shelf' && givesWay(got), `${name}: the keyboard writes and the page ends where it begins: ${JSON.stringify(got)}`)
+        holds(got.value === 'shelf' && givesWay(got), `${name}: the keyboard writes, and a page that gives way to it ends where it begins: ${JSON.stringify(got)}`)
       } else {
         const stands = await margins(`whole screen, ${name}`)
         holds(Math.abs(stands.end - along) <= 2, `${name}, whole screen: it goes to the glass, to ${stands.end} of ${along}`)
