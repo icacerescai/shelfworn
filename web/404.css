@@ -1,7 +1,7 @@
 @font-face { font-family: 'Schibsted Grotesk'; src: url('/static/font/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 * { box-sizing: border-box; }
 /* The two palettes of docs/look.md: this page has none of the app's styles. */
-:root { --page: #15111a; --ink: #f5ebdd; }
+:root { --page: #3b3435; --ink: #f5ebdd; }
 :root[data-theme="light"] { --page: #e6d6ab; --ink: #1c1722; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 18px/1.5 'Schibsted Grotesk', system-ui, sans-serif; }
 main { max-width: 42rem; min-height: 100vh; margin: auto; padding: 3rem 1.5rem; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }

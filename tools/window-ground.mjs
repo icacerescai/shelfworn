@@ -48,8 +48,8 @@ async function start(next) {
 }
 try {
   const never = await start(null)
-  assert.equal(never.ground, '#15111a', 'who never chose has it dark')
-  assert.equal(never.page, 'rgb(21, 17, 26)')
+  assert.equal(never.ground, '#3b3435', 'who never chose has it dark')
+  assert.equal(never.page, 'rgb(59, 52, 53)')
   assert.ok(!existsSync(kept), 'nothing is kept until something is chosen')
   console.log(`ok  nobody chose: dark, in a Windows that is ${never.system}`)
   assert.equal((await start('light')).ground, '#e6d6ab', 'it changes with the page')
@@ -58,11 +58,11 @@ try {
   assert.deepEqual([light.system, light.page, light.atFirst], ['light', 'rgb(230, 214, 171)', '#e6d6ab'], 'it starts light')
   console.log('ok  light: from the start after it was chosen')
   const dark = await start('system')
-  assert.deepEqual([dark.system, dark.page, dark.atFirst], ['dark', 'rgb(21, 17, 26)', '#15111a'], 'it starts dark')
+  assert.deepEqual([dark.system, dark.page, dark.atFirst], ['dark', 'rgb(59, 52, 53)', '#3b3435'], 'it starts dark')
   console.log('ok  dark: from the start after it was chosen')
   const system = await start(null)
   assert.equal(system.system, never.system, 'the system is asked again')
-  assert.equal(system.atFirst, system.system === 'light' ? '#e6d6ab' : '#15111a')
+  assert.equal(system.atFirst, system.system === 'light' ? '#e6d6ab' : '#3b3435')
   console.log(`ok  the system: ${system.system}, as Windows is`)
 } finally {
   await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})

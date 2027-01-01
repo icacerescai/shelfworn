@@ -6,20 +6,22 @@ The shelf is what is looked at. What is over it is little, quiet and always the 
 
 | | Dark | Light |
 |---|---|---|
-| Page, round the shelf and round a book | `#15111a` | `#e6d6ab` |
-| Panels | `#211c28` | `#f2e8cb` |
+| Page, round the shelf and round a book | `#3b3435` | `#e6d6ab` |
+| Panels | `#4a4242` | `#f2e8cb` |
 | What is read, and what is chosen | `#f5ebdd` | `#1c1722` |
-| What matters less | `#cbc1b7` | `#4d4146` |
-| Line round what floats | the cream, at 14 % | `#c9b683` |
+| What matters less | `#cfc6bc` | `#4d4146` |
+| Line round what floats | `#7e7272` | `#c9b683` |
 | The block | `#e0568f` | `#e0568f` |
 
 There is no other colour: not for a warning, not for a wait. What went wrong is said with words and more weight. The colours have their names at the top of `public/style.css`, and everywhere else only the names are written. The paper of a book, the covers and the 3D are not the page's, and this does not speak of them.
+
+By night a cover as dark as the page would be lost on it: its edge takes the colour of the line round what floats, and more the more alike they are (`src/volume/materials.js`). By day it is left as it is.
 
 ## Three shapes
 
 - **Pill**: everything that is pressed or chosen, whatever its size. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
 - **Sheet**, 28 px: a panel, a notice, a question, the bar of a reader.
-- **Card**, 20 px: what goes together inside a panel, a shade darker or lighter than it. No lines between.
+- **Card**, 20 px: what goes together inside a panel, a shade darker than it. No lines between.
 
 The bar of what is on its way is a thin pill. It fills as what is read is counted, and before that it stays still: a bar that moves without end takes from a slow telephone what it reads with. The words beside it say what is happening.
 
