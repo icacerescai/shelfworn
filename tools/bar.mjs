@@ -171,9 +171,9 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       await page.mouse.move(to.x, to.y, { steps: 6 })
       await page.mouse.up()
       const turned = await held()
-      assert.ok(turned.asked === rested.asked && turned.yaw !== rested.yaw, `a drag round the disc turns its case, and does not move the song: ${JSON.stringify([rested, turned])}`)
+      assert.deepEqual(turned, rested, 'a drag round the disc of an open case moves neither the case nor the song')
       // In the menu too the wheel is for the volume only over it, and only if it begins there.
-      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); document.getElementById('row-menu')?.click() })
+      await page.evaluate(() => { document.getElementById('row-menu')?.click() })
       await is('document.getElementById("menu").open')
       await wait(500)
       const volume = await page.$eval('#menu .vol-row input', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })

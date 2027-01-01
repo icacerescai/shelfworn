@@ -105,7 +105,7 @@ try {
       for (let n = 0; n < 20 && await over() > 0; n++) await press(12)
       await press(0)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.trackId?.endsWith('-0'), { timeout: 10000 })
-      // With the case out the right stick looks around it, and the volume stays where it was.
+      // An open case stays where it is, and the volume too. Shut, further down, the right stick looks around it.
       const pose = () => page.evaluate(() => { const { yaw, pitch } = /** @type {any} */ (window).cds.state.chosen; return { yaw, pitch } })
       const axes = (/** @type {number} */ x, /** @type {number} */ y) => page.evaluate((x, y) => { /** @type {any} */ (window).fakePad.axes.splice(2, 2, x, y) }, x, y)
       /** Holds the stick so until the page has read it. */
@@ -120,19 +120,8 @@ try {
         return pose()
       }
       const loud = await level()
-      let was = await pose()
-      assert.deepEqual(await push(0.1, -0.1), was, 'at rest nothing moves')
-      let now = await push(0.9, 0)
-      assert.ok(now.yaw > was.yaw && now.pitch === was.pitch, `sideways: ${JSON.stringify([was, now])}`)
-      was = now
-      now = await push(0, -0.9)
-      assert.ok(now.pitch > was.pitch && now.yaw === was.yaw, `up looks from above: ${JSON.stringify([was, now])}`)
-      was = now
-      now = await push(-0.7, 0.7)
-      assert.ok(now.pitch < was.pitch && now.yaw < was.yaw, `both at once: ${JSON.stringify([was, now])}`)
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      await readPad(page)
-      assert.deepEqual(await pose(), now, 'the angle stays when the stick is let go')
+      const still = await pose()
+      for (const [x, y] of [[0.1, -0.1], [0.9, 0], [0, -0.9], [-0.7, 0.7]]) assert.deepEqual(await push(x, y), still, `an open case, pushed ${x} ${y}`)
       assert.equal(await level(), loud, 'and the volume was never touched')
       await press(2)
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
@@ -187,6 +176,19 @@ try {
       assert.deepEqual([await level(), await pose()], [held, turned], 'taken out with the stick pushed, it waits')
       await axes(0, 0)
       await pause()
+      let was = await pose()
+      assert.deepEqual(await push(0.1, -0.1), was, 'at rest nothing moves')
+      let looks = await push(0.9, 0)
+      assert.ok(looks.yaw > was.yaw && looks.pitch === was.pitch, `sideways: ${JSON.stringify([was, looks])}`)
+      was = looks
+      looks = await push(0, -0.9)
+      assert.ok(looks.pitch > was.pitch && looks.yaw === was.yaw, `up looks from above: ${JSON.stringify([was, looks])}`)
+      was = looks
+      looks = await push(-0.7, 0.7)
+      assert.ok(looks.pitch < was.pitch && looks.yaw < was.yaw, `both at once: ${JSON.stringify([was, looks])}`)
+      await pause()
+      assert.deepEqual(await pose(), looks, 'the angle stays when the stick is let go')
+      assert.equal(await level(), held, 'and the volume was never touched')
       turned = await pose()
       await hold(0, -0.9)
       assert.ok((await pose()).pitch > turned.pitch, 'from the middle it looks')

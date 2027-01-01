@@ -251,8 +251,14 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await close()
         assert.equal(await ev(() => document.querySelectorAll('.reader').length), 0)
         await toHand('The Lamp at Kilometre Nine 2')
+        // Opened as a hand left it turned, it comes to its front; and a hand that is on it as it shuts turns nothing.
+        await ev(() => /** @type {any} */ (window).cds.comics.nudge(2, 0.4))
         await ev(() => /** @type {HTMLElement} */ (document.getElementById('read')).click())
         await until((s) => s.holds === 'reading' && still(s), 'Read does not open it')
+        assert.deepEqual(await facing(), { yaw: 0, pitch: 0 }, 'opened, it is still turned')
+        await ev(() => { const { comics } = /** @type {any} */ (window).cds; comics.shutPages(); comics.turnBy(0.4, 0.1, 0.016); comics.push(2, 0); comics.nudge(1, 0) })
+        await until((s) => s.holds === 'hand' && s.out.phase === 'held' && s.out.cover === 0, 'it does not come back to the hand')
+        assert.deepEqual(await facing(), { yaw: 0, pitch: 0 }, 'a hand turned it as it shut')
         await close()
       })
     }

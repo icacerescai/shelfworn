@@ -106,7 +106,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `L` | Show or hide the lyrics |
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
 | `N` | Find the disc that is playing |
-| `Shift` + arrows | Turn the case |
+| `Shift` + arrows | Turn the case, while it is closed |
 | `1` to `5` | Change the view; with a case of two discs open, `1` and `2` are its CDs |
 | `S` | Next order |
 | `H` | Show letters and years |
@@ -118,15 +118,15 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 
 ### Mouse
 
-Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it. To go to another moment of the song, drag its line in the bar. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, and along a list of tracks that is longer than the lid. With something in your hand it does nothing else: it changes the volume only with the pointer on the volume of the bar or of the menu. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a closed case to look at it from all sides. Open, it comes to its front and stays there: only the disc that plays goes round with your hand. To go to another moment of the song, drag its line in the bar. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, and along a list of tracks that is longer than the lid. With something in your hand it does nothing else: it changes the volume only with the pointer on the volume of the bar or of the menu. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
 
-With the words of a song beside its case, the wheel or a drag over them goes along them, and a click on a line plays from there. After a few seconds they go back to the line that is sung; a double click takes them there at once. Drag the case, and both turn together.
+With the words of a song beside its case, the wheel or a drag over them goes along them, and a click on a line plays from there. After a few seconds they go back to the line that is sung; a double click takes them there at once. Drag the case and it turns, while the words stay where they are.
 
 ### Size
 
 You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
 
-However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
+However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag. Zoomed in on an open case, a drag beside the disc moves it too, with the mouse or one finger, and at normal size it is in the middle again.
 
 ### Gamepad
 
@@ -142,9 +142,9 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | L1 R1 / LB RB | Change the view; in *Settings*, the section; while reading, the page; with a case of two discs open, its CD |
 | L2 R2 / LT RT | Change between All, Music, Comics and Books; while reading, hurry through the pages |
 | Right stick, up and down | Volume, with nothing taken out, and in the menu and the readers |
-| Right stick, with a case or volume taken out | Look around it: up, down and sideways |
+| Right stick, with a closed case or volume in your hand | Look around it: up, down and sideways |
 
-The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. The size of the picture is in *Settings*, in *Appearance*, and in a reader *Zoom* is a button of its bar. With something taken out the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On the shelf, a push that began sideways does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
+The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. The size of the picture is in *Settings*, in *Appearance*, and in a reader *Zoom* is a button of its bar. With something closed in your hand the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On the shelf, a push that began sideways does nothing. On an open case it does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
 
 ## Your files and your connection
 

@@ -192,34 +192,42 @@ try {
   await until((s) => s.out && s.list === 9, 'a tap takes a disc out')
   await wait(1300)
   await shot('out')
-  await page.touchscreen.tap(196, 400)
-  await until((s) => s.open === 1, 'another opens it')
   // The buttons themselves animate while they fade. Count only the case.
-  await page.waitForFunction(() => {
+  const buttonsGone = () => page.waitForFunction(() => {
     const { cds } = /** @type {any} */ (window)
     return !cds.hud.shown() && !cds.glass.changing()
   })
-  // Across the lid, below the hinge. On a tall phone the lower edge used to reach
-  // the hidden controls after a few degrees, rejecting every move after that.
   const drawn = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  const turnLid = async (/** @type {number} */ left, /** @type {number} */ y) => {
-    await page.evaluate(startTurn)
-    const swipe = await page.touchscreen.touchStart(left, y)
+  const swipe = async (/** @type {number} */ left, /** @type {number} */ y) => {
+    const finger = await page.touchscreen.touchStart(left, y)
     for (let x = left + 20; x <= left + 160; x += 20) {
-      await swipe.move(x, y)
+      await finger.move(x, y)
       await drawn()
     }
-    await swipe.end()
+    await finger.end()
+  }
+  // Shut, it goes round with the finger.
+  const turnCase = async (left = 118, y = 400) => {
+    await page.evaluate(startTurn)
+    await swipe(left, y)
     const turn = await page.evaluate(() => /** @type {any} */ (window).finishTurn())
-    assert.ok(turn.rotation > 1 && turn.poses >= 7, `the open case stopped following the finger: ${JSON.stringify(turn)}`)
+    assert.ok(turn.rotation > 1 && turn.poses >= 7, `the case stopped following the finger: ${JSON.stringify(turn)}`)
     await drawn()
     return turn
   }
-  let turn = await turnLid(118, 511)
+  await buttonsGone()
+  let turn = await turnCase()
   // The page looks for new discs now and then, and its buttons draw for a moment: a turn that was all under that says nothing.
-  for (let n = 0; turn.own < 4 && n < 4; n++) turn = await turnLid(118, 511)
+  for (let n = 0; turn.own < 4 && n < 4; n++) turn = await turnCase()
   assert.ok(turn.own >= 4 && turn.again <= 2, `the held case kept drawing: ${JSON.stringify(turn)}`)
-  assert.ok(turn.printed, `the tracks remain printed during the turn: ${JSON.stringify(turn)}`)
+  await page.touchscreen.tap(196, 400)
+  await until((s) => s.open === 1, 'another opens it')
+  await buttonsGone()
+  // Open, a finger across its lid moves nothing, and does nothing else.
+  const lies = () => page.evaluate(() => { const { yaw, pitch, opening } = /** @type {any} */ (window).cds.state.chosen; return { yaw, pitch, opening } })
+  await swipe(118, 511)
+  await wait(300)
+  assert.deepEqual([await lies(), phone.playing], [{ yaw: 0, pitch: 0, opening: true }, false], 'a finger across the open case moved it, shut it or played')
   await pressPlay()
   await until(() => phone.playing && phone.artwork?.length > 100, 'it plays')
   if (phone.songs.length !== 9) {
@@ -281,8 +289,28 @@ try {
   await dj.end()
   await until((s) => s.zoom !== 1, 'two fingers zoom over the disc')
   assert.ok(phone.playing)
+  // Bigger, one finger beside the disc moves the picture and not the case, nor the disc. At normal size it is in the middle again.
+  await wait(600)
+  const framed = () => page.evaluate(() => { const { zoom, state: { chosen: c } } = /** @type {any} */ (window).cds; return { x: zoom.toX, y: zoom.toY, case: [c.yaw, c.pitch, c.opening] } })
+  const grip = await page.evaluate(() => {
+    const { stage, placed } = /** @type {any} */ (window).cds
+    for (let y = innerHeight * 0.2; y < innerHeight * 0.75; y += 8) for (let x = 60; x < innerWidth - 60; x += 8) if (stage.pick(placed(), x, y) === 0 && !stage.onDisc(placed()[0], x, y)) return { x, y }
+    throw new Error('there is only disc')
+  })
+  const was = await framed()
+  const [across, down] = [was.x > 0 ? -40 : 40, was.y > 0 ? 40 : -40] // towards the middle, where there is room
+  const pan = await page.touchscreen.touchStart(grip.x, grip.y)
+  for (let i = 1; i <= 8; i++) {
+    await pan.move(grip.x + (across * i) / 8, grip.y + (down * i) / 8)
+    await drawn()
+  }
+  await pan.end()
+  const gone = await framed()
+  assert.ok(Math.hypot(gone.x - was.x, gone.y - was.y) > 0.05, `the picture did not go with the finger: ${JSON.stringify([was, gone])}`)
+  assert.deepEqual([gone.case, phone.heard.filter((o) => o === 'grab').length], [[0, 0, true], grabs])
   await pressBack()
   await until((s) => s.zoom === 1 && s.opening, 'Back leaves the zoom')
+  assert.deepEqual(await framed(), { x: 0, y: 0, case: [0, 0, true] })
   await wait(900)
   const rests = await discNow(page)
   const aside2 = await page.touchscreen.touchStart(beside.x, beside.y)
@@ -290,7 +318,7 @@ try {
     await aside2.move(beside.x + i * 8, beside.y)
     await drawn()
   }
-  assert.ok(Math.abs((await discNow(page)).yaw - rests.yaw) > 0.05, 'beside the disc the case does not turn')
+  assert.equal((await discNow(page)).yaw, rests.yaw, 'a finger beside the disc turned the open case')
   await aside2.end()
   assert.equal(phone.heard.filter((o) => o === 'grab').length, grabs, 'the case took the disc with it')
   // It is close to the start of the song, and is turned back over it: the one before, under the same finger.
@@ -445,15 +473,14 @@ try {
   await until((s) => s.out && s.list > 0, 'out, on its side')
   await wait(1200)
   await shot('landscape-out')
+  // On its side the controls can overlap the case even at rest. It is turned while they are visible.
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(10000))
+  await wait(600)
+  await turnCase(345, 170)
   await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
   await until((s) => s.open > 0.98, 'open, on its side')
   await wait(600)
   await shot('landscape-open')
-  // On its side the controls can overlap the lid even at rest. Turn it while
-  // they are visible, keeping the finger to the left of the playing disc.
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(10000))
-  await wait(600)
-  await turnLid(203, 196)
   await pressWords()
   await wait(1600)
   await shot('landscape-words')
