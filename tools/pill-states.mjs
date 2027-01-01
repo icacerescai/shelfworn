@@ -1,0 +1,143 @@
+// Whether what is pressed is read on its own ground in every state it can be in: at rest, with a pointer over it, or a finger that
+// has just gone, which a telephone takes for the same, with the keyboard on it, and pressed; off and on. It is asked of all that is
+// pressed on what is seen now. tools/look.mjs asks it of every screen, web/tools/check.mjs of the site.
+
+/** To 1, as WCAG 2 counts it: of its words, and of its drawing, which is often all it has. */
+const LEAST = 4.5
+/** What a hand can do to it. Nothing is pressed with a pointer that is not over it. @type {[says: string, forced: string[]][]} */
+const STATES = [
+  ['at rest', []],
+  ['under the pointer', ['hover']],
+  ['with the keyboard on it', ['focus', 'focus-visible']],
+  ['tapped', ['hover', 'focus', 'focus-visible']],
+  ['pressed', ['hover', 'active']],
+  ['pressed, with the keyboard on it', ['hover', 'active', 'focus', 'focus-visible']]
+]
+
+/** Marks all that is pressed and seen, and says how many they are. Runs in the page. */
+function mark() {
+  const top = [...document.querySelectorAll('dialog[open]')].filter((d) => !d.parentElement?.closest('dialog')).at(-1) ?? document.body
+  const all = [...top.querySelectorAll('button, a[href], summary')].filter((e) => {
+    const r = e.getBoundingClientRect()
+    return !e.closest('[disabled], [inert]') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight
+  })
+  for (const e of all) e.setAttribute('data-asked', '')
+  // What is measured is where a colour gets to, and not the way there.
+  const still = new CSSStyleSheet()
+  still.replaceSync('*, *::before, *::after { transition: none !important }')
+  Object.assign(window, { pillStill: still })
+  document.adoptedStyleSheets.push(still)
+  return all.length
+}
+
+/** Runs in the page. */
+function unmark() {
+  // All is as it was before anything can move again, or it would go back little by little.
+  for (const e of document.querySelectorAll('[data-asked]')) getComputedStyle(e).getPropertyValue('color')
+  for (const e of document.querySelectorAll('[data-asked]')) e.removeAttribute('data-asked')
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== /** @type {any} */ (window).pillStill)
+}
+
+/**
+ * Each that is not read, as it is and the other way, off or on. Nothing else of the page runs meanwhile. Runs in the page.
+ * @param {number} least @returns {{ what: string, off: boolean, part: 'word' | 'drawing', is: number }[]}
+ */
+function unread(least) {
+  /** @typedef {number[]} Colour red, green, blue and how much, of 1 */
+  const read = (/** @type {string} */ css) => {
+    const [r, g, b, a = 1] = (css.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number)
+    return /^color\(srgb/.test(css) ? [r, g, b, a] : [r / 255, g / 255, b / 255, a]
+  }
+  const over = (/** @type {Colour} */ a, /** @type {Colour} */ b) => {
+    const much = a[3] + b[3] * (1 - a[3])
+    return much ? [...[0, 1, 2].map((i) => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / much), much] : [0, 0, 0, 0]
+  }
+  const light = (/** @type {Colour} */ c) => [0.2126, 0.7152, 0.0722].reduce((sum, part, i) => sum + part * (c[i] <= 0.04045 ? c[i] / 12.92 : ((c[i] + 0.055) / 1.055) ** 2.4), 0)
+  /** What is seen of this ink, and of the place it is in without it: each thing it is in adds its ground under both, and then fades and darkens both. @param {Element} from @param {string} css */
+  function told(from, css) {
+    let [ink, ground] = [read(css), [0, 0, 0, 0]]
+    for (let e = /** @type {Element | null} */ (from); e && e !== document.body && ground[3] < 0.999; e = e.parentElement) { // the page's own ground is under the picture
+      const s = getComputedStyle(e)
+      const sheen = s.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/)
+      const dim = Number(/brightness\(([\d.]+)\)/.exec(s.filter)?.[1] ?? 1)
+      const own = sheen ? over(read(sheen[0]), read(s.backgroundColor)) : read(s.backgroundColor)
+      ;[ink, ground] = [ink, ground].map((c) => over(c, own)).map(([r, g, b, a]) => [r * dim, g * dim, b * dim, a * Number(s.opacity)])
+    }
+    if (ground[3] < 0.999) return Infinity // over the picture: tools/legible.mjs measures it there
+    const [a, b] = [light(ink), light(ground)].sort((a, b) => b - a)
+    return (a + 0.05) / (b + 0.05)
+  }
+  const all = [...document.querySelectorAll('[data-asked]')]
+  // What cannot be pressed for now is faint, and need not be read; but it will be, as the lyrics once a song has them, and it is asked as it is then.
+  const resting = all.filter((e) => e.matches('[aria-disabled="true"]'))
+  for (const e of resting) e.setAttribute('aria-disabled', 'false')
+  /** @param {boolean} other */
+  const ask = (other) => all.flatMap((e) => {
+    if (other && !e.matches('[aria-pressed], [aria-expanded]')) return []
+    const on = e.matches('[aria-pressed="true"], [aria-expanded="true"]')
+    /** @type {Record<'word' | 'drawing', number>} */
+    const is = { word: Infinity, drawing: Infinity }
+    for (const part of [e, ...e.querySelectorAll('*')]) {
+      if (!part.checkVisibility({ visibilityProperty: true })) continue
+      if ([...part.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) is.word = Math.min(is.word, told(part, getComputedStyle(part).color))
+      if (part.matches('path, circle, rect, line, polyline, polygon')) {
+        const s = getComputedStyle(part)
+        const drawn = s.stroke === 'none' ? s.fill : s.stroke
+        if (/^(rgb|color)/.test(drawn)) is.drawing = Math.min(is.drawing, told(part, drawn))
+      }
+    }
+    const over = e.id ? '' : e.parentElement?.closest('[id]')?.id
+    const what = `${over ? `#${over} ` : ''}${e.id ? `#${e.id}` : e.className || e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 26)}"${e.matches('[aria-pressed], [aria-expanded]') ? (on ? ', on' : ', off') : ''}`
+    return /** @type {const} */ (['word', 'drawing']).filter((part) => is[part] < least).map((part) => ({ what, off: !on, part, is: Math.round(is[part] * 100) / 100 }))
+  })
+  const now = ask(false)
+  const turn = () => {
+    for (const e of all) for (const name of ['aria-pressed', 'aria-expanded']) if (e.hasAttribute(name)) e.setAttribute(name, String(e.getAttribute(name) !== 'true'))
+  }
+  turn()
+  try {
+    return [...now, ...ask(true)]
+  } finally {
+    turn()
+    for (const e of resting) e.setAttribute('aria-disabled', 'true')
+  }
+}
+
+/** @type {WeakMap<import('puppeteer-core').Page, Promise<import('puppeteer-core').CDPSession>>} */
+const sessions = new WeakMap()
+
+/** What is not read on its own ground, each with its state, and how many were asked. At rest it is as it was left: a finger that has just gone is still over it. @param {import('puppeteer-core').Page} page */
+export async function pillStates(page) {
+  if (!sessions.has(page)) sessions.set(page, page.createCDPSession().then(async (cdp) => {
+    await cdp.send('DOM.enable')
+    await cdp.send('CSS.enable')
+    return cdp
+  }))
+  const cdp = /** @type {import('puppeteer-core').CDPSession} */ (await sessions.get(page))
+  // What a pointer does is only there for who has one, and it has to be there to be asked.
+  if (await page.evaluate(() => matchMedia('(pointer: fine)').matches && !matchMedia('(hover: hover)').matches)) throw new Error('this page has a mouse that is never over anything')
+  const asked = await page.evaluate(mark)
+  /** @type {string[]} */
+  const wrong = []
+  try {
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+    const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '[data-asked]' })
+    const force = (/** @type {string[]} */ forced) => Promise.all(nodeIds.map((nodeId) => cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: forced })))
+    for (const [says, forced] of STATES) {
+      await force(forced)
+      for (const { what, part, is } of await page.evaluate(unread, LEAST)) wrong.push(`${what}, ${says}: its ${part} is ${is} to 1`)
+    }
+    await force([])
+  } finally {
+    await page.evaluate(unmark)
+  }
+  return { asked, wrong }
+}
+
+/** The same, and it fails with what is not read. @param {import('puppeteer-core').Page} page @param {string} where @param {number} [least] how many there are to be */
+export async function readInEveryState(page, where, least = 1) {
+  const { asked, wrong } = await pillStates(page)
+  if (wrong.length) throw new Error(`${where}, what is pressed is not read:\n  ${wrong.join('\n  ')}`)
+  if (asked < least) throw new Error(`${where}: only ${asked} of what is pressed was asked`)
+  return asked
+}

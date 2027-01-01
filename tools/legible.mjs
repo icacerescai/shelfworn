@@ -1,6 +1,7 @@
 // Whether everything on the controls is read over covers made to be hard: pale, of strong colours, half white
 // and half black, striped, and one alone in the dark. Each letter is compared with what is right round it on the page; and over
 // the glass also with the worst of what is behind the whole word, as if it had no shade of its own.
+// What is full or has a line is asked too in each state it can be in, off and on, under the pointer, with the keyboard and pressed (pill-states.mjs).
 // It fails under 4.5 to 1, or 3 to 1 for a drawing; and if the controls change anything of the picture outside
 // their own shape, as the light of a disc. The covers are invented.
 //
@@ -13,6 +14,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openPage } from './browser.mjs'
+import { pillStates } from './pill-states.mjs'
 
 const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves,stripes' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'plain' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
 const [WIDTH, HEIGHT] = values.size.split('x').map(Number)
@@ -192,6 +194,11 @@ async function contrast(page) {
 const unread = []
 /** @param {import('puppeteer-core').Page} page @param {string} where */
 async function look(page, where) {
+  // And what has a ground of its own, off and on, with a hand on it: that is asked of its colours, as the picture is only of how it is now.
+  for (const line of (await pillStates(page)).wrong) {
+    console.log(`BAD ${where}: ${line}`)
+    unread.push(`${where}: ${line}`)
+  }
   const all = await contrast(page)
   assert.ok(all.length, `nothing to read: ${where}`)
   const least = (/** @type {'text' | 'icon'} */ kind) => all.filter((b) => b.kind === kind).sort((a, b) => a.least - b.least)[0]

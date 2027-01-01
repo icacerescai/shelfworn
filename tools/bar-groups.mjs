@@ -119,6 +119,13 @@ for (const way of values.only?.split(',') ?? ['phone', 'pc']) {
         return { line: css.boxShadow, fill: css.backgroundColor, under: under.filter((c) => c !== 'rgba(0, 0, 0, 0)'), round: css.borderRadius, tall: css.minHeight, word: [word.color, word.fontSize, word.fontWeight].join(' '), signs: e.querySelectorAll('svg').length, arrow: e.lastElementChild?.innerHTML }
       }))
       assert.deepEqual(row, settings, `${way}, ${what}: Chapters is not the same row as Settings`)
+      // And it is as far from the media over it as from what is under it.
+      const [above, below] = await page.evaluate(() => {
+        const box = (/** @type {string} */ of) => /** @type {Element} */ ([...document.querySelectorAll(of)].find((e) => e.checkVisibility())).getBoundingClientRect()
+        const row = box('#menu .chapters-btn')
+        return [row.top - box('#menu .shows button').bottom, box('#menu .menu-pages > section').top - row.bottom]
+      })
+      assert.ok(below > 3 && Math.abs(above - below) < 1, `${way}, ${what}: Chapters is ${above.toFixed(1)} px from the media over it, and ${below.toFixed(1)} from what is under it`)
       await shot(`${what}-menu`)
       await speak('es')
       assert.equal(await first(), 'Capítulos')

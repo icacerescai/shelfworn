@@ -3,6 +3,7 @@
 // --flat: only the page of a browser without 3D.
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
+import { readInEveryState } from '../../tools/pill-states.mjs'
 import { grounds } from './grounds.mjs'
 import { visit } from './visit.mjs'
 
@@ -87,6 +88,11 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     }
     assert.ok(reached.at(-1)?.startsWith('support-words'), `Tab never reaches the page: ${reached.join(' ')}`)
     await follows('#support-words a[href]')
+    // What is pressed on the page is read in every state it can be in.
+    await readInEveryState(v.page, 'the page of support', 3)
+    await v.page.$eval('[data-tab=download]', (e) => /** @type {HTMLElement} */ (e).click())
+    await v.page.waitForFunction(() => !document.querySelector('#download-words')?.hasAttribute('inert'), { timeout: 60000 })
+    await readInEveryState(v.page, 'the page of the download', 2)
     await v.page.$eval('[data-tab=collection]', (e) => /** @type {HTMLElement} */ (e).click())
     if (screen === 'desk') await inCorner(false)
     await v.page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return !state.chosen && !state.then && !state.back.length }, { timeout: 120000 })
@@ -95,6 +101,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     assert.equal(await light(), true, 'the site does not come light')
     await v.page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click()) // the app may have put its buttons away by now, as nothing moves
     await v.page.waitForSelector('#menu[open] .look-btn', { visible: true, timeout: 30000 })
+    await readInEveryState(v.page, 'the menu', 3)
     // The views are at the foot and not said again in the menu.
     assert.equal(await v.page.$eval('#menu .view-block', (e) => e.checkVisibility()), false, 'the menu says the views again')
     // With the menu open the circles of the foot go, and the glass under them with them.

@@ -145,6 +145,43 @@ test('each name has its value in dark, and what is read turns over in light', as
   assert.deepEqual(same, ['--pink'], 'the brand is the same in both')
 })
 
+/** The rules of a style, each with what it is inside of. @param {string} css @returns {{ of: string, says: string, inside: string }[]} */
+const rulesIn = (css) => {
+  /** @type {{ of: string, says: string, inside: string }[]} */
+  const all = []
+  /** @type {string[]} */
+  const open = []
+  let buffer = ''
+  for (const c of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
+    if (c === '{') open.push(buffer.trim().replace(/\s+/g, ' ')), (buffer = '')
+    else if (c === '}') {
+      const of = open.pop() ?? ''
+      if (!of.startsWith('@')) all.push({ of, says: buffer.trim(), inside: open.join(' ') })
+      buffer = ''
+    } else if (c === ';' && !open.length) buffer = ''
+    else buffer += c
+  }
+  return all
+}
+const PRESSED = [...STYLES, 'web/app/site.css']
+
+test('what is full has its ground and its letters said together, and no state says one of them alone', async () => {
+  for (const file of PRESSED) {
+    // What is not pressed has no states: what is marked with the mouse, and how many could not be opened.
+    const alone = rulesIn(await styleOf(file)).filter(({ of, says }) => /(^|[;\s])color: var\(--(night|on)\)/.test(says) && !/::selection|\.count$|^\.page \.main b/.test(of))
+      .filter(({ says }) => !/(^|[;\s])color: var\(--(night|on)\) !important/.test(says) || !/background: var\(--(cream|read)\) !important/.test(says))
+    assert.deepEqual(alone.map(({ of, says }) => `${of} { ${says} }`), [], file)
+  }
+})
+
+test('a pointer over something is only for who has one: a telephone takes a finger that has gone for it', async () => {
+  for (const file of PRESSED) {
+    // The bar that rolls a panel is not seen with a finger.
+    const loose = rulesIn(await styleOf(file)).filter(({ of, inside }) => of.includes(':hover') && !of.includes('-webkit-scrollbar') && !/hover: hover/.test(inside))
+    assert.deepEqual(loose.map(({ of }) => of), [], file)
+  }
+})
+
 test('no panel shows the bar of the system: one thin one of the palette, faint until it is used', async () => {
   const root = new URL('../', import.meta.url)
   const sheets = []

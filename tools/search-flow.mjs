@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { openPage } from './browser.mjs'
+import { readInEveryState } from './pill-states.mjs'
 import { cover, pretendCollection } from './pretend.mjs'
 
 const collection = pretendCollection(12)
@@ -199,6 +200,7 @@ for (const phone of [false, true]) {
         if (text) await page.type('#search-panel input', text)
         await settle()
         const name = `${phone ? 'telefono' : 'pc'}-${theme}${state}.png`
+        await readInEveryState(page, `the search, ${name}`, 8)
         await page.screenshot({ path: `stages/buscar/${name}` })
         await copyFile(`stages/buscar/${name}`, `shots/buscar/${name}`)
       }
