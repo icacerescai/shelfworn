@@ -105,6 +105,7 @@ test('all the rows are in the picture whole, and the one that rises is inside to
   for (const rows of SHELF_ROWS) for (const tall of [12.4, 17.5, 26]) for (const [aspect, normal] of [[16 / 9, 1], [0.46, 0.8]]) {
     setRoom(roomFor(rows, tall, aspect, normal))
     const { front, back, foot, apart, rise, frame } = roomNow()
+    assert.equal(front, rows - 1, `of ${rows} rows the one in front is in the lowest, right over its name`)
     assert.ok(depthsFor(shelf.fov, [], frame.far)[1] > back + 2 * DEEP, `${rows} rows of ${tall} are not cut off by the far end of the picture`)
     for (let k = 0; k < rows; k++) {
       const pose = shelf.place(k === front ? 0 : 3, { chance: [0.5, 0.5, 1], slot: 0, side: 0, line: { x: 0, row: k - front, thick: 1.26 } })

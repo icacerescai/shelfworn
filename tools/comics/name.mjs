@@ -1,12 +1,11 @@
 // node tools/comics/name.mjs: on the Shelf the one in front has its name under it, in two lines, and the name never touches the bar
-// of the views: on a PC and on telephones, with a long title and with nobody's name. In the other views there is none, and it goes
+// of the views: with one, two and three rows, on a PC and on telephones, with a long title and with nobody's name. In the other views there is none, and it goes
 // as the controls do. One hidden Chrome at a time, without the graphics card, and nothing is drawn.
 import process from 'node:process'
 import { openApp, settled, wait } from './app.mjs'
 
 /** What is left between the name and the bar, at least, in pixels. */
 const APART = 8
-const ROW = 2
 /** What the one in front is called: what it has, what does not fit, and no author. */
 const CALLED = [
   { what: 'its own', own: {} },
@@ -26,25 +25,26 @@ async function stands(page, view, named = true) {
 /** @param {boolean} good @param {string} says */
 const check = (good, says) => { if (!good) bad++; console.log(`  ${good ? 'ok ' : 'BAD'} ${says}`) }
 
-for (const { place, sizes } of [{ place: 'pc', sizes: [[1920, 1080], [1366, 768], [1000, 640]] }, { place: 'phone', sizes: [[360, 740], [393, 851], [740, 360]] }]) {
+for (const { place, sizes } of [{ place: 'pc', sizes: [[1920, 1080, 2], [1366, 768, 1], [1366, 768, 2], [1000, 640, 2]] }, { place: 'phone', sizes: [[360, 740, 2], [360, 740, 1], [360, 740, 3], [393, 851, 3], [740, 360, 2]] }]) {
   const [width, height] = sizes[0]
-  const app = await openApp({ discs: 60, width, height, mobile: place === 'phone' })
+  const app = await openApp({ discs: 160, width, height, mobile: place === 'phone' })
   const { page } = app
   try {
     await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds?.begun && cds.comics?.items.length }, { timeout: 60000 })
-    await page.evaluate((rows) => {
+    await page.evaluate(() => {
       const { cds } = /** @type {any} */ (window)
       cds.tutorial.dismiss?.()
       // Nothing is drawn: without a card each picture takes seconds, and all that is asked here is where things are.
       cds.stage.draw = (/** @type {any[]} */ all, /** @type {any} */ view) => { cds.stage.lookFrom(view, all); for (const one of all) one.seen = true }
       cds.showCollection('all')
-      cds.askShelfRows(rows)
-    }, ROW)
+    })
     await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'all' && !cds.state.then && cds.state.since > 1.5 }, { timeout: 60000 })
-    for (const [w, h] of sizes) {
+    for (const [w, h, rows] of sizes) {
       await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: place === 'phone', hasTouch: place === 'phone' })
-      await page.evaluate(() => /** @type {any} */ (window).cds.show('shelf'))
+      await page.evaluate((rows) => { const { cds } = /** @type {any} */ (window); cds.show('shelf'); cds.askShelfRows(rows) }, rows)
       await settled(app)
+      const fills = await page.evaluate(() => /** @type {any} */ (window).cds.shelfRoom().rows)
+      check(fills === rows, `${place} ${w}x${h}: ${fills} rows, of ${rows}`)
       for (const [k, { what, own }] of CALLED.entries()) {
         const slot = 14 + 3 * k
         await page.evaluate((slot, own) => {
@@ -65,7 +65,7 @@ for (const { place, sizes } of [{ place: 'pc', sizes: [[1920, 1080], [1366, 768]
           const { title: called, artist } = cds.rows.album(slot)
           return { much: Number(name.style.getPropertyValue('--much')), title, by, foot, called, artist, bar: /** @type {HTMLElement} */ (document.getElementById('foot')).getBoundingClientRect().top, wide: innerWidth }
         }, slot)
-        const where = `${place} ${w}x${h}, ${what}`
+        const where = `${place} ${w}x${h}, ${rows} rows, ${what}`
         const ends = at.by.says ? at.by.box.bottom : at.title.box.bottom
         // Where it has no room it is not there, and that is a screen of little height only.
         if (h < 700) { check(at.much === 0 || (at.foot < at.title.box.top && at.bar - ends >= APART), `${where}: ${at.much ? 'it has room' : 'there is no room, and it is not there'}`); continue }

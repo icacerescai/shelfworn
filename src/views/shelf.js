@@ -44,8 +44,8 @@ const EDGE = 3
 export function roomFor(rows, tall, aspect, normal = 1, rise = riseFor(rows, tall)) {
   const apart = tall + AIR + rise
   const high = Math.max(LEAST, (rows * apart) / TAKES)
-  // With two it is in the lower one: right over its name, and as near the middle as in the other views.
-  const front = rows >> 1
+  // It is in the lowest, however many there are: right over its name.
+  const front = rows - 1
   const top = -EYE * tall
   const middle = top + (tall + rise) / 2 - ((rows - 1) * apart) / 2
   const half = (rows * apart - AIR) / high
