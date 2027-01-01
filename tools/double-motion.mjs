@@ -37,8 +37,7 @@ try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
   await page.evaluate(async () => { const c = /** @type {any} */ (window).cds; const t = c.state.chosen.list.tracks; await c.player.play(c.state.chosen.album.id, t[0].id) })
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf > 0.205, { timeout: 15000 }) // 38 degrees
-  await wait(800)
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf === 0.21, { timeout: 15000 }) // at rest, 38 degrees
   await page.evaluate(() => {
     const w = /** @type {any} */ (window)
     w.leafSeen = []
@@ -47,7 +46,8 @@ try {
   })
   // The first track of the second CD begins to sound.
   await page.evaluate(async () => { const c = /** @type {any} */ (window).cds; const t = c.state.chosen.list.tracks; await c.player.play(c.state.chosen.album.id, t[10].id) })
-  await wait(1800)
+  // The song has to begin before the tray turns, and on a slow machine that takes as long as it takes: the end of the way is waited for.
+  await page.waitForFunction(() => /** @type {any} */ (window).leafSeen.at(-1) === 1, { timeout: 15000 }).catch(() => {}) // the assert says where it stayed
   const seen = await page.evaluate(() => { cancelAnimationFrame(/** @type {any} */ (window).leafTimer); return /** @type {number[]} */ (/** @type {any} */ (window).leafSeen) })
   const steps = seen.slice(1).map((v, i) => Math.abs(v - seen[i]))
   assert.equal(seen.at(-1), 1, 'it ends on the lid, where the second CD shows')
