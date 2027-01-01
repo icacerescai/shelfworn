@@ -135,9 +135,9 @@ async function checkLidBounds(page, id, pos) {
 async function enterShelf(v, cfg) {
   await v.page.setViewport({ width: cfg.width, height: cfg.height, deviceScaleFactor: cfg.dpr, isMobile: cfg.mobile, hasTouch: cfg.mobile })
   await v.page.waitForSelector('#enter.ready', { timeout: 60000 })
-  if (cfg.mobile) await v.page.touchscreen.tap(cfg.width / 2, cfg.height / 2)
+  if (cfg.mobile) await v.page.tap('#enter')
   else await v.page.click('#enter')
-  await v.page.waitForSelector('#enter', { hidden: true, timeout: 60000 })
+  await v.page.waitForSelector('#door', { hidden: true, timeout: 60000 })
   await v.wait(700)
 }
 

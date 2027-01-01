@@ -73,6 +73,9 @@ jobs:
       - run: npm run web
       - run: node web/tools/smoke.mjs
         env: { SOFT: '1' }
+      # In by the door, a disc, a comic, a book and a PDF opened, a folder of one's own, home and again.
+      - run: node web/tools/shelf-check.mjs
+        env: { SOFT: '1' }
       # A person's own folder on the site's shelf, with a made-up one.
       - run: node web/mine/check.mjs
         env: { SOFT: '1' }

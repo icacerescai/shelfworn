@@ -114,8 +114,8 @@ test('download offers Windows and Android, each with what it needs and how it is
     assert.doesNotMatch(JSON.stringify(says), /\d\.\d\.\d/, `${language}: a version written in the words gets old by itself`)
     assert.match(says.windows_needs, /10.*11.*64/, language)
     assert.match(says.android_needs, /^8 /, language)
-    assert.match(says.android_note, /(few real phones|pocos teléfonos reales).*(allow|permite)/i, language)
-    assert.match(says.unsigned_note, /signed|firma/i, language)
+    assert.match(says.android_note, /(allow|permite)/i, language)
+    assert.match(says.unsigned_note, /(More info.*Run anyway|Más información.*Ejecutar de todas formas)/, language)
   }
   assert.match(SAYS.en.signing, /apply for code signing again later/i)
   assert.match(SAYS.es.signing, /volver a solicitar la firma/i)
@@ -151,8 +151,8 @@ test('the volume goes from nothing to all there is, and never asks for more', ()
 })
 
 test('the entrance line and share text are distinct in both languages', () => {
-  assert.equal(SAYS.en.enter_what, 'Step up to your virtual shelf: music, comics and books.')
-  assert.equal(SAYS.es.enter_what, 'Da un paso a tu estante virtual: música, cómics y libros.')
+  assert.equal(SAYS.en.enter_what, 'Your music, comics and books, back on a shelf.')
+  assert.equal(SAYS.es.enter_what, 'Tu música, tus cómics y tus libros, de vuelta en un estante.')
   assert.equal(SAYS.en.share_text, 'Your music, comics and books, on a 3D shelf.')
   assert.equal(SAYS.es.share_text, 'Tu música, tus cómics y tus libros, en un estante 3D.')
 })

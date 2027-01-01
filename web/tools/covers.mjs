@@ -16,6 +16,12 @@ const ground = (/** @type {string} */ fill) => `<rect width="${S}" height="${S}"
 const ramp = (/** @type {string} */ id, /** @type {string[]} */ stops, at = 'x1="0" y1="0" x2="0" y2="1"') =>
   `<linearGradient id="${id}" ${at}>${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`
 
+const bars = (/** @type {string} */ paper, /** @type {string} */ ink, /** @type {string} */ ends) => `${ground(paper)}${times(32, (i) => {
+  const a = -90 + (i * 360) / 32
+  const long = 175 + 105 * Math.abs(Math.sin(i * 0.9)) + (i % 3 === 2 ? 50 : 0)
+  return `<path d="M${polar(172, a)}L${polar(172 + long, a)}" stroke="${i === 0 || i === 31 ? ends : ink}" stroke-width="${i % 3 === 2 ? 30 : 17}"/>`
+})}`
+
 /** @type {Record<string, (random: () => number) => string>} */
 const COVERS = {
   // A shelf of lying boxes, and the one somebody has just lifted.
@@ -24,28 +30,20 @@ const COVERS = {
     const x = [-60, 120, 30, -20, 180][i % 5]
     return i === 3 ? '' : `<rect x="${x}" y="${y}" width="${[620, 760, 560, 840, 700][i % 5]}" height="50" rx="6" fill="#C43E77"/>`
   })}<rect x="150" y="150" width="640" height="62" rx="7" fill="#F5EBDD" transform="rotate(-7 470 181)"/>`,
-  // Thirty-two bars, as the piece has: the aria, thirty variations, the aria again.
-  'open-goldberg': () => `${ground('#EFE7D8')}${times(32, (i) => {
-    const a = -90 + (i * 360) / 32
-    const long = 175 + 105 * Math.abs(Math.sin(i * 0.9)) + (i % 3 === 2 ? 50 : 0)
-    return `<path d="M${polar(172, a)}L${polar(172 + long, a)}" stroke="${i === 0 || i === 31 ? '#B5372B' : '#211C1A'}" stroke-width="${i % 3 === 2 ? 30 : 17}"/>`
-  })}`,
+  // Thirty-two bars, as the piece has: the aria, thirty variations, the aria again. The second disc is the same on a dark ground.
+  'open-goldberg': () => bars('#EFE7D8', '#211C1A', '#B5372B'),
+  'open-goldberg-2': () => bars('#2A2422', '#EFE7D8', '#E0685A'),
   // One lit window in a block that sleeps.
   'stay-awake': (random) => `<defs>${ramp('n', ['#0E1B33', '#1C2F4F', '#31405C'])}</defs>${ground('url(#n)')}${times(7, (c) => times(8, (r) => {
     const lit = c === 5 && r === 2
     return `<rect x="${52 + c * 116}" y="${38 + r * 108}" width="84" height="74" fill="${lit ? '#FFC65C' : ['#16253F', '#1A2B48', '#13203A'][Math.floor(random() * 3)]}"/>${lit ? `<path d="M${52 + c * 116} ${38 + r * 108 + 74}v-24q42 -22 84 0v24z" fill="#8C4A1E"/>` : ''}`
   }))}`,
-  'rain-skylight': (random) => `<defs>${ramp('r', ['#5E7C86', '#86A09F', '#B9C4B6'])}</defs>${ground('url(#r)')}${times(210, () => {
-    const [x, y, l] = [random() * 980 - 40, random() * 900, 20 + random() ** 3 * 190]
-    return `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l${(-l * 0.16).toFixed(0)} ${l.toFixed(0)}" stroke="#F3F1E4" stroke-opacity="${(0.15 + random() * 0.6).toFixed(2)}" stroke-width="${(1 + random() * 4).toFixed(1)}" stroke-linecap="round"/>`
-  })}<path d="M0 300H900M300 0V900" stroke="#263A40" stroke-width="22"/>`,
   // A door in a door in a door.
   tale: () => `${ground('#1F4D3F')}${times(6, (i) => {
     const w = 800 - i * 118
     const h = 860 - i * 112
     return `<path d="M${C - w / 2} 900V${900 - h + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V900z" fill="${['#2C6A50', '#E9B44C', '#D8653B', '#8E2F3C', '#3C1B33', '#F3E3C3'][i]}"/>`
   })}`,
-  waltz: () => `${ground('#1B2A6B')}${times(26, (i) => `<path d="M${-60 + i * 9} ${930 - i * 6}C${180 + i * 14} ${420 - i * 22} ${420 + i * 6} ${980 - i * 30} ${960} ${60 + i * 21}" fill="none" stroke="${i % 13 === 6 ? '#F2B8A0' : '#C9D3F5'}" stroke-opacity="${0.25 + i * 0.028}" stroke-width="3.2"/>`)}`,
   // The road's lamps going by, longer the nearer they are.
   'night-bus': (random) => `${ground('#120D1C')}${times(46, (i) => {
     const y = 60 + i * 17.4
@@ -58,8 +56,6 @@ const COVERS = {
   })}<rect y="842" width="900" height="58" fill="#1D1B1A"/>`,
   'salt-road': () => `<defs>${ramp('s', ['#D9C7B8', '#F1E6DA', '#FBF7F0'])}</defs>${ground('url(#s)')}<circle cx="640" cy="236" r="98" fill="#E4572E"/><path d="M0 470L900 430V900H0z" fill="#EDE4DA"/>${times(15, (i) => `<path d="M0 ${486 + i * i * 2.3}L900 ${448 + i * i * 2.5}" stroke="#B9A692" stroke-width="${1.5 + i * 0.75}"/>`)}<path d="M446 452L120 900H560z" fill="#8F7C6B"/>`,
   'cliff-road': () => `<defs>${ramp('k', ['#F6A66B', '#F27D72', '#A44C7B', '#40305F'])}</defs>${ground('url(#k)')}<circle cx="300" cy="300" r="150" fill="#FFE3A6"/><path d="M900 120C760 190 700 300 640 420S430 620 470 900H900z" fill="#2A1F45"/><path d="M900 420C770 440 690 520 640 620S600 800 640 900H780C740 800 760 700 800 640S860 560 900 540z" fill="#F3D9B1"/><path d="M0 620Q240 590 470 640V900H0z" fill="#33477A"/>${times(6, (i) => `<path d="M${40 + i * 34} ${680 + i * 32}h${190 - i * 12}" stroke="#F9C58F" stroke-opacity=".55" stroke-width="5"/>`)}`,
-  // A recordable disc, with somebody's marker on it.
-  recordable: () => `${ground('#E7E9EA')}${times(5, (i) => `<circle cx="${C}" cy="${C}" r="${190 + i * 56}" fill="none" stroke="#D5D8DA" stroke-width="2"/>`)}<g fill="none" stroke="#1F3FA8" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><path d="M196 248c-44-30-92 4-62 36s78 30 58 66-74 22-88 2"/><path d="M236 262c-8 46-6 92 26 88s38-50 40-84c-2 34 0 62 14 80"/><path d="M350 350c4-40 4-60 2-82 20-18 40-8 38 18v54c2-40 10-74 36-72s22 44 22 76"/><path d="M486 350c4-40 4-60 2-82 20-18 40-8 38 18v54c2-40 10-74 36-72s22 44 22 76"/><path d="M622 306c40 6 62-12 52-32s-54-8-54 34 44 50 72 24"/><path d="M732 262c4 30 4 60 2 88 2-52 18-82 54-80"/><path d="M150 640c180-40 420-44 600-8" stroke="#D9343A"/><path d="M170 700c140-24 300-30 420-16" stroke="#D9343A"/></g>`,
   'roller-disco': () => `${ground('#3A1C71')}${times(8, (i) => `<circle cx="${C}" cy="1010" r="${980 - i * 104}" fill="${['#FF5E5B', '#FFB347', '#FFE066', '#3DCCC7', '#3A1C71', '#FF5E5B', '#FFB347', '#FFE066'][i]}"/>`)}`,
   'static-garden': (random) => `${ground('#0F3B2E')}${times(64, () => {
     const [x, h] = [random() * 900, 120 + random() * 660]

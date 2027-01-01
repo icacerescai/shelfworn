@@ -44,7 +44,7 @@
   },
   {
     "id": "open-goldberg",
-    "title": "The Open Goldberg Variations",
+    "title": "The Open Goldberg Variations (Disc 1)",
     "artist": "Kimiko Ishizaka",
     "year": 2012,
     "licence": "CC0 1.0",
@@ -77,6 +77,44 @@
         "source": "https://archive.org/download/OpenGoldbergVariations/Kimiko%20Ishizaka%20-%20J.S.%20Bach-%20-Open-%20Goldberg%20Variations%2C%20BWV%20988%20%28Piano%29%20-%2006%20Variatio%205%20a%201%20ovvero%202%20Clav..flac",
         "seconds": 94.2,
         "lufs": -18
+      }
+    ]
+  },
+  {
+    "id": "open-goldberg-2",
+    "title": "The Open Goldberg Variations (Disc 2)",
+    "artist": "Kimiko Ishizaka",
+    "year": 2012,
+    "licence": "CC0 1.0",
+    "page": "https://opengoldbergvariations.org/",
+    "tracks": [
+      {
+        "title": "Variatio 16",
+        "file": "open-goldberg-2-1.webm",
+        "source": "https://archive.org/download/OpenGoldbergVariations/KimikoIshizaka-J.s.Bach--open-GoldbergVariationsBwv988piano-17Variatio16A1Clav.Ouverture.flac",
+        "lufs": -19,
+        "seconds": 188.7
+      },
+      {
+        "title": "Variatio 19",
+        "file": "open-goldberg-2-2.webm",
+        "source": "https://archive.org/download/OpenGoldbergVariations/KimikoIshizaka-J.s.Bach--open-GoldbergVariationsBwv988piano-20Variatio19A1Clav..flac",
+        "lufs": -20,
+        "seconds": 85
+      },
+      {
+        "title": "Variatio 30",
+        "file": "open-goldberg-2-3.webm",
+        "source": "https://archive.org/download/OpenGoldbergVariations/KimikoIshizaka-J.s.Bach--open-GoldbergVariationsBwv988piano-30Variatio30A1Clav.Quodlibet.flac",
+        "lufs": -19.1,
+        "seconds": 121.2
+      },
+      {
+        "title": "Aria da capo",
+        "file": "open-goldberg-2-4.webm",
+        "source": "https://archive.org/download/OpenGoldbergVariations/KimikoIshizaka-J.s.Bach--open-GoldbergVariationsBwv988piano-31AriaDaCapoEFine.flac",
+        "lufs": -20,
+        "seconds": 170.1
       }
     ]
   },
@@ -174,40 +212,6 @@
     ]
   },
   {
-    "id": "waltz",
-    "title": "Waltz in A-flat, Op. 69 No. 1",
-    "artist": "Luke Faulkner",
-    "year": null,
-    "licence": "Public Domain Mark 1.0",
-    "page": "https://archive.org/details/MusopenChopinWaltzOp69no1",
-    "tracks": [
-      {
-        "title": "Waltz in A-flat, Op. 69 No. 1 (Chopin)",
-        "file": "waltz-1.webm",
-        "source": "https://archive.org/download/MusopenChopinWaltzOp69no1/F.%20Chopin%20-%20Waltz%20in%20A%20flat%20major%2C%20Op.%2069%20no.%201%20%28Luke%20Faulkner%29.m4a",
-        "seconds": 248.4,
-        "lufs": -20
-      }
-    ]
-  },
-  {
-    "id": "rain-skylight",
-    "title": "Rain on the Skylight",
-    "artist": "Nobody in Particular",
-    "year": 2026,
-    "tracks": [
-      {
-        "title": "This sample is silent"
-      },
-      {
-        "title": "Only its case and its cover"
-      },
-      {
-        "title": "Yours will bring the music"
-      }
-    ]
-  },
-  {
     "id": "night-bus",
     "title": "Public Domain Lofi",
     "artist": "HoliznaCC0",
@@ -297,23 +301,6 @@
         "source": "https://files.freemusicarchive.org/storage-freemusicarchive-org/music/Music_for_Video/Komiku/Tale_on_the_Late/Komiku_-_05_-_Village_2018.mp3",
         "seconds": 67.7,
         "lufs": -18.9
-      }
-    ]
-  },
-  {
-    "id": "recordable",
-    "title": "Summer, Burned at Home",
-    "artist": "Your Handwriting",
-    "year": 2026,
-    "tracks": [
-      {
-        "title": "This sample is silent"
-      },
-      {
-        "title": "Burn one, write on it"
-      },
-      {
-        "title": "Put it on your shelf"
       }
     ]
   },

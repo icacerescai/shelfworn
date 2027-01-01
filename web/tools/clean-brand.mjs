@@ -2418,7 +2418,6 @@ async function renderWebExtras(browser) {
         <p>${w.credit_music.replace('{artists}', 'Kimiko Ishizaka, Loyalty Freak Music, Komiku, HoliznaCC0, and Luke Faulkner')}</p>
         <p>${w.credit_idea} <a href="#">yi.xiang</a>.</p>
         <p>${w.credit_data} <a href="#">MusicBrainz</a>, <a href="#">Cover Art Archive</a>, <a href="#">LRCLIB</a>.</p>
-        <p>${w.credit_ai}</p>
       </div>
     </main>
   </body></html>`

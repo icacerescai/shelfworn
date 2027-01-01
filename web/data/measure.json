@@ -1,0 +1,6 @@
+{
+  "on": true,
+  "script": "/pulse.js",
+  "id": "e348488a-02e1-4bd9-9371-65d00c05e086",
+  "domains": "shelfworn.dev"
+}

@@ -2,6 +2,7 @@
 // it likes, and the page around it (mine.js) keeps the folder open meanwhile, which most browsers give only once.
 import { answerHere } from '../../android/web/fetch.js'
 import support from '../data/support.json' with { type: 'json' }
+import { watch, watchLinks } from '../app/watch.js'
 import { MINE } from './says.js'
 
 const { links } = support
@@ -20,16 +21,28 @@ const make = (tag, how, ...children) => {
   return e
 }
 const made = make('a', { className: 'row-action', target: '_top' })
+const [download, support_, privacy] = [make('a', { className: 'row-action', target: '_top' }), make('a', { className: 'row-action', target: '_top' }), make('a', { className: 'row-action', target: '_top' })]
+// The logo, before the types: the way back to the front page's shelf, always in sight.
+const home = make('a', { id: 'home', target: '_top' }, make('img', { src: '/icon.svg', alt: '' }))
 const part = make('div', { className: 'in-app' })
-/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in Settings: the apps, and how to leave nothing here. */
+/** The way back to the made-up shelf, at the logo and in the foot of the menu, with the download and the support beside it; and one quiet place in Settings: the apps, and how to leave nothing here. */
 function write() {
   const t = text()
-  Object.assign(made, { href: document.documentElement.lang === 'es' ? '/es/' : '/', textContent: t.made })
+  const front = document.documentElement.lang === 'es' ? '/es/' : '/'
+  Object.assign(made, { href: `${front}#look`, textContent: t.made })
+  Object.assign(download, { href: `${front}#download`, textContent: t.download })
+  Object.assign(support_, { href: `${front}#support`, textContent: t.support })
+  Object.assign(privacy, { href: `${front}privacy/`, textContent: t.privacy })
+  home.href = `${front}#look`
+  home.setAttribute('aria-label', t.home)
   const away = (/** @type {'windows' | 'android'} */ system) => make('a', { href: links[system], target: '_blank', rel: 'noopener' }, t[`app_${system}`])
   const forget = make('button', { type: 'button', className: 'solid', title: t.forget_says, onclick: () => void around.forget() }, t.forget)
   part.replaceChildren(make('p', {}, away('windows'), ' · ', away('android')), make('p', {}, forget, make('br', {}), make('small', {}, t.forget_says)))
 }
+watchLinks(links)
+watch(/** @type {any} */ (window).cds, () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => r.json()).then((said) => said.shelf ?? []))
 write()
 new MutationObserver(write).observe(document.documentElement, { attributeFilter: ['lang'] })
-document.querySelector('#menu .sheet-foot')?.append(made)
+document.querySelector('#menu .sheet-foot')?.append(made, download, support_, privacy)
+document.body.append(home)
 document.querySelector('#settings [data-place="about"]')?.append(part)
