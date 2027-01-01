@@ -69,7 +69,7 @@ function apart(what, hand, read) {
     const beside = row.filter((is) => is === 'before' || is === 'after')
     assert.deepEqual(beside, what === 'comic' ? ['before', 'after'] : [])
     if (beside.length) assert.equal(row.indexOf('after'), row.indexOf('before') + 1, `they are not together: ${row}`)
-    assert.ok(Math.abs(gap) < 4, `${gap} px between them`)
+    assert.ok(gap >= 0 && gap < 12, `${gap} px between them`) // each in its circle: as near as one is to the next
     assert.deepEqual(row.slice(-2), ['music', 'menu'], `the music is not by itself: ${row}`)
     for (const sign of signs) assert.ok(!sign || !track.includes(sign), 'a volume has the sign of a song')
   }

@@ -371,7 +371,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     stack.set(openings.length, openingWith(openings, was))
     closer.back(true)
     laidOut(true)
-    makeWay(goal.size < 1 || goal.y !== 0)
+    makeWay(bar.opened())
     wake()
   }
 
@@ -921,6 +921,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     /** They were changed from outside it. */
     tastes: its.tell,
     sing: () => song?.sing(),
+    opened: () => !tastes.hidden,
     passing: () => passing && tastes.hidden,
     /** @param {boolean} [byMouse] only because the mouse moved */
     come(byMouse = false) {

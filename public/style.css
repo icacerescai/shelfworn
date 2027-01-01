@@ -90,7 +90,7 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up.bar > a { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; background: rgb(var(--panel) / 0.9); }
 /* What is pressed in it, here and while reading (src/reader/reader.css): a circle with a drawing, or a pill with a word. `--ring`: how large they are; `--apart`: how far from each other. */
 .bar button { position: relative; padding: 0; min-width: var(--ring); height: var(--ring); display: grid; place-items: center; font-weight: 640; }
-.bar [hidden], .bar:not(.of-disc, .of-left) #bar-moves, .bar:not(.of-disc) #words, .bar:not(.of-disc, .of-volume, .of-left) :is(#bar-head, #place), .bar.of-left :is(#place, #before, #after, #row-menu) { display: none; }
+.bar [hidden], .bar:not(.of-disc, .of-left) #bar-moves, .bar:not(.of-disc) #words, .bar:not(.of-volume) #bar-volumes, .bar:not(.of-disc, .of-volume, .of-left) :is(#bar-head, #place), .bar.of-left :is(#place, #before, #after, #row-menu) { display: none; }
 /* Of a volume: those beside it together, and by itself, before the menu, the music. */
 .bar.of-volume:where(:has(#volume-play:not([hidden]))) { grid: "head head head head head head" auto "back moves place words music menu" auto / auto auto 1fr auto auto auto; }
 /* What was left halfway is one row over the views, which stay, and no wider than they are: where back is, a cross that forgets
@@ -126,7 +126,8 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 .bar:not(.of-left) #bar-head { margin-inline: 12px; }
 #bar-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 540; color: var(--cream); }
 :is(#bar-quality, #bar-time) { flex: none; font-size: 0.875em; font-variant-numeric: tabular-nums; color: var(--cream); }
-#bar-quality { padding: 0 0.5em; border-radius: var(--key); box-shadow: inset 0 0 0 1px currentColor; }
+/* It is only read: with a line round it, it would look like something to press. */
+#bar-quality { color: var(--ash-flat); }
 :is(#bar-moves, #bar-volumes) { grid-area: moves; display: flex; gap: var(--apart); }
 #place { grid-area: place; width: 100%; height: max(2.75em, var(--hit)); }
 /* How far a volume is read is told, and not moved. */
@@ -367,6 +368,8 @@ body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { 
 /* The bar is solid, and what is pressed in it is the glass of the buttons over the shelf, set in it: src/glass.js. */
 .bar { border-radius: var(--sheet); }
 .bar button:not([data-glazed]) { --glass: var(--page); }
+/* And what is pressed in a panel, where no glass is drawn. */
+#menu :is(.tbtn, .tbtn.main-play, .round), #note-close, #settings :is(.set-back, .set-close), #tutorial .tut-skip { background: var(--page); box-shadow: var(--edge); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
@@ -475,7 +478,7 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 #menu .chip[aria-pressed="true"], #menu .chip[aria-pressed="true"] span { color: var(--night); }
 #menu .chip[aria-pressed="true"] { font-weight: 640; background: var(--cream); box-shadow: none; }
 
-#menu .round { flex: none; width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; margin-left: -0.25em; }
+#menu .round { flex: none; width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; }
 #menu .round svg { width: 1.25em; height: 1.25em; }
 
 :is(#menu, #settings, #search-panel) .choice { display: flex; flex-wrap: wrap; gap: 0.25em; }
@@ -610,7 +613,7 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings .set-main { min-width: 0; display: flex; flex-direction: column; }
 #settings .set-head { flex: none; display: flex; align-items: center; gap: 0.5em; padding: 1.5em 4em 0.75em 1.5em; }
 #settings h2 { font-size: 1.25em; font-weight: 640; }
-#settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0 -0.5em -0.5em; padding: 0.5em 0.75em 0.5em 0.25em; }
+#settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0; padding: 0.5em 1em 0.5em 0.5em; }
 #settings .set-close, .way-back { position: absolute; top: 1.1em; right: 0.875em; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; }
 #settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; }
 #settings section { margin-bottom: 0.5em; }
@@ -918,10 +921,12 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 @media (max-width: 600px) and (orientation: portrait) {
   /* Upright there is no room for all of it in a line: how far the song is goes over what is pressed. */
   :root { --tall: 124px; --bar-wide: calc(100vw - var(--pad-left) - var(--pad-right) - 8px); }
-  #close-up.bar:not(.of-left, [hidden]) { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  #close-up.bar:not(.of-left, [hidden]) { display: flex; flex-wrap: wrap; }
   .bar { padding: 12px 8px; column-gap: 0; }
-  /* Under the two lines that are read, what is pressed in one: all of it as far from each other. */
-  :is(.bar.of-disc #bar-moves, .bar.of-volume #bar-volumes) { display: contents; }
+  /* Under the two lines that are read, what is pressed in one. What is under the cover and while reading too keeps its place, the volumes after back and the
+     music before the menu; what is of each is spread between them. */
+  .bar:not(.of-left) > :is(#bar-moves, #words, #read, #volume-play, #row-menu) { margin-left: auto; }
+  .bar.of-volume #bar-volumes:has(:not([hidden])), .bar.of-volume #volume-play:not([hidden]) ~ #row-menu { margin-left: var(--apart); }
   .bar:not(.of-left) :is(#bar-head, #place) { order: -1; flex: 1 0 calc(100% - 32px); }
   .bar:not(.of-left) :is(#bar-head, #place) { margin-inline: 16px; }
   #place { width: auto; margin-block: -8px -4px; }
@@ -960,7 +965,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
 @media (max-width: 350px) {
-  :root { --ring: 40px; } /* seven of them in a line, of a book with others beside it and music */
+  .reader-line { --ring: 40px; } /* seven of them in a line, of a book with others beside it and music */
   .bar :is(#words, #read) { padding-inline: 8px; }
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
   #menu { padding-inline: 12px; }

@@ -19,9 +19,9 @@ By night a cover as dark as the page would be lost on it: its edge takes the col
 
 ## Three shapes
 
-**What is pressed looks like it. A drawing is in the standard glass circle, a word is in a pill, and nothing is loose.**
+**What is pressed looks like it. A drawing is in the standard glass circle, a word is in a pill, and nothing is loose. What is only read has no line round it, so that nobody presses it: the kind of a file is a fainter word.**
 
-- **Pill**: everything that is pressed or chosen, whatever its size. One that only has a drawing is as wide as it is high, and that is the circle. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
+- **Pill**: everything that is pressed or chosen, whatever its size. One that only has a drawing is as wide as it is high, and that is the circle. A row of a list is the one exception: it is as wide as its card, and has its card's corners. One of a few to choose from is in a pill with the others, and has its own once it is chosen.
 - **Sheet**, 28 px: a panel, a notice, a question, the bar.
 - **Card**, 20 px: what goes together inside a panel, a shade darker than it. No lines between.
 
@@ -44,7 +44,7 @@ With something in the hand, open or being read, there is one bar at the foot, al
 | Being read | its name, the page, which can be moved, the volumes beside it, the reading options, the music |
 
 - Its measures are five names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`, and of what is pressed in it `--ring`, how large, and `--apart`, how far from each other. The reader (`src/reader/reader.css`) takes them from there.
-- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is pressed is spread evenly from one side to the other. On its side it is one line.
+- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is under the cover and while reading too keeps its place: back and the volumes at the left, the music and the menu at the right. What is of each is spread evenly between them. On its side it is one line.
 - A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is by itself, before the menu, in one place under the cover and while reading. The reading options are Aa, in a comic as in a book. Held upright, a page of a comic or of a PDF is as large as all of it is seen over them while they are open; the letters of a book stay as large as they are, as they are what is being chosen. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
 - **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
 - The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.

@@ -35,7 +35,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       if (Math.abs(all.left - (innerWidth - all.right)) > 1) out.push('the bar is not in the middle')
       boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0.5 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 0.5) out.push(`${a.id} lies over ${b.id}`) }))
       const [words, menu] = ['words', 'row-menu'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect())
-      // What is pressed is in one line, all circles of one size; with a line of its own on a telephone held upright, as far from each other.
+      // What is pressed is in one line, all circles of one size; on a telephone held upright the three of the player are together, and the rest as far from each other.
       const pressed = boxes.filter(({ id }) => ['back', 'before', 'play', 'after', 'words', 'mute', 'row-menu'].includes(id)).sort((a, b) => a.r.left - b.r.left)
       for (const { id, r } of pressed) {
         if (Math.abs(r.top - pressed[0].r.top) > 1 || Math.abs(r.height - pressed[0].r.height) > 1) out.push(`${id} is not in line with ${pressed[0].id}`)
@@ -43,7 +43,8 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       }
       if (innerWidth < 601) {
         const apart = pressed.slice(1).map(({ r }, i) => Math.round(r.left - pressed[i].r.right))
-        if (Math.max(...apart) - Math.min(...apart) > 1) out.push(`from one to the next there are ${apart} px`)
+        const [player, rest] = [apart.slice(1, 3), [apart[0], ...apart.slice(3)]]
+        if (apart.length !== 5 || [player, rest].some((all) => Math.max(...all) - Math.min(...all) > 1) || player[0] > rest[0]) out.push(`from one to the next there are ${apart} px`)
       }
       if (words.width && menu.left - words.right < 7.5) out.push(`the lyrics are ${menu.left - words.right} px from the menu`)
       if (matchMedia('(pointer: coarse)').matches) for (const { id, r } of boxes) if (!id.startsWith('bar-') && Math.min(r.width, r.height) < 44) out.push(`${id} is small for a finger`)

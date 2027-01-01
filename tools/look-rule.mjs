@@ -71,8 +71,8 @@ export function broken({ finger }) {
 
   const PANELS = 'dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial, #waits, .reader-bar, .text-reader-bar, .reader-ask, .reader-note, .reader-number'
   const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up :is(#back, #before, #play, #after, #words, #mute, #volume-before, #volume-after, #volume-play, #row-menu)'
-  /** What has its shape from what it is in: a row, from its card; one of a few to choose from, from the pill they are in together. */
-  const IN = '.set-group *, .choice *, .group *, #views *, #media *, .text-reader-toc *'
+  /** What has its shape from what it is in: a row, from its card or its list; one of a few to choose from, from the pill they are in together, and its own once it is chosen. */
+  const IN = '.set-group *, .set-item, .row-action, summary, #first-languages *, #first-themes *, .choice *, .group *, #views *, #media *, .text-reader-toc *'
   const [pill, sheet, card] = ['--pill', '--sheet', '--card'].map((name) => px(root.getPropertyValue(name)))
   const corners = (/** @type {CSSStyleDeclaration} */ s, /** @type {DOMRect} */ r) => [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? (px(v) / 100) * Math.min(r.width, r.height) : px(v)))
   for (const e of here) {
