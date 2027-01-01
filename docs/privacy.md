@@ -97,7 +97,7 @@ To know what works and what does not, shelfworn.dev counts:
 
 It never counts the name of a file, disc, book or folder, a title, or anything you type.
 
-The counter is [Umami](https://umami.is), installed on our own server. It uses no cookies and keeps no identifier on your device. To tell one visit from another it works out a code from your address and your browser. The code changes every month, and your address is not stored. It stores your country, and your browser, system, screen size, language and the page you came from. It is deleted after 13 months; backup copies may hold it for one month more. The site goes through Cloudflare, which does see your address.
+The counter is [Umami](https://umami.is), installed on our own server. It uses no cookies and keeps no identifier on your device. To tell one visit from another it works out a code from your address and your browser. The code changes every month, and your address is not stored. It stores your country, and your browser, system, type of device, screen size, language and the page you came from. It is deleted after 13 months; backup copies may hold it for one month more. The site goes through Cloudflare, which does see your address.
 
 If your browser sends *Do Not Track* or *Global Privacy Control*, counting starts off, wherever you are. What you choose with the switch wins over that too, on or off. If the counter does not answer, the site works the same.
 
