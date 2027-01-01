@@ -57,13 +57,14 @@
 .reader-line > input + button + button + button { grid-column: calc(var(--after) + 2); }
 .reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
 :is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
-@media (hover: hover) { .reader-panel button:hover { background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
+@media (hover: hover) { .reader-panel .group button:hover, .reader-panel button:hover { color: var(--read); background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
 /* As in the other: what leaves or opens something is a circle of glass, what acts on what is read is loose, and a word is a pill with a line. */
 .reader-line > button { position: relative; min-width: var(--ring, 44px); height: var(--ring, 44px); min-height: 0; box-shadow: var(--line-of); font-weight: 640; }
 .reader-line > :is(.reader-before, .reader-after, .reader-music) { box-shadow: none; }
 .reader-line > :is(.reader-back, .reader-menu, [aria-expanded]) { background: var(--room); box-shadow: var(--round); }
 .reader-line > button:has(> svg) { width: var(--ring, 44px); padding: 0; }
-.reader-line > button[aria-expanded="true"] { color: var(--on); background: var(--read); }
+/* Full, as all that is on: the ground and what is on it are said together, and no state says one of them without the other (public/style.css). */
+:is(.reader-line > button[aria-expanded="true"], .reader-opt .group button[aria-pressed="true"]) { color: var(--on) !important; background: var(--read) !important; }
 @media (hover: hover) { .reader-line > button:not([aria-expanded="true"]):hover { background-image: linear-gradient(rgb(var(--lit) / 0.12) 0 0); } }
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
 .reader-line > button[aria-expanded="true"]:focus-visible { outline-offset: 2px; }
@@ -82,7 +83,7 @@
 .reader-opt .group span { padding-inline: 8px; font-variant-numeric: tabular-nums; }
 /* Two that go one under the other are as wide as each other. */
 .reader-opt .group button { flex: 1 0 auto; min-height: max(36px, calc(var(--hit, 0px) - 4px)); color: var(--faint); font-weight: 540; }
-.reader-opt .group button[aria-pressed="true"] { color: var(--on); background: var(--read); font-weight: 640; }
+.reader-opt .group button[aria-pressed="true"] { font-weight: 640; }
 .reader-opt .group button:focus-visible { outline-offset: 2px; }
 /* The chapters, which the menu opens over the bar: they roll, as many as they are. */
 .text-reader-panel { max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 100px); overflow-y: auto; --bar-ink: var(--lit); }

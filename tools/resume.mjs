@@ -14,6 +14,7 @@ import { openPage } from './browser.mjs'
 import { SEE } from './folders.mjs'
 import { openPhone } from './made-phone.mjs'
 import { plugPad, pulsePad, unplugPad } from './pad.mjs'
+import { readInEveryState } from './pill-states.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, only: { type: 'string' } } })
@@ -91,6 +92,10 @@ function hands(page) {
         return out
       })
       assert.deepEqual(wrong, [], when)
+      for (const theme of ['light', 'dark']) {
+        await run(`cds.theme.set('${theme}')`)
+        await readInEveryState(page, `${when}, ${theme}`, 2)
+      }
     },
     /** Nothing sounds, and nothing is loaded. */
     async quiet() {

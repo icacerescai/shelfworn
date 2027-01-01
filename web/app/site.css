@@ -59,7 +59,7 @@ body:has(#signature:not(:empty)) #stuck::backdrop { background: transparent; }
 /* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
 .box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: var(--piece); min-width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
 #enter .box-word { padding-inline: 0.8em; color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; white-space: nowrap; transition: opacity 0.09s; }
-#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
+@media (hover: hover) { #enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); } }
 #enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
 /* Goes out right where it is without jumping, losing its word on the way. */
 #door.gone #enter { pointer-events: none; }
@@ -75,7 +75,7 @@ body:has(#signature:not(:empty)) #stuck::backdrop { background: transparent; }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
 #door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--ash); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
-#door-sound:hover { color: var(--cream); }
+@media (hover: hover) { #door-sound:hover { color: var(--cream); } }
 #door-sound svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #door-sound .icon-off { display: none; }
 #door-sound[aria-pressed='true'] .icon-on { display: none; }
@@ -106,7 +106,8 @@ body.glass #pages { text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em r
 #home { position: relative; flex: none; padding: 0; }
 /* The size of the logo in its circle on the page of a person's own folder (web/mine/inner.css). */
 #home img { display: block; width: calc(var(--round) * 7 / 12); height: calc(var(--round) * 7 / 12); }
-#home:is(:hover, :focus-visible) img { scale: 1.12; }
+#home:focus-visible img { scale: 1.12; }
+@media (hover: hover) { #home:hover img { scale: 1.12; } }
 /* The block says where one is, on a word and nowhere else: the logo has none. */
 #tabs #home[aria-current]::before { content: none; }
 /* What is pressed goes beyond the word: up to the top of the window, and the logo to its side. */
@@ -115,7 +116,8 @@ body.glass #pages { text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em r
 :is(#home, #pages > :is(button, a))::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
 #home::after { left: calc(-1 * var(--edge-side)); }
 #own .short { display: none; }
-#pages > :is(button, a):is(:hover, :focus-visible), #pages > [aria-current] { color: var(--bright); }
+#pages > :is(button, a):focus-visible, #pages > [aria-current] { color: var(--bright); }
+@media (hover: hover) { #pages > :is(button, a):hover { color: var(--bright); } }
 /* The language is the site's own: it stands before the help and the menu, which are the app's. */
 #help-button, body.controller-connected #help-button { right: calc(var(--edge-side) + var(--round) + var(--gap) + var(--pad-hint, 0px)); }
 #tabs #other { position: fixed; top: var(--from-top); right: calc(var(--edge-side) + 2 * (var(--round) + var(--gap)) + var(--pad-hint, 0px)); display: grid; place-items: center; min-height: 0; padding: 0; color: var(--cream); background: var(--glass); font-size: calc(var(--round) / 3.2); font-weight: 640; transition: right var(--goes) var(--quick), opacity var(--comes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
@@ -137,12 +139,15 @@ body:has(.reader.open) :is(#home, #pages, #tabs #other, #more, #help-button, #su
 #privacy { position: fixed; left: var(--edge-side); bottom: var(--low); display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ash); font-size: 0.8125rem; text-decoration: none; text-shadow: 0 0 0.3em rgb(var(--halo) / 0.9), 0 0 0.8em rgb(var(--halo) / 0.9); transition: opacity var(--comes); }
 /* Over a dark cover the word would be lost: the page's own colour, with no edge of its own, under it. */
 #privacy::before { content: ''; position: absolute; inset: 0 -1.5rem; z-index: -1; background: radial-gradient(closest-side, rgb(var(--halo) / 0.94) 55%, rgb(var(--halo) / 0)); pointer-events: none; }
-#privacy:is(:hover, :focus-visible) { color: var(--cream); text-decoration: underline; text-underline-offset: 0.3em; }
+#privacy:focus-visible { color: var(--cream); text-decoration: underline; text-underline-offset: 0.3em; }
+@media (hover: hover) { #privacy:hover { color: var(--cream); text-decoration: underline; text-underline-offset: 0.3em; } }
 .web-round { display: grid; place-items: center; border-radius: var(--pill); color: var(--cream); background: var(--glass); box-shadow: var(--edge); }
 a.web-round:focus-visible { border-radius: var(--pill); }
 /* A circle answers to a pointer as the app's do, and a mark, which stays of one colour, by growing a little. */
-.web-round:is(:hover, :focus-visible), #tabs #other:is(:hover, :focus-visible) { color: var(--bright); }
-a.web-round:is(:hover, :focus-visible) svg { scale: 1.12; }
+:is(.web-round, #tabs #other):focus-visible { color: var(--bright); }
+@media (hover: hover) { :is(.web-round, #tabs #other):hover { color: var(--bright); } }
+a.web-round:focus-visible svg { scale: 1.12; }
+@media (hover: hover) { a.web-round:hover svg { scale: 1.12; } }
 body.glass .web-round { text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
 /* Their marks in one colour, black or white, as each asks. */
@@ -156,7 +161,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 #menu .out-row { display: none; }
 
 #licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
-#licence:hover { color: var(--cream); }
+@media (hover: hover) { #licence:hover { color: var(--cream); } }
 #licence[hidden] { display: none; }
 [data-page='support'] #close-up, [data-page='download'] #close-up, body.thanks-open #close-up { display: none; }
 
@@ -192,10 +197,12 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 /* The one button of a page. While there is nowhere to go it is only drawn, and says when. */
 .page .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0.3em 0 1em; }
 .page .actions .main { margin: 0; }
-.page .main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45em 0.75em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; margin: 0.3em 0 1em; padding: min(0.72em, 14px) min(1.15em, 20px); border-radius: var(--pill); color: var(--night); background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; overflow-wrap: break-word; transition: opacity 0.16s, box-shadow 0.2s; }
+/* Full, as in the app (public/style.css): the ground and what is on it are said together, and no state says one of them without the other. */
+:is(.page .main:not(.side, .soon), .page .after-chip:not(.side), .thanks-btn:not(.side), .reader .sample-main) { color: var(--night) !important; background: var(--cream) !important; }
+.page .main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45em 0.75em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; margin: 0.3em 0 1em; padding: min(0.72em, 14px) min(1.15em, 20px); border-radius: var(--pill); font-weight: 600; line-height: 1.2; text-decoration: none; overflow-wrap: break-word; transition: opacity 0.16s, box-shadow 0.2s; }
 .page a.main:active { opacity: 0.8; }
 .page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px var(--line); }
-.page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+@media (hover: hover) { .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); } }
 /* What is new is a full pill: the pink block only says where one is. */
 .page .main b, #today h4 b { padding: 0.22em 0.6em; border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: 0.82em; font-weight: 640; }
 .page .main:not(.side, .soon) b { color: var(--cream); background: var(--night); }
@@ -205,16 +212,16 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .page .after-title { margin: 0 0 0.35em; color: var(--cream); font-weight: 600; }
 .page .after-body { margin: 0 0 0.75em; color: var(--ash-flat); }
 .page .after-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; margin: 0 0 0.65em; }
-.page .after-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 3.2rem; max-width: 100%; box-sizing: border-box; padding: 0.45em 0.9em; border-radius: var(--pill); background: var(--cream); color: var(--night); font-weight: 600; line-height: 1.2; text-decoration: none; text-align: center; transition: opacity 0.16s, border-color 0.16s; }
+.page .after-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 3.2rem; max-width: 100%; box-sizing: border-box; padding: 0.45em 0.9em; border-radius: var(--pill); font-weight: 600; line-height: 1.2; text-decoration: none; text-align: center; transition: opacity 0.16s, border-color 0.16s; }
 .page .after-chip.side { background: none; color: var(--cream); border: 1px solid var(--line); font-weight: 500; }
-.page .after-chip.side:hover { border-color: var(--cream); opacity: 1; }
-.page .after-chip:hover { opacity: 0.9; }
+@media (hover: hover) { .page .after-chip.side:hover { border-color: var(--cream); opacity: 1; } }
+@media (hover: hover) { .page .after-chip:hover { opacity: 0.9; } }
 .page .after-chip:active { opacity: 0.78; }
 .page .after-amounts { margin-top: 0.1em; }
 .page .support-amounts-label { flex: 1 0 100%; color: var(--ash); font-size: max(0.875rem, 0.88em); line-height: 1.3; }
 .page .support-amounts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; margin: 0.25em 0 0.85em; }
 .page .after-dismiss { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.85em; border: 1px solid var(--line); border-radius: var(--pill); background: none; color: var(--cream); font: 500 inherit; line-height: 1.2; cursor: pointer; }
-.page .after-dismiss:hover { border-color: var(--cream); }
+@media (hover: hover) { .page .after-dismiss:hover { border-color: var(--cream); } }
 .page .after-note { margin: 0; color: var(--ash); font-size: max(0.875rem, 0.86em); line-height: 1.4; }
 
 /* The Thank You / Gracias keepsake lofi disc lid and Isa's warm printed-note insert (no raw signature asset). */
@@ -222,10 +229,10 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .thanks-head .title { margin: 0; }
 #help .title { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.03em; }
 .thanks-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; }
-.thanks-btn { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.9em; border: 0; border-radius: var(--pill); background: var(--cream); color: var(--night); font: 600 max(0.9375rem, 0.9em)/1.2 inherit; cursor: pointer; }
-.thanks-btn:hover { background: var(--cream); color: var(--night); opacity: 0.9; }
+.thanks-btn { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.9em; border: 0; border-radius: var(--pill); font: 600 max(0.9375rem, 0.9em)/1.2 inherit; cursor: pointer; }
+@media (hover: hover) { .thanks-btn:hover { opacity: 0.9; } }
 .thanks-btn.side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
-.thanks-btn.side:hover { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--cream); }
+@media (hover: hover) { .thanks-btn.side:hover { box-shadow: inset 0 0 0 1px var(--cream); } }
 .isa-note { margin: 0 0 1em; padding: 0.95em 1.05em 0.85em; border: 1px solid #d9ccb4; border-radius: 5px; background: linear-gradient(168deg, #f7f0e2, #efe5d1); color: #261c2e; box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
 .page .isa-note p { margin: 0 0 0.65em; color: #3a2d43; font-size: max(0.9375rem, 0.92em); line-height: 1.55; }
 .page .isa-note .isa-note-kicker { margin: 0 0 0.55em; padding-bottom: 0.4em; border-bottom: 1px solid rgb(42 30 49 / 0.14); color: #6b5b72; font-size: max(0.75rem, 0.74em); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -239,7 +246,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .page .thanks-track:last-child { border-bottom: 1px solid var(--line); }
 .page .thanks-row { display: block; width: 100%; min-height: 2.75rem; padding: 0.6em 0.3em; border: 0; border-radius: 3px; background: none; color: var(--cream); font: 500 1em/1.35 inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .page .thanks-dedication .thanks-row { font-weight: 600; color: var(--cream); }
-.page .thanks-row:hover { background: var(--wash); }
+@media (hover: hover) { .page .thanks-row:hover { background: var(--wash); } }
 .page .thanks-track.playing .thanks-row { font-weight: 640; background: var(--wash); }
 .thanks-credit { margin: 0; font-size: max(0.875rem, 0.84em); }
 .page .free-ways { margin: 1.15em 0 0.4em; }
@@ -247,15 +254,16 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .page .free-way { display: flex; align-items: center; justify-content: space-between; gap: 0.9em; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.6em 0.35em; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
 .page .free-way:last-child { border-bottom: 1px solid var(--line); }
 .page .free-action { cursor: pointer; transition: background-color 0.16s; }
-.page .free-action:hover, .page .free-action:focus-visible { background: var(--wash); }
+.page .free-action:focus-visible { background: var(--wash); }
+@media (hover: hover) { .page .free-action:hover { background: var(--wash); } }
 .page .free-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
 .page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; overflow-wrap: break-word; }
-.page .free-action:hover .free-name { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+@media (hover: hover) { .page .free-action:hover .free-name { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; } }
 .page .free-desc { color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; overflow-wrap: break-word; }
 .page .free-right { flex: none; display: inline-flex; align-items: center; gap: 0.5em; }
 .page .free-note { color: var(--cream); font-size: max(0.875rem, 0.84em); font-weight: 500; white-space: normal; text-align: right; }
 .page .free-cue { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: var(--ash); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.16s, transform 0.16s; }
-.page .free-action:hover .free-cue { stroke: var(--cream); }
+@media (hover: hover) { .page .free-action:hover .free-cue { stroke: var(--cream); } }
 .page .foot-support[hidden] { display: none; }
 .page .get-discord { font-size: max(0.9375rem, 0.92em); }
 
@@ -342,8 +350,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .reader .sample-end-says { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; color: var(--ash); line-height: 1.4; }
 .reader .sample-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
 .reader .sample-end button { min-height: 2.75rem; padding: 0.55rem 1.05rem; border: 0; border-radius: 0.5rem; font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
-.reader .sample-main { background: var(--cream); color: var(--night); }
 .reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
-.reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+@media (hover: hover) { .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); } }
 
 @media (prefers-reduced-motion: reduce) { #under { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

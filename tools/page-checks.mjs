@@ -108,7 +108,7 @@ export const PARTS = {
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs',
     'node tools/lyrics.mjs',
-    // And its button: what is chosen is read on its own pill, there and in every other one.
+    // And its button, in the bar and in the menu: its word is read on its pill after a finger.
     'node tools/pills.mjs --shots shots/pills'
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.

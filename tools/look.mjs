@@ -14,6 +14,7 @@ import { openApp, settled, wait } from './comics/app.mjs'
 import { addFolder } from './folders.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
 import { makeIllustrated, makeShelves } from './made-shelves.mjs'
+import { pillStates } from './pill-states.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' }, fine: { type: 'boolean' } } })
 const drawn = values.fine ? { gpu: /** @type {const} */ ('integrated'), scale: 2 } : { gpu: false, scale: 1 }
@@ -26,6 +27,8 @@ const FOUND = { at: 'found', version: '9.9.9', size: 9e7, ask: true, daily: true
 /** What is wrong, once each, with where it was seen. @type {Map<string, Set<string>>} */
 const wrong = new Map()
 let screens = 0
+/** What is pressed, each time it was asked in every state. */
+let asked = 0
 
 /** @param {import('puppeteer-core').Page} page @param {string} way @param {boolean} finger */
 function eyes(page, way, finger) {
@@ -56,6 +59,10 @@ function eyes(page, way, finger) {
         const line = `${rule.padEnd(8)} ${which}: ${is}`
         wrong.set(line, (wrong.get(line) ?? new Set()).add(`${way} ${what} ${theme}`))
       }
+      // And what is pressed is read while it is, and off and on.
+      const states = await pillStates(page)
+      asked += states.asked
+      for (const line of states.wrong) wrong.set(`state    ${line}`, (wrong.get(`state    ${line}`) ?? new Set()).add(`${way} ${what} ${theme}`))
       screens++
       if (values.shots) await page.screenshot({ path: join(values.shots, `${way}-${what}-${theme}.png`) })
       // The keyboard, once: its ring is of the same ink in both.
@@ -461,5 +468,5 @@ const LEAST = 60
 for (const [line, where] of values.all ? lines : lines.slice(0, LEAST)) console.log(`BAD ${line}\n      ${[...where].slice(0, 3).join(', ')}${where.size > 3 ? ` and ${where.size - 3} more` : ''}`)
 if (!values.all && lines.length > LEAST) console.log(`… and ${lines.length - LEAST} more: --all says them.`)
 const counts = lines.reduce((/** @type {Record<string, number>} */ all, [line]) => { const rule = line.split(' ')[0]; all[rule] = (all[rule] ?? 0) + 1; return all }, {})
-console.log(lines.length ? `${lines.length} faults in ${screens} screens: ${JSON.stringify(counts)}` : `ok  ${screens} screens as docs/look.md says`)
+console.log(lines.length ? `${lines.length} faults in ${screens} screens: ${JSON.stringify(counts)}` : `ok  ${screens} screens as docs/look.md says, and ${asked} times what is pressed is read in every state it can be in`)
 process.exit(lines.length ? 1 : 0)
