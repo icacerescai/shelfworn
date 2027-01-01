@@ -258,7 +258,8 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
       }
     },
     line: () => {
-      const i = find(now.trackId)
+      // Once it ran out there is nothing to go on around, as on the page's own player: what comes next has to be played.
+      const i = now.ended ? -1 : find(now.trackId)
       return line && i >= 0 ? { songs: line.songs, index: i } : null
     },
     follow(songs, index) {
