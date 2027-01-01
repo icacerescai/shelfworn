@@ -413,8 +413,8 @@ test('nothing is sent before the shelf is seen', async () => {
 
 // --- The way out ----------------------------------------------------------------------------------------
 
-/** Our own server, on this PC. @param {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} [how] */
-async function listener(how = (_, res) => res.end('{}')) {
+/** Our own server, on this PC. @param {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} [how] @param {number} [longest] until it is left: short only where that is looked at, as a busy PC takes its time */
+async function listener(how = (_, res) => res.end('{}'), longest = 20000) {
   /** @type {{ body: string, headers: import('node:http').IncomingHttpHeaders }[]} */
   const asked = []
   const server = createServer((req, res) => {
@@ -424,7 +424,7 @@ async function listener(how = (_, res) => res.end('{}')) {
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)))
   server.unref() // a check that fails half way does not keep the rest waiting
   const where = { address: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`, site: 'made-up' }
-  return { asked, where, sender: createSender({ where, fetch, longest: 300 }), close: () => { server.closeAllConnections(); return new Promise((done) => server.close(done)) } }
+  return { asked, where, sender: createSender({ where, fetch, longest }), close: () => { server.closeAllConnections(); return new Promise((done) => server.close(done)) } }
 }
 const NOTICE = { name: 'view', value: 'wave', week: '2027-01-04', app: 'installed', version: '0.5.4', system: 'Windows 11', tenure: 'before' }
 
@@ -490,7 +490,7 @@ test('what goes out is looked at again, and has neither cookies nor a name', asy
 })
 
 test('a server that does not answer is left after a moment, and counts as sent; one that is not there does not', async () => {
-  const mute = await listener(() => {})
+  const mute = await listener(() => {}, 300)
   const from = performance.now()
   assert.equal(await mute.sender.send([NOTICE]), 'sent')
   assert.ok(performance.now() - from < 2000)
