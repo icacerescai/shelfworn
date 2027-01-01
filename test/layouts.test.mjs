@@ -250,6 +250,20 @@ test('with little room an open case is never smaller than it was, and in a wide 
   }
 })
 
+test('on a PC a shut case rests over the bar, in a small window too, and where it was in a large one', () => {
+  // The bar's top, in pixels: in a small window it is as high as the case reaches.
+  for (const [width, height, bar] of [[640, 360, 264], [480, 360, 262], [800, 450, 354], [1280, 720, 624]]) {
+    const aspect = width / height
+    const free = { top: 42 / height, bottom: bar / height, across: 0.72, air: 0.04 }
+    const { lens, shut, up } = restIn(aspect, false, free, false, height)
+    const half = Math.tan((lensFor(lens, aspect, shut) * Math.PI) / 360)
+    const seen = [-7.1, 7.1].flatMap((a) => [-6.25, 6.25].flatMap((b) => [-0.63, 0.63].map((c) => new Vector3(a, b, c).applyQuaternion(restTurn(0, 0)).add(new Vector3(REST.shut.x, up, REST.shut.z)))))
+    const low = Math.max(...seen.map((p) => (1 - p.y / -p.z / half) / 2)) * height
+    assert.ok(low <= bar - 6, `at ${width}x${height} it ends at ${low}, and the bar begins at ${bar}`)
+    if (height >= 450) assert.equal(up, 0, `at ${width}x${height} it is not moved`)
+  }
+})
+
 test('on a phone on its side a shut case has the air of an open one over the bar, and is in the middle of what is free', () => {
   for (const [width, height, bar] of [[800, 360, 74], [851, 393, 60], [568, 320, 60], [915, 412, 60]]) {
     const aspect = width / height

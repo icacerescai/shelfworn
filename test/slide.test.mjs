@@ -69,7 +69,7 @@ function hand({ slides = true, caught = false } = {}) {
   const did = []
   const said = (/** @type {string} */ what) => () => void did.push(what)
   const fingers = createTouchGestures(/** @type {any} */ ({
-    view: () => ({ chosen: true, opening: true, open: 1, zoom: 1, normal: 1, busy: caught, width: 393, height: 873, pull: [1, 1], heavy: [1, 1], rows: 0 }),
+    view: () => ({ chosen: true, turns: false, opening: true, open: 1, zoom: 1, normal: 1, busy: caught, width: 393, height: 873, pull: [1, 1], heavy: [1, 1], rows: 0 }),
     slides: () => slides, slideStart: said('start'), slideMove: said('slide'), slideEnd: (/** @type {number} */ v) => void did.push(v < -200 ? 'thrown' : 'left'),
     onList: () => true, trackAt: () => 7, playTrack: (/** @type {number} */ row) => void did.push(`play ${row}`), orbit: said('turn'),
     onDisc: () => -1, onEdge: () => false, pick: () => 0, toggleLid: said('lid'),
@@ -92,8 +92,9 @@ test('up and down a long list the finger slides it: the case does not turn and n
   assert.deepEqual(hand().go(20, -150), ['start', 'slide', 'thrown'])
   assert.deepEqual(hand().go(0, -150, 'cancel'), ['start', 'slide', 'left'])
 })
-test('sideways on it the case turns, as it does wherever the list is short', () => {
-  assert.deepEqual(hand().go(150, 20), ['turn'])
+test('sideways on it nothing moves, nor anywhere on a list that is short: the case is open', () => {
+  assert.deepEqual(hand().go(150, 20), [])
+  assert.deepEqual(hand({ slides: false }).go(150, 20), [])
   assert.ok(!hand({ slides: false }).go(20, -150).includes('slide'))
 })
 test('a tap on it plays its song, but not the tap that stops it', () => {

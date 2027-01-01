@@ -55,6 +55,9 @@ export const beginShut = (state) => Object.assign(state, { phase: 'shutting' })
 /** To the shelf, from wherever it is. @param {OpenState} state */
 export const beginClose = (state) => (state.phase === 'shelf' ? state : Object.assign(state, { phase: 'closing', closer: 1 }))
 
+/** Whether a hand turns it: shut and in front. Opening, open and shutting it stays at its front, as a case does (src/turning.js). @param {OpenState} state */
+export const turns = ({ phase }) => phase === 'taking' || phase === 'held'
+
 /** The hand turns it: so much, and as fast as it goes on once let go. @param {OpenState} state @param {number} yaw @param {number} pitch @param {number} dt */
 export function turnBy(state, yaw, pitch, dt) {
   state.yaw += yaw
@@ -77,7 +80,7 @@ const WAYS = {
   taking: (s) => ({ pull: 1, turn: s.pull > OUT ? 1 : 0, near: 0, cover: 0, free: true, then: 'held' }),
   // The cover opens as it comes to face the viewer.
   opening: (s) => ({ pull: 1, turn: s.pull > OUT ? 1 : 0, near: s.turn > 0.62 ? 1 : 0, cover: s.near > 0.3 ? s.covers : 0, free: false, then: 'open' }),
-  shutting: (s) => ({ pull: 1, turn: 1, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: true, then: 'held' }),
+  shutting: (s) => ({ pull: 1, turn: 1, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: false, then: 'held' }),
   // Shut first, so that it goes through none of its neighbours.
   closing: (s) => ({ pull: s.turn < 0.35 ? 0 : s.pull, turn: s.cover < 0.35 ? 0 : s.turn, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: false, then: 'shelf' })
 }

@@ -260,7 +260,9 @@ test('menu polling stops while hidden or paused, and keeps gamepad hints working
     h.winEvents.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: { id: 'Vendor: 054c' } }))
     const prompts = h.panel.children[3]
     assert.equal(prompts.hidden, false, 'gamepad prompt shows while menu is open')
-    assert.ok(prompts.textContent.includes('✕'))
+    // The button has its drawing, and keeps its name among the words.
+    const words = (/** @type {any} */ e) => /** @type {string} */ (typeof e === 'string' ? e : e.children.length ? e.children.map(words).join('') : e.textContent)
+    assert.match(words(prompts), /✕: select/)
 
     menu.close()
     state.playing = true

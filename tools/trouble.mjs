@@ -795,6 +795,8 @@ async function lessMotion() {
       const shown = at()
       step(6)
       const rests = at() === shown
+      cds.toggleLid() // shut again: an open one is not turned
+      step(2)
       // A case thrown with the hand stays where the hand left it.
       const yaw = cds.state.chosen.yaw
       cds.state.chosen.dyaw = 3

@@ -65,7 +65,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 
 | `do` | What it does |
 | --- | --- |
-| `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume, the insets. The page can start again with the music on, and learns it here |
+| `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume. The page can start again with the music on, and learns it here |
 | `choose` | opens the system's folder picker, at the folder `at` if one is said, and keeps the permission to read, also of a folder that is known already. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
 | `roots` | the names of the folders whose permissions are kept, so they can be offered again if comics settings need to be recovered |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
@@ -76,7 +76,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
 | `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on. One that was just installed begins as `light`. Before Android 12 there is no picture, as it could not know the theme |
-| `full` | the whole screen, or not, as `on` says: Android's bars go, and the page is under the camera too, and keeps clear of it by `insets`. A swipe from an edge shows the bars for a moment, over the page. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
+| `full` | the whole screen, or not, as `on` says: Android's bars go, and the page has the whole screen but for a black strip where a camera is. A swipe from an edge shows the bars for a moment, over the page. A new installation begins so. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
 | `awake` | what keeps the screen on: `reading`, while the reader is open, until nobody has touched anything for ten minutes; `disc`, while the disc in the hand sounds and the person asked for it in Settings, with no limit. Android's own flag on the window (`FLAG_KEEP_SCREEN_ON`), which needs no permission and counts only while the app is seen. The page tells it of a change only |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
@@ -96,7 +96,6 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `chosen` | a folder was chosen when Android had ended the app behind the picker, for want of memory. `hello` says it if the page comes later. It joins the music's and the comics' |
 | `scratch` | sixty times a second, from the grab until the music is as before: where the disc is, as it is heard, and how fast it goes, signed. The last one has `on: false`, whoever ended it |
 | `volume` | it was changed with the telephone's buttons |
-| `insets` | the room the system's bars and the camera take, in CSS pixels. In full screen, the camera's only |
 | `back` | the Back button or its gesture. The page goes one step back, or asks to `leave` |
 | `menu` | a remote's menu key, or its OK held down: the menu opens, or closes |
 | `night` | the phone went dark, or light: `on` says which. `hello` says it too |
@@ -108,7 +107,7 @@ With the app hidden, nothing stops the lookups: they go on for as long as Androi
 
 - `node android/web/build.mjs <folder>` makes the page in a folder: Gradle runs it for the APK's assets, after `npm ci`. `/` is its `index.html`. Each file goes with its type (`text/html`, `text/javascript`, `text/css`, `model/gltf-binary`, `font/woff2`, `image/svg+xml`): a module with another one does not run. The page brings its own content policy.
 - The version is the one in `package.json`.
-- JavaScript, DOM storage and sound without a touch are on. The page draws under the system's bars, and keeps clear of them by `insets`.
+- JavaScript, DOM storage and sound without a touch are on. What Android takes of the screen is not the page's: the status bar, the three buttons and a camera in the screen have a black strip, and the WebView is inside it. The line of the gestures takes no tap, so the page goes to the glass under it.
 - Turning the phone, or another size, does not start the page again. If Android closes the page and keeps the music, the page asks `hello` when it is back.
 - When the app comes back to the front, `now` is sent again.
 - A song is known by its `id` and its disc's: both come back in `now` as they went.

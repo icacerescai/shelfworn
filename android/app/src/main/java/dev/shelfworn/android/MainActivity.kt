@@ -6,6 +6,7 @@ import android.content.Intent
 import android.app.AlertDialog
 import android.content.res.Configuration
 import android.database.ContentObserver
+import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaCodecList
@@ -22,6 +23,7 @@ import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
 import android.webkit.RenderProcessGoneDetail
@@ -32,6 +34,7 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -57,6 +60,8 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
     private val origin = "https://appassets.androidplatform.net"
     private lateinit var web: WebView
+    /** Black, and padded by what Android takes of the screen: the page is inside, so nothing of Android's is over it. */
+    private lateinit var frame: FrameLayout
     private lateinit var files: MusicFiles
     private var page: JavaScriptReplyProxy? = null
     private var pickerReply: Pair<Int, JavaScriptReplyProxy>? = null
@@ -65,7 +70,8 @@ class MainActivity : ComponentActivity() {
     /** Whether Android ended the last page, or the app with it: swiped away by the person, an app has nothing saved. For the next page. */
     private var returned = false
     private var controller: MediaController? = null
-    private var inset = JSONObject().put("top", 0).put("right", 0).put("bottom", 0).put("left", 0)
+    /** How thick the black is, on each side. */
+    private var strips = Insets.NONE
     private val worker = Executors.newSingleThreadExecutor()
     /** When the page's process died, of late. */
     private var falls = listOf<Long>()
@@ -101,16 +107,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before there is a WebView: the folder of its own says whether there ever was one.
-        val theme = startsWith(looks.getString("theme", null), !java.io.File(applicationInfo.dataDir, "app_webview").exists())
+        val fresh = !java.io.File(applicationInfo.dataDir, "app_webview").exists()
+        val theme = startsWith(looks.getString("theme", null), fresh)
         if (theme != null && !looks.contains("theme")) looks.edit().putString("theme", theme).apply()
+        // A new one has the whole screen. One that was there keeps what it had.
+        if (fresh && fills && !looks.contains("full")) looks.edit().putBoolean("full", true).apply()
         setTheme(if (light()) R.style.AppTheme_Light else R.style.AppTheme)
         super.onCreate(savedInstanceState)
         opensAs(theme)
         returned = savedInstanceState != null
         files = MusicFiles(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         web = WebView(this)
-        setContentView(web)
+        frame.addView(web)
+        setContentView(frame)
+        clearOfAndroid()
         dress()
         fill()
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
@@ -159,9 +171,38 @@ class MainActivity : ComponentActivity() {
         setTheme(if (light) R.style.AppTheme_Light else R.style.AppTheme) // the WebView tells the page which one it is by this
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground))
         web.setBackgroundColor(ground)
-        window.statusBarColor = ground
-        window.navigationBarColor = ground
-        WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        icons()
+    }
+    /** Dark where they are over a light page, and light on the black. */
+    private fun icons() {
+        val light = light()
+        WindowCompat.getInsetsController(window, web).apply {
+            isAppearanceLightStatusBars = light && strips.top == 0
+            isAppearanceLightNavigationBars = light && strips.left + strips.right + strips.bottom == 0
+        }
+    }
+    /**
+     * Where the page ends. Under the status bar, over the three buttons and clear of a camera in the screen there is a black strip,
+     * and the page is inside it. The line of the gestures takes no tap, so the page goes to the glass under it. In full screen only
+     * the camera has its strip: the bars that a swipe shows are over the page, which does not move for them.
+     */
+    private fun clearOfAndroid() = ViewCompat.setOnApplyWindowInsetsListener(frame) { _, wi ->
+        val full = full()
+        val bars = if (full) 0 else WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.tappableElement()
+        strips = wi.getInsets(WindowInsetsCompat.Type.displayCutout() or bars)
+        frame.setPadding(strips.left, strips.top, strips.right, strips.bottom)
+        icons()
+        if (full && (wi.isVisible(WindowInsetsCompat.Type.statusBars()) || wi.isVisible(WindowInsetsCompat.Type.navigationBars()))) fillSoon(BARS_STAY)
+        // What is left for the page to know: the keyboard, counted from where the page ends.
+        val keys = wi.getInsets(WindowInsetsCompat.Type.ime())
+        WindowInsetsCompat.Builder(wi)
+            .setInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+            .setDisplayCutout(null)
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, maxOf(0, keys.bottom - strips.bottom)))
+            .build()
     }
     private fun choose(theme: String) {
         require(theme in THEMES)
@@ -178,7 +219,7 @@ class MainActivity : ComponentActivity() {
     private val fills by lazy { !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     private fun full() = fills && looks.getBoolean("full", false)
     /**
-     * Android's bars away and the page under the camera too, or all as always. A swipe from an edge shows the bars for a moment.
+     * Android's bars away, or all as always. A swipe from an edge shows the bars for a moment.
      * From Android 12 on it is this app that takes them away again, and not Android: Android's own way of doing it keeps the first
      * swipe for the bars, and going back with a gesture would take two.
      */
@@ -204,7 +245,7 @@ class MainActivity : ComponentActivity() {
         looks.edit().putBoolean("full", on).apply()
         window.decorView.removeCallbacks(fillAgain)
         fill()
-        ViewCompat.requestApplyInsets(web)
+        ViewCompat.requestApplyInsets(frame)
     }
     /** Another window, as the picker of folders or a warning, can bring the bars with it. */
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus && full()) fillSoon(0) }
@@ -228,7 +269,7 @@ class MainActivity : ComponentActivity() {
                 view.destroy()
                 if (isFinishing || isDestroyed) return true
                 web = WebView(this@MainActivity)
-                setContentView(web)
+                frame.addView(web)
                 dress()
                 // One that dies each time it opens would go on for ever, and take the battery with it.
                 val now = SystemClock.elapsedRealtime()
@@ -242,17 +283,6 @@ class MainActivity : ComponentActivity() {
         })
         WebViewCompat.addWebMessageListener(web, "android", setOf(origin)) { _, message, sourceOrigin, mainFrame, proxy ->
             if (mainFrame && isOrigin(sourceOrigin)) onMessage(message, proxy)
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(web) { _, wi ->
-            // In full screen the bars that a swipe shows are over the page, which does not move for them.
-            val full = full()
-            val bars = wi.getInsets(if (full) WindowInsetsCompat.Type.displayCutout() else WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            if (full && (wi.isVisible(WindowInsetsCompat.Type.statusBars()) || wi.isVisible(WindowInsetsCompat.Type.navigationBars()))) fillSoon(BARS_STAY)
-            val density = resources.displayMetrics.density
-            inset = JSONObject().put("top", bars.top / density).put("right", bars.right / density)
-                .put("bottom", bars.bottom / density).put("left", bars.left / density)
-            emit(JSONObject(inset.toString()).put("event", "insets"))
-            wi
         }
         web.loadUrl("$origin/")
     }
@@ -277,7 +307,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); emitNow() }
     override fun onStart() { super.onStart(); deck()?.away(false); awake() }
     override fun onStop() { window.decorView.removeCallbacks(letSleep); letSleep.run(); deck()?.away(true); super.onStop() }
-    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); dress(); emit(JSONObject().put("event", "night").put("on", night())); ViewCompat.requestApplyInsets(web) }
+    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); dress(); emit(JSONObject().put("event", "night").put("on", night())); ViewCompat.requestApplyInsets(frame) }
     override fun onDestroy() { letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
 
     private fun isOrigin(uri: Uri) = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443) && uri.userInfo == null
@@ -400,7 +430,7 @@ class MainActivity : ComponentActivity() {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
-                    .put("now", now()).put("volume", volume()).put("insets", inset).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
+                    .put("now", now()).put("volume", volume()).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { sameAnywhere } from './ships.mjs'
 
 const [release, debug] = process.argv.slice(2)
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -37,4 +38,5 @@ const pages = page(release)
 assert.ok(pages.length > 10 && pages.some(([path]) => path === 'assets/web/index.html'), 'it has no page')
 if (debug) assert.deepEqual(pages, page(debug), 'its page is not the one of the debug build')
 assert.ok(![...filesOf(release).keys()].some((path) => /^META-INF\/.*\.(RSA|EC|DSA)$/.test(path)), 'it is signed')
+await sameAnywhere([release])
 console.log(`ok  ${id} ${name} (${code}), unsigned, not for debugging, with the ${pages.length} files of its page`)

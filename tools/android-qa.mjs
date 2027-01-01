@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
-import { canSee } from './android-press.mjs'
+import { canSee, pageAt } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
 
@@ -79,7 +79,7 @@ const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
   return { shown: Boolean(cds?.shown()) && !document.getElementById('signature'), dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
 })
-const tap = async (/** @type {{ x: number, y: number }} */ { x, y }) => { const k = await page('devicePixelRatio'); await shell(`input tap ${Math.round(x * k)} ${Math.round(y * k)}`) }
+const tap = async (/** @type {{ x: number, y: number }} */ { x, y }) => { const [k, from] = [await page('devicePixelRatio'), await pageAt(shell)]; await shell(`input tap ${Math.round(from.x + x * k)} ${Math.round(from.y + y * k)}`) }
 const middle = (/** @type {string} */ selector) => until(() => page((/** @type {string} */ s) => {
   const r = document.querySelector(s)?.getBoundingClientRect()
   return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
@@ -444,8 +444,9 @@ try {
     holds((await state()).discs === before, 'with space again, everything is there')
   }
 
-  // Android draws its three buttons, or the line of the gestures, over the app and takes the finger there: nothing to press is
-  // to be under them. Where they are is asked of Android, and not of the page, which is what can be wrong.
+  // The bar of the hour, the three buttons and the camera are outside the page, on black strips: nothing to press is to be
+  // under them, and what is on the shelf is 16 from each side of the page. The line of the gestures is over its foot, and takes no
+  // tap. Where they all are is asked of Android, and not of the page, which is what can be wrong.
   if (PART === 'bars' || PART === 'full') {
     const whole = PART === 'full'
     await discs(2)
@@ -466,29 +467,37 @@ try {
     const books = await until(async () => { const c = await library('/api/comics'); return c.phase === 'ready' && c }, 'the books, read', 120000)
     assert.equal(books.volumes, 3, `a comic, a PDF and a book: ${JSON.stringify(books.folders)}`)
     await page(() => localStorage.setItem('tutorial', 'done'))
+    /** The screen, upright, in its own pixels. */
+    const [across, along] = (/** @type {RegExpMatchArray} */ ([...(await shell('wm size')).matchAll(/(\d+)x(\d+)/g)].at(-1))).slice(1).map(Number)
 
     /** Whether Android shows its bars now: the one of the hour, and the one of its buttons. */
     const bars = async () => [...(await shell('dumpsys window displays')).matchAll(/type=(?:ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR|statusBars|navigationBars)\b[^\n]*?visible=(true|false)/g)].some((m) => m[1] === 'true')
     /** The hole of the camera with the telephone upright, in its own pixels. @type {number[]} */
     let hole = []
-    /** Where it is now, in the page's pixels. */
-    const camera = async () => {
-      const [side, k, tall] = [Number(await shell('settings get system user_rotation')), await page('devicePixelRatio'), await page('Math.max(innerWidth, innerHeight)')]
-      const [a, b, c, d] = hole.map((n) => n / k)
-      const wide = 720 / k
-      return side === 1 ? [b, wide - c, d, wide - a] : side === 3 ? [tall - d, a, tall - b, c] : [a, b, c, d]
+    /** A rectangle of the screen, in the page's pixels: the page begins where Android's black strips end. @param {number[]} rect */
+    const onPage = async (rect) => {
+      const [k, from] = [await page('devicePixelRatio'), await pageAt(shell)]
+      return rect.map((n, i) => (n - (i % 2 ? from.y : from.x)) / k)
     }
+    /** Where it is now. */
+    const camera = async () => {
+      const side = Number(await shell('settings get system user_rotation'))
+      const [a, b, c, d] = hole
+      return onPage(side === 1 ? [b, across - c, d, across - a] : side === 3 ? [along - d, a, along - b, c] : hole)
+    }
+    /** Whether what Android has at an edge takes the finger: the line of the gestures does not. */
+    let takes = true
     /** Where Android's own are, in the page's pixels: its bar, or its camera in the whole screen. */
     const taken = async () => {
       if (whole) return camera()
+      if (!takes) return [0, 0, 0, 0]
       const all = await shell('dumpsys window displays; dumpsys window windows')
       const found = [
         ...all.matchAll(/type=(?:ITYPE_NAVIGATION_BAR|navigationBars)\b[^\n]*?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\][^\n]*?visible=true/g),
         ...all.matchAll(/Window\{\S+ \S+ NavigationBar\d*\}:[\s\S]*?\b(?:mFrame|frame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/g)
       ].map((m) => m.slice(1, 5).map(Number)).find(([a, b, c, d]) => c > a && d > b)
       assert.ok(found, 'Android says where its bar is')
-      const k = await page('devicePixelRatio')
-      return found.map((n) => n / k)
+      return onPage(found)
     }
     /** What there is to press in it that Android's own bar covers. @param {string} where @param {string} what */
     const clear = async (where, what) => {
@@ -527,6 +536,75 @@ try {
       await page(() => /** @type {any} */ (window).cds.settings.close())
       await wait(500)
     }
+    /** How much of the page the keyboard leaves, with a box of ours: the app has none on a telephone. */
+    const typed = async () => {
+      await page(() => {
+        const box = document.body.appendChild(document.createElement('input'))
+        box.id = 'qa-box'
+        box.style.cssText = 'position:fixed;left:10%;top:40%;width:60%;height:48px;z-index:99'
+      })
+      await tap(await middle('#qa-box'))
+      const there = await until(async () => /mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard', 15000).catch(() => false)
+      await wait(1500)
+      await shell('input text shelf')
+      await wait(800)
+      const got = await page(() => ({ left: Math.round(visualViewport?.height ?? 0), of: innerHeight, value: /** @type {HTMLInputElement} */ (document.getElementById('qa-box')).value }))
+      // From where the page is seen to end to where the keyboard begins, in the screen's pixels.
+      const keys = /type=(?:ITYPE_IME|ime)\b[^\n]*?[fF]rame=\[-?\d+,(\d+)\][^\n]*?visible=true/.exec(await shell('dumpsys window displays'))?.[1]
+      const between = keys ? Math.round(Number(keys) - (await pageAt(shell)).y - got.left * (await page('devicePixelRatio'))) : null
+      await shot(`${PART}-keyboard-${await page('shelfworn.full.on') ? 'whole' : 'bars'}`)
+      await shell('input keyevent 4')
+      await until(async () => !/mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard, gone', 10000).catch(() => {})
+      await page(() => document.getElementById('qa-box')?.remove())
+      await wait(1000)
+      return { there: Boolean(there), ...got, between }
+    }
+    /** The page ends where the keyboard begins, when it gives way to it at all. @param {{ there: boolean, left: number, of: number, between: number | null }} got */
+    const givesWay = (got) => got.there && (got.left >= got.of || (got.between !== null && Math.abs(got.between) <= 4))
+    /**
+     * Where the page is, and whether what is on the shelf is 16 from each of its sides. @param {string} where
+     */
+    const margins = async (where) => {
+      // At a first start the signature is still over the shelf: what is under it can be measured, and not seen.
+      await until(async () => (await state()).shown, `${where}: the shelf in sight`, 90000)
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('all'); cds.hud.come(4000) })
+      await wait(2000)
+      const on = await page(() => {
+        const gaps = (/** @type {string} */ selector) => {
+          const e = document.querySelector(selector)
+          if (!e?.checkVisibility()) return null
+          const r = e.getBoundingClientRect()
+          return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }
+        }
+        const [media, more, views, die] = ['#media', '#more', '#views', '#surprise'].map(gaps)
+        return { wide: innerWidth, high: innerHeight, k: devicePixelRatio, sides: [media?.left, media?.top, more?.right, more?.top, views?.left, views?.bottom, ...(die ? [die.right, die.bottom] : [views?.right])] }
+      })
+      const from = await pageAt(shell)
+      const end = from.y + Math.round(on.high * on.k)
+      say(`${where}: the page goes from ${from.y} to ${end} of ${along}, and on the shelf the sides keep ${on.sides.join(', ')}`)
+      holds(on.sides.every((/** @type {number | undefined} */ side) => side !== undefined && Math.abs(side - 16) <= 1), `${where}: 16 on every side of the page`)
+      await shot(`${PART}-${where.replaceAll(/[^a-z]+/g, '-')}-home`)
+      return { top: from.y, end }
+    }
+    /** A tap on the lowest part of what is at the foot is the page's: Android does not take it for a gesture of its own. @param {string} where */
+    const lowest = async (where) => {
+      const all = await page(() => {
+        const w = /** @type {any} */ (window)
+        w.low = []
+        w.cds.hud.come(8000)
+        return [...document.querySelectorAll('#views button, #surprise')].filter((e) => e.checkVisibility()).map((e) => {
+          const name = e.getAttribute('data-view') ?? e.id
+          // It only says that it was pressed: the shelf stays as it is for the next one.
+          e.addEventListener('click', (event) => { event.preventDefault(); event.stopImmediatePropagation(); w.low.push(name) }, { capture: true, once: true })
+          const r = e.getBoundingClientRect()
+          return { name, x: r.x + r.width / 2, y: r.bottom - 2, glass: Math.round(innerHeight - r.bottom + 2) }
+        })
+      })
+      for (const one of all) { await tap(one); await wait(700) }
+      const got = /** @type {string[]} */ (await page('window.low'))
+      const front = new RegExp(`(topResumedActivity|mResumedActivity)\\b.*${APP}`).test(await shell('dumpsys activity activities'))
+      holds(all.length > 0 && got.length === all.length && front, `${where}: a tap ${Math.max(...all.map((/** @type {{ glass: number }} */ one) => one.glass))} from the end of the page or nearer is taken by each of ${all.map((/** @type {{ name: string }} */ one) => one.name).join(', ')} (${got.join(', ')}), and the app stays in front (${front})`)
+    }
     /** What Android does with it: the switch, a swipe, going back, the keyboard, another window and the next start. */
     async function fullScreen() {
       // A notch in the middle of the edge: what is over it is what comes nearest to a case. `hole` has it in a corner.
@@ -538,51 +616,33 @@ try {
       const cut = [...(await shell('dumpsys window displays')).matchAll(/boundingRect=\{Bounds=\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)/g)].map((r) => r.slice(1).map(Number))).find(([a, b, c, d]) => c > a && d > b)
       assert.ok(cut, 'the telephone has a camera in its screen')
       hole = cut
-      say(`the camera is at ${hole.join(', ')} of 720 by 1600`)
-      holds(await bars(), 'who never asked has the bars as always')
-      /** How much of the page the keyboard leaves, with a box of ours: the app has none on a telephone. */
-      const typed = async () => {
-        await page(() => {
-          const box = document.body.appendChild(document.createElement('input'))
-          box.id = 'qa-box'
-          box.style.cssText = 'position:fixed;left:10%;top:40%;width:60%;height:48px;z-index:99'
-        })
-        await tap(await middle('#qa-box'))
-        const there = await until(async () => /mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard', 15000).catch(() => false)
-        await wait(1500)
-        await shell('input text shelf')
-        await wait(800)
-        const got = await page(() => ({ left: Math.round(visualViewport?.height ?? 0), of: innerHeight, value: /** @type {HTMLInputElement} */ (document.getElementById('qa-box')).value }))
-        await shot(`full-keyboard-${await page('shelfworn.full.on') ? 'whole' : 'bars'}`)
-        await shell('input keyevent 4')
-        await until(async () => !/mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard, gone', 10000).catch(() => {})
-        await page(() => document.getElementById('qa-box')?.remove())
-        await wait(1000)
-        return { there: Boolean(there), ...got }
-      }
+      say(`the camera is at ${hole.join(', ')} of ${across} by ${along}`)
+      await wants(false)
       const before = await typed()
       await wants(true)
-      const tall = await page('innerHeight * devicePixelRatio')
-      holds(Math.abs(tall - 1600) < 4, `the page has the whole screen: ${tall} of 1600`)
-      const inset = () => page("['top', 'right', 'bottom', 'left'].map((side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--android-inset-${side}`)))")
-      const clear = await inset()
-      holds(clear[0] * (await page('devicePixelRatio')) >= hole[3] - 1 && clear[2] === 0, `the page knows of the camera, and of no bar: ${clear}`)
+      const whole = await margins('whole screen')
+      holds(Math.abs(whole.top - hole[3]) <= 1 && Math.abs(whole.end - along) <= 2, `the page has all the screen under the camera, from ${whole.top} to ${whole.end}`)
+      const stands = async () => JSON.stringify([await pageAt(shell), await page('[innerWidth, innerHeight]')])
+      const clear = await stands()
       await shell('input swipe 360 2 360 140 150')
       const came = await until(bars, 'the bars', 2500).catch(() => false)
       await shot('full-swipe')
-      const moved = await inset()
+      const moved = await stands()
       const went = await until(async () => !(await bars()), 'them gone', 9000).then(() => true, () => false)
-      holds(came && went && String(moved) === String(clear), `a swipe from the top shows the bars (${Boolean(came)}), over a page that does not move (${moved}), and they go by themselves (${went})`)
+      holds(came && went && moved === clear, `a swipe from the top shows the bars (${Boolean(came)}), over a page that does not move (${moved}), and they go by themselves (${went})`)
       await shell('cmd statusbar collapse')
       // One swipe goes back, as with the bars: from the disc to the shelf.
-      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music'); cds.choose(Math.round(cds.state.goal)) })
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music') })
+      await until(async () => (await state()).collection === 'music' && (await state()).shown, 'the discs', 60000)
+      await wait(2500)
+      await page(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
       await until(async () => (await state()).out, 'a disc out')
       await wait(1500)
       await shell('input swipe 1 900 420 900 180')
       holds(await until(async () => !(await state()).out, 'it back', 6000).catch(() => false), 'one swipe from the side goes back')
       const after = await typed()
       holds(before.there && after.there && after.value === 'shelf' && before.value === 'shelf', `the keyboard writes: ${JSON.stringify([before, after])}`)
-      holds(after.of - after.left > 0 === before.of - before.left > 0, 'and leaves the page as much room as with the bars')
+      holds(givesWay(before) && givesWay(after), 'and a page that gives way to it ends where it begins, with the bars and without')
       await until(async () => !(await bars()), 'them gone after the keyboard', 9000).then(() => holds(true, 'after the keyboard there are no bars'), () => holds(false, 'the bars stay after the keyboard'))
       // Another window, and back.
       await shell('input keyevent 3')
@@ -594,20 +654,42 @@ try {
       await wait(1500)
       holds(!(await bars()) && (await page('shelfworn.full.on')), 'and so is the next start')
       await wants(false)
-      holds((await inset())[2] > 0, 'off, the page keeps clear of the bars again')
+      holds((await pageAt(shell)).y >= hole[3] - 1 && (await pageAt(shell)).y > 0, 'off, the page is under the bar of the hour again')
       await again()
       holds(await bars(), 'and off it stays')
       await wants(true)
     }
     const ways = /** @type {const} */ ([['threebutton', 'three buttons'], ['gestural', 'gestures']])
+    holds(!(await bars()) && (await page('shelfworn.full.on')), 'a new installation has the whole screen')
     if (whole) await fullScreen()
+    else {
+      // Without a camera in the screen and with one, as this telephone is: the page from where it ends to the glass.
+      const fresh = await margins('a new installation')
+      holds(Math.abs(fresh.end - along) <= 2, `it goes to the glass: ${fresh.end} of ${along}`)
+      await wants(false)
+    }
     for (const [mode, name] of whole ? ways.slice(1) : ways) {
       await turn(0)
       for (const [other] of ways) await shell(`cmd overlay ${other === mode ? 'enable' : 'disable'} com.android.internal.systemui.navbar.${other}`)
       await wait(4000)
       await again()
       await page(() => /** @type {any} */ (window).cds.tutorial?.skip())
-      say(`${name}: Android's bar is at ${JSON.stringify(await taken())}, and the page was told ${await page("getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')")}, by ${await page("matchMedia('(pointer: coarse)').matches") ? 'a finger' : 'a mouse'}, in Chrome ${await page("/Chrome.(\\d+)/.exec(navigator.userAgent)?.[1]")}`)
+      takes = mode === 'threebutton'
+      say(`${name}: Android's bar is at ${JSON.stringify(await taken())}, by ${await page("matchMedia('(pointer: coarse)').matches") ? 'a finger' : 'a mouse'}, in Chrome ${await page("/Chrome.(\\d+)/.exec(navigator.userAgent)?.[1]")}`)
+      if (!whole) {
+        const stands = await margins(name)
+        holds(stands.top > 0, `${name}: the page is under the bar of the hour, from ${stands.top}`)
+        if (mode === 'gestural') {
+          holds(Math.abs(stands.end - along) <= 2, `${name}: and goes to the glass, to ${stands.end} of ${along}`)
+          await lowest(name)
+        } else holds(stands.end < along - 40 && Math.abs((await taken())[1] - (await page('innerHeight'))) <= 1, `${name}: and ends where the buttons begin, at ${stands.end} of ${along}`)
+        const got = await typed()
+        holds(got.value === 'shelf' && givesWay(got), `${name}: the keyboard writes, and a page that gives way to it ends where it begins: ${JSON.stringify(got)}`)
+      } else {
+        const stands = await margins(`whole screen, ${name}`)
+        holds(Math.abs(stands.end - along) <= 2, `${name}, whole screen: it goes to the glass, to ${stands.end} of ${along}`)
+        await lowest(`whole screen, ${name}`)
+      }
       for (const side of /** @type {(0 | 1 | 3)[]} */ (whole ? [0, 1, 3] : [0, 1])) {
         const lies = ['upright', 'sideways', '', 'sideways, the other way'][side]
         const where = `${name}, ${lies}`
@@ -619,8 +701,7 @@ try {
         // They come with a finger at the lowest edge, as the hint says: the lowest that is not Android's.
         await page('cds.hud.come(1)')
         await until(async () => !(await page('cds.hud.shown()')), 'the shelf by itself')
-        const [a, b, c, d] = await taken()
-        await tap(await page((/** @type {number} */ low) => ({ x: innerWidth / 2, y: low - 6 }), !whole && c - a > d - b ? b : (await page('innerHeight'))))
+        await tap(await page('({ x: innerWidth / 2, y: innerHeight - 6 })'))
         await wait(700)
         holds(await page('cds.hud.shown()'), `${where}, a finger at the lowest edge brings the buttons`)
         await page('cds.hud.come(9000)')
@@ -672,7 +753,7 @@ try {
         if (words) {
           const [a, b, c, d] = await taken()
           const low = await page(() => Math.max(...[...document.querySelectorAll('#lyrics p.seen, #lyrics.stacked')].map((e) => e.getBoundingClientRect().bottom)))
-          holds(whole || c - a < d - b || low <= b + 1, `${where}, the lyrics end at ${Math.round(low)}`)
+          holds(whole || !takes || c - a < d - b || low <= b + 1, `${where}, the lyrics end at ${Math.round(low)}`)
         } else say(`${where}: the lyrics did not come`)
         await page('cds.hud.come(9000)')
         await wait(500)

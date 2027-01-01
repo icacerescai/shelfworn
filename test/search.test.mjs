@@ -45,3 +45,19 @@ test('case folding also matches final Greek sigma and German sharp s', () => {
   assert.equal(searchText('ΟΣ'), searchText('οσ'))
   assert.equal(searchText('Straße'), searchText('STRASSE'))
 })
+
+test('each word may be in any of the names, in any order; what holds the whole of it as typed comes first', () => {
+  const across = searchIndex([
+    { id: 'scattered', medium: /** @type {const} */ ('music'), names: ['Nights', 'Árbol Azul'] },
+    { id: 'together', medium: /** @type {const} */ ('music'), names: ['Blue nights azul arbol'] }
+  ])
+  for (const typed of ['arbol nights', 'nights  ARBOL', 'azul nig']) assert.equal(search(across, typed, 'all').some(({ id }) => id === 'scattered'), true, typed)
+  assert.deepEqual(search(across, 'azul arbol', 'all').map(({ id }) => id), ['together', 'scattered'])
+  assert.deepEqual(search(across, 'arbol nowhere', 'all'), [])
+})
+
+test('a song is found with its artist or its record, and not by them alone', () => {
+  const songs = searchIndex([{ id: 'song', medium: /** @type {const} */ ('music'), song: true, names: ['Harbour Lights', 'Made Up Band', 'Night Record'] }])
+  for (const typed of ['band harbour', 'lights night record', 'harbour']) assert.equal(search(songs, typed, 'all').length, 1, typed)
+  for (const typed of ['made up band', 'night record']) assert.equal(search(songs, typed, 'all').length, 0, typed)
+})

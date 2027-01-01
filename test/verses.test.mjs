@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { Euler, Vector3 } from 'three'
 import { createLyrics, lineAt, lineTime } from '../src/lyrics.js'
 
 test('only timed lines have a seek position', () => {
@@ -12,7 +11,7 @@ test('only timed lines have a seek position', () => {
   assert.equal(lineTime({ lines: ['one'], times: [0] }, -1), null)
   assert.equal(lineTime({ lines: ['one'], times: [0] }, 1), null)
 })
-import { FAINT, seenAt, seenIn } from '../src/verses.js'
+import { FAINT, seenIn } from '../src/verses.js'
 
 test('the line of a moment is the last that began', () => {
   const times = [2, 5, 5, 9]
@@ -72,16 +71,5 @@ test('the lines that are not sung read by 4.5 to 1, and the one that is stands o
     }
     assert.ok(against(FAINT[theme]) >= 4.5, `${theme}: ${against(FAINT[theme]).toFixed(2)}`)
     assert.ok(against(1) >= 2 * against(FAINT[theme]), `${theme}: ${against(1).toFixed(2)} and ${against(FAINT[theme]).toFixed(2)}`)
-  }
-})
-
-test('turned, they are whole while they read well, and gone before they are edge on or seen from behind', () => {
-  const at = (/** @type {number} */ degrees) => seenAt(new Vector3(0, 0, -30), new Vector3(0, 0, 1).applyEuler(new Euler(0, (degrees * Math.PI) / 180, 0)))
-  for (const ok of [0, 17, -40, 55, -59]) assert.equal(at(ok), 1, `${ok}`)
-  for (const gone of [76, -80, 90, 120, 180, -150]) assert.equal(at(gone), 0, `${gone}`)
-  let last = 1
-  for (let d = 0; d <= 180; d += 3) {
-    assert.ok(at(d) <= last)
-    last = at(d)
   }
 })

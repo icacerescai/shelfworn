@@ -110,7 +110,7 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 | `L` | Mostrar u ocultar la letra |
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
 | `N` | Ir al disco que suena |
-| `Shift` + flechas | Girar la caja |
+| `Shift` + flechas | Girar la caja, mientras está cerrada |
 | `1` a `5` | Cambiar la vista; con una caja de dos discos abierta, `1` y `2` son sus CD |
 | `S` | Orden siguiente |
 | `H` | Mostrar letras y años |
@@ -122,15 +122,15 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 
 ### Mouse
 
-Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja para girarla. Para ir a otro momento de la canción, arrastra su línea en la barra. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, y la lista de temas cuando es más larga que la tapa. Con algo en la mano no hace nada más: cambia el volumen solo con el puntero sobre el volumen de la barra o el del menú. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja cerrada para mirarla desde todos lados. Abierta, queda de frente y no se mueve: con la mano gira solo el disco que suena. Para ir a otro momento de la canción, arrastra su línea en la barra. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, y la lista de temas cuando es más larga que la tapa. Con algo en la mano no hace nada más: cambia el volumen solo con el puntero sobre el volumen de la barra o el del menú. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
 
-Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastra la caja, y giran las dos juntas.
+Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastra la caja y gira, y la letra queda en su lugar.
 
 ### Tamaño
 
 Puedes acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
 
-Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Suelto, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantén `Ctrl` y arrastra.
+Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Suelto, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantén `Ctrl` y arrastra. Con zoom en una caja abierta, también la mueve arrastrar fuera del disco, con el mouse o con un dedo, y al volver al tamaño normal queda en el medio.
 
 ### Gamepad
 
@@ -146,9 +146,9 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página; con una caja de dos discos abierta, su CD |
 | L2 R2 / LT RT | Cambiar entre Todo, Música, Cómics y Libros; al leer, pasar páginas de corrido |
 | Palanca derecha, arriba y abajo | Volumen, sin nada afuera, y en el menú y los lectores |
-| Palanca derecha, con una caja o un tomo afuera | Mirarlo desde todos lados: arriba, abajo y a los costados |
+| Palanca derecha, con una caja o un tomo cerrado en la mano | Mirarlo desde todos lados: arriba, abajo y a los costados |
 
-Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Con algo afuera, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujas, y hacia arriba se mira desde arriba. En el estante, un empujón que empezó de costado no hace nada. Si sacas o guardas algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
+Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Con algo cerrado en la mano, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujas, y hacia arriba se mira desde arriba. En el estante, un empujón que empezó de costado no hace nada. Con una caja abierta no hace nada. Si sacas o guardas algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
 
 ## Tus archivos y tu conexión
 

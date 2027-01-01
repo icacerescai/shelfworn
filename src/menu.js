@@ -3,7 +3,7 @@
 // sheet of a phone is pulled down to close it.
 import { createDirectionRepeater, createPresses, createRightStick, focusNext, watchControllers } from './controller-input.js'
 import { orderSays, ordersFor } from './order.js'
-import { choice, clock, controllerLabels, icon, isTouchOnly, make, mark, pct, say, setDisabled, sits, slider, steerParts, steerWithArrows, turnedOver } from './parts.js'
+import { choice, clock, controllerLabels, icon, isTouchOnly, make, mark, pct, say, sayButtons, setDisabled, sits, slider, steerParts, steerWithArrows, turnedOver } from './parts.js'
 import { bindPull } from './pull.js'
 import { VIEWS } from './views/index.js'
 
@@ -361,10 +361,9 @@ export function createMenu(opener, panel, page, settings) {
       say(menuHint, `${labels.menu}: ${words.menu}`)
       const discHint = document.querySelector('#disc-pad-hint')
       if (discHint) say(discHint, words.menu_pad_disc.replace('{left}', labels.left).replace('{right}', labels.right))
-      const goes = words.menu_pad_hint.replace('{accept}', labels.accept).replace('{back}', labels.back)
-      say(prompts, goes)
+      sayButtons(prompts, words.menu_pad_hint, labels)
       settings.pad({
-        goes: `${goes} · ${labels.left}/${labels.right}: ${words.set_pad_sections}`,
+        goes: `${words.menu_pad_hint} · ${labels.left}/${labels.right}: ${words.set_pad_sections}`,
         buttons: labels
       })
     } else settings.pad(null)

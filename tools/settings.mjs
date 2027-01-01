@@ -90,8 +90,8 @@ function hands(page, finger) {
         const says = e.textContent?.trim() ?? ''
         if (says && !/\s/.test(says) && new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size > 1) wrong.push(`«${says}» is broken in two`)
       }
-      // What is brought into view, as a key or the controller does, is clear of Android's own buttons.
-      const low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')) || 0)
+      // What is brought into view, as a key or the controller does, is clear of what a browser draws over the page.
+      const low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0)
       for (const e of /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('button, a, input'))) {
         if (!e.checkVisibility()) continue
         e.scrollIntoView({ block: 'nearest' })
@@ -101,7 +101,7 @@ function hands(page, finger) {
         const edges = pane && getComputedStyle(pane)
         const room = pane && edges ? pane.clientHeight - (parseFloat(edges.scrollPaddingTop) || 0) - (parseFloat(edges.scrollPaddingBottom) || 0) : low
         // With very large letters a row can be higher than all the room there is: it is read by moving it.
-        if (under > 1 && height <= room) wrong.push(`«${(e.textContent ?? '').slice(0, 30)}» stays ${Math.round(under)} px under Android's bar`)
+        if (under > 1 && height <= room) wrong.push(`«${(e.textContent ?? '').slice(0, 30)}» stays ${Math.round(under)} px under the bar over the page`)
       }
       return [...new Set(wrong)]
     }, finger)
@@ -275,8 +275,8 @@ async function over(finger, what) {
 }
 /** @param {string} name @param {number[][]} sizes */
 const sizes = (name, sizes) => over(name === 'phone', async (page, at) => {
-  // The three buttons of Android, as the program says them to the page.
-  if (name === 'phone') await page.evaluate(() => document.documentElement.style.setProperty('--android-inset-bottom', '48px'))
+  // A bar over the foot of the page, as a browser says it.
+  if (name === 'phone') await page.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '48px'))
   for (const [width, height] of sizes) {
     await page.setViewport({ width, height, ...(name === 'phone' ? { isMobile: true, hasTouch: true } : {}) })
     await wait(400)

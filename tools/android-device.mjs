@@ -20,7 +20,7 @@ import { parseArgs, promisify } from 'node:util'
 import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
-import { canSee, lookAt, pressSurely } from './android-press.mjs'
+import { canSee, lookAt, pageAt, pressSurely } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
 import { opensWhereLeft, readSome, writeReading } from './update-reading.mjs'
 
@@ -109,9 +109,14 @@ const state = () => page(() => {
   const c = cds?.state.chosen
   return { goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, list: c?.list?.tracks.length ?? 0, row: c?.list?.lit[0].row ?? -1, shown: Boolean(cds?.shown()) && !document.getElementById('signature'), dialog: document.querySelector('dialog[open]')?.id ?? '', words: document.querySelector('#play span')?.textContent }
 })
-/** Where the page is on the screen, in pixels for each of its own. @type {number} */
+/** The screen's pixels for each of the page's. @type {number} */
 let scale = 1
-const tap = (/** @type {{ x: number, y: number }} */ { x, y }) => shell(`input tap ${Math.round(x * scale)} ${Math.round(y * scale)}`)
+/** Where on the screen something of the page is, when the page begins at `from`. */
+const onScreenAt = (/** @type {{ x: number, y: number }} */ { x, y }, /** @type {{ x: number, y: number }} */ from) => ({ x: Math.round(from.x + x * scale), y: Math.round(from.y + y * scale) })
+const tap = async (/** @type {{ x: number, y: number }} */ point) => {
+  const { x, y } = onScreenAt(point, await pageAt(shell))
+  await shell(`input tap ${x} ${y}`)
+}
 /** The middle of something of the page. @param {string} selector */
 const middle = (selector) => until(() => page((/** @type {string} */ s) => {
   const r = document.querySelector(s)?.getBoundingClientRect()
@@ -708,20 +713,18 @@ try {
   await shot('05-out')
   await buttonsCome()
   ok('with a disc out, a tap brings back the buttons that had left')
-  const turnCase = async (/** @type {string} */ lid) => {
+  if (SHELF) {
     await page(startTurn)
     const y = Math.round(high * 0.6)
     await shell(`input swipe ${Math.round(wide * 0.3)} ${y} ${Math.round(wide * 0.7)} ${y} 2500`)
     const result = await page('finishTurn()')
-    console.log('    turning', lid, JSON.stringify(result))
+    console.log('    turning', JSON.stringify(result))
     await wait(1000)
   }
-  if (SHELF) await turnCase('closed')
   await tap(await front())
   await until(async () => (await state()).open > 0.98, 'another opens it')
   await wait(1500)
   await shot('06-open')
-  if (SHELF) await turnCase('open')
   ok('a tap takes a disc out, and another opens it')
   if (MUSIC || UPDATE) {
     await press('#play')
@@ -739,7 +742,11 @@ try {
     await until(async () => /Note 2/.test((await session()).about), 'the second song')
     const asked = { evaluate: page }
     const { round, beside } = await aroundDisc(asked, 8)
-    const finger = (/** @type {string} */ what, /** @type {{ x: number, y: number }} */ { x, y }) => shell(`input motionevent ${what} ${Math.round(x * scale)} ${Math.round(y * scale)}`)
+    const from = await pageAt(shell)
+    const finger = (/** @type {string} */ what, /** @type {{ x: number, y: number }} */ point) => {
+      const { x, y } = onScreenAt(point, from)
+      return shell(`input motionevent ${what} ${x} ${y}`)
+    }
     const heardAt = async () => { const { trackId } = await page('({ trackId: cds.now.trackId })'); return { trackId, ...await discNow(asked) } }
     await page('cds.player.seek(1)')
     await until(async () => { const { at } = await heardAt(); return at > 1 && at < 6 }, 'the start of the song')
@@ -766,9 +773,11 @@ try {
     await until(async () => { const d = await heardAt(); return !d.scratching && d.rate === 1 && d }, 'the music as before', 60000)
     await goesOn('the music, once the finger is lifted')
     assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger on the disc turned the case')
-    await shell(`input swipe ${Math.round(beside.x * scale)} ${Math.round(beside.y * scale)} ${Math.round((beside.x + 60) * scale)} ${Math.round(beside.y * scale)} 400`)
-    await until(async () => Math.abs((await heardAt()).yaw - grabbed.yaw) > 0.02, 'the case turns beside the disc')
-    ok(`a finger turns the disc that plays: half a turn is ${(on.at - grabbed.at).toFixed(2)} s, and back over the start it is at ${back.at.toFixed(1)} s of the song before, as Android says too; beside it the case turns`)
+    const [one, other] = [onScreenAt(beside, from), onScreenAt({ x: beside.x + 60, y: beside.y }, from)]
+    await shell(`input swipe ${one.x} ${one.y} ${other.x} ${other.y} 400`)
+    await wait(1000)
+    assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger beside the disc turned the open case')
+    ok(`a finger turns the disc that plays: half a turn is ${(on.at - grabbed.at).toFixed(2)} s, and back over the start it is at ${back.at.toFixed(1)} s of the song before, as Android says too; beside it nothing moves`)
     await until(async () => { await shell('cmd media_session dispatch previous'); await wait(1500); return /Note 1/.test((await session()).about) }, 'the first song again')
 
     // --- What a telephone has and a PC has not -----------------------------------------------------------------
@@ -840,7 +849,8 @@ try {
     const still = await read(false)
     await wait(1500)
     await shot('10c-words')
-    await shell(`input swipe ${still.x * scale} ${(still.y + still.tall * 0.3) * scale} ${still.x * scale} ${(still.y - still.tall * 0.4) * scale} 500`)
+    const [down, up] = [onScreenAt({ x: still.x, y: still.y + still.tall * 0.3 }, from), onScreenAt({ x: still.x, y: still.y - still.tall * 0.4 }, from)]
+    await shell(`input swipe ${down.x} ${down.y} ${up.x} ${up.y} 500`)
     await wait(1200)
     const moved = await read(false)
     await shot('10d-words-moved')

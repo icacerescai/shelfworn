@@ -85,6 +85,8 @@ async function look(phone) {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) // a volume is open at once
     if (phone) await addFolder(page)
     else await settled(it)
+    // A telephone's browser with a camera over the page: the book of words begins under it, and what is there is the ground.
+    if (phone) await page.evaluate(() => document.documentElement.style.setProperty('--safe-top', '32px'))
     await comicsCome(page, 'here', 3)
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.theme.set('dark'); cds.showCollection('all') })
     await until('window.cds.collection === "all" && s.ready && !s.coming')
