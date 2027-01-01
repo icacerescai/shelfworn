@@ -131,7 +131,7 @@ for (const screen of screens.length ? screens : /** @type {const} */ (['desk', '
     await v.wait(1200)
     await ok("one's own folder is on the shelf, picked from the front page")
     // One line at the top: the logo, the types and the circles, none over another, and the logo as big as the menu's button.
-    const bar = await app.evaluate(() => ['home', 'media', 'help-button', 'more'].map((id) => { const r = /** @type {Element} */ (document.getElementById(id)).getBoundingClientRect(); return { id, left: r.left, right: r.right, middle: (r.top + r.bottom) / 2, width: r.width } }).filter((r) => r.width))
+    const bar = await app.evaluate(() => ['home', 'media', 'search-button', 'more'].map((id) => { const r = /** @type {Element} */ (document.getElementById(id)).getBoundingClientRect(); return { id, left: r.left, right: r.right, middle: (r.top + r.bottom) / 2, width: r.width } }).filter((r) => r.width))
     assert.ok(bar.every((r, i) => (!i || r.left >= bar[i - 1].right) && Math.abs(r.middle - bar[0].middle) < 1), `the bar: ${JSON.stringify(bar)}`)
     assert.ok(Math.abs(bar[0].width - /** @type {{ width: number }} */ (bar.at(-1)).width) < 1, `the logo and the menu's button: ${JSON.stringify(bar)}`)
     assert.deepEqual(await app.$$eval('#menu .sheet-foot a.row-action', (all) => all.map((a) => a.getAttribute('href'))), ['/#look', '/#download', '/#support', '/privacy/'])

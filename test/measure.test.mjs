@@ -143,3 +143,12 @@ test('what the privacy pages say of the program is what docs/privacy.md says of 
   assert.ok((await read('web/privacy.html')).includes(`From version ${version}, the program for Windows and Android sends telemetry unless you turn it off, and in some places it starts off.`))
   assert.ok((await read('web/privacy.es.html')).includes(`Desde la versión ${version}, el programa para Windows y Android envía telemetría salvo que la apagues, y en algunos lugares viene apagada.`))
 })
+
+// The day is written when the version goes out. Until then it is a blank that is seen here, and once package.json has that
+// version nothing passes with it: neither its branch, nor main, nor the tag.
+test('docs/privacy.md says since when it holds', async (t) => {
+  const [doc, { version }] = await Promise.all(['docs/privacy.md', 'package.json'].map((file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8'))).then(([doc, about]) => [doc, JSON.parse(about)])
+  const blank = /\[NEED[^\]]*\]/.exec(doc)?.[0]
+  if (blank && !doc.includes(`This describes Shelfworn ${version} `)) return t.skip(`still to be written in docs/privacy.md, with the version: ${blank}`)
+  assert.equal(blank, undefined, 'docs/privacy.md has a blank, and this is the version it speaks of')
+})
