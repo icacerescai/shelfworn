@@ -73,8 +73,8 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 
 /* The tabs are words, and the one that is out has the box on its first letter: the app's own block (public/style.css). */
 /* Where the app has its bar of media, with its measures: here it says which page one is on. */
-#tabs, #other { --from-top: max(2.6vh, calc(var(--safe-top) + 4px)); }
-#tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; height: calc(3 * var(--big)); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
+#tabs, #other { --from-top: max(var(--margin), calc(var(--safe-top) + 4px)); }
+#tabs { position: fixed; z-index: 2; top: var(--from-top); left: var(--margin); display: flex; height: calc(3 * var(--big)); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
 /* The words at the top lie on the app's bar, so that they are read over any disc and nothing is veiled. */
 #tabs, #other { background: rgb(var(--panel) / calc(1 - 0.22 * var(--thin))); box-shadow: var(--edge); border-radius: var(--pill); }
 #tabs button { position: relative; min-height: 2.75rem; padding: 1em 0.75em; font-weight: 540; line-height: 1; }
@@ -82,12 +82,12 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 /* Not smaller while pressed, as the app's buttons are: an edge would leave from under the pointer, and the click would be nobody's. */
 #tabs button:active { scale: 1; }
 #tabs button::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
-#tabs button:first-child::after { left: calc(-2.6vh - 0.5em); }
+#tabs button:first-child::after { left: calc(-var(--margin) - 0.5em); }
 #tabs [aria-current] { color: var(--cream); }
 /* The other language is the site's own: it stands before the die, the help and the menu, which are the app's. */
-#tabs #other { position: fixed; top: var(--from-top); right: calc(2.6vh + 10.65 * var(--big)); height: calc(3 * var(--big)); transition: right var(--goes) var(--quick), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
+#tabs #other { position: fixed; top: var(--from-top); right: calc(var(--margin) + 10.65 * var(--big)); height: calc(3 * var(--big)); transition: right var(--goes) var(--quick), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
 /* With something out, or a page open, the app takes those away: with nothing to its right it goes to the edge, once they have gone. */
-body:has(#more[hidden]) #tabs #other { right: 2.6vh; transition: right var(--slides) var(--slide) var(--goes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
+body:has(#more[hidden]) #tabs #other { right: var(--margin); transition: right var(--slides) var(--slide) var(--goes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
 @media (prefers-reduced-motion: reduce) { body #tabs #other { transition: none !important; } }
 #menu [hidden] { display: none !important; }
 #media { display: none !important; }
@@ -212,7 +212,7 @@ body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; 
 /* Too narrow for all of them beside the pages: the help stays in Settings, one row further. */
 @media (max-width: 40rem) {
   #help-button { display: none; }
-  #tabs #other { right: calc(2.6vh + 3.55 * var(--big)); }
+  #tabs #other { right: calc(var(--margin) + 3.55 * var(--big)); }
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
   #licence::before { content: attr(data-short); font-size: 0.8125rem; }
 }

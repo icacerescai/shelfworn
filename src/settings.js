@@ -1,7 +1,7 @@
 // The window of Settings: its sections in a list, and beside it the one that is chosen. Where there is no room for both, as on
 // a telephone, it takes the whole screen: first the list, then each section, and going back goes one step. What there is to
 // set is in src/settings-list.js; this draws it.
-import { choice, icon, isTouchOnly, make, mark, say, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
+import { choice, icon, isTouchOnly, make, mark, say, sayButtons, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
 import { focusNext } from './controller-input.js'
 import { GESTURES, gestureList } from './gestures.js'
 import { keyGroups, padGroup } from './keys.js'
@@ -72,8 +72,15 @@ export function createSettings(panel, page) {
     })
     sent.replaceChildren(title, make('ul', 'set-group', ...(all.length ? all : [none])))
   }
+  /** What the gamepad's buttons were made from last, so that they are not made again under whoever looks at them. */
+  let madeOf = /** @type {[object | null, { goes: string, buttons: import('./keys.js').Buttons } | null]} */ ([null, null])
+  function drawPad() {
+    if (words === madeOf[0] && pad === madeOf[1]) return
+    madeOf = [words, pad]
+    buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : []))
+  }
   /** What draws itself. @type {Record<string, { nodes: HTMLElement[], draw?: () => void }>} */
-  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, sent: { nodes: [sent], draw: drawSent }, updates: { nodes: updates.rows, draw: updates.draw } }
+  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: drawPad }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, sent: { nodes: [sent], draw: drawSent }, updates: { nodes: updates.rows, draw: updates.draw } }
 
   const mouse = matchMedia('(pointer: fine)')
   /** @returns {At} */
@@ -282,7 +289,7 @@ export function createSettings(panel, page) {
     mark(close, 'aria-label', words.set_close)
     close.title = words.set_close
     prompts.hidden = !pad
-    say(prompts, pad?.goes ?? '')
+    sayButtons(prompts, pad?.goes ?? '', pad?.buttons ?? {})
     const seen = here === null ? null : places.get(here)
     if (!seen) return
     say(title, seen.name(now))

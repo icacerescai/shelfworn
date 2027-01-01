@@ -27,6 +27,8 @@ files:
   - '!**/*.d.ts'
   # The builder leaves out every folder called "examples", and the page draws with these two.
   - { from: node_modules/three/examples/jsm, to: node_modules/three/examples/jsm, filter: [loaders/GLTFLoader.js, utils/BufferGeometryUtils.js] }
+# Packed, and before anything is made of it: the Setup and the Portable carry this same one.
+afterPack: tools/ships.mjs
 asar: true
 electronLanguages: [en-US, es, es-419]
 # Nobody can use the program to run something else, nor change what is in it.

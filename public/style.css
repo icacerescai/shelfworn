@@ -43,7 +43,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #stage.dragging { cursor: grabbing; }
 /* The lowest place for what is pressed. A telephone with a mouse counts as a PC here, and Android's own buttons are over it all the same. */
 /* As far from the foot as what is at the top is from the top. */
-:root { --low: max(2.6vh, calc(var(--safe-bottom) + 4px)); }
+:root { --low: max(var(--margin), calc(var(--safe-bottom) + 4px)); }
+/* One margin round the screen for what is over the shelf, the same above, below and at both sides: twice the letters of the
+   controls. Under a finger the zones of the telephone have their say, further down. */
+:root { --margin: 16px; }
+@media not (pointer: coarse) { :root { --margin: calc(var(--ui) * 2); } }
 #views, #foot, #close-up { position: fixed; left: 50%; bottom: var(--low); translate: -50% 0; display: flex; font: 400 var(--ui) / 1 var(--letters); }
 /* The views and the die beside them are one group, and it is the group that is in the middle. */
 #foot { gap: 0.5em; font-size: calc(min(var(--big), 3.2vw) * 0.9); }
@@ -63,7 +67,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 :is(#views, #close-up, #fresh, #surprise, #more, #search-button, #help-button)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
 @starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #search-button, #help-button) { opacity: 0; } }
 /* Which medium is on the shelf, in the corner where one begins to read: it is there while the views are. */
-#media { position: fixed; left: 2.6vh; top: var(--from-top); display: flex; padding: 0 0.5em; font: 400 var(--ui) / 1 var(--letters); white-space: nowrap; }
+#media { position: fixed; left: var(--margin); top: var(--from-top); display: flex; padding: 0 0.5em; font: 400 var(--ui) / 1 var(--letters); white-space: nowrap; }
 #media[hidden], body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
 button { font: inherit; letter-spacing: inherit; color: var(--ash); background: none; border: 0; border-radius: var(--pill); padding: 0.5em 1em; cursor: pointer; transition: color 0.2s, background-color var(--comes), filter var(--comes), box-shadow var(--comes), scale var(--press) var(--quick); }
 button:hover { color: var(--cream); }
@@ -83,7 +87,7 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up.bar[hidden] { display: none; }
 /* What the website puts in the bar, the licence of its music, is over it, on a solid ground of its own. */
 #close-up.bar > a { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; background: rgb(var(--panel) / 0.9); }
-.bar button { padding: 0; min-width: 2.75em; height: 2.75em; display: grid; place-items: center; font-weight: 540; }
+.bar button { padding: 0; min-width: 2.75em; min-width: round(2.75em, 4px); height: 2.75em; height: round(2.75em, 4px); display: grid; place-items: center; font-weight: 540; }
 .bar [hidden], .bar:not(.of-disc, .of-left) #bar-moves, .bar:not(.of-disc) #words, .bar:not(.of-disc, .of-volume, .of-left) :is(#bar-head, #place), .bar.of-left :is(#place, #before, #after, #row-menu) { display: none; }
 /* Of a volume: those beside it together, and by itself, before the menu, the music. */
 .bar.of-volume:where(:has(#volume-play:not([hidden]))) { grid: "back head head head head menu" auto "back moves place words music menu" auto / auto auto 1fr auto auto auto; }
@@ -112,7 +116,7 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 @media (prefers-reduced-motion: reduce) { #loudness { transition: none; } }
 #volume-play { grid-area: music; }
 @media (pointer: fine) and (min-width: 601px) { .bar.of-volume #bar-volumes:not(:has(:not([hidden]))) ~ #place { margin-left: -1em; width: calc(100% + 1em); } }
-.bar svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.bar svg { width: 1.5em; width: round(1.5em, 4px); height: auto; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .bar .solid-icon { fill: currentColor; }
 .bar :disabled, .bar [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 #back { grid-area: back; }
@@ -164,7 +168,7 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note:not(.on) #note-close { visibility: hidden; }
 #note-close svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 /* It lies over whatever cover is at the foot: it has the ground of the notices. */
-#hint { position: fixed; left: 50%; bottom: 3vh; translate: -50% 0; margin: 0; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 0.5em 1em; font: 400 14px / 1.3 var(--letters); text-align: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+#hint { position: fixed; left: 50%; bottom: var(--margin); translate: -50% 0; margin: 0; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 0.5em 1em; font: 400 14px / 1.3 var(--letters); text-align: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
 :is(.quiet, .covered:has(#back.aside)):not(:has(dialog[open])) #hint { opacity: 1; }
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }
@@ -198,7 +202,7 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
  * The search is the lupa stretched: its circle of glass becomes the field (src/search-panel.js). There is no sheet around
  * it: what is found is read on something solid under it, and the shelf stays in sight around them.
  */
-#search-panel { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: var(--from-top) 0 0; border: 0; border-radius: 0; overflow: hidden; background: none; box-shadow: none; transition: none; --pill-h: 48px; --wide: min(36rem, 92vw); --key-d: min(7.4vh, 7.6vw); --key-gap: calc(var(--key-d) * 0.16); }
+#search-panel { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: var(--from-top) 0 var(--low); border: 0; border-radius: 0; overflow: hidden; background: none; box-shadow: none; transition: none; --pill-h: 48px; --wide: min(36rem, 92vw); --key-d: min(7.4vh, 7.6vw); --key-gap: calc(var(--key-d) * 0.16); }
 #search-panel[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: 1; }
 #search-panel.with-keys { --wide: calc(var(--key-d) * 10 + var(--key-gap) * 9); }
 #search-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
@@ -243,7 +247,7 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 #search-panel.with-keys .search-result:focus { color: var(--night); background: var(--cream); outline: none; }
 #search-panel.with-keys .search-result:focus small { color: var(--night); }
 #search-panel .search-keys { display: none; }
-#search-panel.with-keys .search-keys { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--key-gap); margin-top: auto; padding-bottom: max(2.4vh, var(--safe-bottom, 0px)); animation: keys 0.18s var(--quick); }
+#search-panel.with-keys .search-keys { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--key-gap); margin-top: auto; padding-bottom: 0; animation: keys 0.18s var(--quick); }
 @keyframes keys { from { translate: 0 12px; } }
 #search-panel .key-row { display: flex; gap: var(--key-gap); }
 #search-panel .key { display: grid; place-items: center; width: var(--key-d); height: var(--key-d); padding: 0; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--cream); font-size: calc(var(--key-d) * 0.44); font-weight: 540; line-height: 1; }
@@ -253,6 +257,15 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 /* The one the controller is on is filled, as what is chosen is everywhere: it is seen from a sofa. */
 #search-panel .key:focus, body.controller-connected #search-panel .key:focus { color: var(--night); background: var(--cream); box-shadow: none; outline: none; }
 @media (prefers-reduced-motion: reduce) { #search-panel :is(.search-card, .search-keys) { animation: none !important; } }
+/* A button of a controller: its drawing in the middle of a circle, as large as the letters beside it. Its name is there for who
+   hears the page, and is not seen. src/parts.js.
+   A circle of a whole number of pixels, by fours, and its drawing the same: where one is of a part of a pixel the two are painted
+   from different ones, and the drawing is seen off its middle. */
+.pad-glyph { position: relative; display: inline-grid; place-items: center; width: 1.5em; width: round(1.5em, 4px); aspect-ratio: 1; border-radius: var(--pill); box-shadow: inset 0 0 0 1px currentColor; vertical-align: -0.4em; }
+/* Over the sizes that each panel gives its icons. */
+:is(#menu, #settings, #search-panel, body) .pad-glyph > svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pad-glyph > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+kbd:has(.pad-glyph), #search-panel .key kbd:has(.pad-glyph) { min-width: 0; padding: 0; border: 0; box-shadow: none; vertical-align: middle; }
 dialog:not([open]) { pointer-events: none; }
 @starting-style { dialog[open] { opacity: 0; } }
 kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0 0.5em; border-radius: var(--key); font: inherit; text-align: center; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--pure) / 0.2); }
@@ -328,7 +341,7 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 .solid.main { font-weight: 640; text-shadow: none; color: var(--night); background: var(--cream); }
 .solid:is([disabled], [aria-disabled="true"]) { opacity: 0.4; cursor: default; }
 .solid[hidden], #fresh[hidden], #surprise[hidden] { display: none; }
-#fresh { position: fixed; right: 2.6vh; bottom: var(--low); font: 400 var(--ui) / 1 var(--letters); }
+#fresh { position: fixed; right: var(--margin); bottom: var(--low); font: 400 var(--ui) / 1 var(--letters); }
 #fresh[disabled] { cursor: default; }
 
 /*
@@ -374,27 +387,27 @@ body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { trans
 @starting-style { #menu[open] { transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { #menu, #settings, dialog, dialog::backdrop, #tutorial, #note, #guides span, #close-up button { transition: none !important; } }
 /* Under the bar Edge puts over the page with F11: src/strip.js. */
-:is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial, #loudness) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
-#more, #search-button, #help-button, #surprise { width: 3em; height: 3em; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
+:is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial, #loudness) { --from-top: max(var(--margin), calc(var(--bar, 0px) + 8px), calc(var(--safe-top) + 4px)); }
+#more, #search-button, #help-button, #surprise { width: 3em; width: round(3em, 4px); aspect-ratio: 1; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
 #more { position: fixed; top: var(--from-top); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
 #surprise { flex: none; font-size: inherit; }
-#more { right: 2.6vh; }
+#more { right: var(--margin); }
 /* The search is beside the menu, as large as it is and made as it is: there is nothing else up there. */
-#search-button { position: fixed; top: var(--from-top); right: calc(2.6vh + 3.55em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; color: var(--cream); }
+#search-button { position: fixed; top: var(--from-top); right: calc(var(--margin) + 3.5em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; color: var(--cream); }
 body:has(#search-panel[open]) #search-button { transition: none; }
 /* The website has its help beside the menu, and its die there too: it has no foot for it. */
-#help-button, body > #surprise { position: fixed; top: var(--from-top); right: calc(2.6vh + 3.55em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
-body > #surprise { right: calc(2.6vh + 7.1em); }
-#more svg, #search-button svg, #help-button svg, #surprise svg { width: 1.5em; height: 1.5em; }
+#help-button, body > #surprise { position: fixed; top: var(--from-top); right: calc(var(--margin) + 3.5em); font-size: calc(min(var(--big), 3.2vw) * 0.9); box-shadow: none; }
+body > #surprise { right: calc(var(--margin) + 7em); }
+#more svg, #search-button svg, #help-button svg, #surprise svg { width: 1.5em; width: round(1.5em, 4px); height: auto; aspect-ratio: 1; }
 #more svg, #search-button svg, #help-button svg, #surprise svg, #menu svg, #settings svg, #tutorial svg, .way-back svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #menu .solid-icon { fill: currentColor; stroke: none; }
 body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0.65), 0 0 18px rgb(var(--ink) / 0.3); }
 #menu {
   position: fixed;
-  inset: var(--from-top) 2.6vh auto auto;
+  inset: var(--from-top) var(--margin) auto auto;
   margin: 0;
-  width: min(23em, calc(100vw - 4vh));
-  max-height: calc(97.4vh - var(--from-top));
+  width: min(23em, calc(100vw - 2 * var(--margin)));
+  max-height: calc(100vh - var(--low) - var(--from-top));
   padding: 0.75em;
   overflow: hidden auto;
   line-height: 1.25;
@@ -485,23 +498,28 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 /* On a telephone the search is read over a keyboard: it hangs from the top, ends where what is seen ends, and its orders
    are one line that is slid. */
 @media (max-width: 600px) {
-  /* On a telephone the field goes to the upper third, as a camera divides the picture: the keyboard of the system has the foot. */
-  #search-panel { padding-top: calc(33.333vh - var(--pill-h) / 2); --wide: calc(100vw - 16px); --key-d: min(7.4vh, 8.2vw); --key-gap: calc((100vw - var(--key-d) * 10 - 12px) / 9); }
-  #search-panel.with-keys { --wide: calc(100vw - 16px); }
-  /* What is shown and in what order is above the field, where nothing else is: all that is under it is for what is found. */
-  #search-panel .search-how { position: absolute; bottom: calc(100% - 33.333vh + var(--pill-h) / 2 + 8px); box-sizing: border-box; width: var(--wide); padding: 8px; border-radius: var(--sheet); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
-  #search-panel .search-how .shows { margin-bottom: 4px; padding-top: 4px; }
+  /* On a telephone the field is at the top, in the line of the menu and as far from the edges: what is found is under it, on one
+     sheet with what is shown and in what order, and the keyboard of the system has the foot. */
+  #search-panel { --side: var(--margin); --beside: calc(2.7 * min(var(--big), 3.2vw)); --wide: calc(100vw - 2 * var(--side)); --key-d: min(7.4vh, 8.2vw); --key-gap: calc((100vw - var(--key-d) * 10 - 2 * var(--side)) / 9); padding-inline: var(--side); }
+  #search-panel[open] { align-items: flex-start; }
+  #search-panel.with-keys { --wide: calc(100vw - 2 * var(--side)); }
+  #search-panel .search-field { width: calc(var(--wide) - var(--beside) - 8px); }
+  #search-panel .search-keys { align-self: center; }
+  /* The sheet has the 12 of a PC's round all of it, and 8 between what is shown, the order and the list. */
+  #search-panel .search-how .shows { margin-bottom: 8px; padding: 0; }
   #search-panel .sec-label { display: none; }
   #search-panel .order-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #search-panel .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
-  #search-panel .search-results { margin-top: 0; }
-  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - 33.333vh - var(--pill-h) / 2 - 16px); padding: 4px; }
-  #search-panel.with-keys .search-card { max-height: calc(100% - 33.333vh - var(--pill-h) / 2 - var(--key-d) * 6); }
+  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - var(--from-top) - var(--pill-h) - 16px); }
+  #search-panel.with-keys .search-card { max-height: calc(100% - var(--pill-h) - var(--key-d) * 6); }
   #search-panel.with-keys .search-results { grid-template-columns: minmax(0, 1fr); }
   #search-panel.with-keys .search-result strong { font-size: 1em; }
   /* Three of what is found, whole, between the field and the keyboard of the system. */
   #search-panel .search-picture { width: 2.5em; height: 2.5em; }
   #search-panel .search-result strong { font-size: 1em; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  #search-panel { --side: calc(var(--pad-right) + 4px); --beside: 48px; }
 }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
 #menu .mini-row .now-title { padding-left: 0.25em; }
@@ -722,7 +740,7 @@ body:has(#menu[open]) #views .view-pad-hint { display: none; }
   position: fixed;
   z-index: 4;
   top: var(--from-top);
-  left: 2.6vh;
+  left: var(--margin);
   width: min(22.5em, calc(100vw - 11em));
   padding: 0.75em 1em;
   font: 400 var(--big) / 1.3 var(--letters);
@@ -770,16 +788,19 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 
 /* Phone and touch layout fixes: strictly under @media (pointer: coarse) so desktop PC is unchanged. */
 :root {
-  --safe-top: max(var(--android-inset-top, 0px), env(safe-area-inset-top, 0px));
-  --safe-right: max(var(--android-inset-right, 0px), env(safe-area-inset-right, 0px));
-  --safe-bottom: max(var(--android-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
-  --safe-left: max(var(--android-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --pad-top: max(12px, var(--safe-top));
   --pad-right: max(12px, var(--safe-right));
   --pad-bottom: max(14px, var(--safe-bottom));
   --pad-left: max(12px, var(--safe-left));
 }
 @media (pointer: coarse) {
+  /* One margin, 16, on the four sides of what the page has. The app's page has nothing of Android's over it: a browser says what
+     it has, and it counts from there. */
+  :root { --pad-top: calc(var(--safe-top) + 12px); --pad-right: calc(var(--safe-right) + 12px); --pad-bottom: calc(var(--safe-bottom) + 12px); --pad-left: calc(var(--safe-left) + 12px); --low: calc(var(--pad-bottom) + 4px); }
   #lyrics.stacked {
     left: max(20px, var(--pad-left));
     right: max(20px, var(--pad-right));
@@ -808,9 +829,9 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   :is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial, #loudness) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
   #more, #search-button, #help-button, #surprise { width: 48px; height: 48px; font-size: 16px; }
   #more { right: calc(var(--pad-right) + 4px); }
-  #search-button { right: calc(var(--pad-right) + 58px); }
-  #help-button { right: calc(var(--pad-right) + 58px); font-size: 16px; }
-  body > #surprise { right: calc(var(--pad-right) + 112px); font-size: 16px; }
+  #search-button { right: calc(var(--pad-right) + 60px); }
+  #help-button { right: calc(var(--pad-right) + 60px); font-size: 16px; }
+  body > #surprise { right: calc(var(--pad-right) + 116px); font-size: 16px; }
   /* The bar of the views slides, and what is beside it is not seen: here they are inside it, at its ends. */
   #views .view-pad-hint { position: static; flex: none; align-self: center; translate: none; }
   #views .view-pad-left { order: -1; }
@@ -854,7 +875,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   /* Hide HUD behind open #menu at all viewport heights. */
   body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
   /* It ends before the buttons of the other corner: with very large letters it slides, as the views do. */
-  #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px - var(--also, 0px)); }
+  #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 120px - var(--also, 0px)); }
   #media button { min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 3.4vw - 5px, 12px); font-weight: 540; }
   /* On the narrowest, in Spanish, the four are whole beside the search only with less air between their words. */
   @media (max-width: 379px) { #media button { padding-inline: 4px; } }
@@ -886,7 +907,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
      comes there. L1 and R1 have no room beside the views, and are in Settings. */
   #more .menu-pad-hint { top: calc(100% + 8px); right: 0; }
   body:is(:has(#fresh:not([hidden])), :has(#tutorial:not([hidden])), :has(#note.on)) #more .menu-pad-hint, #views .view-pad-hint { display: none; }
-  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px); line-height: 1.25; }
+  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 120px); line-height: 1.25; }
   body:has(#media:not([hidden])) #fresh { top: calc(var(--pad-top) + 60px); max-width: none; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
@@ -916,6 +937,15 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu[open] { transform: none; transition-duration: var(--slides); transition-timing-function: var(--slide); }
   @starting-style { #menu[open] { opacity: 1; transform: translateY(calc(100% + 48px)); } }
 }
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  /* The two rows are one measure: each begins 16 from the left, its words share the width, and end 8 before the first round button. */
+  #media { right: calc(var(--pad-right) + 116px + var(--also, 0px)); max-width: none; }
+  #media button { flex: 1 0 auto; }
+  #foot { left: calc(var(--pad-left) + 4px); right: calc(var(--pad-right) + 4px); translate: none; max-width: none; justify-content: flex-end; }
+  #foot #views { flex: 1; font-size: min(14px, 3.75vw); }
+  #foot #views button { padding-inline: 4px; }
+  #menu { inset: auto calc(var(--pad-right) + 4px) var(--low) calc(var(--pad-left) + 4px); width: auto; max-width: none; max-height: min(72dvh, calc(100dvh - var(--from-top) - var(--low))); }
+}
 @media (pointer: coarse), (max-width: 600px) and (orientation: portrait) {
   #menu .sheet-bar { display: grid; place-items: center; height: 24px; margin: -8px 0 4px; }
   #menu .sheet-bar::before { content: ""; width: 40px; height: 5px; border-radius: var(--pill); background: rgb(var(--ink) / 0.46); }
@@ -940,10 +970,10 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   .bar :is(#words, #read) { padding-inline: 8px; }
   .bar.of-volume { grid: "back head moves place words music menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
-  #hint { bottom: calc(var(--safe-bottom) + 2px); font-size: 14px; }
+  #hint { bottom: var(--low); font-size: 14px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {
-    inset: var(--from-top) var(--pad-right) calc(var(--pad-bottom) + 4px) auto;
+    inset: var(--from-top) calc(var(--pad-right) + 4px) calc(var(--pad-bottom) + 4px) auto;
     width: min(390px, calc(100vw - var(--pad-left) - var(--pad-right) - 16px));
     max-height: calc(100dvh - var(--from-top) - var(--pad-bottom) - 8px);
     padding: 8px 16px;
@@ -968,6 +998,7 @@ body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1em 1em; text-align: center; }
+@media (pointer: coarse) { .comic-ask { bottom: var(--low); } }
 .comic-ask::backdrop { background: none; }
 .comic-ask p { margin: 0; color: var(--cream); }
 .comic-ask .small { margin-top: 0.75em; color: var(--ash); }

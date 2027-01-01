@@ -52,8 +52,7 @@
   pointer-events: none;
 }
 
-/* What the telephone takes at each edge for its own buttons, its line of gestures and its camera. The app is told by Android,
-   because in its page the browser's own answer can be nothing; the trial on the site has only that one. */
+/* What a browser says is taken at each edge, by a camera or a bar of its own. The app's page has nothing of Android's over it. */
 .text-reader {
   --clear-top: var(--safe-top, env(safe-area-inset-top, 0px));
   --clear-right: var(--safe-right, env(safe-area-inset-right, 0px));

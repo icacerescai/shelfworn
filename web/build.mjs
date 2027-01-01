@@ -11,6 +11,7 @@ import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { SAYS } from './app/words.js'
 import { buildMine, PLACES } from './mine/build.mjs'
+import { sameAnywhere } from '../tools/ships.mjs'
 
 const WEB = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(WEB, '..')
@@ -243,6 +244,7 @@ await buildMine(DIST, support.links)
 // Made small here, once, so the home server only hands them over. Not support.json: it can be changed where it is served.
 const SMALLER = new Set(['.js', '.mjs', '.glb', '.wasm', '.css', '.html', '.svg', '.bin', '.json', '.txt'])
 const [br, gz] = [promisify(brotliCompress), promisify(gzip)]
+await sameAnywhere([DIST])
 for (const entry of await readdir(DIST, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || !SMALLER.has(extname(entry.name)) || entry.name === 'support.json') continue
   const file = join(entry.parentPath, entry.name)

@@ -1,7 +1,7 @@
 // Searching the names already on this device. The circle of the magnifying glass stretches into the field; what is found
 // is read on something solid under it; and with a controller there is a keyboard of the same glass at the foot.
 import { ordered, orderSays, ordersFor } from './order.js'
-import { choice, controllerLabels, icon, make, mark, say } from './parts.js'
+import { choice, controllerLabels, icon, make, mark, padGlyph, say } from './parts.js'
 import { search, searchIndex } from './search.js'
 import { usage } from './usage-here.js'
 
@@ -12,8 +12,8 @@ import { usage } from './usage-here.js'
 
 const MEDIA = /** @type {const} */ (['all', 'music', 'comics', 'books'])
 const THUMB = 96 // pixels across a volume's cover in a result
-/** Two ways to lay the letters out, until one of them is chosen: `?keys=qwerty` for the other. */
-const LAYOUTS = { abc: ['1234567890', 'abcdefghij', 'klmnopqrst', 'uvwxyz'], qwerty: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'] }
+/** The letters in the order of the alphabet: with a stick they are found, not typed. */
+const LAYOUT = ['1234567890', 'abcdefghij', 'klmnopqrst', 'uvwxyz']
 /** Milliseconds the circle takes to stretch, and to come back. */
 const [STRETCH, SHRINK] = [260, 180]
 const CURVE = 'cubic-bezier(0.32, 0.72, 0, 1)'
@@ -243,7 +243,6 @@ export function createSearch(opener, panel, page) {
   }
 
   // --- The keyboard of a controller ------------------------------------------------------------------
-  const layout = LAYOUTS[/** @type {keyof typeof LAYOUTS} */ (new URLSearchParams(location.search).get('keys') ?? 'abc')] ?? LAYOUTS.abc
   /** @param {string} name @param {() => void} act */
   function key(name, act) {
     const button = make('button', `key ${name}`)
@@ -257,7 +256,7 @@ export function createSearch(opener, panel, page) {
   const firstKey = () => /** @type {HTMLElement} */ (keys.children[1].firstElementChild)
   const toResults = () => firstResult()?.focus()
   const toKeys = () => firstKey().focus()
-  for (const line of layout) {
+  for (const line of LAYOUT) {
     keys.append(make('div', 'key-row', ...[...line].map((letter) => {
       const button = key('letter', () => type(letter))
       button.textContent = letter
@@ -276,7 +275,7 @@ export function createSearch(opener, panel, page) {
   function showKeys(id) {
     const labels = controllerLabels(id)
     for (const { glyph, says, name, button } of acts) {
-      glyph.textContent = labels[button]
+      if (glyph.textContent !== labels[button]) glyph.replaceChildren(padGlyph(labels[button]))
       says.textContent = word(name === 'erase' ? 'search_clear' : name === 'space' ? 'search_space' : 'search_results')
     }
     if (panel.classList.contains('with-keys')) return

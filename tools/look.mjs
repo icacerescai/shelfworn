@@ -136,7 +136,7 @@ async function around(way) {
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 12, { timeout: 60000 })
     await page.evaluate((lang, finger) => {
       const { cds } = /** @type {any} */ (window)
-      if (finger) for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`)
+      if (finger) for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`)
       cds.speak(lang)
       cds.tutorial.skip()
     }, values.lang ?? 'es', finger)
@@ -380,7 +380,7 @@ async function first(way) {
   const { page } = app
   try {
     await page.waitForSelector('#music[open] #choose:enabled', { timeout: 30000 })
-    if (finger) await page.evaluate(() => { for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`) })
+    if (finger) await page.evaluate(() => { for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`) })
     await wait(500)
     const look = eyes(page, way, finger)
     await look('first')

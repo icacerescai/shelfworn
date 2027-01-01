@@ -26,7 +26,6 @@ export type Song = {
 }
 /** The truth and not the wish: `playing` is sound coming out. `at` and `of` are seconds of the track, when it was sent */
 export type Now = { playing: boolean, loading: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
-export type Insets = { top: number, right: number, bottom: number, left: number }
 export type Hello = {
   version: string
   /** As a report of a problem says it: "15 (API 35)" */
@@ -36,7 +35,6 @@ export type Hello = {
   now: Now
   /** Of the phone's own music volume, from 0 to 1 */
   volume: number
-  insets: Insets
   /** Whether the phone is dark now */
   night: boolean
   /** Whether it takes the whole screen, as it was left the last time; null on a television, which has no bars to take away */
@@ -98,7 +96,6 @@ export type Told =
   | { event: 'volume', level: number }
   /** The disc while a hand has it and until the music is as before: `at` seconds of the track, `rate` seconds of music per second, signed. `on: false` is the last, whoever ended it */
   | { event: 'scratch', trackId: string, at: number, tape: number | null, rate: number, held: boolean, on: boolean }
-  | ({ event: 'insets' } & Insets)
   | { event: 'back' }
   /** The phone went dark, or light */
   | { event: 'night', on: boolean }

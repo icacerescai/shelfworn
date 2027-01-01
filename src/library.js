@@ -5,7 +5,7 @@ import { createDirectionRepeater, isShown, watchControllers } from './controller
 import { comicsNow, placeSays } from './comics-folders.js'
 import { PRIVACY } from './links.js'
 import { firstWall, hangVolume } from './meanwhile.js'
-import { controllerLabels } from './parts.js'
+import { controllerLabels, sayButtons } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
 import { setTheme, themeChosen, themeFrom, THEMES } from './theme.js'
@@ -186,7 +186,7 @@ function firstController(time) {
   firstHint.hidden = !pad || !words
   if (pad && words) {
     const { accept, back } = controllerLabels(pad.id)
-    firstHint.textContent = words.menu_pad_hint.replace('{accept}', accept).replace('{back}', back)
+    sayButtons(firstHint, words.menu_pad_hint, { accept, back })
   }
   const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)

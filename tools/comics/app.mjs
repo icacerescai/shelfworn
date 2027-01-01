@@ -45,7 +45,8 @@ export async function openApp({ phone = false, mobile = false, discs = 24, playa
     await before(it.page)
     await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
     // Its music, chosen as a person does. A telephone starts with no folder.
-    await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 15000 })
+    // As long as the page is given to start, below: it is the same load, on the same slow runner.
+    await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 90000 })
     await it.page.evaluate(async () => {
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
