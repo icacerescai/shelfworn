@@ -77,7 +77,9 @@ export function write(language, support, artists) {
   $('other').setAttribute('aria-label', says.language_name)
   // A person's own shelf has an address for each language, and here the language can change without going anywhere.
   for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
+  for (const a of document.querySelectorAll('a[data-privacy]')) a.setAttribute('href', language === 'en' ? '/privacy/' : '/es/privacy/')
   $('tabs').setAttribute('aria-label', says.tabs)
+  $('home').setAttribute('aria-label', says.home_tab)
   $('thanks-licence').textContent = says.music_from.replace('{licence}', 'CC0 1.0')
   if (!support) return
   const fourthwallUrl = support.links.fourthwall?.trim() || null

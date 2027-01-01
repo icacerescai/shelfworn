@@ -1,4 +1,4 @@
-// Honest 6-page sample wrapper around the app's real reader: volumes keep their real thickness on the shelf,
+// Honest sample wrapper around the app's real reader: volumes keep their real thickness on the shelf,
 // while the reader counts only the sample pages, labels them as a sample in both languages, and at the end
 // quietly offers to close the book or go to Download.
 import { openReader as openAppReader } from '../../../src/reader/reader.js'
@@ -17,7 +17,7 @@ export function openReader(options) {
   const lang = options.language === 'es' ? 'es' : 'en'
   const says = SAYS[lang]
   const last = count - 1
-  const sampleHint = options.volume.kind === 'book' ? says.sample_book_hint : says.sample_hint
+  const sampleHint = says.sample_hint.replace('{n}', String(count))
   const at = options.volume.at >= last ? 0 : options.volume.at
 
   /** @type {HTMLElement | null} */

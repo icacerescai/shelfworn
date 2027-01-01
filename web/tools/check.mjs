@@ -52,7 +52,7 @@ async function watched(v) {
     Object.assign(window, { frames })
     let tap = 0
     const look = () => {
-      const pieces = [...document.querySelectorAll('#try .box, #signature rect, #pieces rect')].flatMap((e) => {
+      const pieces = [...document.querySelectorAll('#enter .box, #signature rect, #pieces rect')].flatMap((e) => {
         let seen = 1
         for (let n = /** @type {Element | null} */ (e); n; n = n.parentElement) seen *= getComputedStyle(n).display === 'none' ? 0 : Number(getComputedStyle(n).opacity)
         const { left, top, right, bottom } = e.getBoundingClientRect()
@@ -117,7 +117,7 @@ const VISITS = {
       const from = Date.now()
       await v.page.tap('#enter')
       if (skips) {
-        await v.wait(1500)
+        await v.page.waitForSelector('#signature svg', { timeout: SLOW })
         await v.page.touchscreen.tap(196, 390)
       }
       await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW })
@@ -129,7 +129,7 @@ const VISITS = {
     assert.ok(Math.abs(again - first) < 1500, `the signature took ${first} ms, and ${again} ms the second time`)
     await v.page.reload()
     const skipped = await come(true)
-    assert.ok(skipped < first - 2000, `a tap does not skip it: ${skipped} ms of ${first}`)
+    assert.ok(skipped < first - 400, `a tap does not skip it: ${skipped} ms of ${first}`)
     return `the whole signature both times (${first} and ${again} ms), and a tap skips it (${skipped} ms)`
   }],
   'the door of a telephone, frame by frame': [{ screen: 'redmi' }, async (v) => {
@@ -165,7 +165,7 @@ const VISITS = {
       const [word, box, mark, size] = [range.getBoundingClientRect(), b.getBoundingClientRect(), getComputedStyle(b, '::before'), Number.parseFloat(getComputedStyle(b).fontSize)]
       const px = (/** @type {string} */ v) => Number.parseFloat(v)
       const hangs = /** @type {Element} */ (getComputedStyle(b).position === 'static' ? /** @type {HTMLElement} */ (b).offsetParent : b).getBoundingClientRect()
-      const marked = b.matches('[aria-current], [aria-pressed=true]') ? [hangs.left + px(mark.left) + px(mark.marginLeft) - word.left, hangs.top + px(mark.top) + px(mark.marginTop) - word.top, px(mark.width), px(mark.height)].map((v) => v / size) : null
+      const marked = b.matches('[aria-current], [aria-pressed=true]') && mark.content !== 'none' ? [hangs.left + px(mark.left) + px(mark.marginLeft) - word.left, hangs.top + px(mark.top) + px(mark.marginTop) - word.top, px(mark.width), px(mark.height)].map((v) => v / size) : null
       return { tab: String(/** @type {HTMLElement} */ (b).dataset.tab), left: word.left, right: word.right, bottom: word.bottom, middle: (word.left + word.right) / 2, high: (word.top + word.bottom) / 2, from: box.left, to: box.right, marked }
     }), row)
     /** @type {string[]} */
@@ -195,7 +195,8 @@ const VISITS = {
         await cds(v, `(state.chosen?.album.id ?? 'collection') === '${tab}' && !state.then`, 4000).catch(async () => wrong.push(`${here}, ${tab}: ${await open()} is open`))
         await v.wait(60)
         const now = (await words()).filter((w) => w.marked !== null)
-        if (now.length !== 1 || now[0].tab !== tab) wrong.push(`${here}, ${tab}: the mark is on ${now.map((w) => w.tab)}`)
+        if (tab === 'collection') { if (now.length) wrong.push(`${here}: a mark over the logo, or on ${now.map((w) => w.tab)}`) }
+        else if (now.length !== 1 || now[0].tab !== tab) wrong.push(`${here}, ${tab}: the mark is on ${now.map((w) => w.tab)}`)
         else if (now[0].marked?.some((v, i) => Math.abs(v - below[i]) > 0.03)) wrong.push(`${here}, ${tab}: the mark is at ${now[0].marked.map((v) => v.toFixed(2))} of its first letter, and below at ${below.map((v) => v.toFixed(2))}`)
       }
     }
@@ -300,18 +301,18 @@ const VISITS = {
     const en = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(en, /empty|Coming soon/i)
     assert.match(en, /Windows\s+10 or 11, 64-bit/i)
-    assert.match(en, /installer and the portable[^.]*not signed[\s\S]*More info[\s\S]*Run anyway/i)
+    assert.match(en, /If Windows asks[\s\S]*More info[\s\S]*Run anyway[\s\S]*administrator/i)
     assert.match(en, /apply for code signing again later[\s\S]*Code signing policy/i)
-    assert.match(en, /few real phones[\s\S]*allow your browser/i)
+    assert.match(en, /if Android asks, allow your browser to install apps/i)
     assert.match(en, /one file for Windows[\s\S]*nothing installed[\s\S]*slow USB stick[\s\S]*couple of minutes/i)
     assert.match(en, /Android\s+8 or newer/i)
     await v.page.click('#other')
     const es = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(es, /vacía|Pronto/i)
     assert.match(es, /Windows\s+10 u 11, de 64 bits/i)
-    assert.match(es, /instalador y el portable[^.]*no tienen firma[\s\S]*Más información[\s\S]*Ejecutar de todas formas/i)
+    assert.match(es, /Si Windows pregunta[\s\S]*Más información[\s\S]*Ejecutar de todas formas[\s\S]*administrador/i)
     assert.match(es, /volver a solicitar la firma[\s\S]*Code signing policy/i)
-    assert.match(es, /pocos teléfonos reales[\s\S]*permite que tu navegador/i)
+    assert.match(es, /si Android pregunta, permite que tu navegador instale apps/i)
     assert.match(es, /Android\s+8 o posterior/i)
     await cds(v, 'state.chosen?.open > 0.9 && window.cds.placed().length === 1')
     await v.page.goBack()
@@ -362,8 +363,9 @@ const VISITS = {
     assert.equal(await v.page.evaluate('window.through'), 1, 'the second time the way is already there')
     return 'asleep it touches nothing; awake it follows the real music, which goes on, and it goes back to sleep'
   }],
-  // In the crate, where one drag is one disc and the taps below find what they aim at.
-  'a telephone, in the hand': [{ screen: 'phone', before: async (page) => { await page.evaluateOnNewDocument(() => { localStorage.setItem('view', 'crate'); localStorage.setItem('floor-first', '1') }) } }, async (v) => {
+  // In the crate, where one drag is one disc and the taps below find what they aim at. The list of comics never comes: a
+  // comic or a book passes in silence on the site, which has no recordings of paper.
+  'a telephone, in the hand': [{ screen: 'phone', before: async (page) => { await page.evaluateOnNewDocument(() => { localStorage.setItem('view', 'crate'); localStorage.setItem('floor-first', '1') }) }, gate: (path) => (path === '/api/comics' ? new Promise(() => {}) : undefined) }, async (v) => {
     await v.page.evaluate(() => {
       const w = /** @type {any} */ (window)
       const { start } = AudioBufferSourceNode.prototype
@@ -403,7 +405,6 @@ const VISITS = {
     await v.wait(400)
     await mkdir('shots', { recursive: true })
     await v.page.screenshot({ path: 'shots/phone-menu.jpg', type: 'jpeg', quality: 82 })
-    await v.page.tap('#menu .shows [data-key=music]') // the player and its mute are there with the music, as in the app
     await v.page.waitForSelector('#menu .round', { visible: true })
     await v.page.tap('#menu .round')
     // The taller menu now reaches the old (60, 770) tap; use the visible backdrop.

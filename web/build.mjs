@@ -88,6 +88,7 @@ for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/sc
   assets.set(path, { bytes, to: signed(path.startsWith('/static/') ? path : `/static${path}`, bytes), used: false })
 }
 const [painter, listen, decode, wearWorker] = await Promise.all(['src/painter.js', 'src/players/listen.js', 'src/reader/decode.js', 'src/volume/wear-worker.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
+const choice = (await build({ ...shared, entryPoints: [join(WEB, 'app/choice.js')], write: false })).outputFiles[0]
 const readerStyle = Buffer.from(readdress(await readFile(join(ROOT, 'src/reader/reader.css'), 'utf8')))
 // It brings reader.css by a name beside its own, and here that file goes by its signed one.
 const textSource = readdress(await readFile(join(ROOT, 'src/reader/text-reader.css'), 'utf8'))
@@ -117,6 +118,7 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/discord.jpg', await readFile(join(WEB, 'static/discord.jpg'))],
   ['/discord.js', await readFile(join(WEB, 'app/discord.js'))],
+  ['/choice.js', choice.contents],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
@@ -134,7 +136,7 @@ const app = await build({
   ...shared, entryPoints: { app: join(WEB, 'app/main.js'), site: join(WEB, 'app/site.css') }, outdir: DIST, splitting: true, metafile: true, plugins: [seams, addresses],
   entryNames: '[name].[hash]', chunkNames: 'part.[hash]', assetNames: '[name].[hash]', loader: { '.woff2': 'file', '.ogg': 'file' }, external: ['/static/*'],
   // The app tells its server the language by a cookie: here there is no server to tell.
-  define: { 'document.cookie': 'globalThis.untold' }
+  define: { 'document.cookie': 'globalThis.untold', SHELFWORN_VERSION: JSON.stringify(JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version) }
 })
 // Verify no three.js module is ever duplicated across chunks (and core three.js lives in exactly one shared chunk).
 const threeSeen = new Map()
@@ -217,6 +219,11 @@ await Promise.all([
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),
   writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/es/</loc></url>\n</urlset>\n`),
+  // What the site counts, in words, in each language.
+  ...[['privacy.html', 'privacy'], ['privacy.es.html', 'es/privacy']].map(([from, to]) => readFile(join(WEB, from), 'utf8').then(async (page) => {
+    await mkdir(join(DIST, to), { recursive: true })
+    await writeFile(join(DIST, to, 'index.html'), readdress(page).replaceAll('{{here}}', SITE))
+  })),
   readFile(join(WEB, 'discord.html'), 'utf8').then(async (page) => {
     await mkdir(join(DIST, 'discord'))
     await writeFile(join(DIST, 'discord/index.html'), readdress(page).replaceAll('{{here}}', SITE))

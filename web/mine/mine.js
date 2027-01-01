@@ -1,6 +1,9 @@
 // The page around the app: it asks for a folder, keeps it open, and shows each cover as it is read. Then the app itself comes.
 import { ask } from '../../android/web/calls.js'
 import { FIRST, forgetOldCrate } from '../app/first-view.js'
+import { CHOICE, startCounting, tell } from '../app/measure.js'
+import { holds, watchLinks } from '../app/watch.js'
+import support from '../data/support.json' with { type: 'json' }
 import { choosesFolders } from './folders.js'
 import { MINE } from './says.js'
 
@@ -197,7 +200,10 @@ async function count() {
   for (;;) {
     await wait(1000)
     const [music, comics] = await Promise.all([call('/api/library'), call('/api/comics')])
-    if ([music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')) return keep({ n: music.discs + comics.volumes })
+    if ([music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')) {
+      holds(music.discs, comics.shelf ?? null, comics.volumes)
+      return keep({ n: music.discs + comics.volumes })
+    }
   }
 }
 /** Whether the app has drawn something: it says its covers are ready before it has, and until then it is black, in either light. */
@@ -207,6 +213,7 @@ const PATIENCE = 20000 // milliseconds the app has to come: past them it is seen
 async function shelve(roots) {
   if (!roots.length) return
   mark('given')
+  tell('folder', { did: 'chosen' })
   dropsWelcome = false
   show(false, 'main', 'second', 'drop', 'ways', 'sample')
   $('lead').textContent = ''
@@ -249,12 +256,17 @@ const withHandle = (/** @type {Root | undefined} */ root) => (root?.handle ? { h
 /** @param {() => Promise<Root | Root[] | null>} how */
 async function begin(how) {
   try {
+    if (how === choose) tell('folder', { did: 'tapped' })
     const got = await how()
     if (got) await shelve([got].flat())
-    else if (how === choose) say(t.unchosen)
+    else if (how === choose) {
+      tell('folder', { did: 'cancelled' })
+      say(t.unchosen)
+    }
   } catch (error) {
     const name = error instanceof DOMException ? error.name : ''
     if (name !== 'NotAllowedError' && name !== 'NotFoundError') console.error(error)
+    tell('folder', { did: 'failed' })
     start(name === 'NotAllowedError' ? t.denied : name === 'NotFoundError' ? t.gone : t.failed)
   }
 }
@@ -300,10 +312,10 @@ Object.assign(window, {
       if (gone) break
       await wait(100)
     }
-    // The language is of the whole site, and says nothing of the shelf.
-    const language = localStorage.getItem('language')
+    // The language, and whether visits are counted, are of the whole site and say nothing of the shelf.
+    const ofTheSite = ['language', CHOICE].map((key) => /** @type {const} */ ([key, localStorage.getItem(key)]))
     localStorage.clear()
-    if (language) localStorage.setItem('language', language)
+    for (const [key, value] of ofTheSite) if (value !== null) localStorage.setItem(key, value)
     sessionStorage.clear()
     location.reload()
   }
@@ -324,6 +336,8 @@ async function lacks() {
   }
 }
 
+startCounting(SHELFWORN_VERSION)
+watchLinks(support.links)
 const lack = await lacks()
 if (lack) stop(t[lack])
 else start()
@@ -343,6 +357,17 @@ addEventListener('drop', (e) => {
 // One tab at a time: two libraries would write over each other's index, and both would answer.
 if (!lack) void navigator.locks.request('mine', { ifAvailable: true }, async (lock) => {
   if (!lock) return stop(t.twice)
-  if (shelf.roots.length && shelf.roots.every((r) => r.handle)) await begin(() => reopen(false))
+  // A folder picked on the front page is opened at once. Where the browser asks again, its name is on the button.
+  const chosen = /** @type {FileSystemDirectoryHandle | undefined} */ (await inKept('readonly', (s) => s.get('chosen')))
+  if (chosen) {
+    await inKept('readwrite', (s) => s.delete('chosen'))
+    const root = async () => ({ path: await placeFor(chosen.name, chosen), handle: chosen })
+    const may = /** @type {any} */ (chosen)
+    if ((await may.queryPermission({ mode: 'read' })) === 'granted') await begin(root)
+    else {
+      $('main').textContent = fill(t.open, { folders: chosen.name })
+      $('main').onclick = () => void begin(async () => ((await may.requestPermission({ mode: 'read' })) === 'granted' ? root() : null))
+    }
+  } else if (shelf.roots.length && shelf.roots.every((r) => r.handle)) await begin(() => reopen(false))
   await new Promise(() => {})
 })

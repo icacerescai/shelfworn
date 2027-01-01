@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-usual="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy · Shelfworn</title>
+<meta name="description" content="What shelfworn.dev counts, and what it never sees." />
+<link rel="canonical" href="{{here}}/privacy/" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="stylesheet" href="/404.css" />
+<script src="/theme-start.js"></script>
+<script type="module" src="/choice.js"></script>
+</head>
+<body>
+<main class="words">
+  <p class="brand">Shelfworn</p>
+  <h1>Privacy</h1>
+  <p><strong>Your files stay with you.</strong> A folder you open on this site is read on your device. No file, name or title from it is sent anywhere.</p>
+  <div id="count" hidden>
+    <label><input type="checkbox" /> Count my visits to this site</label>
+    <p data-asked hidden>Your browser asks not to be followed, so nothing is counted.</p>
+  </div>
+  <p>In Europe, South Korea and China, and where the browser does not say where it is, nothing is counted unless you turn it on here. Elsewhere it is on until you turn it off. The site tells where you are by your browser's time zone and language, without asking anybody. Your choice is kept in this browser.</p>
+  <h2>What the site counts</h2>
+  <p>To know what works and what does not, the site counts:</p>
+  <ul>
+    <li>that the front page was seen, the pink button pressed or the opening skipped, how long the shelf took, and whether the 3D shelf could not start, and why;</li>
+    <li>which kind of thing is opened (disc, comic, book or PDF), that a song started or a page was turned;</li>
+    <li>the view, light or dark, and the language you choose;</li>
+    <li>that <em>Use my folder</em> was pressed, and whether a folder was chosen, cancelled or failed; roughly how many things of each kind it has (1 to 10, 11 to 100, and so on);</li>
+    <li>downloads, by system, visits to Support and its button, and links to GitHub and Discord;</li>
+    <li>roughly how long you stay, the version of the site, and which post brought you (a mark in the link).</li>
+  </ul>
+  <h2>How</h2>
+  <p>The counter is Umami, on our own server. It uses no cookies and keeps no identifier on your device. To tell one visit from another it works out a code from your address and your browser. The code changes every month, and your address is not stored.</p>
+  <p>It stores your country, and your browser, system, screen size, language and the page you came from. It is deleted after 13 months; backup copies may hold it for one month more.</p>
+  <p>The site goes through Cloudflare, which does see your address.</p>
+  <p><strong>If your browser asks not to be followed</strong> (Do Not Track or Global Privacy Control), nothing is counted.</p>
+  <p>The program for Windows and Android counts nothing. <a class="in" href="https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md">The whole of it is written here.</a></p>
+  <a href="/#look">Back to the shelf</a>
+</main>
+</body>
+</html>

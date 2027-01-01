@@ -50,9 +50,10 @@
   <p class="row"><button class="solid main" id="stuck-again" type="button"></button><button class="solid" id="stuck-leave" type="button" hidden></button></p>
 </dialog>
 
+<a id="privacy" data-privacy href="/privacy/" data-say="privacy">Privacy</a>
 <nav id="tabs">
-  <button data-tab="collection" data-say="home_tab" aria-current="page">Home</button>
-  <a href="{{own_shelf_at}}" data-shelf data-say="try_word">Try Shelfworn</a>
+  <button id="home" data-tab="collection" aria-current="page"><img src="/static/icono-32.svg" alt=""></button>
+  <a id="own" href="{{own_shelf_at}}" data-shelf data-say="use_folder">Use my folder</a>
   <button data-tab="download" data-say="download_tab">Download</button>
   <button data-tab="support" data-say="support_tab">Support</button>
   <button id="other" class="web-round" data-say="other" lang="en">EN</button>
@@ -71,8 +72,8 @@
 <section id="download-words" class="page on-card" tabindex="0" inert aria-labelledby="download-title">
   <h2 class="title" id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h2>
   <p data-say="download_why"></p>
-  <p><a class="act" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
   <div id="get"></div>
+  <p><a class="act" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
   <ul id="ways"></ul>
   <p data-say="own_files"></p>
   <div class="fine">
@@ -80,7 +81,7 @@
     <p><span data-say="credit_idea"></span> <a href="https://x.com/yixiang6688/status/2127591909258584370">yi.xiang</a>.</p>
     <p><span data-say="credit_data"></span> <a href="https://musicbrainz.org/">MusicBrainz</a>, <a href="https://coverartarchive.org/">Cover Art Archive</a>, <a href="https://lrclib.net/">LRCLIB</a>.</p>
     <p id="foot-support" class="foot-support" hidden></p>
-    <p><a class="act" href="/credits.txt" data-say="credits"></a> · <a class="act" href="https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md" data-say="privacy"></a> · <a class="act" href="/discord/">Discord</a></p>
+    <p><a class="act" href="/credits.txt" data-say="credits"></a> · <a class="act" data-privacy href="/privacy/" data-say="privacy"></a> · <a class="act" href="/discord/">Discord</a></p>
   </div>
 </section>
 <section id="thanks-words" class="page thanks-page on-card" tabindex="0" inert aria-labelledby="thanks-title">
@@ -125,11 +126,10 @@
      covers of what is in it. -->
 <div id="door">
   <div class="wall" aria-hidden="true">{{wall}}</div>
-  <a id="try" href="{{own_shelf_at}}" data-shelf aria-describedby="enter-now enter-what"><span class="box"><span class="box-word" data-say="try_word">Try Shelfworn</span></span></a>
+  <button id="enter" type="button" aria-describedby="enter-what enter-now"><span class="box"><span class="box-word" data-say="try_word">Try Shelfworn</span></span></button>
   <div id="under">
-    <p id="enter-now" data-say="enter_now"></p>
     <p id="enter-what" data-say="enter_what"></p>
-    <button id="enter" type="button" data-say="look_around"></button>
+    <p id="enter-now" data-say="enter_now"></p>
   </div>
   <button id="door-sound" type="button" aria-pressed="false">
     <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>

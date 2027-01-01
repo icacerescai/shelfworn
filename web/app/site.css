@@ -46,28 +46,25 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 @media (max-aspect-ratio: 4/5) { #download-words { display: flex; flex-direction: column; } #download-words > .title { order: -3; } #download-words > [data-say='download_why'] { order: -2; } #get { order: -1; } }
 @media (max-aspect-ratio: 4/5) and (max-height: 36rem) { #download-words > [data-say='download_why'] { order: 0; } }
 /* The one thing to press: it stands above the middle of the window by what hangs from it, and takes a finger a little around the piece too. */
-#try { position: absolute; left: 50%; top: calc(50% - var(--lift)); translate: -50% -50%; color: inherit; text-decoration: none; touch-action: manipulation; }
-#try::after { content: ''; position: absolute; inset: -0.75rem; }
-#try:focus-visible { outline: none; }
-#try:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
+#enter { position: absolute; left: 50%; top: calc(50% - var(--lift)); translate: -50% -50%; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; touch-action: manipulation; cursor: pointer; }
+#enter::after { content: ''; position: absolute; inset: -0.75rem; }
+#enter:focus-visible { outline: none; }
+#enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
 /* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
 .box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: var(--piece); min-width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
-#try .box-word { padding-inline: 0.8em; color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; white-space: nowrap; transition: opacity 0.09s; }
-#try:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
-#try:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
+#enter .box-word { padding-inline: 0.8em; color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; white-space: nowrap; transition: opacity 0.09s; }
+#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
+#enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
 /* Goes out right where it is without jumping, losing its word on the way. */
-#door.gone #try { pointer-events: none; }
-#door.gone #try .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
-#door.gone #try .box-word { opacity: 0; }
-/* Under the piece, clear of its lean: that it is tried here and now, what it is, and the quiet way into this page. */
+#door.gone #enter { pointer-events: none; }
+#door.gone #enter .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
+#door.gone #enter .box-word { opacity: 0; }
+/* Under the piece, clear of its lean: what is in there, and smaller, that nothing is installed. */
 #under { position: absolute; left: 50%; top: calc(50% - var(--lift) + var(--piece) * 0.75 + var(--grown) * min(1.5rem, 3.5vh)); translate: -50% 0; display: flex; flex-direction: column; align-items: center; width: min(var(--grown) * 27rem, 100vw - 2rem); text-align: center; text-wrap: balance; line-height: 1.35; pointer-events: none; transition: opacity 0.14s; }
 #under p { margin: 0; }
-#enter-now { color: var(--cream); font-size: calc(var(--grown) * clamp(1.125rem, 1rem + 0.4vw, 1.375rem)); font-weight: 640; letter-spacing: -0.01em; }
-#under #enter-what { margin-top: calc(var(--grown) * 0.5rem); color: var(--ash); font-size: calc(var(--grown) * clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem)); }
-#enter { min-height: max(2.75rem, var(--hit)); margin-top: calc(var(--grown) * min(0.75rem, 2vh)); padding: 0 1rem; color: var(--cream); font-size: calc(var(--grown) * clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem)); font-weight: 540; text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 1px; pointer-events: auto; touch-action: manipulation; }
-#enter:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+#enter-what { color: var(--cream); font-size: calc(var(--grown) * clamp(1.125rem, 1rem + 0.4vw, 1.375rem)); font-weight: 640; letter-spacing: -0.01em; }
+#under #enter-now { margin-top: calc(var(--grown) * 0.5rem); color: var(--ash); font-size: calc(var(--grown) * clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem)); }
 #door.gone #under { opacity: 0; }
-#door.gone #enter { pointer-events: none; }
 .arriving #under { visibility: hidden; }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
@@ -96,6 +93,11 @@ body.controller-connected { --pad-hint: calc(7.5 * var(--big)); }
 #tabs > :is(button, a) { position: relative; min-height: 2.75rem; padding: 1em 0.75em; font-weight: 540; line-height: 1; white-space: nowrap; }
 #tabs > a { display: flex; align-items: center; box-sizing: border-box; color: var(--ash); text-decoration: none; }
 #tabs > a:hover { color: var(--cream); }
+/* The logo is the way home, and the one thing that brings a person's own files stands out from the words by a thin ring. */
+#home img { display: block; width: 1.75rem; height: 1.75rem; margin: -0.875rem 0; }
+/* The mark of where one is stands on the first letter of a word; the logo has none. */
+#tabs #home[aria-current]::before { content: none; }
+#tabs > #own { color: var(--cream); margin-inline: 0.25rem; border-radius: var(--pill); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.3); }
 /* What is pressed goes beyond the word: up to the top of the window, and the first one to its side. */
 /* Not smaller while pressed, as the app's buttons are: an edge would leave from under the pointer, and the click would be nobody's. */
 #tabs button:active { scale: 1; }
@@ -119,21 +121,26 @@ body:has(.reader.open) :is(#tabs, #tabs #other, #more, #help-button, #surprise, 
    opacity, so it is each that is told. */
 #out { position: fixed; right: var(--edge-side); bottom: var(--low); display: flex; gap: var(--gap); }
 #out > a { transition: opacity var(--comes); }
+/* The one word at the foot's left: the smallest letters of the page, in the colour of what matters less, with room for a finger around it. */
+#privacy { position: fixed; left: var(--edge-side); bottom: var(--low); display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ash); font-size: 0.8125rem; text-decoration: none; text-shadow: 0 0 0.3em rgb(var(--halo) / 0.9), 0 0 0.8em rgb(var(--halo) / 0.9); transition: opacity var(--comes); }
+/* Over a dark cover the word would be lost: the page's own colour, with no edge of its own, under it. */
+#privacy::before { content: ''; position: absolute; inset: 0 -1.5rem; z-index: -1; background: radial-gradient(closest-side, rgb(var(--halo) / 0.94) 55%, rgb(var(--halo) / 0)); pointer-events: none; }
+#privacy:is(:hover, :focus-visible) { color: var(--cream); text-decoration: underline; text-underline-offset: 0.3em; }
 .web-round { display: grid; place-items: center; border-radius: var(--pill); color: var(--cream); background: var(--glass); box-shadow: var(--edge); }
 a.web-round:focus-visible { border-radius: var(--pill); }
 /* A circle answers to a pointer as the app's do, and a mark, which stays of one colour, by growing a little. */
-.web-round:is(:hover, :focus-visible), #tabs #other:is(:hover, :focus-visible), #enter:hover { color: var(--bright); }
+.web-round:is(:hover, :focus-visible), #tabs #other:is(:hover, :focus-visible) { color: var(--bright); }
 a.web-round:is(:hover, :focus-visible) svg { scale: 1.12; }
-#enter:hover { text-decoration-thickness: 2px; }
 body.glass .web-round { text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
 /* Their marks in one colour, black or white, as each asks. */
+#menu .privacy-row { display: none; }
 .brand svg { width: 1.25rem; height: 1.25rem; fill: #fff; }
 :root[data-theme='light'] .brand svg { fill: #000; }
 .web-round.brand svg { width: 46%; height: 46%; }
-.outside #out { visibility: hidden; }
-.bare #out, body:has(#views[hidden]) #out { visibility: hidden; }
-:is(.outside, .arriving, .quiet) #out > a, body:has(:is(#menu, #settings, #stuck)[open]) #out > a { opacity: 0; pointer-events: none; }
+.outside :is(#out, #privacy) { visibility: hidden; }
+.bare :is(#out, #privacy), body:has(#views[hidden]) :is(#out, #privacy) { visibility: hidden; }
+:is(.outside, .arriving, .quiet) :is(#out > a, #privacy), body:has(:is(#menu, #settings, #stuck)[open]) :is(#out > a, #privacy), body:has(.reader.open, .text-reader.open) #privacy { opacity: 0; pointer-events: none; }
 #menu .out-row { display: none; }
 
 /* Three ways of laying them out; the app's other ones are found by whoever finds them. */
@@ -253,7 +260,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
   #tabs { top: calc(var(--from-top) + var(--round) + 6px); left: 0.5rem; right: 0.5rem; width: fit-content; margin-inline: auto; }
   #tabs > :is(button, a)::after { inset: -0.3rem 0 -0.6rem; }
   #tabs > :first-child::after { left: -0.5rem; }
-  #out { display: none; }
+  #out, #privacy { display: none; }
   #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); text-decoration: none; }
   #menu .sheet-foot .look-btn { flex-basis: 100%; }
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
@@ -277,7 +284,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #privacy, .flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; justify-content: flex-end; margin: 0; padding: 0.5rem 0.65rem 0; background: none; box-shadow: none; }
 .flat #tabs #other { position: static; }
 /* Nothing holds its enlarged target in the flow: it would be the whole window, over all else. */

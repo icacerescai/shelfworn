@@ -108,8 +108,8 @@ const beat = (page, what) => page.$eval(what, (e) => e.getAnimations().filter((a
 }))
 if (does('start')) {
   const door = await visit({ path: '/', screen: 'desk' })
-  await door.page.waitForSelector('#try .box')
-  const theirs = await beat(door.page, '#try .box')
+  await door.page.waitForSelector('#enter .box')
+  const theirs = await beat(door.page, '#enter .box')
   await door.close()
   assert.equal(theirs[0]?.state, 'running', 'the door of the site does not beat')
   for (const lang of /** @type {const} */ (['en', 'es'])) for (const screen of /** @type {const} */ (['phone', 'desk'])) {
@@ -288,7 +288,7 @@ if (does('desk')) {
     await page.mouse.move(1000, 200, { steps: 4 })
     await app.click('#more')
     await app.waitForSelector('#menu a[target="_top"]', { visible: true, timeout: SLOW })
-    assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/')
+    assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/#look')
     await v.wait(600)
     const [foot, ...rows] = await app.$$eval('#menu .sheet-foot, #menu .sheet-foot > .row-action:not([hidden])', (all) => all.map((e) => e.getBoundingClientRect().width))
     assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)

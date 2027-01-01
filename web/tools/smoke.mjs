@@ -15,8 +15,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await v.page.waitForFunction(() => document.body.classList.contains('flat') || document.querySelector('#enter.ready'), { timeout: 120000 })
     assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false, `fell back to the flat page: ${v.errors.join('; ')}`)
     assert.deepEqual(relevant(v.errors), [], 'browser errors before the entrance')
-    // By keyboard each of the three things of the door is reached, and shows that it is there.
-    for (const [id, ring] of [['try', '#try .box'], ['enter', '#enter'], ['door-sound', '#door-sound']]) {
+    // By keyboard each of the two things of the door is reached, and shows that it is there.
+    for (const [id, ring] of [['enter', '#enter .box'], ['door-sound', '#door-sound']]) {
       await v.page.keyboard.press('Tab')
       assert.deepEqual(await v.page.$eval(ring, (e) => [document.activeElement?.id, getComputedStyle(e).outlineStyle]), [id, 'solid'], `Tab does not show ${id}`)
     }
@@ -27,12 +27,9 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
       a.dispatchEvent(pressed)
       return pressed.defaultPrevented
     }), false, `Enter on ${link} does not open it`)
-    // The pink piece is a link to the version that runs in the browser, and the keys are its own.
-    await follows('#try')
-    assert.equal(await v.page.$eval('#try', (a) => a.getAttribute('href')), `${path}mine/`)
     // Behind the door, from the first, the covers of what is inside, all of them drawn.
     await v.page.waitForFunction(() => { const all = [...document.querySelectorAll('#door > .wall img')]; return all.length > 40 && all.every((i) => /** @type {HTMLImageElement} */ (i).complete && /** @type {HTMLImageElement} */ (i).naturalWidth > 0) }, { timeout: 60000 })
-    // The quiet words under it are the way into this page.
+    // The pink piece is the way in.
     if (screen === 'phone') await v.page.tap('#enter')
     else await v.page.click('#enter')
     await v.page.waitForSelector('#door', { hidden: true, timeout: 120000 })
@@ -51,9 +48,9 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
       return hidden
     }), true, 'Settings offers a guide that is not here')
     await grounds(v)
-    // The bar: four words in this order, whole on the screen, none over another.
-    const bar = await v.page.$$eval('#tabs > :not(#other)', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { says: e.textContent, left: r.left, right: r.right, inside: r.left >= 0 && r.right <= innerWidth } }))
-    assert.deepEqual(bar.map((w) => w.says), path === '/' ? ['Home', 'Try Shelfworn', 'Download', 'Support'] : ['Inicio', 'Prueba Shelfworn', 'Descarga', 'Apoya'])
+    // The bar: the logo and three words in this order, whole on the screen, none over another.
+    const bar = await v.page.$$eval('#tabs > :not(#other)', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { says: e.textContent || e.getAttribute('aria-label'), left: r.left, right: r.right, inside: r.left >= 0 && r.right <= innerWidth } }))
+    assert.deepEqual(bar.map((w) => w.says), path === '/' ? ['Home', 'Use my folder', 'Download', 'Support'] : ['Inicio', 'Usar mi carpeta', 'Descarga', 'Apoya'])
     assert.ok(bar.every((w, i) => w.inside && (i === 0 || w.left >= bar[i - 1].right - 1)), `the words of the bar do not fit: ${JSON.stringify(bar)}`)
     // The die is beside the views, at their height.
     const [views, die] = await v.page.$$eval('#views, #surprise', (all) => all.map((e) => e.getBoundingClientRect().toJSON()))
@@ -64,7 +61,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     const round = await v.page.$$eval('#other, #help-button, #more, #surprise, #github, #discord', (all) => all.map((e) => ({ id: e.id, shown: e.checkVisibility(), size: `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}` })))
     assert.deepEqual(round.filter((e) => e.shown).map((e) => e.id), ['other', 'more', 'help-button', 'surprise', ...(screen === 'desk' ? ['github', 'discord'] : [])])
     assert.equal(new Set(round.filter((e) => e.shown).map((e) => e.size)).size, 1, `the circles differ: ${JSON.stringify(round)}`)
-    assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), 'GitHub https://github.com/icacerescai/shelfworn,Discord /discord/')
+    const privacy = (await v.page.evaluate(() => document.documentElement.lang)) === 'es' ? 'Privacidad /es/privacy/' : 'Privacy /privacy/'
+    assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), `GitHub https://github.com/icacerescai/shelfworn,Discord /discord/,${privacy}`)
     assert.deepEqual(await v.page.$eval('#other', (e) => [e.textContent, e.getAttribute('lang')]), path === '/' ? ['EN', 'en'] : ['ES', 'es'])
     // The other language stands before the menu and the rest, and with those away, as on a page, where the menu was.
     const corner = await v.page.$eval('#more', (e) => e.getBoundingClientRect().right)
@@ -141,7 +139,7 @@ for (const [path, by, page] of /** @type {const} */ ([['/', 'desk', 'download'],
     path, screen: by, hash: `#${page}`, before: async (p) => {
       await p.evaluateOnNewDocument(() => {
         const look = () => {
-          if (document.getElementById('try')?.checkVisibility({ visibilityProperty: true })) Object.assign(window, { doorSeen: true })
+          if (document.getElementById('enter')?.checkVisibility({ visibilityProperty: true })) Object.assign(window, { doorSeen: true })
           requestAnimationFrame(look)
         }
         requestAnimationFrame(look)
