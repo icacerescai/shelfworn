@@ -54,7 +54,22 @@ With something in the hand, open or being read, there is one bar at the foot, al
 - A name that does not fit is cut, and never pushes out the file or the time.
 - Over the shelf there is no bar and no player: what sounds is governed from the menu. There, the media are at the top left, the menu at the top right, and the views and the die at the foot, the two of them in the middle as one.
 - What is at the foot is as far from the edge as what is at the top.
-- All of it goes together when nothing is touched, and comes back together with the first touch. It stays while a menu or a panel is open, and for whoever goes about with the keys or a controller.
+
+### Where it hides and where it stays
+
+| | Once nothing is touched |
+|---|---|
+| The shelf | it hides |
+| A disc, a comic or a book in the hand, shut | it hides |
+| A disc open, whether it plays or not | **it stays** |
+| A comic, a book or a booklet being read | it hides |
+| The words of a song | it hides: there are only the case, which still turns, and the words |
+
+- With the case open it is what a player is for, and the case leaves its room at the foot: without it there would be a hole.
+- It is the same on a telephone, a PC and the page of Shelfworn. All of it goes together, and a finger, the mouse, a key or a controller brings all of it back. Over the words of a song too, where it comes with Lyrics lit, which is the way out of them.
+- It stays while a menu or a panel is open, while the mouse is on it, and while the keys have chosen one of its buttons.
+- Nothing that is looked at moves as it comes and goes: neither the case, nor the page, nor the words.
+- The table is `LEAVES`, in `src/hud.js`, and `node tools/bar-hides.mjs` goes through the five.
 
 ## The block and the pill
 

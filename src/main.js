@@ -42,7 +42,7 @@ import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createLoudness } from './loudness.js'
 import { createReopen, placeIn } from './reopen.js'
-import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
+import { createHud, FIRST, LEAVES, LONGER, placeOf, TOUCH_STAY } from './hud.js'
 import { createBar, qualityOf } from './bar.js'
 import { createMenu } from './menu.js'
 import { createSearch } from './search-panel.js'
@@ -2860,8 +2860,9 @@ const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #hel
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
+const place = () => placeOf({ out: isOut(), open: Boolean(state.chosen?.opening), reads: comics?.holds() === 'reading', lyrics: showsWords() })
 const hud = createHud({
-  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || keyboard.used || keyboard.here || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
+  held: () => !LEAVES[place()] || (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
   changed(shown) {
     const { classList } = document.body
     classList.toggle('quiet', !shown)
@@ -2904,8 +2905,10 @@ addEventListener('keyup', (e) => {
   wake()
 })
 addEventListener('keydown', (e) => {
-  if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
+  if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come(LONGER)
 })
+// The words of a song take the finger that is on them: it brings the way out of them too.
+addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('#lyrics')) hud.come(TOUCH_STAY) })
 const greeting = remember('seen') ? undefined : FIRST
 /** Away from the PC, and on the website, there is no guide. */
 const hasGuide = !away
@@ -3581,7 +3584,10 @@ const panels = {
   reading: () => comics?.holds() === 'reading',
   barred: () => document.body.classList.contains('reader-bar-on'),
   idle: () => !state.then && !comics?.holds() && !hand.down && performance.now() - lastDid > BUSY_FOR,
-  did,
+  did() {
+    did()
+    if (place() !== 'read') hud.come(LONGER)
+  },
   usage: usage.there ? usage : undefined,
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
@@ -4695,9 +4701,9 @@ function goOn() {
   touches.did('play')
   void player.play(left.album.id, left.track, undefined, left.at)
 }
-/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight: with a controller nothing goes away */
+/** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight */
 function putAway() {
-  if (!offered() || !(hud.shown() || document.body.classList.contains('controller-connected'))) return false
+  if (!offered() || !hud.shown()) return false
   withdrawOffer()
   return true
 }

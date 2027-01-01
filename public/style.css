@@ -738,7 +738,6 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 /* Beside the menu is the search: what a controller opens the menu with is said under it. */
 body:has(#search-button:not([hidden])) #more .menu-pad-hint { top: calc(100% + 0.4em); right: 0; }
 body:is(:has(#tutorial:not([hidden])), :has(#note.on)):has(#search-button) #more .menu-pad-hint { display: none; }
-body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #search-button, #help-button, #surprise) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
 
 /* --- 4-step teach-by-doing tutorial pill (no backdrop dimming) --- */
@@ -853,7 +852,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
     font-size: 16px;
   }
   #tutorial .tut-count { font-size: 12px; }
-  #tutorial .tut-skip { min-height: 48px; min-width: 48px; padding: 12px 12px; margin: -12px -8px -12px 0; font-size: 14px; }
+  #tutorial .tut-skip { min-height: 44px; min-width: 48px; padding: 12px 16px; margin: -4px -8px -4px 0; font-size: 14px; }
   #tutorial .tut-msg { font-size: 14px; }
 
   #views, #foot, #close-up {
@@ -965,7 +964,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
 @media (max-width: 350px) {
-  .reader-line { --ring: 40px; } /* seven of them in a line, of a book with others beside it and music */
+  .reader-line, .bar:not(.of-left) { --ring: 40px; --apart: 4px; } /* seven of them in a line, of a book with others beside it and music: in two, the bar would lie over the case */
   .bar :is(#words, #read) { padding-inline: 8px; }
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
   #menu { padding-inline: 12px; }

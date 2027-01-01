@@ -116,7 +116,8 @@ function take(title) {
 async function around(way) {
   const [width, height] = SIZES[way]
   const finger = way !== 'pc' && way !== 'tv'
-  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves(), ...(!wanted || wanted.some((w) => /^(?:pdf|illustrated)/.test(w)) ? [await makeIllustrated()] : [])], before: behind })
+  const asked = (/** @type {string[]} */ ...names) => !wanted || wanted.some((w) => names.some((name) => name.startsWith(w) || w.startsWith(name)))
+  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves(), ...(asked('pdf', 'pad-pdf', 'illustrated', 'pad-illustrated') ? [await makeIllustrated()] : [])], before: behind })
   const { page } = app
   const look = eyes(page, way, finger)
   const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
@@ -130,7 +131,6 @@ async function around(way) {
     Object.defineProperty(event, 'gamepad', { value: gamepad })
     window.dispatchEvent(event)
   }, on)
-  const asked = (/** @type {string[]} */ ...names) => !wanted || wanted.some((w) => names.some((name) => name.startsWith(w) || w.startsWith(name)))
   try {
     await settled(app)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 12, { timeout: 60000 })
