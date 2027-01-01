@@ -34,7 +34,7 @@ export function createSettings(panel, page) {
     // Another question, the menu, the tutorial, the drawing of the start, a case in the hand.
     return document.querySelector('dialog[open], #tutorial:not([hidden]), #signature') || !page.idle?.() ? 'other' : null
   } })
-  const [gestures, buttons, keys, files] = [make('div'), make('div', 'keys'), make('div'), make('div')]
+  const [gestures, buttons, keys, files, sent] = [make('div'), make('div', 'keys'), make('div'), make('div'), make('div')]
   /** A telephone does not say that it has a keyboard: it has one once a key is pressed that no remote has. */
   let typed = false
   /** What was said of the files last, so that a list that is being read is not made again. */
@@ -59,8 +59,21 @@ export function createSettings(panel, page) {
       return make('section', '', title, make('ul', 'set-group', ...lines, ...(more ? [rest] : [])))
     }))
   }
+  /** What was told of its use the last time, word for word. */
+  function drawSent() {
+    const [title, none] = [make('h3', 'set-title'), make('li', 'set-says')]
+    say(title, words.usage_last)
+    say(none, words.usage_none)
+    const all = (page.usage?.last() ?? []).map(({ name, value, ...rest }) => {
+      const [fact, where] = [make('span', 'row-title'), make('span', 'row-sub')]
+      say(fact, `${name}: ${value}`)
+      say(where, Object.values(rest).join(' · '))
+      return make('li', 'set-row', make('span', 'row-text', fact, where))
+    })
+    sent.replaceChildren(title, make('ul', 'set-group', ...(all.length ? all : [none])))
+  }
   /** What draws itself. @type {Record<string, { nodes: HTMLElement[], draw?: () => void }>} */
-  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, updates: { nodes: updates.rows, draw: updates.draw } }
+  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, sent: { nodes: [sent], draw: drawSent }, updates: { nodes: updates.rows, draw: updates.draw } }
 
   const mouse = matchMedia('(pointer: fine)')
   /** @returns {At} */

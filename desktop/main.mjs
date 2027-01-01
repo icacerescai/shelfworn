@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, powerMonitor, s
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { release, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
@@ -18,6 +18,7 @@ import { fallenPage, tooMany } from './fallen.mjs'
 import { createGround } from './ground.mjs'
 import { followHome, namesOf, portableAt, PORTABLE_PORTS } from './portable.mjs'
 import { createUpdater } from './updater.mjs'
+import { about as usageAbout, createSender, doorFor } from './usage.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
@@ -27,10 +28,13 @@ const PORTABLE = portableAt(process.execPath, process.env)
 let BUILD = null
 /** Where it looks for a newer one, and whose signature it believes. One without it does not look. @type {import('./updater.mjs').Source | null} */
 let UPDATES = null
+/** Where the numbers of how it is used go, if anywhere. @type {import('./usage.mjs').Where | null} */
+let USAGE = null
 try {
   const about = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
   BUILD = buildIdentity(about.shelfwornBuild)
   UPDATES = about.shelfwornUpdates ?? null
+  USAGE = about.shelfwornUsage ?? null
 } catch { /* ordinary builds have no test id */ }
 const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
@@ -78,6 +82,17 @@ if (updater) {
   })
   // After what the library had to write: the installer ends whatever it finds open.
   app.on('quit', () => { if (next) spawn(next.file, next.args, { detached: true, stdio: 'ignore', cwd: PORTABLE ? dirname(next.file) : tmpdir() }).unref() })
+}
+
+USAGE = doorFor(USAGE, process.env)
+/** Whether the page before this one fell: the next that is whole tells it. */
+let fell = false
+// Apart from the page's, which can go nowhere but to its own server. With nowhere to go there is none, and the page does not ask.
+const sender = USAGE && createSender({ where: USAGE, fetch: (url, how) => session.fromPartition('usage').fetch(String(url), how) })
+ipcMain.on('shelfworn:usage', (event) => { event.returnValue = sender && usageAbout({ portable: Boolean(PORTABLE), version: appVersion(app), release: release(), country: app.getLocaleCountryCode(), fell }) })
+if (sender) {
+  ipcMain.handle('shelfworn:usage:send', (_, notices) => sender.send(notices))
+  ipcMain.on('shelfworn:usage:stop', () => sender.stop())
 }
 
 /** @type {BrowserWindow | undefined} */
@@ -202,9 +217,11 @@ async function start() {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let recovery
   window.webContents.on('did-navigate', (_, url) => { if (sameOrigin(url, address)) gaveUp = false })
+  window.webContents.on('did-finish-load', () => { if (sameOrigin(window?.webContents.getURL() ?? '', address)) fell = false })
   window.webContents.on('render-process-gone', (_, { reason, exitCode }) => {
     console.error(`The page fell: ${reason} ${exitCode}`)
     if (quitting || !window || window.isDestroyed()) return
+    fell = true
     clearTimeout(recovery)
     // Not even the page that says so can be shown.
     if (gaveUp) {

@@ -20,7 +20,9 @@ export const PARTS = {
     'node tools/help-fits.mjs',
     'node tools/double-motion.mjs',
     // The question of a newer version, over the shelf.
-    'node tools/update-card.mjs'
+    'node tools/update-card.mjs',
+    // The box and the switch of the numbers of its use, and that nothing leaves before they were seen.
+    'node tools/usage.mjs'
   ],
   looks: [
     // The cover on a spine keeps its shape, with one disc and with more.

@@ -3,6 +3,7 @@
 import { ordered, orderSays, ordersFor } from './order.js'
 import { choice, controllerLabels, icon, make, mark, say } from './parts.js'
 import { search, searchIndex } from './search.js'
+import { usage } from './usage-here.js'
 
 /** @typedef {import('./art.js').Album & { volume?: import('./comics.js').Item['volume'] }} Thing */
 /** @typedef {import('./search.js').SearchMedium} Medium */
@@ -354,6 +355,7 @@ export function createSearch(opener, panel, page) {
   /** @param {string} [controller] the id of the controller that asked for it */
   async function open(controller) {
     if (panel.open || document.querySelector('dialog[open]')) return
+    usage.note('feature', 'search')
     const turn = ++generation
     things = []
     found.clear()

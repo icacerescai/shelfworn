@@ -15,20 +15,25 @@ android {
         buildConfigField 'boolean', 'WEB_DEBUG', 'false'
         // Where it looks for a newer one, and the keys that list is signed with. Only the one for people has it: Android takes no other over it.
         ['LIST', 'FILES', 'KEYS'].each { buildConfigField 'String', "UPDATES_$it", '""' }
+        // Where the numbers of how it is used go. Empty is nowhere, and then the page does not ask for them.
+        ['ADDRESS', 'SITE'].each { buildConfigField 'String', "USAGE_$it", '""' }
     }
     // Nothing is shrunk: the page calls the bridge, and Android the service, by their names.
     buildTypes {
         debug {
             applicationIdSuffix '.debug'; buildConfigField 'boolean', 'WEB_DEBUG', 'true'
             ['LIST', 'FILES', 'KEYS'].each { buildConfigField 'String', "UPDATES_$it", "\"${findProperty('updates' + it) ?: ''}\"" }
+            ['ADDRESS', 'SITE'].each { buildConfigField 'String', "USAGE_$it", "\"${findProperty('usage' + it) ?: ''}\"" }
         }
         release {
             minifyEnabled false; shrinkResources false
             def updates = new groovy.json.JsonSlurper().parse(file('../../package.json')).shelfwornUpdates
+            def usage = new groovy.json.JsonSlurper().parse(file('../../package.json')).shelfwornUsage
+            [ADDRESS: usage?.address ?: '', SITE: usage?.site ?: ''].each { name, value -> buildConfigField 'String', "USAGE_$name", "\"$value\"" }
             [LIST: updates.list, FILES: updates.files, KEYS: updates.keys.join(' ')].each { name, value -> buildConfigField 'String', "UPDATES_$name", "\"$value\"" }
         }
         // As the one that is released, but beside it on the telephone, and its page can be looked at from a PC: only to be tried.
-        trial { initWith release; buildConfigField 'String', 'UPDATES_LIST', '""'; applicationIdSuffix '.trial'; versionNameSuffix '-trial'; manifestPlaceholders = [label: 'Shelfworn trial']; buildConfigField 'boolean', 'WEB_DEBUG', 'true'; matchingFallbacks = ['release'] }
+        trial { initWith release; buildConfigField 'String', 'UPDATES_LIST', '""'; buildConfigField 'String', 'USAGE_ADDRESS', '""'; applicationIdSuffix '.trial'; versionNameSuffix '-trial'; manifestPlaceholders = [label: 'Shelfworn trial']; buildConfigField 'boolean', 'WEB_DEBUG', 'true'; matchingFallbacks = ['release'] }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { buildConfig true }

@@ -109,6 +109,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   /** @typedef {import('../android/web/bridge.js').Song} Song */
   const phone = {
+    /** The way out of the numbers of its use, with what was sent through it; null is an app that has none, as today's. @type {{ country: string, sent: unknown[][], stopped: number } | null} */
+    usage: null,
     /** Every order, in turn. @type {string[]} */
     heard: [],
     /** Whether the next page is there because Android ended the last one. */
@@ -146,6 +148,12 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   function obey(how) {
     phone.heard.push(how.do)
     if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, full: phone.full, returned: phone.returned }
+    if (how.do === 'usage' && phone.usage) {
+      if (how.what === 'hello') return { country: phone.usage.country, fell: false }
+      if (how.what === 'stop') phone.usage.stopped++
+      else phone.usage.sent.push(how.notices)
+      return how.what === 'send' ? { how: 'sent' } : {}
+    }
     if (how.do === 'full') phone.full = how.on
     if (how.do === 'awake') phone.awake = { reading: how.reading, disc: how.disc }
     if (how.do === 'choose') return new Promise((resolve) => setTimeout(resolve, phone.choosing, phone.picker ? { path: phone.picks } : { path: null, picker: false }))

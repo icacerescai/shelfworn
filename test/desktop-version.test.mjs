@@ -14,7 +14,7 @@ test('the preload exposes the version Electron reports for the app', () => {
       assert.equal(name, 'electron')
       return {
         contextBridge: { exposeInMainWorld: (/** @type {string} */ key, /** @type {{version: string}} */ value) => { assert.equal(key, 'shelfworn'); exposed = value } },
-        ipcRenderer: { sendSync: (/** @type {string} */ channel) => channel === 'shelfworn:version' ? reported : channel === 'shelfworn:build' ? buildIdentity('abcdef123456') : channel === 'shelfworn:updates' ? false : channel === 'shelfworn:theme:now' ? 'light' : assert.fail(channel) }
+        ipcRenderer: { sendSync: (/** @type {string} */ channel) => channel === 'shelfworn:version' ? reported : channel === 'shelfworn:build' ? buildIdentity('abcdef123456') : channel === 'shelfworn:updates' ? false : channel === 'shelfworn:usage' ? null : channel === 'shelfworn:theme:now' ? 'light' : assert.fail(channel) }
       }
     }
   })
@@ -22,6 +22,7 @@ test('the preload exposes the version Electron reports for the app', () => {
   assert.equal(exposed.build, 'abcdef123456')
   assert.equal(exposed.theme, 'light')
   assert.ok(!('updates' in exposed), 'one that does not update itself says nothing of it')
+  assert.ok(!('usage' in exposed), 'with nowhere to send its numbers, the page does not hear of them')
   assert.equal(buildIdentity('abcdef123456'), 'abcdef123456')
   assert.equal(buildIdentity('invented'), null)
   assert.equal(testDataName({}, 'abcdef123456'), 'Shelfworn-test')

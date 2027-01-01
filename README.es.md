@@ -80,7 +80,7 @@ Elige claro u oscuro en los ajustes, o sigue a tu sistema.
 
 Elige una carpeta, y Shelfworn encuentra lo que hay en ella. Lee tus archivos sin modificarlos. Los archivos con DRM o contraseña no se abren, y los de Kindle tampoco. [Más sobre los formatos](docs/guide.es.md#qué-reproduce).
 
-Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. [Privacidad](docs/privacy.md) (en inglés).
+Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. Envía algunos datos de uso anónimos, y puedes apagarlo en Ajustes. En Europa, Corea del Sur y China los datos de uso vienen apagados hasta que los actives. [Privacidad](docs/privacy.md) (en inglés).
 
 ## Enlaces
 
