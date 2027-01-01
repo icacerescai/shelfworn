@@ -933,8 +933,8 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     stay: () => { if (shown) stay() },
     /** @param {boolean} [byKey] then its first button has the focus */
     toggle(byKey = false) {
-      // A key asks for the one that the mouse only brought.
-      if (!(byKey && passing)) set(!shown)
+      // A key asks for the one that the mouse only brought, if it is still there.
+      if (!(byKey && passing && shown)) set(!shown)
       passing = false
       if (!shown) return
       stay()
