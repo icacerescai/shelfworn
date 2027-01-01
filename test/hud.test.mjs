@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createHud, FIRST, TOUCH_STAY } from '../src/hud.js'
+import { createHud, FIRST, LEAVES, placeOf, TOUCH_STAY } from '../src/hud.js'
 
 /** A clock by hand. */
 function made() {
@@ -167,5 +167,29 @@ test('a held or hidden page schedules no repeating timers, and resumes on releas
   doc.hidden = false
   doc.dispatchEvent(new Event('visibilitychange'))
   pass(2700)
+  assert.equal(hud.shown(), false)
+})
+
+test('they leave everywhere but with the case open, and every place has its line in the one table', () => {
+  const nothing = { out: false, open: false, reads: false, lyrics: false }
+  const at = (/** @type {Partial<typeof nothing>} */ is) => placeOf({ ...nothing, ...is })
+  assert.deepEqual([at({}), at({ out: true }), at({ out: true, open: true }), at({ out: true, lyrics: true }), at({ out: true, reads: true })], ['explore', 'inspect', 'play', 'lyrics', 'read'])
+  assert.deepEqual(LEAVES, { explore: true, inspect: true, play: false, read: true, lyrics: true })
+})
+
+test('where they stay neither the time nor a hand takes them away, and as it is left they have as long as ever', () => {
+  const { hud, is, pass } = made()
+  is.held = true // the case is open: src/main.js asks the table
+  hud.come()
+  pass(60000)
+  hud.left()
+  hud.tapped()
+  pass(60000)
+  assert.deepEqual(is.told, [true])
+  is.held = false
+  hud.come()
+  pass(2500)
+  assert.equal(hud.shown(), true)
+  pass(5000)
   assert.equal(hud.shown(), false)
 })

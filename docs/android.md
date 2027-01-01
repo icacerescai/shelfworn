@@ -156,7 +156,7 @@ The lyrics are the one exception, because they are words on the page and not par
 
 On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The five views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Crate and Floor stand back a little, so that case is whole. That is `windowOn`; `node tools/views-beside.mjs --gpu` draws both side by side.
 
-The controls hide by themselves. A tap on the bottom edge always brings them, with a case under it or not, and until that has been done once a line says so.
+The controls hide by themselves, where `docs/look.md` says. Any touch brings them and does what it does besides. One on the bottom edge is only for them, with a case under it or not.
 
 ## Moving evenly
 
