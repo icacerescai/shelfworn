@@ -12,6 +12,12 @@ const FOOT = 6.2
 const TALLEST = {
   skewed: { tall: 14.6, stands: 0 }, wave: { tall: 14.6, stands: 0 }, shelf: { tall: 15.2, stands: 1 }, crate: { tall: 15.4, stands: 1 }, floor: { tall: 13, stands: 0 }
 }
+/** From how far under the middle of a case's place to how far over it the tallest volume reaches in a view, in centimetres. @param {string} view @returns {[number, number]} */
+export function tallestIn(view) {
+  const { tall, stands } = TALLEST[view]
+  const up = (tall / 2 - FOOT) * stands
+  return [up - tall / 2, up + tall / 2]
+}
 /** A manga is not as much smaller than a comic as it really is, or its cover would not be seen. */
 const SMALLER = 0.88
 /** Maximum turn toward the viewer in the Shelf view (radians) for thin volumes whose spines carry no name. */

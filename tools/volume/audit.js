@@ -25,10 +25,9 @@ import { SAMPLE_VOLUMES } from './artwork.js'
  * @param {{ position: Vector3, quaternion: import('three').Quaternion }} pose
  * @param {[number, number, number]} half
  * @param {number} aspect
- * @param {boolean} phone
  */
-export function projectBox(view, pose, half, aspect, phone) {
-  const { wide, x: shiftX, back } = windowOn(only(view.id), aspect, phone)
+export function projectBox(view, pose, half, aspect) {
+  const { wide, x: shiftX, back } = windowOn(only(view.id), aspect)
   const fov = lensFor(view.fov, aspect, wide)
   const halfTan = Math.tan((fov * DEG) / 2)
   let [minX, maxX, minY, maxY, minZ] = [Infinity, -Infinity, Infinity, -Infinity, Infinity]
@@ -62,10 +61,10 @@ function worldBox(pose, half) {
 
 /**
  * Audits all five unmodified views from `src/views/` with mixed manga, comics, and CD cases.
- * @param {{ width: number, height: number, phone: boolean }} viewport
+ * @param {{ width: number, height: number }} viewport
  * @returns {ViewAudit[]}
  */
-export function auditViews({ width, height, phone }) {
+export function auditViews({ width, height }) {
   const aspect = width / height
   const label = `${width}x${height}`
   const mangaRtl = metricsOf(SAMPLE_VOLUMES[0])
@@ -81,7 +80,7 @@ export function auditViews({ width, height, phone }) {
   return VIEWS.map((view) => {
     const focusPose = view.place(0, { chance: [0.5, 0.5, 0.5], slot: 0, side: 0, wider: 1 })
     const focusCutoffs = kinds.map(({ name, half }) => {
-      const p = projectBox(view, focusPose, half, aspect, phone)
+      const p = projectBox(view, focusPose, half, aspect)
       return {
         kind: name,
         clippedTop: p.maxY > 0.99,

@@ -8,8 +8,8 @@ Open the case of the disc that plays, hold the disc and turn it: the music goes 
 | --- | --- |
 | On the disc, up to its rim | It is held and turned. A tap pauses: up to 5 pixels and 160 ms with a mouse, 12 and 300 with a finger |
 | In the hole in the middle | Nothing, as beside the disc: there half a turn would be a hair's breadth |
-| Round the disc, and on the case | Nothing: an open case stays in its place. Zoomed in, the picture goes with the hand. How far the song is has its line in the bar |
-| A second finger | The disc is let go, and the two zoom |
+| Round the disc, and on the case | Nothing: an open case stays in its place. How far the song is has its line in the bar |
+| A second finger | The disc is let go |
 
 One turn is 1.8 seconds, as on a record at 33⅓. Clockwise is forward. On a telephone the finger feels a short tick where it turns back, unless the system asks for less motion.
 

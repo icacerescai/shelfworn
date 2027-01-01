@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { isDrawn } from '../web/app/drawings.js'
 import { ACTIONS, createFeedback, createSteps } from '../src/feedback.js'
 import { standing } from '../web/app/frame.js'
-import { NEEDS } from '../web/app/engine/framing.js'
+import { frameIn, windowOn } from '../web/app/engine/layouts.js'
+import { frameIn as appFrameIn, windowOn as appWindowOn } from '../src/layouts.js'
 import { VIEWS } from '../web/app/engine/views.js'
 import { WORDS } from '../web/app/engine/words.js'
 import { AIM, gainOf, USUAL, volumeFor } from '../web/app/loudness.js'
@@ -40,8 +41,12 @@ test('every goal has its words, its drawing and its line on the disc, in the sam
   assert.deepEqual(tracks.map((/** @type {{ title: string }} */ t) => t.title), ids.map((id) => /** @type {Record<string, string>} */ (SAYS.en)[`goal_${id}`]))
 })
 
-test('every way of laying them out says how wide a window it needs', () => {
-  for (const { id } of VIEWS) assert.ok(NEEDS[id] > 0, id)
+test('the site frames the collection by the app\'s rule, in every window', () => {
+  assert.equal(windowOn, appWindowOn)
+  const taken = { side: 16, top: 80, bottom: 80 }
+  for (const view of VIEWS) for (const [w, h] of [[393, 727], [393, 851], [1366, 768]]) {
+    assert.deepEqual(frameIn(view, w, h, taken, true), view.id === 'pile' ? { size: 1, y: 0 } : appFrameIn(view, w, h, taken, true), `${view.id} ${w}x${h}`)
+  }
 })
 
 test('on a telephone the open page case stays whole inside the screen with its lid in view', () => {

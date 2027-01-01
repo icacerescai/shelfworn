@@ -124,6 +124,25 @@ How it is not used:
 
 `node --test test/theme.test.mjs` fails where a style leaves the scale, the sizes or the weights. The words of a song and what is drawn over the picture are measured with the picture, and have their own.
 
+## The shelf in its window
+
+One rule frames every view, from the shape and size of the window and the buttons in it, never from the name of a device (`src/layouts.js`). The site and the app have the same.
+
+- What is free is what is left between the top row and the bottom one, with the margin the buttons have at the sides.
+- On a window held upright the chosen disc takes its view's own part of the width: 0.57 in Cascade, 0.46 in Wave, 0.75 on the Floor and 0.97 in the Crate. From a square window on, each view is seen as its numbers say.
+- The chosen thing is whole in it, and never under a button. What runs off an edge is the rest of the row, and it does so on purpose.
+- A view that shows one thing at a time, the crate, may go nearer the sides than the margin, as near as its 0.97. What has been flipped past keeps the foot of the window.
+- An open case is in the middle of what is left over its bar, which stays. Where a bar hides, nothing moves when it goes or comes.
+- The view called Shelf is framed apart, and does not follow this yet.
+
+## What zooms
+
+- **The shelf does not.** No wheel, pinch, key, button of a controller or setting brings a view closer or farther.
+- What is looked at closely is taken in the hand: a closed disc case, comic or book is brought closer there, and turned. An open disc case stays as it is.
+- The page of a comic, a manga, a book or a PDF is zoomed as it is read: on a telephone small letters cannot be read without it.
+
+`node tools/framing.mjs` and `node tools/zoom.mjs` fail where one of these two breaks.
+
 ## Everything else
 
 - With a finger, 44 px at least.
