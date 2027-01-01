@@ -21,9 +21,7 @@ export const PARTS = {
     'node tools/help-fits.mjs',
     'node tools/double-motion.mjs',
     // The question of a newer version, over the shelf.
-    'node tools/update-card.mjs',
-    // The box and the switch of the numbers of its use, and that nothing leaves before they were seen.
-    'node tools/usage.mjs'
+    'node tools/update-card.mjs'
   ],
   looks: [
     // The cover on a spine keeps its shape, with one disc and with more.
@@ -62,7 +60,9 @@ export const PARTS = {
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
     'node tools/signature-return.mjs',
-    'node tools/android-remote.mjs'
+    'node tools/android-remote.mjs',
+    // The telemetry: who is asked, its switch, and that nothing leaves before a yes where it starts off. It is here because this part is short.
+    'node tools/usage.mjs'
   ],
   // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
   list: ['node tools/long-list.mjs --only finger,small,large,side,tablet,still'],
