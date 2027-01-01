@@ -45,7 +45,7 @@ test('the site frames the collection by the app\'s rule, in every window', () =>
   assert.equal(windowOn, appWindowOn)
   const taken = { side: 16, top: 80, bottom: 80 }
   for (const view of VIEWS) for (const [w, h] of [[393, 727], [393, 851], [1366, 768]]) {
-    assert.deepEqual(frameIn(view, w, h, taken, true), view.id === 'pile' ? { size: 1, y: 0 } : appFrameIn(view, w, h, taken, true), `${view.id} ${w}x${h}`)
+    assert.deepEqual(frameIn(view, w, h, taken, true), appFrameIn(view, w, h, taken, true), `${view.id} ${w}x${h}`)
   }
 })
 

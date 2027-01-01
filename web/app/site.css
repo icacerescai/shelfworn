@@ -29,9 +29,14 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 .outside #stage, .outside #more, .outside #help-button, .outside #surprise, .outside #views, .outside #guides, .outside #tabs { visibility: hidden; }
 /* The glass under each piece is drawn by its own opacity: at the top too it is each that is told, and not the row. */
 :is(.outside, .arriving) :is(#views, #more, #help-button, #surprise, #home, #pages, #tabs #other) { opacity: 0; pointer-events: none; }
-#signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#signature { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
-#signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
+/* Once the opening is in it, it covers what comes behind, as the app's does, and goes when the shelf is there. */
+#signature:not(:empty) { z-index: 100; background: var(--page); }
+#signature > div { width: min(86vw, 60rem); aspect-ratio: 1400 / 420; }
+/* What is said of a shelf that takes long comes under the logo, which is still to be seen. */
+body:has(#signature:not(:empty)) #stuck { margin-bottom: max(1rem, 6vh); }
+body:has(#signature:not(:empty)) #stuck::backdrop { background: transparent; }
 #door { --grown: 1; --piece: calc(var(--grown) * clamp(2.4rem, min(2.2rem + 2.4vw, 12vh), 4rem)); --lift: calc(var(--grown) * min(6rem, 11vh)); position: fixed; inset: 0; }
 /* A large screen is seen from farther: there the piece, its words and the pill are bigger, all by the same. */
 @media (min-width: 64rem) and (min-height: 40rem) { #door { --grown: 1.4; } }
@@ -150,8 +155,6 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 :is(.outside, .arriving, .quiet) :is(#out > a, #privacy), body:has(:is(#menu, #settings, #stuck)[open]) :is(#out > a, #privacy), body:has(.reader.open, .text-reader.open) #privacy { opacity: 0; pointer-events: none; }
 #menu .out-row { display: none; }
 
-/* Three ways of laying them out; the app's other ones are found by whoever finds them. */
-#views [data-view='pile'] { display: none; }
 #licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
 #licence:hover { color: var(--cream); }
 #licence[hidden] { display: none; }
@@ -310,7 +313,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #privacy, .flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #privacy, .flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; justify-content: flex-end; margin: 0; padding: 0.5rem 0.65rem 0; background: none; box-shadow: none; }
 .flat #tabs #other { position: static; }
 /* Nothing holds its enlarged target in the flow: it would be the whole window, over all else. */

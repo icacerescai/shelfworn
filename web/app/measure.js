@@ -17,7 +17,7 @@ export const FACTS = {
   open: { kind: KINDS },
   song: {},
   page_turned: { kind: KINDS },
-  view: { view: ['shelf', 'floor', 'crate', 'pile', 'wall', 'flow', 'spread'] },
+  view: { view: ['shelf', 'floor', 'crate', 'wall', 'flow', 'spread'] },
   theme: { theme: ['light', 'dark'] },
   language: { to: ['en', 'es'] },
   folder: { did: ['tapped', 'chosen', 'cancelled', 'failed'] },
