@@ -185,6 +185,29 @@ class DeviceTest {
         }
     }
 
+    /** Why the page asks for a new line once the queue ran out: what is only added after its last song does not sound. */
+    @Test fun whatIsAddedAfterTheQueueRanOutDoesNotSoundByItself() {
+        val wav = File(context.cacheDir, "instrumented-end.wav").apply { writeBytes(TestDocuments.wav()) }
+        val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
+        val song = { id: String -> MediaItem.Builder().setUri(Uri.fromFile(wav)).setMediaId(id).build() }
+        try {
+            main { controller.setMediaItem(song("a"), 29_000); controller.prepare(); controller.play() }
+            waitUntil { var ended = false; main { ended = controller.playbackState == Player.STATE_ENDED }; ended }
+            main { controller.addMediaItems(listOf(song("b"))) }
+            // There is nothing to wait for: it is given the time in which it would have begun.
+            Thread.sleep(2000)
+            main {
+                assertTrue("It was told to sound, and still is", controller.playWhenReady)
+                assertEquals("a", controller.currentMediaItem?.mediaId)
+                assertEquals(Player.STATE_ENDED, controller.playbackState)
+                assertFalse(controller.isPlaying)
+            }
+        } finally {
+            main { controller.stop(); controller.clearMediaItems(); controller.release() }
+            wav.delete()
+        }
+    }
+
     @Test fun aTvCanOpenItAndItsRemoteReachesTheMenu() {
         assertNotNull(context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

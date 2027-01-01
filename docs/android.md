@@ -92,7 +92,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 
 | `event` | When |
 | --- | --- |
-| `now` | what sounds, or whether it does or is about to, changed, or it moved to another second. The page counts the time in between. `loading`: it was told to sound and is not there yet; play/pause then pauses it |
+| `now` | what sounds, or whether it does or is about to, changed, or it moved to another second. The page counts the time in between. `loading`: it was told to sound and is not there yet; play/pause then pauses it. `ended`: the queue ran out, and its last song is still the one named; what is added after it does not sound by itself |
 | `trouble` | a song could not be played: it goes on with the next one. When its storage went (`away`), or Android no longer lets its folder be read (`closed`), it stays there, paused |
 | `chosen` | a folder was chosen when Android had ended the app behind the picker, for want of memory. `hello` says it if the page comes later. It joins the music's and the comics' |
 | `scratch` | sixty times a second, from the grab until the music is as before: where the disc is, as it is heard, and how fast it goes, signed. The last one has `on: false`, whoever ended it |
