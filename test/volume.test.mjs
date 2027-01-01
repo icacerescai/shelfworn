@@ -107,7 +107,9 @@ test('on the shelf all stand straight, and the thinnest are as thick as it takes
       const thick = m.thickness * there.scale[2]
       assert.ok(Math.abs(thick - onShelf(m).thick) < 1e-9, `${pages}pp takes ${onShelf(m).thick} of the shelf and is ${thick} thick`)
       assert.ok(thick >= LEAST_THICK - 1e-9, `${pages}pp: ${thick}`)
-      if (m.thickness * there.scale[0] > LEAST_THICK) assert.ok(Math.abs(there.thicker - 1) < 1e-9, `${pages}pp is thick enough as it is`)
+      const real = { manga: 17.5, comic: 26, book: 21.5 }[m.kind]
+      assert.ok(Math.abs(thick - Math.max(LEAST_THICK, (m.thickness * real) / m.height)) < 1e-9, `${pages}pp is as thick as it really is beside a case`)
+      assert.ok(onShelf(m).tall > 12.4 && onShelf(m).tall < 12.4 * 1.3, `and ${onShelf(m).tall} tall: a little taller than one`)
       assert.equal(spineOnShelf(m).spineName, true, 'none is without its name')
       for (const view of ['skewed', 'wave', 'crate', 'floor']) {
         const elsewhere = standing(m, only(view))

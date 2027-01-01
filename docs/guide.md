@@ -35,9 +35,9 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen: at t
 
 Shelfworn opens in the last view you chose. On the first visit it opens in Cascade.
 
-**The Shelf** stands everything on its feet, spine to you, one touching the next and each at its real size. Left and right go along the row; up and down go to the rows above and below. It has two rows; *Rows on the shelf*, in *Settings*, in *Appearance*, makes them one or three.
+**The Shelf** stands everything on its feet, spine to you and close enough to read, one touching the next, and each as thick as it really is. Left and right go along the row. It has one row; *Rows on the shelf*, in *Settings*, in *Appearance*, makes them two or three, seen from farther, and then up and down go from one to another.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="readme/rows-dark.webp"><img src="readme/rows-light.webp" width="100%" alt="The Shelf in two rows: spines of CDs, manga, comics and books, all invented, standing side by side. The one in front has come up a little."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="readme/rows-dark.webp"><img src="readme/rows-light.webp" width="100%" alt="The Shelf: spines of CDs, manga, comics and books, all invented, standing side by side. The one in front has come up a little, and its name is under it."></picture>
 
 ### Settings
 

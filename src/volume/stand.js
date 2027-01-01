@@ -1,7 +1,7 @@
 // How large a volume is on the shelf. Every view was solved for a CD's case, 12.4 cm tall: at its real size a comic, twice
 // as tall, is cut off in some and goes through its neighbours in others. There each kind is a little smaller than it is, always
-// the same in a view, keeping its true thickness proportion. In the Shelf view each has its real size, and the thinnest are as
-// thick as it takes for their name to be read.
+// the same in a view, keeping its true thickness proportion. In the Shelf view too, and there each is as thick as it really is
+// beside a case, and the thinnest as thick as it takes for their name to be read.
 import { share } from '../layouts.js'
 import { DEEP, FOOT } from '../views/shelf.js'
 
@@ -13,8 +13,10 @@ const TALLEST = {
 }
 /** A manga is not as much smaller than a comic as it really is, or its cover would not be seen. */
 const SMALLER = 0.88
-/** On the shelf each is as tall as it really is beside a case: a volume of a manga, a comic, and a novel, which is made as large as a comic. */
+/** How tall each really is: a volume of a manga, a comic, and a novel, which is made as large as a comic. What it takes of the shelf is as thick as that. */
 const REALLY = { manga: 17.5, comic: 26, book: 21.5 }
+/** And how tall it stands on the shelf, beside a case of 12.4: in the same order, and nearer to each other than they are. One twice as tall as a case sent the eye so far back that nothing was seen well. */
+const STANDS = { manga: 13.8, comic: 16, book: 15 }
 /**
  * The least that a volume takes of the shelf, in centimetres. A few stapled sheets are not two millimetres thick: seen by their
  * spine they are a line, and nobody can read a name on a line. There, and only there, they are as thick as a thin book is, on
@@ -24,11 +26,10 @@ export const LEAST_THICK = 0.9
 
 /** What a volume takes of the shelf, and how tall it is there, in centimetres. @param {Pick<VolumeMetrics, 'kind' | 'height' | 'thickness'>} m @returns {{ thick: number, tall: number }} */
 export function onShelf(m) {
-  const tall = REALLY[m.kind]
-  return { thick: Math.max(LEAST_THICK, m.thickness * (tall / m.height)), tall }
+  return { thick: Math.max(LEAST_THICK, m.thickness * (REALLY[m.kind] / m.height)), tall: STANDS[m.kind] }
 }
 /** The spine it has there, in its own centimetres: what its name is written on. @param {VolumeMetrics} m */
-export const spineOnShelf = (m) => ({ ...m, thickness: onShelf(m).thick * (m.height / REALLY[m.kind]), spineName: true })
+export const spineOnShelf = (m) => ({ ...m, thickness: onShelf(m).thick * (m.height / STANDS[m.kind]), spineName: true })
 
 /**
  * What a volume's own centimetres are multiplied by, and how far up its middle goes. All stand straight, with their spines out.
@@ -37,7 +38,7 @@ export const spineOnShelf = (m) => ({ ...m, thickness: onShelf(m).thick * (m.hei
  * @returns {{ scale: [number, number, number], up: number, thicker: number, away: number }}
  */
 export function standing(m, mix) {
-  const tall = share(mix, (v) => (v.id === 'shelf' ? REALLY[m.kind] : (TALLEST[v.id]?.tall ?? 14) * (m.height < 20 ? SMALLER : 1)))
+  const tall = share(mix, (v) => (v.id === 'shelf' ? STANDS[m.kind] : (TALLEST[v.id]?.tall ?? 14) * (m.height < 20 ? SMALLER : 1)))
   const k = tall / m.height
   const thicker = 1 + (spineOnShelf(m).thickness / m.thickness - 1) * share(mix, (v) => (v.id === 'shelf' ? 1 : 0))
   return { scale: [k, k, k * thicker], thicker, up: (tall / 2 - FOOT) * share(mix, (v) => TALLEST[v.id]?.stands ?? 0), away: (DEEP - (m.width * k) / 2) * share(mix, (v) => (v.spines ? 1 : 0)) }

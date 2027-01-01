@@ -1556,9 +1556,32 @@ function keepClear(c) {
   }
   c.kept = { yaw: c.yaw, pitch: c.pitch, low }
 }
+/** A window of little height, in pixels, as in the style sheet. */
+const LOW = 480
+/** What the controls leave free for the Shelf, and the window it was measured in. It is measured again as they or the window change, and not for each picture. */
+const between = { of: '', /** From the feet to the name, and from there to the bar, in pixels. */ name: 0, now: /** @type {import('./views/shelf.js').Free | undefined} */ (undefined) }
+/**
+ * The controls keep a margin to the edge of the page. The Shelf keeps the same one to them, and its name the same one to the bar and to what it is the name of:
+ * half of it where there is little height, as on a telephone that lies down.
+ * It counts on them also while they are out of sight: it does not move as they come and go.
+ */
+function betweenControls() {
+  const [wide, high] = [canvas.clientWidth, canvas.clientHeight]
+  const of = `${wide} ${high}`
+  if (between.of === of) return between.now
+  const [top, foot, name] = [$('more'), document.getElementById('foot') ?? $('views'), document.getElementById('front-name')].map((e) => e?.getBoundingClientRect())
+  // While something else has their place they have none: what was last known stays.
+  if (!top?.height || !foot?.height || !high) return between.now
+  between.of = of
+  const margin = wide - top.right
+  between.name = high <= LOW ? margin / 2 : margin
+  // The window's own bar takes them down for as long as it is out.
+  const from = parseFloat(document.documentElement.style.getPropertyValue('--bar')) ? margin : top.top
+  return (between.now = { over: (from + top.height + margin) / high, under: (high - foot.top + 2 * between.name + (name?.height ?? 0)) / high, beside: margin / wide })
+}
 /** The shelf, whose things touch: where each is depends on how thick the ones before it are. */
 const shelfRows = createShelfRows({
-  row: () => rows.row(), count: shelfRowsFrom(remember('shelf-rows')), aspect, normal: () => normalIn(aspect(), handheld), sized: () => comics?.sized() ?? 0,
+  row: () => rows.row(), count: shelfRowsFrom(remember('shelf-rows')), aspect, normal: () => normalIn(aspect(), handheld), free: betweenControls, sized: () => comics?.sized() ?? 0,
   double: isDouble,
   takes(album) {
     const volume = volumeOf(album)
@@ -1665,9 +1688,9 @@ function feetNow() {
     const o = slots[i] - state.scroll
     const at = footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })
     return [{ ...at, colour: /** @type {[number, number, number]} */ (p.tint ?? spineTints.get(p.album) ?? [0.05, 0.05, 0.05]), much: much * landed(p, at) }]
-  }))
+  }), shelfRows.room().high)
 }
-/** Where the shelf ends in the picture, as much as it is there. While one is out it is seen from as much farther as it goes back. */
+/** Where the shelf ends in the picture, as much as it is there. While one is out it is seen from as much farther as it goes back. They are the row's: one that is alone in the hand has none, or it would lose its edges to them. */
 function endsNow() {
   const much = mix.shelf ** 2
   if (much < 0.004) return null
@@ -1960,7 +1983,7 @@ function render(onlyDiscs = false) {
     const alone = state.near > DARK
     const open = (state.chosen ?? state.back[0])?.open ?? 0
     const view = seenNow()
-    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), frame: endsNow(), stands: mix.shelf > 0.5, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), frame: alone ? null : endsNow(), stands: mix.shelf > 0.5, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)
@@ -1982,11 +2005,13 @@ function stepName(dt) {
   Object.assign(frontName, { was: state.scroll, now })
   return moving && state.view === 'shelf'
 }
-/** Under the feet of the one in front, half way to what is at the foot of the page. @param {HTMLElement} e */
+/** Under the feet of the one in front, as far from them as it is from the bar at least. @param {HTMLElement} e */
 function roomForName(e) {
   const under = (offered() ? $('close-up') : $('foot')).getBoundingClientRect()
   const foot = (1 - (shelfRows.room().frame.low * zoom.z) / normalSize() - zoom.y) * 0.5 * canvas.clientHeight
-  return { y: (foot + under.top) / 2, fits: under.top - foot >= e.getBoundingClientRect().height + 2 * 8 }
+  const { height } = e.getBoundingClientRect()
+  // Seen closer or farther there is less room, or more: it is then half way.
+  return { y: Math.min(foot + between.name + height / 2, (foot + under.top) / 2), fits: under.top - foot >= height + 2 * 8 }
 }
 /** How much the shelf is there, where the one in front is: as much as the last of those round it. @param {number} slot */
 function frontLanded(slot) {
@@ -4030,10 +4055,10 @@ bar = createBar($('close-up'), {
 const foot = document.getElementById('foot') ?? $('views')
 const atFoot = new ResizeObserver(() => {
   if (foot.offsetWidth) $('close-up').style.setProperty('--foot-wide', `${foot.offsetWidth}px`)
-  frontName.room.key = '' // what it stands over is of another height
+  frontName.room.key = between.of = '' // what it stands over is of another height
   wake()
 })
-for (const e of [foot, $('close-up')]) atFoot.observe(e)
+for (const e of [foot, $('close-up'), $('more'), document.getElementById('front-name')]) if (e) atFoot.observe(e)
 const searchButton = /** @type {HTMLButtonElement | null} */ (document.getElementById('search-button'))
 const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('search-panel'))
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {

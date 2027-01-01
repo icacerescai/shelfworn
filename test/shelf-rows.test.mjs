@@ -8,7 +8,7 @@ import { metricsOf } from '../src/volume/metrics.js'
 import { onShelf, standing } from '../src/volume/stand.js'
 import { DEEP, FOOT, footOf, riseFor, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
 
-const things = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ thick: 0.6 + ((i * 7) % 11) * 0.2, tall: [12.4, 17.5, 26][i % 3] }))
+const things = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ thick: 0.6 + ((i * 7) % 11) * 0.2, tall: [12.4, 13.8, 16][i % 3] }))
 const close = (/** @type {number} */ a, /** @type {number} */ b, /** @type {string} */ says) => assert.ok(Math.abs(a - b) < 1e-6, `${says}: ${a} and ${b}`)
 
 test('on the line each touches the next, and none is inside another', () => {
@@ -53,9 +53,20 @@ const rowsOf = (/** @type {number} */ n, /** @type {number} */ count, aspect = 1
   return { items, ...it }
 }
 
-test('two rows until somebody says, and never more than three', () => {
-  assert.deepEqual([null, undefined, '', '0', '4', 'many', '1', '2', '3'].map(shelfRowsFrom), [2, 2, 2, 2, 2, 2, 1, 2, 3])
+test('one row until somebody says, and never more than three', () => {
+  assert.deepEqual([null, undefined, '', '0', '4', 'many', '1', '2', '3'].map(shelfRowsFrom), [1, 1, 1, 1, 1, 1, 1, 2, 3])
   assert.deepEqual([...SHELF_ROWS], [1, 2, 3])
+})
+
+test('in one row a few things are seen, and a case is as tall in the picture as in the other views, in any window', () => {
+  for (const [aspect, least, most] of [[16 / 9, 14, 24], [21 / 9, 14, 24], [4 / 3, 14, 24], [360 / 740, 6, 10], [820 / 1180, 9, 15]]) {
+    const it = rowsOf(400, 1, aspect)
+    const { high } = it.room()
+    const [before, after] = it.reach(100, 0, 1)
+    assert.ok(before + after >= least && before + after <= most, `${before + after} in a window ${aspect.toFixed(2)} times as wide as high`)
+    assert.ok(12.4 / high > 0.42 && 12.4 / high < 0.56, `a case takes ${(12.4 / high).toFixed(2)} of its height`)
+    for (const tall of [12.4, 16]) assert.ok(Math.abs(roomFor(1, tall, aspect).high / high - 1) < 0.05, 'and it is as near whatever is beside it')
+  }
 })
 
 test('few things take as many rows as they fill, and nothing is seen twice', () => {

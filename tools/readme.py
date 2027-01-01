@@ -599,21 +599,27 @@ def seen(view, o):
     return lens((x * 15.6 + a * 2, (1 - row) * 13.4 + b * 1.6, -44 + 7.5 * held), turn(b * 6 * (1 - held), a * 6 * (1 - held), c * 24 * (1 - held)))
 
 
+# How tall each kind stands on the Shelf, in millimetres, as in src/volume/stand.js.
+STANDS = {'manga': 138, 'novel': 150, 'comic': 160}
+
+
 def standing(kinds, k, foot, over=0, middle=380.):
     """Spines side by side, one touching the next, all on their feet on one line, as in src/views/shelf.js. kinds: {place: (media, id)}, with 0 in front, in the middle; k: pixels per millimetre; over: degrees over the shelf the eye is."""
     def size(o):
         media, name = kinds[o]
-        w, h, d = BOOKS[name]['size'] if media == 'book' else (W, H, D)
-        return w, h, d
+        if media == 'cd':
+            return W, H, D, k
+        w, h, d = BOOKS[name]['size']
+        return w, h, d, k * STANDS[BOOKS[name]['kind']] / h
     way, out, up = turn(over, 90, 0), {}, math.radians(over)
     for side in (-1, 1):
         x = 1.6 * k  # the ones beside it make it a little room
         for o in range(0, max(kinds) * side + side, side):
-            w, h, d = size(o)
-            x += d * k / 2 if o else 0
+            w, h, d, own = size(o)
+            x += d * own / 2 if o else 0
             # The front of its foot is what stands on the line.
-            out[o] = middle + side * x * (1 if o else 0), foot - (h / 2 * math.cos(up) + w / 2 * math.sin(up)) * k, k, way
-            x += d * k / 2
+            out[o] = middle + side * x * (1 if o else 0), foot - (h / 2 * math.cos(up) + w / 2 * math.sin(up)) * own, own, way
+            x += d * own / 2
     x, y, k, way = out[0]
     out[0] = x, y - 4.5 * k, k * 1.03, way
     return out
@@ -975,11 +981,11 @@ def views(theme, lang):
     p = Picture(760, 420, round(each * 5, 1), each * 3 + 1, {'en': 'CDs, comics, manga and books go from one view to another: Cascade, Wave, Shelf, Crate and Floor.',
                                                            'es': 'CD, cómics, mangas y libros pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Suelto.'}[lang], theme, True)
     p.near = .9
-    row = standing({o: MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)] for o in range(-17, 18)}, 1.22, 272)
+    row = standing({o: MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)] for o in range(-12, 13)}, 1.72, 320)
 
     def on_shelf(t, late=0.):
         return ease(t, each * 2 - 1 + late, each * 2 - .25 + late) - ease(t, each * 3 - 1, each * 3 - .4)
-    for far in range(17, 5, -1):  # what only the Shelf has room for: it comes up to its feet, the middle first
+    for far in range(12, 5, -1):  # what only the Shelf has room for: it comes up to its feet, the middle first
         for o in (-far, far):
             media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
 
@@ -987,7 +993,7 @@ def views(theme, lang):
                 return at[0], at[1] + 60 * (1 - on_shelf(t, late)), *at[2:]
 
             def there(t, far=far, late=.012 * far):
-                return on_shelf(t, late) * clamp((19 - far) / 4)
+                return on_shelf(t, late) * clamp((13 - far) / 3)
             p.add(book_box(p, item_id, rises, lang, there) if media == 'book' else box(p, item_id, rises, lang, there))
     for o in range(5, -6, -1):  # the farthest first
         media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]

@@ -113,8 +113,8 @@ export const PARTS = {
   // And few of them, a series in its parts, and a jacket that is one picture.
   shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
   // On the Shelf nothing goes into anything else: standing, going along, and as one is taken out and put back.
-  // And the one in front has its name under it, clear of the bar.
-  touching: ['node tools/comics/touching.mjs pc', 'node tools/comics/touching.mjs phone', 'node tools/comics/name.mjs'],
+  // And the one in front has its name under it, clear of the bar; and one that is taken out keeps its edges.
+  touching: ['node tools/comics/touching.mjs pc', 'node tools/comics/touching.mjs phone', 'node tools/comics/name.mjs', 'node tools/comics/whole.mjs'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
   folders: [
     'node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs',

@@ -8,8 +8,9 @@ import { isLight } from './theme.js'
 /** Where one stands: the middle of its foot at the front, how thick it is, how far over its place it is, its own colour as light, and how much of it there is. @typedef {{ x: number, y: number, z: number, thick: number, lift: number, colour: [number, number, number], much: number }} Foot */
 
 const MOST = 512
-/** How far it reaches to the viewer on what it stands on, and down in what it gives back, in centimetres. */
+/** How far it reaches to the viewer on what it stands on, and down in what it gives back, in centimetres. What it gives back is as much of the picture from near as from far: it is that long where the picture is `FULL` high. */
 const [OUT, DOWN] = [9, 4.2]
+const FULL = 52
 /** The ways of saying it: how much light there is on what they stand on, how dark they leave it, and how much of their colour it gives back. */
 export const WAYS = /** @type {const} */ ({ shade: [1, 1, 0], glow: [0.35, 0.8, 1], none: [0, 0, 0] })
 
@@ -17,6 +18,7 @@ const VERTEX = `
 attribute vec4 aAt;    // the middle of its foot, and how thick it is
 attribute vec4 aLook;  // its colour, and how much of it there is
 attribute float aLift;
+uniform float uSize;
 varying vec2 vOn;      // across, and away from where it touches
 varying vec4 vLook;
 varying vec3 vHow;     // half of how thick, how far it is up, whether this is what it gives back
@@ -29,13 +31,14 @@ void main() {
   vHow = vec3(aAt.w * 0.5, aLift, back);
   vec3 at = aAt.xyz + vec3(vOn.x, 0.0, 0.0);
   // On what it stands on, to the viewer; or straight down, as in a table that shines a little.
-  at += back > 0.5 ? vec3(0.0, -vOn.y - aLift, 0.0) : vec3(0.0, 0.0, vOn.y);
+  at += back > 0.5 ? vec3(0.0, -vOn.y * uSize - aLift, 0.0) : vec3(0.0, 0.0, vOn.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
 }`
 const FRAGMENT = `
 uniform vec3 uWay;
 uniform vec3 uLamp;
 uniform float uDay;
+uniform float uSize;
 varying vec2 vOn;
 varying vec4 vLook;
 varying vec3 vHow;
@@ -44,7 +47,7 @@ float under(float soft) { return 0.5 * (tanh((vOn.x + vHow.x) / soft) - tanh((vO
 void main() {
   float lift = vHow.y;
   if (vHow.z > 0.5) {
-    float gives = exp(-vOn.y / 1.25) * (1.0 - smoothstep(${(DOWN * 0.6).toFixed(2)}, ${DOWN.toFixed(1)}, vOn.y)) * exp(-lift * 0.3) * uWay.z * vLook.a * under(0.09);
+    float gives = exp(-vOn.y / 1.25) * (1.0 - smoothstep(${(DOWN * 0.6).toFixed(2)}, ${DOWN.toFixed(1)}, vOn.y)) * exp(-lift / uSize) * uWay.z * vLook.a * under(0.09);
     gl_FragColor = vec4(vLook.rgb * gives * mix(0.3, 0.34, uDay), gives * 0.34 * uDay);
     return;
   }
@@ -64,7 +67,7 @@ export function createFooting() {
   const [at, look, lift] = [4, 4, 1].map((n) => new InstancedBufferAttribute(new Float32Array(MOST * n), n))
   plate.setAttribute('aAt', at).setAttribute('aLook', look).setAttribute('aLift', lift)
   const ink = new ShaderMaterial({
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uWay: { value: new Vector3() }, uLamp: { value: new Vector3(0.05, 0.048, 0.045) }, uDay: { value: 0 } },
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uWay: { value: new Vector3() }, uLamp: { value: new Vector3(0.05, 0.048, 0.045) }, uDay: { value: 0 }, uSize: { value: 1 } },
     side: DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor
   })
   const scene = new Scene().add(Object.assign(new Mesh(plate, ink), { frustumCulled: false }))
@@ -73,8 +76,8 @@ export function createFooting() {
   return {
     /** @param {keyof typeof WAYS} next */
     is: (next) => void (way = next),
-    /** @param {Foot[]} feet @returns {Scene | null} what is to be drawn under them, or nothing */
-    under(feet) {
+    /** @param {Foot[]} feet @param {number} high how much is seen from the foot of the picture to its top, in centimetres @returns {Scene | null} what is to be drawn under them, or nothing */
+    under(feet, high) {
       const n = Math.min(MOST, feet.length)
       if (!n || way === 'none') return null
       for (let i = 0; i < n; i++) {
@@ -86,6 +89,7 @@ export function createFooting() {
       for (const a of [at, look, lift]) a.needsUpdate = true
       plate.instanceCount = n
       ink.uniforms.uWay.value.set(...WAYS[way])
+      ink.uniforms.uSize.value = high / FULL
       ink.uniforms.uDay.value = isLight() ? 1 : 0
       return scene
     }

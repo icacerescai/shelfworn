@@ -177,6 +177,11 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #front-name :is(b, span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; padding-inline: 0.5em; opacity: var(--much, 0); transform: translateX(var(--aside, 0)); }
 #front-name b { font-weight: 640; }
 #front-name span { font-size: 0.875em; color: var(--ash); }
+/* On a telephone that lies down there is little height: the two go in one line, and what the other took is the shelf's. */
+@media (max-height: 480px) {
+  #front-name { display: flex; justify-content: center; align-items: baseline; min-height: 1.25em; }
+  #front-name :is(b, span) { min-width: 0; padding-inline: 0.25em; }
+}
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }
 #guides span.on { opacity: 1; pointer-events: auto; cursor: pointer; }

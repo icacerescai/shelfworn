@@ -1,5 +1,5 @@
 // A shelf as it is stood before: spines to the viewer, one touching the next, all on their feet on the same line, in one, two or
-// three rows. Things have the size they really have beside each other. Nothing is drawn under them: see src/footing.js.
+// three rows. Each is as thick as it really is beside the others. Nothing is drawn under them: see src/footing.js.
 // The rows are as high as the tallest of what is shown needs, and the eye goes back until all of them are in the picture.
 import { Vector3 } from 'three'
 import { DEG, focus, turn } from './pose.js'
@@ -12,23 +12,27 @@ const LENS = 28
 // Which one is in front is told by a little of several things, and none of them is much: it rises, it comes to the viewer, the ones
 // beside it make it room, and src/stage.js gives it some light and the shade it leaves.
 /** How far it rises, in centimetres: with more rows all is seen from farther, and it is as much of the picture with any of them. */
-export const riseFor = (/** @type {number} */ rows, /** @type {number} */ tall) => 0.028 * Math.max(LEAST, (rows * (tall + AIR)) / TAKES)
+export const riseFor = (/** @type {number} */ rows, /** @type {number} */ tall, free = FREE) => 0.028 * Math.max(LEAST, (rows * (tall + AIR)) / (1 - free.over - free.under))
 /** How far it comes to the viewer, and the room at each side of it, for each centimetre that it rises. */
 const [FORWARD, ROOM] = [3.7, 0.2]
 /** How far one goes aside for the one in front of its row. @param {number} o @param {number} away how many rows from there */
 const asideFor = (o, away) => ROOM * room.rise * Math.sign(o) * (1 - focus(o)) * focus(2 * away)
 /** Over the tallest, once it has risen. */
 const AIR = 2.4
-/** How much of the picture's height the rows take: the rest is air, for it to be seen as one shelf and not as a wall. And the least that is seen of the room: one row of cases would fill it. */
-const TAKES = 0.72
-const LEAST = 21 / TAKES
-/** How much of the picture's width is air at each side, and over how much of that a row comes out of it. */
-const SIDES = 0.06
-const COMES = 0.7
+/**
+ * What is free in the picture for the rows, between the controls at its top and the name over those at its foot, with the margin that they keep to the edge: how much is taken over them and under them, of its height, and at each side, of its width.
+ * @typedef {{ over: number, under: number, beside: number }} Free
+ */
+/** As in a window of 1920 by 1080. */
+const FREE = { over: 0.114, under: 0.188, beside: 0.016 }
+/** The least that is seen of the room, in centimetres: in one row a case is as tall in the picture as in the other views, whatever is beside it. */
+const LEAST = 23.5
+/** How many times the height that is free a row is long at most: in a wide window there are a few things seen well, and not as many as there is room for. */
+const WIDEST = 1.56
+/** Over how much of its half a row comes out of the page at each end. */
+const COMES = 0.24
 /** How far over the feet of the highest row the eye is, as a part of the row: its feet are seen from above, and never from under. */
 const EYE = 0.62
-/** The middle of the rows is a little over the middle of the picture: the bars are at its foot. In half pictures. */
-const OVER = 0.05
 /** How far the fronts are from being flush, in centimetres. */
 const UNEVEN = 0.5
 /** What a place is worth under the hand, in centimetres: about a case. */
@@ -37,22 +41,26 @@ export const PITCH = 1.3
 const EDGE = 3
 
 /**
- * @param {number} rows how many, 1 to 3 @param {number} tall the tallest of what is shown, in centimetres @param {number} aspect the window's width over its height @param {number} [normal] the size it is seen at @param {number} [rise] how far the one in front rises
+ * @param {number} rows how many, 1 to 3 @param {number} tall the tallest of what is shown, in centimetres @param {number} aspect the window's width over its height @param {number} [normal] the size it is seen at @param {Free} [free] @param {number} [rise] how far the one in front rises
  * `frame`: where the shelf is in the picture, in half pictures from its middle: how far to each side, over how much of that it goes, and from its foot to its top, with what is left between it and a row that is not there; `far`: how far from the eye it ends, in centimetres;
  * `apart`: from one row to the next; `back`: from the eye to the fronts; `long`: how much of the line each row shows; `front`: which row the one in front is in, from the top; `foot`: where that row's feet are, under the eye; `lift`: how far up the whole picture goes, in half pictures
  */
-export function roomFor(rows, tall, aspect, normal = 1, rise = riseFor(rows, tall)) {
+export function roomFor(rows, tall, aspect, normal = 1, free = FREE, rise = riseFor(rows, tall, free)) {
   const apart = tall + AIR + rise
-  const high = Math.max(LEAST, (rows * apart) / TAKES)
+  const takes = 1 - free.over - free.under
+  const high = Math.max(LEAST, (rows * apart - AIR) / takes)
+  // They are in the middle of what is free, in half pictures from the middle of the picture.
+  const over = free.under - free.over
   // It is in the lowest, however many there are: right over its name.
   const front = rows - 1
   const top = -EYE * tall
   const middle = top + (tall + rise) / 2 - ((rows - 1) * apart) / 2
   const half = (rows * apart - AIR) / high
+  const across = Math.min(1 - 2 * free.beside, (WIDEST * takes) / aspect)
   const back = (high * normal) / 2 / Math.tan((LENS / 2) * DEG)
   return {
-    rows, tall, rise, apart, high, wide: aspect / normal, front, foot: top - front * apart, back, long: high * aspect * (1 - 2 * SIDES) + EDGE / 2, lift: (OVER - middle / (high / 2)) / normal,
-    frame: { across: 1 - 2 * SIDES, soft: 2 * SIDES * COMES, low: OVER - half, high: OVER + half, under: (2 * (AIR + rise)) / high, over: (2 * AIR) / high, far: back + 2 * DEEP + 20 }
+    rows, tall, rise, apart, high, wide: aspect / normal, front, foot: top - front * apart, back, long: high * aspect * across + EDGE / 2, lift: (over - middle / (high / 2)) / normal,
+    frame: { across, soft: across * COMES, low: over - half, high: over + half, under: (2 * (AIR + rise)) / high, over: (2 * AIR) / high, far: back + 2 * DEEP + 20 }
   }
 }
 /** @typedef {ReturnType<typeof roomFor>} Room */

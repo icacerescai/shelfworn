@@ -1,5 +1,6 @@
-// node tools/comics/name.mjs: on the Shelf the one in front has its name under it, in two lines, and the name never touches the bar
-// of the views: with one, two and three rows, on a PC and on telephones, with a long title and with nobody's name. In the other views there is none, and it goes
+// node tools/comics/name.mjs [pc|phone]: on the Shelf the one in front has its name under it, in two lines, and the name never touches the bar
+// of the views: with one, two and three rows, on a PC and on telephones, with a long title and with nobody's name. All of it stands in the
+// middle of what the controls leave free, and nothing is under them: in a window of any shape, from a telephone to a screen of 4K. In the other views there is none, and it goes
 // as the controls do. One hidden Chrome at a time, without the graphics card, and nothing is drawn.
 import process from 'node:process'
 import { openApp, settled, wait } from './app.mjs'
@@ -21,11 +22,22 @@ async function stands(page, view, named = true) {
     return cds.mixAt(Math.round(cds.state.scroll))[view] > 0.999 && Math.abs(cds.state.scroll - cds.state.goal) < 0.001 && (!named || Number(document.getElementById('front-name')?.style.getPropertyValue('--much')) > 0.99)
   }, { timeout: 20000, polling: 100 }, view, named).catch(() => {})
   await wait(named ? 200 : 1500)
+  // The farthest of the row come to their feet after the one that is named.
+  if (named) await page.waitForFunction(() => {
+    const w = /** @type {any} */ (window), now = w.cds.placed().map((/** @type {any} */ p) => p.position.y.toFixed(3)).join()
+    const same = w.stood === now
+    w.stood = now
+    return same
+  }, { timeout: 20000, polling: 150 }).catch(() => {})
 }
 /** @param {boolean} good @param {string} says */
 const check = (good, says) => { if (!good) bad++; console.log(`  ${good ? 'ok ' : 'BAD'} ${says}`) }
 
-for (const { place, sizes } of [{ place: 'pc', sizes: [[1920, 1080, 2], [1366, 768, 1], [1366, 768, 2], [1000, 640, 2]] }, { place: 'phone', sizes: [[360, 740, 2], [360, 740, 1], [360, 740, 3], [393, 851, 3], [740, 360, 2]] }]) {
+const PLACES = [
+  { place: 'pc', sizes: [[1920, 1080, 1], [1920, 1080, 2], [1366, 768, 3], [1000, 640, 1], [3440, 1440, 1], [3840, 2160, 1]] },
+  { place: 'phone', sizes: [[360, 740, 1], [360, 740, 2], [360, 740, 3], [360, 640, 1], [740, 360, 1], [820, 1180, 1], [1180, 820, 1]] }
+]
+for (const { place, sizes } of PLACES.filter(({ place }) => !process.argv[2] || place === process.argv[2])) {
   const [width, height] = sizes[0]
   const app = await openApp({ discs: 160, width, height, mobile: place === 'phone' })
   const { page } = app
@@ -54,21 +66,27 @@ for (const { place, sizes } of [{ place: 'pc', sizes: [[1920, 1080, 2], [1366, 7
           cds.hud.come(60000)
           cds.wake()
         }, slot, own)
-        await stands(page, 'shelf', h >= 700)
+        await stands(page, 'shelf')
         const at = await page.evaluate((slot) => {
           const { cds } = /** @type {any} */ (window)
           const name = /** @type {HTMLElement} */ (document.getElementById('front-name'))
           const [title, by] = [...name.children].map((e) => ({ says: e.textContent, high: e.getBoundingClientRect().height, font: parseFloat(getComputedStyle(e).fontSize), box: e.getBoundingClientRect().toJSON() }))
           const i = cds.slots().indexOf(slot)
           let foot = 0
-          for (let y = 0; y < innerHeight; y++) if (cds.stage.pick(cds.placed(), innerWidth / 2, y) === i) foot = y
+          for (let y = innerHeight >> 1; y < innerHeight; y++) if (cds.stage.pick(cds.placed(), innerWidth / 2, y) === i) foot = y
           const { title: called, artist } = cds.rows.album(slot)
-          return { much: Number(name.style.getPropertyValue('--much')), title, by, foot, called, artist, bar: /** @type {HTMLElement} */ (document.getElementById('foot')).getBoundingClientRect().top, wide: innerWidth }
+          // What is free, and what stands in it, from its highest to the name.
+          const { frame } = cds.shelfRoom(), at = (/** @type {number} */ y) => ((1 - y) / 2) * innerHeight
+          const boxes = ['media', 'more', 'search-button', 'foot'].flatMap((id) => { const e = document.getElementById(id), box = e?.getBoundingClientRect(); return box?.height ? [{ id, box }] : [] })
+          const covered = boxes.filter(({ box }) => { for (let x = box.left; x <= box.right; x += 12) for (let y = box.top; y <= box.bottom; y += 12) if (cds.stage.pick(cds.placed(), x, y) >= 0) return true; return false }).map(({ id }) => id)
+          const more = /** @type {HTMLElement} */ (document.getElementById('more')).getBoundingClientRect()
+          return { covered, margin: innerWidth - more.right, over: at(frame.high) - more.bottom, under: /** @type {HTMLElement} */ (document.getElementById('foot')).getBoundingClientRect().top - name.getBoundingClientRect().bottom, much: Number(name.style.getPropertyValue('--much')), title, by, foot, called, artist, bar: /** @type {HTMLElement} */ (document.getElementById('foot')).getBoundingClientRect().top, wide: innerWidth }
         }, slot)
         const where = `${place} ${w}x${h}, ${rows} rows, ${what}`
         const ends = at.by.says ? at.by.box.bottom : at.title.box.bottom
-        // Where it has no room it is not there, and that is a screen of little height only.
-        if (h < 700) { check(at.much === 0 || (at.foot < at.title.box.top && at.bar - ends >= APART), `${where}: ${at.much ? 'it has room' : 'there is no room, and it is not there'}`); continue }
+        const low = h <= 480
+        check(!at.covered.length, `${where}: nothing of the Shelf is under the controls ${at.covered.join(', ')}`)
+        check(at.over >= at.margin - 1 && at.under >= at.margin / (low ? 2 : 1) - 1 && (low || Math.abs(at.over - at.under) < 2), `${where}: in the middle of what they leave free, ${at.over.toFixed(0)} from those at the top and ${at.under.toFixed(0)} from those at the foot, which are ${at.margin.toFixed(0)} from the edge`)
         check(at.much > 0.99 && at.title.says === at.called, `${where}: «${at.title.says.slice(0, 30)}» is under the one in front (${at.much})`)
         check(at.foot > 0 && at.title.box.top > at.foot && at.title.box.top - at.foot < 60, `${where}: right under it, ${(at.title.box.top - at.foot).toFixed(0)} below its feet`)
         check(at.bar - ends >= APART, `${where}: ${(at.bar - ends).toFixed(0)} over the bar`)

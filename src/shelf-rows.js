@@ -7,7 +7,7 @@ import { FOOT, PITCH, riseFor, roomFor, roomNow, setRoom } from './views/shelf.j
 /** How many rows can be asked for, and how many there are until somebody does. More would be too small to read, and too much to draw. */
 export const SHELF_ROWS = /** @type {const} */ ([1, 2, 3])
 /** What was written down of it. @param {string | null | undefined} text */
-export const shelfRowsFrom = (text) => SHELF_ROWS.find((n) => String(n) === text) ?? 2
+export const shelfRowsFrom = (text) => SHELF_ROWS.find((n) => String(n) === text) ?? 1
 
 /** How thick a case is, and one of two discs. */
 const CASE = { one: 1.26, two: 2.18 }
@@ -19,10 +19,10 @@ const THROW = 55
 
 /**
  * @template {{ id: string }} T
- * @param {{ row: () => T[], count: number, aspect: () => number, normal: () => number, sized: () => number, takes: (item: T) => { thick: number, tall: number } | null, double: (item: T) => boolean }} how
+ * @param {{ row: () => T[], count: number, aspect: () => number, normal: () => number, free?: () => import('./views/shelf.js').Free | undefined, sized: () => number, takes: (item: T) => { thick: number, tall: number } | null, double: (item: T) => boolean }} how
  *   `normal`: the size the shelf is seen at; `sized`: changes when what any of them takes does; `takes`: what a volume does, or null for a disc
  */
-export function createShelfRows({ row, count, aspect, normal, sized, takes, double }) {
+export function createShelfRows({ row, count, aspect, normal, free = () => undefined, sized, takes, double }) {
   /** @type {WeakMap<T[], Known>} */
   const lines = new WeakMap()
   let rise = 1
@@ -43,14 +43,15 @@ export function createShelfRows({ row, count, aspect, normal, sized, takes, doub
     const { full } = lineUp(things)
     // Few things do not fill the rows that were asked for: there are as many rows as they do fill.
     let n = count
-    let room = roomFor(n, tall, aspect(), normal(), rise * riseFor(n, tall))
-    while (n > 1 && full <= (n - 1) * room.long) room = roomFor(--n, tall, aspect(), normal(), rise * riseFor(n, tall))
+    const roomOf = (/** @type {number} */ n) => roomFor(n, tall, aspect(), normal(), free(), rise * riseFor(n, tall, free()))
+    let room = roomOf(n)
+    while (n > 1 && full <= (n - 1) * room.long) room = roomOf(--n)
     const known = { things, of, sized: sized(), line: lineUp(things, n * room.long) }
     lines.set(items, known)
     if (items === row()) setRoom(room)
     return known
   }
-  const look = () => `${count} ${rise} ${aspect()} ${normal()}`
+  const look = () => `${count} ${rise} ${aspect()} ${normal()} ${Object.values(free() ?? {})}`
   const now = () => (of = look(), knownOf(row()).line)
   /** The place so many centimetres from another. @param {number} slot @param {number} cm */
   const along = (slot, cm) => now().slotAt(now().at(slot) + cm)

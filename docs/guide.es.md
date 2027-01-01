@@ -35,9 +35,9 @@ Presiona `O`, u Options en un gamepad (o toca el botón del menú en la pantalla
 
 Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
-**El Estante** pone todo de pie, con el lomo hacia ti, uno tocando al otro y cada cosa en su tamaño real. Izquierda y derecha recorren la fila; arriba y abajo pasan a la de arriba y a la de abajo. Tiene dos filas; *Filas del estante*, en *Ajustes*, en *Apariencia*, lo deja en una o en tres.
+**El Estante** pone todo de pie, con el lomo hacia ti y lo bastante cerca para leerlo, uno tocando al otro y cada cosa con su grosor real. Izquierda y derecha recorren la fila. Tiene una fila; *Filas del estante*, en *Ajustes*, en *Apariencia*, lo deja en dos o en tres, vistas desde más lejos, y entonces arriba y abajo pasan de una a otra.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="readme/rows-dark.webp"><img src="readme/rows-light.webp" width="100%" alt="El Estante en dos filas: lomos de CD, mangas, cómics y libros, todos inventados, uno al lado del otro. El que está al frente subió un poco."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="readme/rows-dark.webp"><img src="readme/rows-light.webp" width="100%" alt="El Estante: lomos de CD, mangas, cómics y libros, todos inventados, uno al lado del otro. El que está al frente subió un poco y tiene su nombre debajo."></picture>
 
 ### Ajustes
 
