@@ -3808,12 +3808,16 @@ const searchPanel = searchButton && searchDialog ? createSearch(searchButton, se
   tracks: (id) => answer(`/api/tracks/${encodeURIComponent(id)}`),
   used: (id, by) => by === 'most' ? uses.much(id) : uses.at(id),
   cover: async (volume) => (await comicsNow(), /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume)),
-  choose(thing, medium) {
+  choose(thing, medium, track) {
     const at = rows.placeOf(thing.id)
-    if (at < 0) return showCollection(medium, thing.id, true)
-    const slot = slotOf(at)
-    goToSlot(slot)
-    choose(slot)
+    if (at < 0) showCollection(medium, thing.id, true)
+    else {
+      const slot = slotOf(at)
+      goToSlot(slot)
+      choose(slot)
+    }
+    // A song that was looked for sounds, as when it is pressed in the case.
+    if (track) playTrack(thing.id, track)
   }
 }) : null
 addEventListener('keydown', (event) => {
@@ -4286,6 +4290,8 @@ async function watchLibrary() {
     }
     const says = JSON.stringify([status.version, status.folders])
     if (says !== discsSaid) player.forget()
+    // The search keeps each disc's songs: they are asked for again, as a disc may have others now, or better named.
+    if (says !== discsSaid || status.art !== art) searchPanel?.forget()
     discsSaid = says
     if (status.art !== art) void drawAgain()
     if (status.songs !== songs) lyrics.again()
