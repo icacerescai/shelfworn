@@ -9,12 +9,11 @@ SOFT=1 node web/tools/smoke.mjs # 3D entrance on / and /es/, desktop and phone, 
 npm run web:serve           # http://127.0.0.1:47900, with the headers below
 npm run web:check           # nothing from outside, no errors, no cookies, the first view's weight
 npm run web:flow            # the whole way through by touch, as a telephone, with its frame times
-node web/tools/quijote-check.mjs # the sample book, read to its end with a disc playing, in both languages and sizes
 node web/tools/passage.mjs  # the frames from the signature to the discs, in a window like a 4K television's
 node web/tools/edge.mjs     # the words at the top in full screen, in a real Edge nobody sees; needs Windows and Python
 ```
 
-The four before the last open the installed Chrome, hidden and muted, and refuse to start while a game has the graphics card. With `SOFT=1` before `web:check` the processor draws instead and the card is not touched: it takes a few minutes. A laptop has two cards: the tools take the fast one, and `CARD=low` the other, which is the one many browsers get.
+The three before the last open the installed Chrome, hidden and muted, and refuse to start while a game has the graphics card. With `SOFT=1` before `web:check` the processor draws instead and the card is not touched: it takes a few minutes. A laptop has two cards: the tools take the fast one, and `CARD=low` the other, which is the one many browsers get.
 
 ## What to edit
 
@@ -91,7 +90,7 @@ In Cloudflare, leave off what adds its own script to the page (Web Analytics, Ro
 
 ## A person's own shelf
 
-`/mine/` and `/es/mine/` (`web/mine/`) open a folder of whoever visits, in their browser. Nothing of it leaves the page: there is no server for it, and the policy above lets it ask only this site for its own files.
+`/mine/` and `/es/mine/` (`web/mine/`) are the version of Shelfworn that runs in the browser, what Try Shelfworn opens. It opens a folder of whoever visits. Nothing of it leaves the page: there is no server for it, and the policy above lets it ask only this site for its own files.
 
 It is not a third version of the app. The page is `src/`, the library is `server/library/` as the app for Android already runs it in a worker, and `web/mine/files.js` answers that worker with the chosen folder in the place of Android. The page around them (`mine.js`) keeps the folder, because the app may start again and most browsers give a folder once: so the app is in a frame. It opens when all the music is read, because the app takes in new comics and books by itself but new discs only when it starts again; a collection that is still being read after six seconds opens with the discs there are, and the app's own button brings the rest.
 
@@ -114,7 +113,7 @@ scp shelfworn-site.tar aie-pve-01:/tmp/shelfworn-site.tar
 ssh aie-pve-01 'pct push 202 /tmp/shelfworn-site.tar /tmp/shelfworn-site.tar'
 ```
 
-**Before the new site goes in: the rules for `/mine/`.** The front page leads there. Without the `@own`, `@ownapp`, `@ownwasm` and `@ownfiles` rules of [Serving it](#serving-it), whoever presses "your folder" is told that the shelf could not be opened. They speak of `/mine/` alone and change nothing of the site that is there, so they go in first. Look at what the server has, keep a copy of it, add the rules inside the site's block (or the snippet it imports), and reload only what is valid.
+**Before the new site goes in: the rules for `/mine/`.** The front page leads there. Without the `@own`, `@ownapp`, `@ownwasm` and `@ownfiles` rules of [Serving it](#serving-it), whoever presses Try Shelfworn is told that the shelf could not be opened. They speak of `/mine/` alone and change nothing of the site that is there, so they go in first. Look at what the server has, keep a copy of it, add the rules inside the site's block (or the snippet it imports), and reload only what is valid.
 
 ```sh
 ssh aie-pve-01 'pct exec 202 -- cat /etc/caddy/Caddyfile'

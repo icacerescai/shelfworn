@@ -41,10 +41,43 @@
     "number": null,
     "title": "Don Quijote de la Mancha",
     "author": "Miguel de Cervantes",
-    "pages": 408,
     "rtl": false,
     "kind": "book",
-    "samplePages": 6,
+    "file": "don-quijote.epub",
+    "mark": "web-v2"
+  },
+  {
+    "id": "book-alice",
+    "series": "Alice’s Adventures in Wonderland",
+    "number": null,
+    "title": "Alice’s Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "rtl": false,
+    "kind": "book",
+    "file": "alice.epub",
+    "mark": "web-v1"
+  },
+  {
+    "id": "book-little-pig",
+    "series": "This Little Pig",
+    "number": null,
+    "title": "This Little Pig",
+    "author": "Walter Crane",
+    "rtl": false,
+    "kind": "book",
+    "file": "this-little-pig.pdf",
+    "mark": "web-v1"
+  },
+  {
+    "id": "comic-little-nemo",
+    "series": "Little Nemo in Slumberland",
+    "number": null,
+    "title": "Little Nemo in Slumberland",
+    "author": "Winsor McCay",
+    "pages": 4,
+    "rtl": false,
+    "kind": "comic",
+    "samplePages": 4,
     "mark": "web-v1"
   }
 ]

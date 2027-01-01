@@ -9,6 +9,8 @@
   function cannot() {
     hide('cannot', false)
     hide('main', true)
+    var sample = document.getElementById('sample')
+    if (sample) sample.className = ''
   }
   if (!('noModule' in document.createElement('script'))) document.addEventListener('DOMContentLoaded', cannot)
   // The page tells its own failures once it runs: from then on this one is not needed.

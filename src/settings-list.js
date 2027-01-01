@@ -147,6 +147,13 @@ export const SECTIONS = [
       { kind: 'link', id: 'credit', name: word('menu_credit'), href: () => CREDIT }
     ] },
     { rows: [
+      { kind: 'switch', id: 'usage', name: word('usage_switch'), hint: word('usage_says'), value: ({ page }) => Boolean(page.usage?.on()), set: ({ page }, on) => void page.usage?.turn(on), shown: ({ page }) => Boolean(page.usage) },
+      { kind: 'page', id: 'usageSent', name: word('usage_see'), rows: [
+        .../** @type {const} */ (['usage_what', 'usage_once', 'usage_with', 'usage_never']).map(/** @returns {Text} */ (key) => ({ kind: 'text', id: key, name: word(key) })),
+        { kind: 'own', id: 'sent' }
+      ], shown: ({ page }) => Boolean(page.usage) }
+    ] },
+    { rows: [
       { kind: 'link', id: 'discord', name: () => 'Discord', href: () => DISCORD },
       { kind: 'link', id: 'github', name: () => 'GitHub', href: () => GITHUB },
       { kind: 'link', id: 'privacy', name: word('menu_privacy'), href: () => PRIVACY },

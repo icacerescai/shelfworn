@@ -80,7 +80,7 @@ Elige claro u oscuro en los ajustes, o sigue a tu sistema.
 
 Elige una carpeta, y Shelfworn encuentra lo que hay en ella. Lee tus archivos sin modificarlos. Los archivos con DRM o contraseña no se abren, y los de Kindle tampoco. [Más sobre los formatos](docs/guide.es.md#qué-reproduce).
 
-Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. [Privacidad](docs/privacy.md) (en inglés).
+Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. Envía telemetría anónima, salvo que la apagues en *Ajustes*, en *Acerca de*. En [algunos lugares](docs/privacy.md#telemetry) viene apagada. [Privacidad](docs/privacy.md) (en inglés).
 
 ## Enlaces
 
@@ -89,4 +89,4 @@ Buscar en internet las portadas, los nombres y las letras que faltan está apaga
 - [Notas de la versión](https://github.com/icacerescai/shelfworn/releases/latest) (en inglés)
 - En inglés: [construirlo](docs/building.md), [contribuir](CONTRIBUTING.md), [cómo está hecha la app para Android](docs/android.md) y [escuchar desde un teléfono](docs/telephone.md) cuando lo abres desde el código
 
-<sub>Shelfworn está hecho con agentes de inteligencia artificial. Es software libre bajo la [GPL, versión 3 o posterior](LICENSE), y usa [el trabajo de otros](docs/licences.md). La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). Las portadas, los nombres y los versos de las imágenes son inventados. Se aceptan [donaciones](https://shelfworn-shop.fourthwall.com/).</sub>
+<sub>Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE), y usa [el trabajo de otros](docs/licences.md). La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). Las portadas, los nombres y los versos de las imágenes son inventados. Se aceptan [donaciones](https://shelfworn-shop.fourthwall.com/).</sub>

@@ -11,7 +11,7 @@ For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bit
 
 **Without installing it:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) is the same Shelfworn in one file. Put it in a folder of its own, or on a USB stick, and open it. The first time takes some seconds more, and from a slow USB stick a few minutes. What it knows stays in `Shelfworn-data`, beside it.
 
-**The code is written with AI.** All of it is here, if you prefer to read it first.
+All of the code is here, if you prefer to read it first.
 
 To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs, comics and books as well. Your files stay as they are either way.
 
@@ -48,7 +48,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 | **Controls** | *Interactive guide*, and the list of keys. On a phone, the gestures. |
 | **Updates** | *Look for a new version*, and *Look for new versions once a day*, on or off. |
 | **Support** | A link to support Shelfworn. |
-| **About** | The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). GitHub, *Privacy* and *Report a problem*. |
+| **About** | The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). *Telemetry*, on or off, and *See what is sent*. GitHub, *Privacy* and *Report a problem*. |
 
 **The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Settings*, in *Controls*, starts it again.
 
@@ -150,6 +150,8 @@ The rest is in the menu: previous and next track, the lyrics, shuffle and the re
 - What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. With the portable, `Shelfworn-Portable.exe`, it is in `Shelfworn-data`, beside that file, and goes away if you delete that folder. The next time it opens at once, and reads only what changed.
 
 **What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Settings*, in *General*, under *Where is your collection?*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then it goes through the whole collection by itself, and through each disc you add later: what you are looking at or playing first, then names and covers, then the art of the discs, then lyrics. It asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the track names, year and front cover a disc does not have, and for the art printed on each CD, which the *Classic* skin shows (checking other CD editions in the same MusicBrainz release group when the matched edition has none). It goes at the pace those services ask for, so a collection of 45 albums takes some 10 to 25 minutes. With no connection it waits, and goes on when there is one; closing Shelfworn half way loses nothing. *Music folders* says what is left. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md). Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*.
+
+**Telemetry.** Shelfworn sends which parts you use and what fails, without titles, files or folders, unless you turn it off in *Settings*, in *About*. In [some places](privacy.md#telemetry) it starts off.
 
 ## What it plays
 

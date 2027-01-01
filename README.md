@@ -80,7 +80,7 @@ Choose light or dark in the settings, or follow your system.
 
 Choose one folder, and Shelfworn finds what is in it. It reads your files without changing them. Files with DRM or a password do not open, and neither do Kindle files. [More about formats](docs/guide.md#what-it-plays).
 
-Looking up missing covers, names and lyrics on the internet is off until you turn it on. Once a day at most, Shelfworn asks GitHub whether there is a new version, and you can turn that off. [Privacy](docs/privacy.md).
+Looking up missing covers, names and lyrics on the internet is off until you turn it on. Once a day at most, Shelfworn asks GitHub whether there is a new version, and you can turn that off. It sends anonymous telemetry unless you turn it off in *Settings*, in *About*. In [some places](docs/privacy.md#telemetry) it starts off. [Privacy](docs/privacy.md).
 
 ## Links
 
@@ -89,4 +89,4 @@ Looking up missing covers, names and lyrics on the internet is off until you tur
 - [Release notes](https://github.com/icacerescai/shelfworn/releases/latest)
 - [Build it](docs/building.md), [contribute](CONTRIBUTING.md), [how the Android app is made](docs/android.md), and [listen from a phone](docs/telephone.md) when you run it from the code
 
-<sub>Shelfworn is made with AI agents. It is free software under the [GPL, version 3 or later](LICENSE), and it uses [the work of others](docs/licences.md). The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). The covers, the names and the verses in the pictures are invented. [Donations](https://shelfworn-shop.fourthwall.com/) are accepted.</sub>
+<sub>Shelfworn is free software under the [GPL, version 3 or later](LICENSE), and it uses [the work of others](docs/licences.md). The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). The covers, the names and the verses in the pictures are invented. [Donations](https://shelfworn-shop.fourthwall.com/) are accepted.</sub>

@@ -70,7 +70,7 @@ export async function showPlain(language) {
     list.append(item)
   }
   root.replaceChildren(Object.assign(document.createElement('p'), { textContent: says.plain }), list)
-  /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: string, cover: string, samplePages: string[] }[]} */
+  /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: string, cover: string, samplePages: string[], mode?: 'text' | 'pdf', file?: string }[]} */
   const comics = await fetch('/api/comics').then((r) => (r.ok ? r.json() : [])).catch(() => [])
   if (comics.length) {
     const heading = Object.assign(document.createElement('h2'), { className: 'comics-heading', textContent: says.plain_comics })
@@ -91,12 +91,13 @@ export async function showPlain(language) {
         toggle.textContent = opening ? says.plain_close : says.plain_open
         toggle.setAttribute('aria-pressed', String(opening))
       })
+      // A whole book has no drawn pages to show here: a PDF is opened by the browser, and an EPUB waits for the shelf.
+      const way = !comic.mode ? [toggle, preview] : comic.file ? [Object.assign(document.createElement('a'), { href: comic.file, textContent: says.plain_pdf })] : []
       item.append(
         Object.assign(new Image(), { src: comic.cover, alt: '', loading: 'lazy' }),
         Object.assign(document.createElement('h2'), { textContent: comic.number === null ? comic.series : `${comic.series} #${comic.number}` }),
         Object.assign(document.createElement('p'), { textContent: comic.title === comic.series ? comic.author : `${comic.title} · ${comic.author}` }),
-        toggle,
-        preview
+        ...way
       )
       comicList.append(item)
     }

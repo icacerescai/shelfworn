@@ -1,7 +1,8 @@
-// From the signature to the collection without a cut: the word goes back behind the pile, the pile's five
-// pieces become the first five cases, and the cases go to their places as they do between any two views.
+// From the signature to the collection without a cut: its five pieces become the first five cases, and the cases go
+// to their places as they do between any two views. The shelf is read behind the signature.
 import { isLight } from '../../src/theme.js'
 import { PILE } from './engine/views.js'
+import { tell } from './measure.js'
 
 const clamp = (/** @type {number} */ x) => Math.min(1, Math.max(0, x))
 const smooth = (/** @type {number} */ x) => x * x * x * (x * (x * 6 - 15) + 10)
@@ -33,7 +34,7 @@ function drawn(svg) {
     const [x, y, w, h, rx] = ['x', 'y', 'width', 'height', 'rx'].map((k) => Number(r.getAttribute(k)))
     const scale = Math.hypot(m.a, m.b)
     const [cx, cy] = [x + w / 2, y + h / 2]
-    return { x: m.a * cx + m.c * cy + m.e, y: m.b * cx + m.d * cy + m.f, long: w * scale, high: h * scale, lean: Math.atan2(m.b, m.a), round: rx * scale, fill: r.getAttribute('fill') ?? '#F5EBDD' }
+    return { x: m.a * cx + m.c * cy + m.e, y: m.b * cx + m.d * cy + m.f, long: w * scale, high: h * scale, lean: Math.atan2(m.b, m.a), round: rx * scale, fill: getComputedStyle(r).fill }
   })
 }
 
@@ -50,10 +51,6 @@ const during = (ms, draw) => new Promise((resolve) => {
   }
   requestAnimationFrame(tick)
 })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** When the word leaves from behind the pile, in seconds. */
-const ALONE = 4.15
 
 /**
  * Draws the signature once where nobody sees it: the first time the card draws the word's shapes it stops for a
@@ -64,8 +61,8 @@ export async function rehearse(room, create) {
   const host = document.createElement('div')
   host.style.opacity = '0.002' // with none at all it would not be drawn
   room.append(host)
-  const intro = create(host, { version: 'stack', theme: isLight() ? 'light' : 'dark', sound: false })
-  for (const t of [ALONE - 0.1, ALONE + 0.12, ALONE + 0.3, intro.duration]) {
+  const intro = create(host, { version: 'short', theme: isLight() ? 'light' : 'dark', sound: false })
+  for (const t of [0.8, 0.95, intro.duration]) {
     intro.seek(t)
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   }
@@ -74,85 +71,64 @@ export async function rehearse(room, create) {
 }
 
 /**
- * @param {{ intro: ReturnType<typeof import('../../public/brand/shelfworn-intro.js').createIntro>, host: HTMLElement, cds: any, still: boolean, pieces: SVGSVGElement, piles: () => Box[], first: string }} _
+ * Goes in: with a signature, after it; with none, at once and with nothing moving.
+ * @param {{ intro: ReturnType<typeof import('../../public/brand/shelfworn-intro.js').createIntro> | null, host: HTMLElement | null, ready: Promise<any>, pieces: SVGSVGElement, first: string }} _ `ready`: the app, stopped with its first cases in a pile
  */
-export async function enterBy({ intro, host, cds, still, pieces, piles, first }) {
+export async function enterBy({ intro, host, ready, pieces, first }) {
   const arrive = () => {
     document.body.classList.remove('outside')
     document.body.classList.add('arriving')
   }
-  const go = () => {
-    cds.freeze(false)
-    cds.show(first)
-    setTimeout(() => document.body.classList.remove('arriving'), 900)
-  }
-  if (still) {
+  if (!intro || !host) {
+    const cds = await ready
     arrive()
     cds.still({ view: first, since: 60 })
-    host.remove()
-    intro.destroy()
     document.body.classList.remove('arriving')
     return cds.freeze(false)
   }
 
-  // A telephone held upright sees the pile from nearer, and steps back for the word.
-  const near = Math.max(1, Math.min(2.6, (innerWidth * 0.52) / ((256 / 1400) * host.clientWidth)))
-  const stand = (/** @type {number} */ t) => {
-    const back = smooth(clamp((t - ALONE - 0.25) / 1))
-    host.style.transform = `scale(${between(near, 1, back)})`
+  const skip = () => {
+    if (intro.time >= intro.duration) return
+    intro.skip()
+    tell('signature_skipped')
   }
-  stand(0)
-  let over = false
-  const skip = () => { if (intro.time < intro.duration) intro.skip() }
   addEventListener('pointerdown', skip, true)
   addEventListener('keydown', skip, true)
-  const follow = () => {
-    if (over) return
-    stand(intro.time)
-    if (intro.time < intro.duration) requestAnimationFrame(follow)
-  }
-  follow()
   try {
     await intro.play()
   } finally {
-    over = true
     removeEventListener('pointerdown', skip, true)
     removeEventListener('keydown', skip, true)
   }
-  stand(intro.duration)
-  await wait(650)
+  const cds = await ready
 
-  // Back the way it came: the word behind the pile, and the pile to the middle.
-  await during(620, (k) => {
-    const t = between(intro.duration, ALONE, smooth(k))
-    intro.seek(t)
-    host.style.transform = `scale(${between(1, near, smooth(k))})`
-  })
-
+  // Its pieces are copied where they are, the rest of it goes, and the copies go to where the first cases lie.
   const from = drawn(intro.element)
-  const to = piles()
-  pieces.replaceChildren(...from.map((b) => {
-    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    r.setAttribute('fill', b.fill)
-    return r
-  }))
+  const to = pileOf(cds)
   const put = (/** @type {Element} */ r, /** @type {Box} */ b) => {
     const at = { x: b.x - b.long / 2, y: b.y - b.high / 2, width: b.long, height: b.high, rx: b.round, transform: `rotate(${(b.lean * 180) / Math.PI} ${b.x} ${b.y})` }
     for (const [k, v] of Object.entries(at)) r.setAttribute(k, String(v))
   }
-  const rects = [...pieces.children]
-  rects.forEach((r, i) => put(r, from[i]))
-  intro.destroy()
-  await during(760, (k) => {
+  const rects = from.map((b) => {
+    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    r.setAttribute('fill', b.fill)
+    put(r, b)
+    return r
+  })
+  pieces.replaceChildren(...rects)
+  host.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' })
+  await during(560, (k) => {
     rects.forEach((r, i) => {
       const own = smooth(clamp((k - (4 - i) * 0.05) / 0.8))
       const [a, b] = [from[i], to[i]]
       put(r, { x: between(a.x, b.x, own), y: between(a.y, b.y, own), long: between(a.long, b.long, own), high: between(a.high, b.high, own), lean: between(a.lean, b.lean, own), round: between(a.round, b.round, own) })
     })
   })
+  intro.destroy()
   arrive()
   cds.render()
-  await during(420, (k) => rects.forEach((r, i) => r.setAttribute('opacity', String(1 - smooth(clamp(k * 1.4 - (4 - i) * 0.1))))))
-  await wait(160)
-  go()
+  await during(300, (k) => rects.forEach((r, i) => r.setAttribute('opacity', String(1 - smooth(clamp(k * 1.4 - (4 - i) * 0.1))))))
+  cds.freeze(false)
+  cds.show(first)
+  setTimeout(() => document.body.classList.remove('arriving'), 900)
 }

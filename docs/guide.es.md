@@ -11,7 +11,7 @@ Para Android, mira [más abajo](#en-android). En una PC necesitas Windows 10 u 1
 
 **Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponlo en una carpeta propia, o en una memoria USB, y ábrelo. La primera vez tarda unos segundos más, y desde una memoria USB lenta unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
 
-**El código está escrito con IA.** Está todo aquí, por si prefieres leerlo antes.
+El código está todo aquí, por si prefieres leerlo antes.
 
 Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también quieres borrar lo que sabe de tus discos, cómics y libros. Tus archivos quedan como están en los dos casos.
 
@@ -48,7 +48,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
 | **Actualizaciones** | *Buscar una versión nueva*, y *Buscar versiones nuevas una vez al día*, sí o no. |
 | **Apoyar** | Un enlace para apoyar Shelfworn. |
-| **Acerca de** | La versión (un instalador de prueba dice además *compilación de prueba* y su código). El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). GitHub, *Privacidad* e *Informar un problema*. |
+| **Acerca de** | La versión (un instalador de prueba dice además *compilación de prueba* y su código). El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). *Telemetría*, activada o apagada, y *Ver lo que se envía*. GitHub, *Privacidad* e *Informar un problema*. |
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que haces cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ajustes*, en *Controles*, la empieza de nuevo.
 
@@ -150,6 +150,8 @@ Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleato
 - Lo que sabe de tus discos se guarda en `%LOCALAPPDATA%\Shelfworn`. Con el portable, `Shelfworn-Portable.exe`, está en `Shelfworn-data`, al lado de ese archivo, y se va si borras esa carpeta. La próxima vez abre enseguida, y lee solo lo que cambió.
 
 **Qué busca en internet, si quieres.** En una instalación nueva viene apagado hasta que lo actives en *Ajustes*, en *General*, en *¿Dónde está tu colección?*; al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Entonces recorre toda la colección por su cuenta, y cada disco que agregues después: primero lo que estás mirando o escuchando, después los nombres y las tapas, después el arte de los discos y al final las letras. Les pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org) por los nombres de los temas, el año y la tapa que le falten a un disco, y por el arte impreso en cada CD, que se ve con el aspecto *Clásica* (consultando otras ediciones en CD del mismo grupo de lanzamientos de MusicBrainz si la edición encontrada no tiene uno). Va al ritmo que piden esos servicios, así que una colección de 45 álbumes lleva entre 10 y 25 minutos. Si no hay conexión, espera y sigue cuando la haya; si cierras Shelfworn a la mitad, no se pierde nada. *Carpetas de música* dice cuánto falta. La política de privacidad describe lo que puede contener cada consulta. Usa la respuesta solo cuando está seguro de qué disco es. El mismo interruptor busca también letras, en [LRCLIB](https://lrclib.net), pero solo para un tema que no las tiene en su archivo ni en un .lrc al lado: dice el artista, el título, el álbum y la duración de ese tema. Las letras con tiempos andan como un .lrc. Nunca reemplaza lo que tienes, y no lo escribe en tus archivos. Puedes apagarlo ahí mismo. [Privacidad](privacy.md). Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*.
+
+**Telemetría.** Shelfworn envía qué partes usas y qué falla, sin títulos, archivos ni carpetas, salvo que la apagues en *Ajustes*, en *Acerca de*. En [algunos lugares](privacy.md#telemetry) (en inglés) viene apagada.
 
 ## Qué reproduce
 

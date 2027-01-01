@@ -83,6 +83,8 @@ export type Orders = {
   leave: [{}, {}]
   /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
   update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
+  /** The numbers of how it is used. `bad` where they have nowhere to go. `country`: of the phone's settings, looked at and not sent; `fell`: the page before this one did, by itself; `away`: it did not leave */
+  usage: [{ what: 'hello' | 'stop' } | { what: 'send', notices: import('../../src/usage-list.js').Notice[] }, { country: string, fell: boolean } | { how: 'sent' | 'away' } | {}]
 }
 export type Order = keyof Orders
 export type Answer = { id: number, ok: unknown } | { id: number, error: 'bad' | 'failed' }

@@ -101,3 +101,17 @@ test('what is published looks for updates on main, and believes two keys: the on
   assert.equal(new Set(keys).size, 2, 'the keys are not there yet: node tools/sign-update.mjs --new-key')
   for (const key of keys) assert.equal(createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyDetails?.namedCurve, 'prime256v1')
 })
+
+test('the installer carries every file of desktop/ that the program brings in', async () => {
+  const carried = [...(await read('electron-builder.yml')).matchAll(/^ {2}- (desktop\/\S+)/gm)].map(([, file]) => file)
+  const seen = new Set()
+  /** @param {string} file */
+  const follow = async (file) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const [, next] of (await read(file)).matchAll(/^import .*from '\.\/([\w.-]+)'/gm)) await follow(`desktop/${next}`)
+  }
+  await follow('desktop/main.mjs')
+  assert.ok(seen.size > 3)
+  assert.deepEqual([...seen].filter((file) => !carried.includes(file)), [])
+})

@@ -1,12 +1,12 @@
 # Privacy
 
-This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 31 December 2026.
+This describes Shelfworn 0.5.4 and shelfworn.dev as they are on [NEED: the day it goes out].
 
-Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
+Shelfworn plays and opens the music, comic and book files on your PC. It does not change or upload them, and there is no account. It sends anonymous [telemetry](#telemetry) unless you turn it off, and in some places it starts off. The website counts visits and a short list of things done on it, [described below](#what-the-site-counts). Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
 On a PC, what it knows of your collection is kept in one folder, called *Shelfworn's folder* from here on. For the installed Shelfworn it is `%LOCALAPPDATA%\Shelfworn`. For the portable, `Shelfworn-Portable.exe`, it is `Shelfworn-data`, beside that file: if it is on a USB stick, it goes with the stick. The two share nothing.
 
-What you play and read is counted on your device, and the count is sent nowhere. For each of the 500 discs, comics and books you used last, it keeps when you last used it, how many seconds you listened and how many pages you read. Each one is written down under a code, not its name. The count is kept in the app's own storage (on a PC, inside Shelfworn's folder). It is used to draw the wear of the shelf and to sort it, and Shelfworn keeps counting when the wear is turned off.
+What you play and read is counted on your device, and the count is sent nowhere. The [telemetry](#telemetry) is kept apart from it. For each of the 500 discs, comics and books you used last, it keeps when you last used it, how many seconds you listened and how many pages you read. Each one is written down under a code, not its name. The count is kept in the app's own storage (on a PC, inside Shelfworn's folder). It is used to draw the wear of the shelf and to sort it, and Shelfworn keeps counting when the wear is turned off.
 
 So that you can go on with a disc, Shelfworn also keeps where you left the music: the disc, the song, the second and when, with the disc and the song under codes, not their names. It is one record, kept in the app's own storage (on a PC, inside Shelfworn's folder), and sent nowhere. The × in the bar that offers to go on deletes it, and so does a disc that plays to its end.
 
@@ -22,11 +22,33 @@ Some comics are packed in a way that no page can be read without the ones before
 
 The program shows its pages from your own PC (`127.0.0.1`, which only your PC can reach) and, apart from what follows, makes no connection to anywhere.
 
+## Telemetry
+
+From version 0.5.4, Shelfworn sends a few facts about how it is used. They tell us how many people use it, which parts they use and what fails.
+
+It is on from the start, also when you update, except in the places named below. To turn it off or on, open *Settings*, then *About*, and press *Telemetry*. *See what is sent*, there, shows the last facts as they were sent. Turning it off deletes what Shelfworn kept on your device to count, and only your choice stays.
+
+In Europe, Canada, South Korea and China it is off until you turn it on. There, Shelfworn asks you once, with a box on the first screen, or in the menu if you already had it. The box is not ticked, and if you leave it so, telemetry stays off. To know whether you are there, Shelfworn looks at the time zone and the region set on your device. It does not send them. If it cannot tell, telemetry is off and it asks you too. What you choose counts more than where you are.
+
+- **Each week:** that it was used, and on roughly how many days; whether you opened music, comics or books; which views and features you used; whether you finished a disc, a comic or a book; whether you used a mouse, a keyboard, touch or a controller; whether you changed the theme, the language or the online lookups; roughly how long the shelf took to appear, and the picture quality.
+- **Once:** whether the first thing you opened was a song, a comic or a book, and roughly how long it took.
+- **When something fails:** a code from a fixed list and, when it is known, the kind of file.
+
+With each one go the version of Shelfworn, whether it is installed, portable or on Android, the version of Windows or Android, and roughly how long ago you began. They do not include titles, artists, file or folder names, searches, lyrics or what is in your collection.
+
+What we keep is anonymous. It has no number for you or your device and no address, and each fact is stored on its own. The only date it has is the week. We cannot tell which ones are yours, so we cannot find or delete them one by one.
+
+They travel to our own server through Cloudflare. Both see your internet address, as with any connection. Our server uses it for a moment to stop abuse and does not store it. Cloudflare follows [its privacy policy](https://www.cloudflare.com/privacypolicy/). They are deleted after 13 months, and backups can hold them a few weeks more.
+
+They leave about a minute after the shelf appears. With no connection they wait for another day, four weeks at most.
+
+Isaias Cáceres is responsible for this. Contact: [hello@shelfworn.dev](mailto:hello@shelfworn.dev)
+
 ## New versions
 
 **It is on until you turn it off.** The first time you open Shelfworn each day, it asks GitHub for one small file that says which version is the latest. It is the same file for everybody. If there is no newer version, no connection or no answer, it says nothing. Opened again the same day, it does not ask.
 
-What GitHub sees is what any website sees: the address of your PC, the time, the name `Shelfworn` and, on Windows, the language of the program. Your version, Windows, collection and folders are not in the request, and neither is a number or a cookie that could tell you apart from others. Nothing reaches the people who make Shelfworn. GitHub handles the request under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+What GitHub sees is what any website sees: the address of your PC, the time, the name `Shelfworn` and, on Windows, the language of the program. Your version, Windows, collection and folders are not in the request, and neither is a number or a cookie that could tell you apart from others. This request does not go to the people who make Shelfworn. GitHub handles the request under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 If there is a newer version, Shelfworn asks you once whether to update. Only if you say yes does it download it, from the GitHub release. That adds one to the number of downloads GitHub shows to everybody, as a download from the website does, and which version you download is seen by GitHub. If you say *Not now*, it does not ask again about that version.
 
@@ -65,6 +87,7 @@ What is above holds for the app for Android too, with these differences:
 - What it knows of your discs is kept in the app's own storage, which other apps cannot read and which is left out of Android's backups. Uninstalling the app deletes it.
 - The unpacked pages of large comics are kept in the app's own storage too, up to 512 MiB in all. Android closes an app when it wants, so they stay for the next time you read, until those of other comics take their place. Uninstalling the app, or clearing its storage in Android's settings, deletes them.
 - The same three services are asked, only if you turn lookups on, with the same words and the same name of the program. For those lookups the app refuses any other address.
+- Telemetry works in the same way, with the same switch. It goes to one address, and the app adds neither the model of the phone nor anything else to it.
 - New versions are looked for in the same way, with the same switch. Android asks you to confirm each update, and once whether Shelfworn may install it.
 - It asks Android to say when there is a connection (the permission `ACCESS_NETWORK_STATE`, which Android grants without a question), only to go on with the lookups. Which network it is goes nowhere.
 - They use mobile data too, when that is the connection there is.
@@ -76,12 +99,31 @@ What is above holds for the app for Android too, with these differences:
 
 ## Your own shelf on the site
 
-At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for.
+At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for. It also [counts a few things](#what-the-site-counts), none of them a file, a name or a title.
 
-What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; where you left the music: the disc, the song and the second; when you last used each disc and volume, and how much; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Delete listening and reading history*, in *Settings*, in *General*, deletes only when and how much you used each one, and where you left the music. *Forget this shelf*, in *Settings*, in *About*, deletes all of it but the language. Clearing the site's data in the browser deletes it too. None of these touches your files.
+What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; where you left the music: the disc, the song and the second; when you last used each disc and volume, and how much; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Delete listening and reading history*, in *Settings*, in *General*, deletes only when and how much you used each one, and where you left the music. *Forget this shelf*, in *Settings*, in *About*, deletes all of it but the language and your choice about counting. Clearing the site's data in the browser deletes it too. None of these touches your files.
 
 ## This site and downloads
 
-[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. The shelf you can try there keeps your choices in your browser, and which of its samples you used, when and how much, where you left each one, and small pictures of their covers and pages. It sends none of that. Clearing the site's data in the browser deletes it. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+[shelfworn.dev](https://shelfworn.dev) uses no cookies and loads nothing from other sites. The shelf you can try there keeps your choices in your browser, and which of its samples you used, when and how much, where you left each one, and small pictures of their covers and pages. None of that record is sent. Clearing the site's data in the browser deletes it. Downloads are served by GitHub under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+
+## What the site counts
+
+In Europe, South Korea and China, and where the browser gives no time zone or only UTC, nothing is counted unless you turn it on. Elsewhere it is on until you turn it off, unless your browser asks not to be followed. The switch is on [shelfworn.dev/privacy](https://shelfworn.dev/privacy/), and what you choose there wins over where you are. The site tells where you are by your browser's time zone and the region of its language, without asking anybody or looking at your address. While counting is off, the counting script is not loaded and nothing is sent. Your choice is kept in that browser.
+
+To know what works and what does not, shelfworn.dev counts:
+
+- that the front page was seen, the pink button pressed or the opening skipped, how long the shelf took (in ranges), and whether the 3D shelf could not start and why;
+- which kind of thing is opened first and after (disc, comic, book or PDF), that a song started, and that a page was turned (once for each book);
+- the view chosen, light or dark, and the language;
+- that *Use my folder* was pressed, and whether a folder was chosen, cancelled or failed; which kinds it has and how many of each, in ranges (1 to 10, 11 to 100, 101 to 1000, more);
+- downloads, by system; that Support was seen and its button to give was pressed; links to GitHub and Discord;
+- how long the shelf was used, in ranges; the version of the site; and, when you come from a link with a mark in it (`utm`), that mark. The mark is then taken out of the address.
+
+It never counts the name of a file, disc, book or folder, a title, or anything you type.
+
+The counter is [Umami](https://umami.is), installed on our own server. It uses no cookies and keeps no identifier on your device. To tell one visit from another it works out a code from your address and your browser. The code changes every month, and your address is not stored. It stores your country, and your browser, system, type of device, screen size, language and the page you came from. It is deleted after 13 months; backup copies may hold it for one month more. The site goes through Cloudflare, which does see your address.
+
+If your browser sends *Do Not Track* or *Global Privacy Control*, counting starts off, wherever you are. What you choose with the switch wins over that too, on or off. If the counter does not answer, the site works the same.
 
 [Code signing policy](code-signing-policy.md)
