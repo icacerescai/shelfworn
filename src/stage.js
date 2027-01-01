@@ -1416,7 +1416,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     // Not with three's own compileAsync: if the card goes meanwhile that breaks, and what waits for it waits for ever.
     const waits = () => [...materials].some((m) => /** @type {any} */ (renderer.properties.get(m)).currentProgram?.isReady() === false)
     while (!lost && waits()) await new Promise((resolve) => setTimeout(resolve, 10))
-    await done()
+    // With nobody else drawing it is for nothing: given no picture to make, the card says it is done only a quarter of a second later, each time.
+    if (document.getElementById('signature')) await done()
   }
   /**
    * Until the card has done what it was given. As the page starts there is a lot of it, and whoever else draws, as the

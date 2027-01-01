@@ -35,10 +35,17 @@ progress { appearance: none; width: min(20rem, 80%); height: 4px; border: 0; bor
 progress::-webkit-progress-bar { background: none; }
 progress::-webkit-progress-value { background: var(--cream); }
 progress::-moz-progress-bar { background: var(--cream); }
+/* The front page's own sign that the shelf is on its way (src/signature-play.js). Where there is a bar that moves, it is enough. */
+#dots { display: flex; justify-content: center; gap: 0.75rem; margin: 1.25rem 0; }
+#reading:not([hidden]) + #dots { display: none; }
+#dots i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--bright); opacity: 0.2; animation: waits 1.2s ease infinite; }
+#dots i:nth-child(2) { animation-delay: 0.2s; }
+#dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes waits { 50% { opacity: 0.7; } }
 #wall { position: fixed; inset: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(5rem, 11vw, 9rem), 1fr)); gap: 0.5rem; align-content: start; padding: 0.5rem; overflow: hidden; }
 #wall > * { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; animation: come 0.35s ease-out; }
 @keyframes come { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { #wall > * { animation: none; } #app { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #wall > *, #dots i { animation: none; } #app { transition: none !important; } }
 /* Not quite nothing while it comes: with no opacity at all the browser hardly draws it, and it is let in only once drawn. */
 #app { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; border: 0; opacity: 0.002; pointer-events: none; transition: opacity 0.5s; }
 #app.in { opacity: 1; pointer-events: auto; }

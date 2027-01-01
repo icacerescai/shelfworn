@@ -1,4 +1,4 @@
-// node web/mine/check.mjs [start|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
+// node web/mine/check.mjs [start|wait|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
 // made-up collection. SOFT=1: without a graphics card, as on GitHub. The browser's own windows, to choose a folder and to let it be
 // read again, no tool can answer: what they would give is put in their place, and that is what is NOT proved here.
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import { MINE } from './says.js'
 const SHOTS = resolve('shots/mine')
 await mkdir(SHOTS, { recursive: true })
 const SLOW = 90000 // milliseconds: without a card each picture takes up to a second and a half
-const parts = ['start', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
+const parts = ['start', 'wait', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
 const does = (/** @type {string} */ part) => !parts.length || parts.includes(part)
 const fill = (/** @type {string} */ text, /** @type {Record<string, string>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => what[k])
 const says = (/** @type {Page} */ page, /** @type {string} */ id) => page.$eval(`#${id}`, (e) => (/** @type {HTMLElement} */ (e).checkVisibility() ? e.textContent?.trim() ?? '' : ''))
@@ -207,6 +207,89 @@ if (does('start')) {
   }
 }
 
+/** Notes what is seen in every picture from the choice until the shelf, what the site would count, and how often the card is waited for before it has drawn. @param {Page} page */
+const watchWait = (page) => page.evaluateOnNewDocument(() => {
+  const all = /** @type {any} */ (window)
+  if (window !== top) {
+    const gl = WebGL2RenderingContext.prototype
+    all.idle = 0
+    let drew = false
+    for (const draw of /** @type {const} */ (['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])) {
+      const was = /** @type {(...of: any[]) => void} */ (gl[draw])
+      Object.assign(gl, { [draw](/** @type {any[]} */ ...of) { drew = true; was.apply(this, of) } })
+    }
+    const { fenceSync } = gl
+    gl.fenceSync = function (...of) {
+      if (!drew) all.idle++
+      return fenceSync.apply(this, of)
+    }
+    return
+  }
+  localStorage.setItem('count-visits', 'on')
+  /** @type {string[]} */
+  const told = JSON.parse(sessionStorage.getItem('told') ?? '[]')
+  // A counter that sends nothing.
+  all.umami = { track(/** @type {(page: object) => { name?: string, data?: object }} */ make) {
+    const { name, data } = make({})
+    told.push([name, ...Object.values(data ?? {})].join(' '))
+    sessionStorage.setItem('told', JSON.stringify(told))
+  } }
+  /** @type {Set<string>} */
+  const waits = all.waits = new Set()
+  const look = () => {
+    requestAnimationFrame(look)
+    const at = (/** @type {string} */ id) => /** @type {HTMLElement | null} */ (document.getElementById(id))
+    const [main, bar, dots] = [at('main'), /** @type {HTMLProgressElement | null} */ (at('reading')), at('dots')]
+    if (!main?.hidden || at('app')?.classList.contains('in')) return
+    const moves = bar?.checkVisibility() ? (bar.value < bar.max ? 'bar' : 'FULL BAR') : dots?.checkVisibility() && dots.getAnimations({ subtree: true }).length === 3 ? 'dots' : 'NOTHING MOVES'
+    waits.add(`${moves}: ${at('says')?.textContent?.replace(/[\d.,]+/g, 'n') || 'NO WORDS'}`)
+  }
+  look()
+})
+// From the choice until the shelf: it never looks stuck, it does not wait for nothing, and a folder with nothing is said and counted.
+if (does('wait')) for (const lang of /** @type {const} */ (['en', 'es'])) {
+  const t = MINE[lang]
+  const v = await visit({ path: lang === 'en' ? '/mine/' : '/es/mine/', screen: 'phone', before: async (page) => { await standIn(page); await watchWait(page) } })
+  const { page } = v
+  const told = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('told') ?? '[]').filter((/** @type {string} */ what) => what.startsWith('folder ')))
+  const waited = () => page.evaluate(() => [.../** @type {any} */ (window).waits])
+  const stuck = (/** @type {string[]} */ seen) => seen.filter((what) => /FULL BAR|NOTHING MOVES|NO WORDS/.test(what))
+  try {
+    await page.waitForSelector('#main:enabled', { timeout: SLOW })
+    await lay(page, 'Empty', [], [])
+    await lay(page, 'Broken', ['dist/mine-made/odd/broken.cbz'], ['broken.cbz'])
+    await lay(page, 'Mine', files, files.map((f) => relative(folder, f).replaceAll('\\', '/')))
+    for (const [n, [name, why]] of /** @type {const} */ ([['Empty', 'none'], ['Empty', 'none'], ['Broken', 'unread']]).entries()) {
+      await answer(page, { choose: name })
+      await page.click('#main')
+      await page.waitForFunction((n) => JSON.parse(sessionStorage.getItem('told') ?? '[]').filter((/** @type {string} */ what) => what === 'folder nothing').length === n + 1, { timeout: 15000 }, n)
+      await until(page, 'says', fill(t[why], { folder: name }))
+      assert.equal(await says(page, 'main'), t.other, 'the button does not say what to do next')
+      if (n === 1) await page.screenshot({ path: join(SHOTS, `nothing-${lang}.png`) })
+    }
+    assert.deepEqual(await told(), Array.from({ length: 3 }, () => ['folder tapped', 'folder chosen', 'folder nothing']).flat())
+    ok(`nothing in the folder, ${lang}, twice, and nothing that opens: it says what to do next, and it is counted at once`)
+
+    await answer(page, { choose: 'Mine' })
+    await page.click('#main')
+    const app = await onShelf(v, `waited-${lang}`)
+    const first = await waited()
+    assert.deepEqual(stuck(first), [], `it looked stuck: ${first.join(' | ')}`)
+    assert.ok(first.includes(`dots: ${t.opening}`), first.join(' | '))
+    assert.equal(await app.evaluate(() => /** @type {any} */ (window).idle), 0, 'the card was waited for with nothing to draw: a quarter of a second each time')
+    assert.equal((await told()).at(-1), 'folder chosen')
+    await page.reload()
+    await onShelf(v, `waited-again-${lang}`)
+    assert.deepEqual(await waited(), [`dots: ${t.opening}`], 'coming back it looked stuck')
+    ok(`the wait, ${lang}, for a folder and for coming back: something moves and says what it is, in every picture`)
+  } catch (error) {
+    await page.screenshot({ path: join(SHOTS, `wait-${lang}-failed.png`) }).catch(() => {})
+    throw error
+  } finally {
+    await v.close()
+  }
+}
+
 if (does('desk')) {
   const t = MINE.en
   const v = await visit({ path: '/mine/', screen: 'desk', reduced: true, before: standIn })
@@ -227,7 +310,7 @@ if (does('desk')) {
       await answer(page, { choose: name })
       await page.click('#main')
       await until(page, 'says', fill(t[why], { folder: name }))
-      assert.equal(await says(page, 'main'), t.choose)
+      assert.equal(await says(page, 'main'), t.other)
       ok(`${name}: ${why}`)
     }
 
