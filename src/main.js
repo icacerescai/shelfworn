@@ -1187,7 +1187,11 @@ function closest(cases) {
 /** The words of a song are beside its case, and not under it: the two are one thing that already fills the window. */
 const wordsBeside = () => Boolean(state.chosen?.reading) && !reading().stacked
 /** The farthest it goes now: a view's own, or the one case close up, which with words beside it goes no farther than normal. */
-const farthest = () => (!state.chosen ? farthestIn(viewOf(state.view), aspect()) : wordsBeside() ? 1 : FARTHEST)
+function farthest() {
+  if (state.chosen) return wordsBeside() ? 1 : FARTHEST
+  if (isShelf()) shelfRows.room() // how wide its rows are goes with the window, and this may be asked before they are laid out for a new one
+  return farthestIn(viewOf(state.view), aspect())
+}
 /** Normal size now. A case is taken out to be looked at: it fills the window, at 1. */
 const normalSize = () => (state.chosen ? 1 : normalIn(aspect(), handheld))
 /** The person has a size for the collection and another for the case taken out. */

@@ -95,6 +95,16 @@ for (const { place, sizes } of PLACES.filter(({ place }) => !process.argv[2] || 
         if (what === 'no author') check(at.by.high === 0, `${where}: and nothing where the author would be`)
       }
     }
+    // Only the window changes, as when a telephone's browser brings its bar: it is seen at the size that it was.
+    await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.show('shelf'); cds.askShelfRows(1) })
+    await settled(app)
+    for (const [w, h] of [[...sizes[0]], [sizes[0][0], sizes[0][1] - 100], [...sizes[0]], [sizes[0][0], sizes[0][1] - 140]]) {
+      await wait(1000)
+      await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: place === 'phone', hasTouch: place === 'phone' })
+      await wait(1000)
+      const size = await page.evaluate(() => /** @type {any} */ (window).cds.zoom.z)
+      check(Math.abs(size - (place === 'phone' ? 0.8 : 1)) < 0.001, `${place}, only the window changes, to ${w}x${h}: seen at ${size.toFixed(3)}`)
+    }
     const [w, h] = sizes[0]
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: place === 'phone', hasTouch: place === 'phone' })
     await wait(1000)
