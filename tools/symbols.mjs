@@ -144,6 +144,8 @@ for (const [way, width, height, scale] of /** @type {[string, number, number, nu
         await wait(300)
         await cds("cds.settings.open('controls')")
         await wait(400)
+        // A redraw, as when something has been read in, leaves the drawings that are there: nothing changed in them.
+        assert.ok(await cds("(() => { const one = document.querySelector('#settings .set-own.pad .pad-glyph'); cds.settings.draw(); return one?.isConnected })()"), `${way} ${scale} ${theme}: Settings makes the buttons of ${name} again when it is drawn again`)
         await all(`Settings, ${name}`, '#settings .set-own.pad .pad-glyph')
         await cds('cds.settings.close()')
         await wait(300)

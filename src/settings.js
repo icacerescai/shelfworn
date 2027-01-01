@@ -59,8 +59,15 @@ export function createSettings(panel, page) {
       return make('section', '', title, make('ul', 'set-group', ...lines, ...(more ? [rest] : [])))
     }))
   }
+  /** What the gamepad's buttons were made from last, so that they are not made again under whoever looks at them. */
+  let madeOf = /** @type {[object | null, { goes: string, buttons: import('./keys.js').Buttons } | null]} */ ([null, null])
+  function drawPad() {
+    if (words === madeOf[0] && pad === madeOf[1]) return
+    madeOf = [words, pad]
+    buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : []))
+  }
   /** What draws itself. @type {Record<string, { nodes: HTMLElement[], draw?: () => void }>} */
-  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, updates: { nodes: updates.rows, draw: updates.draw } }
+  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: drawPad }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, updates: { nodes: updates.rows, draw: updates.draw } }
 
   const mouse = matchMedia('(pointer: fine)')
   /** @returns {At} */
