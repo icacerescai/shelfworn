@@ -15,7 +15,7 @@ const SPIN_UP = 0.25
  * @param {{
  *   open: () => (import('./stage.js').Placed & { album: string }) | null,
  *   project: Awaited<ReturnType<typeof import('./stage.js').createStage>>['roundDisc'],
- *   wake: () => void, restful: () => boolean, tap: () => void,
+ *   wake: () => void, restful: () => boolean, tap: () => void, grabbed?: () => void,
  *   fingers: ReturnType<typeof import('./touch-gestures.js').createTouchGestures>
  * }} hooks
  */
@@ -85,7 +85,10 @@ export function bindScratch(canvas, player, now, hooks) {
       }
       e.stopImmediatePropagation()
       held = e
-      if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > tapOf(e).far) moved = true
+      if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > tapOf(e).far && !moved) {
+        moved = true
+        hooks.grabbed?.()
+      }
       canvas.style.cursor = ''
       const hit = point(e)
       if (hit) {

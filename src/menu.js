@@ -5,13 +5,14 @@ import { createDirectionRepeater, createPresses, createRightStick, focusNext, wa
 import { orderSays, ordersFor } from './order.js'
 import { choice, clock, controllerLabels, icon, isTouchOnly, make, mark, pct, say, sayButtons, setDisabled, sits, slider, steerParts, steerWithArrows, turnedOver } from './parts.js'
 import { bindPull } from './pull.js'
+import { usage } from './usage-here.js'
 import { VIEWS } from './views/index.js'
 
 /**
  * How things are. `covers`: what was said of those of the series in the hand, null with none there; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, opening?: boolean, awake?: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean, light?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'look' | 'help'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, search?: (controller: string) => void, searchPad?: (controller: string, hit: (button: number) => boolean, way: 'up' | 'down' | 'left' | 'right' | null) => void, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, openingSound?: (on: boolean) => void, awake?: (on: boolean) => void, left?: () => import('./comics-folders.js').Left[], order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, barred?: () => boolean, placed?: (at: { id: string | null, top: number } | null) => void, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, search?: (controller: string) => void, searchPad?: (controller: string, hit: (button: number) => boolean, way: 'up' | 'down' | 'left' | 'right' | null) => void, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, openingSound?: (on: boolean) => void, awake?: (on: boolean) => void, left?: () => import('./comics-folders.js').Left[], order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, barred?: () => boolean, placed?: (at: { id: string | null, top: number } | null) => void, idle?: () => boolean, did?: () => void, usage?: Pick<ReturnType<typeof import('./usage.js').createUsage>, 'on' | 'turn' | 'last'>, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -141,7 +142,18 @@ export function createMenu(opener, panel, page, settings) {
     panel.close()
     settings.open()
   })
-  const foot = make('div', 'sheet-foot', button('look', 'row-action look-btn'), button('help', 'row-action help-btn'), settingsRow, button('quit', 'row-action quit-btn'))
+  // Where telemetry starts off, whoever had Shelfworn before is asked here, once.
+  const count = make('input')
+  count.type = 'checkbox'
+  count.addEventListener('change', () => void usage.turn(count.checked))
+  const [countName, countSub, countMore] = [make('span', 'row-title'), make('span', 'row-sub'), make('button', 'count-more')]
+  countMore.addEventListener('click', () => {
+    panel.close()
+    settings.open('usageSent')
+  })
+  const countRow = make('div', 'count-row', make('label', '', count, make('span', 'row-text', countName, countSub)), countMore)
+  countRow.hidden = true
+  const foot = make('div', 'sheet-foot', countRow, button('look', 'row-action look-btn'), button('help', 'row-action help-btn'), settingsRow, button('quit', 'row-action quit-btn'))
   const prompts = make('p', 'menu-prompts')
   prompts.hidden = true
   panel.append(head, content, foot, prompts)
@@ -289,6 +301,9 @@ export function createMenu(opener, panel, page, settings) {
     mark(miniPlay, 'aria-label', words[mini])
 
     say(settingsName, words.settings)
+    say(countName, words.usage_ask)
+    say(countSub, words.usage_says)
+    say(countMore, words.usage_see)
     // What could not be opened is said here and in Settings, once, and never over the shelf.
     say(settingsSub, !now.unopened ? '' : now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened)))
     settingsSub.hidden = !now.unopened
@@ -310,6 +325,9 @@ export function createMenu(opener, panel, page, settings) {
     if (panel.open) return
     had = document.activeElement
     byKeys = had?.matches?.(':focus-visible') ?? false
+    // It stays until it is closed, also once it was answered.
+    countRow.hidden = !usage.asks()
+    count.checked = false
     draw()
     content.scrollTop = 0
     panel.showModal()
@@ -394,7 +412,10 @@ export function createMenu(opener, panel, page, settings) {
     const dialog = [.../** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll('dialog[open]'))].at(-1)
     // Of a pad that says it is not the standard one, the fourth axis may be a trigger that rests at one end.
     const right = rightStick.read(pad?.axes?.[2] ?? 0, pad?.mapping === '' ? 0 : pad?.axes?.[3] ?? 0, time, !reading && !dialog && Boolean(page.inHand?.()))
-    if (moved.length || down.some((_, i) => went(i)) || right.x || right.y || right.volume) page.did?.()
+    if (moved.length || down.some((_, i) => went(i)) || right.x || right.y || right.volume) {
+      page.did?.()
+      usage.note('by', 'controller')
+    }
     // Here and only here, over the reader too: a push of the stick is one step.
     if (right.volume) {
       page.volumeBy?.(right.volume)
@@ -461,6 +482,8 @@ export function createMenu(opener, panel, page, settings) {
   })
   panel.addEventListener('close', () => {
     stopTimer()
+    // Left as it is, the box is a no.
+    if (!countRow.hidden && usage.asks()) void usage.turn(false)
     waitUntil = 0
     accompanied = false
     freshObserver?.disconnect()
