@@ -2,7 +2,7 @@
 // shape of window the chosen thing is whole, between the two rows of buttons and inside their margin; a size somebody
 // had saved changes nothing; and on a telephone held upright the crate, which shows one thing, fills the width.
 //
-//   node tools/framing.mjs [--shots <folder>] [--only <window>] [--theme light|dark]
+//   node tools/framing.mjs [--shots <folder>] [--only <window>] [--theme light|dark] [--saved <size, or nothing>]
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { cover, pretendCollection } from './pretend.mjs'
 
-const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string' }, theme: { type: 'string', default: 'light' } } })
+const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string' }, theme: { type: 'string', default: 'light' }, saved: { type: 'string', default: '0.55' } } })
 if (values.shots) await mkdir(values.shots, { recursive: true })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -58,9 +58,9 @@ const wrong = []
 for (const [name, width, height, finger] of WINDOWS) {
   if (values.only && values.only !== name) continue
   const { page, close } = await openPage({
-    width, height, mobile: finger, gpu: false, collection: pretendCollection(40), comics: comics(), query: 'auto&sharp=' + (values.shots ? '1' : '0.3'),
+    width, height, mobile: finger, gpu: values.shots ? 'integrated' : false, collection: pretendCollection(40), comics: comics(), query: 'auto&sharp=' + (values.shots ? '1' : '0.3'),
     // The size that a telephone had saved, of the time when views could be brought closer or farther.
-    before: async (page) => page.evaluateOnNewDocument((theme) => { localStorage.setItem('theme', theme); localStorage.setItem('size', '0.55') }, values.theme)
+    before: async (page) => page.evaluateOnNewDocument((theme, size) => { localStorage.setItem('theme', theme); localStorage.setItem('size', size) }, values.theme, values.saved)
   })
   try {
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 120000 })

@@ -103,14 +103,17 @@ export const AWAY = 0.55
 const SHAPES = [0.5, 1]
 /** From the middle of a case to its sides, to its top and foot, and to its front and back, in centimetres. */
 const CASE_HALF = [7.1, 6.25, 0.63]
+/** How far under the middle of a tall window goes what is shown alone, in half windows: the row behind it is then in the middle with it, and what is flipped past is mostly out. */
+const LOWER = 0.07
 
 /**
  * The one rule of framing, for every view. What is free of a window lies between its two rows of buttons, the margin all
  * round it. A view that spreads the collection out is seen farther off the taller the window is, so that the group is in
  * it; one that shows one thing at a time (`alone`) is not, and that thing fills it. Either way the chosen thing is whole
  * in what is free, under no button: where it stands too high or too low for that, the picture moves up or down by as much
- * as it takes, and where there is no room for it at all, it is seen smaller. It goes by the window's shape and size,
- * never by the device, and holds still while one goes through the collection.
+ * as it takes, and where there is no room for it at all, it is seen smaller. Shown alone in a tall window it sits a
+ * little under the middle. The rule goes by the window's shape and size, never by the device, and holds still while one
+ * goes through the collection.
  * @param {View} view @param {number} width @param {number} height
  * @param {{ side: number, top: number, bottom: number }} taken pixels that the margin takes at each side, and a row with its margins at the top and at the bottom
  * @param {boolean} [volumes] whether comics or books, which are taller than a case, are on the shelf
@@ -136,7 +139,7 @@ export function frameIn(view, width, height, taken, volumes = false) {
   const [low, high] = [Math.min(...corners.map(([, py]) => py)), Math.max(...corners.map(([, py]) => py))]
   const [floor, ceiling] = [taken.bottom - height / 2, height / 2 - taken.top]
   const size = Math.min(view.alone ? 1 : AWAY + (1 - AWAY) * shape, (width / 2 - taken.side) / aside, (ceiling - floor) / (high - low))
-  const move = Math.max(floor - size * low, Math.min(ceiling - size * high, 0))
+  const move = Math.max(floor - size * low, Math.min(ceiling - size * high, view.alone ? (-LOWER * (1 - shape) * height) / 2 : 0))
   return { size, y: (2 * move) / height }
 }
 

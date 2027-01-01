@@ -5,7 +5,7 @@ import { seeded } from './art.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, frameIn, standBack, pullOf, viewOf, windowOn } from './layouts.js'
+import { ACROSS, albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, frameIn, standBack, pullOf, viewOf, windowOn } from './layouts.js'
 import { FARTHEST, seenBy, settled, slack } from './zoom.js'
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
@@ -1513,7 +1513,7 @@ function poseOnShelf({ album, at }, fov, wider, since = state.since) {
   const pose = poseAmong(
     at.map((l) => ({
       share: shares[l.layer] ?? 0,
-      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
+      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl, tall: aspect() < ACROSS })
     })),
     chance[0]
   )

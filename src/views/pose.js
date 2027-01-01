@@ -8,7 +8,8 @@ import { TURNED } from '../tray.js'
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
  * and which row it is in when that does not come from the offset. `wider`: how many times more than at normal size is
  * seen, 1 if nothing is said: what ends out of the picture ends that much farther. `rtl`: a volume read from right to left.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean }} Which
+ * `tall`: the window is much taller than wide.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, tall?: boolean }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
