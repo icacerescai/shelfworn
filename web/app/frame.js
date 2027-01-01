@@ -1,6 +1,6 @@
 // What the picture frames at each moment: a whole view, one case, or a case that leaves room for a page's words.
 import { restIn } from '../../src/layouts.js'
-import { framing, PILE_NEEDS } from './engine/framing.js'
+import { framing } from './engine/framing.js'
 
 /** The two cases that are also top-level tabs. */
 export const PAGES = /** @type {const} */ (['support', 'download'])
@@ -82,11 +82,6 @@ function innerLidRect(stage, chosen) {
 export function frameFor(cds) {
   const { state } = cds
   let lastLid = ''
-  framing.needs = (own) => {
-    if (state.chosen || cds.serpent.here()) return null
-    const { pile = 0 } = cds.mixAt(Math.round(state.goal))
-    return pile ? own + pile * (PILE_NEEDS - own) : null
-  }
   framing.moved = () => {
     const c = state.chosen
     const page = isLidPage(c?.album.id)

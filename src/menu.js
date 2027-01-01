@@ -9,9 +9,9 @@ import { usage } from './usage-here.js'
 import { VIEWS } from './views/index.js'
 
 /**
- * How things are. `covers`: what was said of those of the series in the hand, null with none there; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, opening?: boolean, awake?: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean, light?: boolean }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'look' | 'help'} Act
+ * How things are. `covers`: what was said of those of the series in the hand, null with none there; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here; `chapters`: whether what is being read has any to choose from.
+ * @typedef {{ playing: boolean, sounds: string, chapters?: boolean, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, opening?: boolean, awake?: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean, light?: boolean }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'chapters' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'look' | 'help'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, search?: (controller: string) => void, searchPad?: (controller: string, hit: (button: number) => boolean, way: 'up' | 'down' | 'left' | 'right' | null) => void, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, openingSound?: (on: boolean) => void, awake?: (on: boolean) => void, left?: () => import('./comics-folders.js').Left[], order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, barred?: () => boolean, placed?: (at: { id: string | null, top: number } | null) => void, idle?: () => boolean, did?: () => void, usage?: Pick<ReturnType<typeof import('./usage.js').createUsage>, 'on' | 'turn' | 'last'>, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -97,6 +97,10 @@ export function createMenu(opener, panel, page, settings) {
   let accompanied = false
   const miniBlock = make('section', 'mini-block', make('div', 'mini-row', miniTitle, miniPlay))
 
+  // Of what is being read, where it has any: the first thing there, as it is what is in front of them.
+  const chaptersRow = button('chapters', 'row-action chapters-btn')
+  chaptersRow.append(icon('chevR'))
+
   // --- The shelf -------------------------------------------------------------------------------------
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
   let medium = 'music'
@@ -128,7 +132,7 @@ export function createMenu(opener, panel, page, settings) {
   const orderLabel = make('p', 'sec-label')
   const order = choice(['artist', 'album', 'author', 'year', 'recent', 'most'], (by) => { page.order(by); draw() })
   order.classList.add('order-choice')
-  const content = make('div', 'menu-pages', playBlock, miniBlock, shelfActs, coversBlock, viewBlock, make('section', 'shelf-block', orderLabel, order))
+  const content = make('div', 'menu-pages', chaptersRow, playBlock, miniBlock, shelfActs, coversBlock, viewBlock, make('section', 'shelf-block', orderLabel, order))
 
   // --- The head, with the bar it is pulled by, and the foot, which is always in sight ------------------
   const shows = choice(['all', 'music', 'comics', 'books'], (key) => { page.show?.(key); draw() })
@@ -232,6 +236,8 @@ export function createMenu(opener, panel, page, settings) {
     shape('after', 'after', words.menu_after, '')
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute, '')
     shape('lyrics', 'lyrics', words.menu_lyrics)
+    shape('chapters', 'chapters', words.menu_chapters)
+    chaptersRow.hidden = !now.chapters
     shape('quit', 'quit', words.menu_quit, words.set_quit)
     // It says what a press gives, not what there is. Where the theme is not chosen, there is none.
     b('look').hidden = now.light === undefined

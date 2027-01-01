@@ -325,7 +325,7 @@ async function everywhere(where) {
         const spanish = language === 'es'
         const [{ names, ...room }, book] = [got, kind !== 'a comic']
         assert.deepEqual(names.map((name) => name.split('. ')[0]), [
-          spanish ? 'Cerrar' : 'Close', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), spanish ? 'Pausar la música' : 'Pause the music', ...(book ? [spanish ? 'Capítulos' : 'Chapters'] : []), spanish ? 'Opciones de lectura' : 'Reading options',
+          spanish ? 'Cerrar' : 'Close', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), spanish ? 'Pausar la música' : 'Pause the music', spanish ? 'Opciones de lectura' : 'Reading options',
           spanish ? 'Menú' : 'Menu'
         ], `${where}, ${kind}: what the bar has in ${language}`)
         assert.deepEqual(room, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
@@ -343,7 +343,7 @@ async function everywhere(where) {
           for (const e of beside) e.remove()
           return { buttons: all.length, rows: new Set(all.map((r) => Math.round(r.y + r.height / 2))).size, over: all.slice(1).filter((r, i) => r.left < all[i].right - 0.5).length }
         })
-        assert.deepEqual(full, { buttons: 7, rows: 1, over: 0 }, `${where}: the fullest bar of a book at ${across} px`)
+        assert.deepEqual(full, { buttons: 6, rows: 1, over: 0 }, `${where}: the fullest bar of a book at ${across} px`)
       }
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.speak('en'); cds.comics.speak() })
       await page.setViewport({ width, height, isMobile: true, hasTouch: true })
@@ -381,7 +381,7 @@ async function everywhere(where) {
       })
       if (kind === 'a comic') assert.deepEqual(await over(), { moved: phone, whole: phone }, `${where}: the page and its options`)
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
-      assert.deepEqual(got, { margins: [24], next: 'reader-menu', hint: 'Reading options', sign: kind === 'a book' ? 'Aa' : '', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      assert.deepEqual(got, { margins: [24], next: 'reader-menu', hint: 'Reading options', sign: '', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
       if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())

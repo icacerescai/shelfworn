@@ -95,17 +95,17 @@ export function broken({ finger }) {
       const good = all.every((c) => c >= half - 1 || (row && (c < 1 || Math.abs(c - card) < 1)))
       if (!good) say('corner', e, `${all.map((c) => c.toFixed(0)).join(' ')} on ${r.width.toFixed(0)}x${r.height.toFixed(0)}: a button is a pill`)
     }
-    // --- What is pressed: glass leaves or opens, loose acts on what is played or read, and a word is a solid pill ---
+    // --- What is pressed: glass leaves or opens, loose acts on what is played or read, and a word is a pill with a line, full once it is on ---
     if (e.matches('button, a[href], summary') && !e.matches(IN) && !(e.matches('a') && s.display === 'inline')) {
       const glassy = e.matches('[data-glazed]') || colours(s.boxShadow).some((c) => near(read(c), rim))
-      const solid = read(s.backgroundColor)[3] > 0
-      // The letters of a book are a sign, as a drawing is.
-      const word = !e.matches('.reader-letters') && [e, ...e.querySelectorAll('span')].some((part) => writes(part) && part.getClientRects().length)
+      const much = read(s.backgroundColor)[3]
+      const lined = colours(s.boxShadow).some((c) => read(c)[3] > 0)
+      const word = [e, ...e.querySelectorAll('span')].some((part) => writes(part) && part.getClientRects().length)
       if (e.matches(ACTS)) {
         if (glassy) say('glass', e, 'it acts on what is played or read, and that is loose: glass is for what leaves or opens')
       } else if (word && e.closest(`${PANELS}, #close-up`)) {
-        if (glassy || !solid) say('glass', e, `a word in a panel is a solid pill, and this one ${glassy ? 'is glass' : 'has no ground'}`)
-      } else if (!solid && !glassy) say('loose', e, 'it is pressed, and has nothing round it')
+        if (glassy || much < 1 && (much > 0 || !lined)) say('glass', e, `a word in a panel is a pill with a line, or full once it is on, and this one ${glassy ? 'is glass' : much ? 'is grey, as if it could not be pressed' : 'has nothing'}`)
+      } else if (!much && !glassy && !lined) say('loose', e, 'it is pressed, and has nothing round it')
       else if (!writes(e) && e.childElementCount === 1 && e.firstElementChild?.matches('svg') && Math.abs(r.width - r.height) > 1) say('loose', e, `${r.width.toFixed(0)}x${r.height.toFixed(0)}: a drawing that is pressed is in a circle`)
     }
     const panel = e.matches(PANELS) && !(e.matches('dialog') && e.parentElement?.closest('dialog'))

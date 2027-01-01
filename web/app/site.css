@@ -29,9 +29,14 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 .outside #stage, .outside #more, .outside #help-button, .outside #surprise, .outside #views, .outside #guides, .outside #tabs { visibility: hidden; }
 /* The glass under each piece is drawn by its own opacity: at the top too it is each that is told, and not the row. */
 :is(.outside, .arriving) :is(#views, #more, #help-button, #surprise, #home, #pages, #tabs #other) { opacity: 0; pointer-events: none; }
-#signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#signature { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
-#signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
+/* Once the opening is in it, it covers what comes behind, as the app's does, and goes when the shelf is there. */
+#signature:not(:empty) { z-index: 100; background: var(--page); }
+#signature > div { width: min(86vw, 60rem); aspect-ratio: 1400 / 420; }
+/* What is said of a shelf that takes long comes under the logo, which is still to be seen. */
+body:has(#signature:not(:empty)) #stuck { margin-bottom: max(1rem, 6vh); }
+body:has(#signature:not(:empty)) #stuck::backdrop { background: transparent; }
 #door { --grown: 1; --piece: calc(var(--grown) * clamp(2.4rem, min(2.2rem + 2.4vw, 12vh), 4rem)); --lift: calc(var(--grown) * min(6rem, 11vh)); position: fixed; inset: 0; }
 /* A large screen is seen from farther: there the piece, its words and the pill are bigger, all by the same. */
 @media (min-width: 64rem) and (min-height: 40rem) { #door { --grown: 1.4; } }
@@ -148,8 +153,6 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 :is(.outside, .arriving, .quiet) :is(#out > a, #privacy), body:has(:is(#menu, #settings, #stuck)[open]) :is(#out > a, #privacy), body:has(.reader.open, .text-reader.open) #privacy { opacity: 0; pointer-events: none; }
 #menu .out-row { display: none; }
 
-/* Three ways of laying them out; the app's other ones are found by whoever finds them. */
-#views [data-view='pile'] { display: none; }
 #licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
 #licence:hover { color: var(--cream); }
 #licence[hidden] { display: none; }
@@ -189,10 +192,10 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .page .actions .main { margin: 0; }
 .page .main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45em 0.75em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; margin: 0.3em 0 1em; padding: min(0.72em, 14px) min(1.15em, 20px); border-radius: var(--pill); color: var(--night); background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; overflow-wrap: break-word; transition: opacity 0.16s, box-shadow 0.2s; }
 .page a.main:active { opacity: 0.8; }
-.page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: var(--outline); }
 .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 /* Every other word that is pressed in a page: a pill with a line, as the second buttons. */
-.page .pill { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5em 1em; border: 0; border-radius: var(--pill); background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--cream); font-family: inherit; font-size: 1em; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: break-word; cursor: pointer; }
+.page .pill { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5em 1em; border: 0; border-radius: var(--pill); background: none; box-shadow: var(--outline); color: var(--cream); font-family: inherit; font-size: 1em; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: break-word; cursor: pointer; }
 .page .pill:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 #ways li:has(.pill) { align-items: center; }
 /* What is new is a full pill: the pink block only says where one is. */
@@ -272,7 +275,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
   body:not(.flat) :is(#tabs #other, #help-button) { display: none; }
   #menu .narrow-row { display: flex; font: inherit; background: none; border: 0; cursor: pointer; }
   #out, #privacy { display: none; }
-  #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); background: var(--tone); text-decoration: none; }
+  #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); box-shadow: var(--outline); text-decoration: none; }
   #menu .sheet-foot .look-btn { flex-basis: 100%; }
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
   #licence::before { content: attr(data-short); font-size: 0.8125rem; }
@@ -304,7 +307,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #privacy, .flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #privacy, .flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; justify-content: flex-end; margin: 0; padding: 0.5rem 0.65rem 0; background: none; box-shadow: none; }
 .flat #tabs #other { position: static; }
 /* Nothing holds its enlarged target in the flow: it would be the whole window, over all else. */
@@ -334,7 +337,7 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .reader .sample-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
 .reader .sample-end button { min-height: 2.75rem; padding: 0.5rem 1rem; border: 0; border-radius: var(--pill); font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
 .reader .sample-main { background: var(--cream); color: var(--night); }
-.reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
+.reader .sample-side { background: none; color: var(--cream); box-shadow: var(--outline); }
 .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 
 @media (prefers-reduced-motion: reduce) { #under { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

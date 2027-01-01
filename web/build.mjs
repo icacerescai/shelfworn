@@ -31,10 +31,11 @@ const seams = {
       const own = SEAMS[/** @type {keyof typeof SEAMS} */ (path)]
       return own && dirname(importer) === join(ROOT, 'src') ? { path: join(WEB, 'app/engine', own) } : undefined
     })
-    // The app asks its server for the brand's file by this address.
-    b.onResolve({ filter: /^\/brand\// }, ({ path }) => ({ path: join(ROOT, 'public', path) }))
+    // The brand's drawing is one file, for the page and for the worker that draws the signature: it is brought once.
+    b.onResolve({ filter: /shelfworn-intro(\.[0-9A-F]{8})?\.js$/ }, () => ({ path: /** @type {{ to: string }} */ (assets.get(BRAND)).to, external: true }))
   }
 }
+const BRAND = '/brand/shelfworn-intro.js'
 
 /** @type {import('esbuild').BuildOptions} */
 const shared = { bundle: true, format: 'esm', target: 'es2022', minify: true, legalComments: 'none', absWorkingDir: ROOT, logLevel: 'warning' }
@@ -88,7 +89,9 @@ for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/sc
   const bytes = await readFile(join(ROOT, 'public', file))
   assets.set(path, { bytes, to: signed(path.startsWith('/static/') ? path : `/static${path}`, bytes), used: false })
 }
-const [painter, listen, decode, wearWorker] = await Promise.all(['src/painter.js', 'src/players/listen.js', 'src/reader/decode.js', 'src/volume/wear-worker.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
+const drawing = (await build({ ...shared, entryPoints: [join(ROOT, 'public', BRAND)], write: false })).outputFiles[0]
+assets.set(BRAND, { bytes: drawing.contents, to: signed(BRAND, drawing.contents), used: false })
+const [painter, listen, decode, wearWorker, signer] = await Promise.all(['src/painter.js', 'src/players/listen.js', 'src/reader/decode.js', 'src/volume/wear-worker.js', 'src/signature-painter.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [seams, addresses] })).outputFiles[0]))
 const choice = (await build({ ...shared, entryPoints: [join(WEB, 'app/choice.js')], write: false })).outputFiles[0]
 const readerStyle = Buffer.from(readdress(await readFile(join(ROOT, 'src/reader/reader.css'), 'utf8')))
 // It brings reader.css by a name beside its own, and here that file goes by its signed one.
@@ -106,6 +109,7 @@ const crispPaperTo = signed('/paper/crisp.mp3', crispPaper)
 lines.set('`/paper/${sound}.mp3`', { to: `(sound === 'crisp' ? '${crispPaperTo}' : '${softPaperTo}')`, used: false })
 for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/painter.js', painter.contents],
+  ['/src/signature-painter.js', signer.contents],
   ['/src/players/listen.js', listen.contents],
   ['/src/reader/decode.js', decode.contents],
   ['/src/volume/wear-worker.js', wearWorker.contents],

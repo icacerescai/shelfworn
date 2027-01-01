@@ -1,8 +1,8 @@
-// Which place of the row the entrance piles up around. The signature's pieces are the spines of five cases, so the five
-// places there are discs. Among those, the one with a comic and a book nearest: the three are in sight as it lands.
+// Which place of the row the shelf opens at. Among those with five discs in a row, the one with a comic and a book
+// nearest: the three are in sight as soon as the shelf is there.
 
 /** @param {(string | undefined)[]} row what stands in each place of the row, which goes round: the kind of a volume, or nothing for a disc @param {number} wanted the place to take when there is nothing to choose between */
-export function pilePlace(row, wanted) {
+export function openingPlace(row, wanted) {
   const n = row.length
   const apart = (/** @type {number} */ a, /** @type {number} */ b) => Math.min(Math.abs(a - b), n - Math.abs(a - b))
   const nearest = (/** @type {number} */ from, /** @type {(kind: string) => boolean} */ is) => {

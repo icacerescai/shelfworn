@@ -32,7 +32,7 @@ export async function makeIllustrated(to = fileURLToPath(new URL('../dist/illust
   const drawn = await Promise.all([0, 1, 2].map(drawing))
   const book = (/** @type {number} */ n) => `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${n}</title></head><body><h1>Plate ${n}</h1><p><img src="p.jpg" alt="A hill by the sea"/></p>${'<p>From the hill one sees the harbour, and the boats that come back before the rain.</p>'.repeat(12)}</body></html>`
   await mkdir(to, { recursive: true })
-  await writeFile(join(to, 'Hills by the Sea.pdf'), await photoPdf({ pages: 12, photos: 1, wide: 420, tall: 560, width: 900, height: 840, drawn }))
+  await writeFile(join(to, 'Hills by the Sea.pdf'), await photoPdf({ pages: 12, photos: 1, wide: 420, tall: 560, width: 900, height: 840, drawn, chapters: [{ title: 'The harbour', page: 0 }, { title: 'The road up', page: 4 }, { title: 'From the hill', page: 8 }] }))
   await writeFile(join(to, 'Plates of the Harbour.epub'), zipOf(/** @type {[string, Buffer][]} */ ([
     ['mimetype', 'application/epub+zip'],
     ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],

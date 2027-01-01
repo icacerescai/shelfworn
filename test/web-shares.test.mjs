@@ -17,8 +17,6 @@ test('the menu and the views of the site are the app\'s', async () => {
   assert.ok(Object.keys(SEAMS).length > 5, 'web/build.mjs has no SEAMS as this looks for them')
   assert.equal(SEAMS['menu.js'], undefined, 'the site has a menu of its own again')
   assert.match(await read('web/app/engine/views.js'), /import \{ VIEWS as APP \} from '\.\.\/\.\.\/\.\.\/src\/views\/index\.js'/)
-  // The pile is the entrance's own, and the only one that is not on the bar.
-  assert.deepEqual([...(await read('web/app/site.css')).matchAll(/#views \[data-view='(\w+)'\]/g)].map((m) => m[1]), ['pile'])
 })
 
 /** What the site does not give, because nothing asks it for that there. A new name in the app fails here until it is given or listed. */

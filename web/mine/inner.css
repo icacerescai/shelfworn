@@ -9,7 +9,7 @@ body.controller-connected #choose { display: inline-block; }
 #menu .sheet-foot > :is(.look-btn, .help-btn, a.row-action) { flex: 1 1 calc(50% - 0.5em); width: auto; }
 #menu .sheet-foot > a.row-action:nth-of-type(-n + 2) { margin-top: 0.5em; }
 #menu .of-home { display: none; }
-#menu a.row-action { box-sizing: border-box; justify-content: center; min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; border-radius: var(--pill); color: var(--cream); background: var(--tone); text-align: center; text-decoration: none; }
+#menu a.row-action { box-sizing: border-box; justify-content: center; min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; border-radius: var(--pill); color: var(--cream); box-shadow: var(--outline); text-align: center; text-decoration: none; }
 /* The logo is one more circle of the bar, of the size and at the height of the menu's (web/app/foot.css and the app's rules for
    a finger), and the types go on after it. */
 :root { --home: var(--big); }

@@ -36,10 +36,9 @@ export async function createStage(canvas, how) {
       framing.before(cases)
       // On the lid of a page's case are the page's own words.
       for (const c of /** @type {((typeof cases)[number] & { album?: string })[]} */ (cases)) if (isLidPage(c.album)) c.list = null
-      const wide = framing.needs(view.wide) ?? view.wide
       const { x, y, z } = framing.moved()
       const { zoom } = view
-      draw(cases, { ...view, wide, zoom: { z: zoom.z * z, x: zoom.x + x * zoom.z, y: zoom.y + y * zoom.z } }, turned)
+      draw(cases, { ...view, zoom: { z: zoom.z * z, x: zoom.x + x * zoom.z, y: zoom.y + y * zoom.z } }, turned)
       framing.after(cases)
     }
   })
