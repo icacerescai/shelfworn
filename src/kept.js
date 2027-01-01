@@ -87,6 +87,11 @@ export async function keepSmall(url, cover) {
   await base(WALL).then(keep, () => void bases[WALL].opened.then(keep).catch(() => {})).catch(() => {})
   return small
 }
+/** A whole cover made small, and kept so. @param {string} url @param {Blob} whole */
+export async function makeSmall(url, whole) {
+  const image = await createImageBitmap(whole, { resizeWidth: SIDE, resizeQuality: 'medium' })
+  return keepSmall(url, image).finally(() => image.close())
+}
 /** @param {string} url @returns {Promise<Blob | undefined>} */
 export const readSmall = async (url) => answer((await shelf('readonly', WALL)).get(url))
 /**
