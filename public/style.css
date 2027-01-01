@@ -61,7 +61,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 @media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: none !important; } }
 .quiet #stage { cursor: none; }
 /* Until there is something on the shelf, what is over it would be over black. */
-.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #hint) { visibility: hidden; }
+.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides) { visibility: hidden; }
 #views { padding: 0 0.5em; }
 /* The website keeps this row of buttons until it takes the bar. */
 /* One goes as the other comes, in the same place. */
@@ -172,9 +172,6 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note:not(.on) #note-act { visibility: hidden; }
 #note:not(.on) #note-close { visibility: hidden; }
 #note-close svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
-/* It lies over whatever cover is at the foot: it has the ground of the notices. */
-#hint { position: fixed; left: 50%; bottom: var(--margin); translate: -50% 0; margin: 0; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 0.5em 1em; font: 400 14px / 1.3 var(--letters); text-align: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
-:is(.quiet, .covered:has(#back.aside)):not(:has(dialog[open])) #hint { opacity: 1; }
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }
 #guides span.on { opacity: 1; pointer-events: auto; cursor: pointer; }
@@ -372,7 +369,7 @@ body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { 
 /* And what is pressed in a panel, where no glass is drawn. */
 #menu :is(.tbtn, .tbtn.main-play, .round), #note-close, #settings :is(.set-back, .set-close), #tutorial .tut-skip { background: var(--page); box-shadow: var(--edge); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
-dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
+dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
 /* And what is over the shelf goes as fast as the bars beside it. */
 body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { transition-duration: var(--goes); }
@@ -877,7 +874,6 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #note-close { width: 48px; height: 48px; }
   #note-act { min-height: 48px; }
   #waits { bottom: calc(var(--pad-bottom) + 68px); }
-  #hint { bottom: calc(var(--pad-bottom) + 18px); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
@@ -923,10 +919,9 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   :root { --tall: 124px; --bar-wide: calc(100vw - var(--pad-left) - var(--pad-right) - 8px); }
   #close-up.bar:not(.of-left, [hidden]) { display: flex; flex-wrap: wrap; }
   .bar { padding: 12px 8px; column-gap: 0; }
-  /* Under the two lines that are read, what is pressed in one. What is under the cover and while reading too keeps its place, the volumes after back and the
-     music before the menu; what is of each is spread between them. */
-  .bar:not(.of-left) > :is(#bar-moves, #words, #read, #volume-play, #row-menu) { margin-left: auto; }
-  .bar.of-volume #bar-volumes:has(:not([hidden])), .bar.of-volume #volume-play:not([hidden]) ~ #row-menu { margin-left: var(--apart); }
+  /* Under the two lines that are read, what is pressed in one, as far from each other all along it, as while reading. The three of the player are together. */
+  .bar.of-volume #bar-volumes { display: contents; }
+  .bar:not(.of-left) > :is(#bar-moves, #words, #read, #volume-play, #row-menu), #bar-volumes > button { margin-left: auto; }
   .bar:not(.of-left) :is(#bar-head, #place) { order: -1; flex: 1 0 calc(100% - 32px); }
   .bar:not(.of-left) :is(#bar-head, #place) { margin-inline: 16px; }
   #place { width: auto; margin-block: -8px -4px; }
@@ -979,7 +974,6 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   .bar.of-volume { grid: "back head moves place words menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto; }
   .bar.of-volume:has(#volume-play:not([hidden])) { grid: "back head moves place words music menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
-  #hint { bottom: var(--low); font-size: 14px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {
     inset: var(--from-top) calc(var(--pad-right) + 4px) calc(var(--pad-bottom) + 4px) auto;
@@ -1003,7 +997,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 
 /* --- Comics and manga --- */
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
-body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #hint, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
+body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1em 1em; text-align: center; }

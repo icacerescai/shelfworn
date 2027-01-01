@@ -51,8 +51,8 @@ async function opened(page) {
   await wait(500)
 }
 /**
- * Where the music's button and those of the volumes are in the bar in sight, and their signs. @param {import('puppeteer-core').Page} page @param {string} bar
- * @typedef {{ row: string[], first: number, music: number, gap: number, signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
+ * Where the music's button and those of the volumes are in the bar in sight, how far each button is from the next, and their signs. @param {import('puppeteer-core').Page} page @param {string} bar
+ * @typedef {{ row: string[], first: number, music: number, gap: number, gaps: number[], signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
  * @returns {Promise<Groups>} `row`: what is in it from left to right; `first` and `music`: the middle of the first volume's button and of its own; `gap`: the pixels between the two volumes
  */
 const groups = (page, bar) => page.evaluate((bar) => {
@@ -60,21 +60,27 @@ const groups = (page, bar) => page.evaluate((bar) => {
   const all = [.../** @type {Element} */ (document.querySelector(bar)).querySelectorAll('button, input')].filter((e) => e.getClientRects().length && !e.closest('.reader-panel')).map((e) => ({ is: of(e), r: e.getBoundingClientRect(), sign: e.querySelector('path')?.getAttribute('d') })).sort((a, b) => a.r.x - b.r.x)
   const one = (/** @type {string} */ is) => all.find((e) => e.is === is)
   const [before, after, music] = ['before', 'after', 'music'].map(one)
+  const pressed = all.filter((e) => e.is !== 'line')
   const middle = (/** @type {typeof music} */ e) => (e ? e.r.x + e.r.width / 2 : 0)
-  return { row: all.map((e) => e.is), first: middle(before), music: middle(music), gap: before && after ? after.r.left - before.r.right : 0, signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
+  return { row: all.map((e) => e.is), first: middle(before), music: middle(music), gap: before && after ? after.r.left - before.r.right : 0, gaps: pressed.slice(1).map((e, i) => Math.round(e.r.left - pressed[i].r.right)), signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
 }, bar)
-/** The volumes are together and with a sign of their own; the music is by itself, before the menu, in one place under the cover and while reading. @param {string} what @param {Groups} hand @param {Groups} read */
-function apart(what, hand, read) {
-  for (const { row, gap, signs, track } of [hand, read]) {
+/**
+ * The volumes are one after the other and with a sign of their own; the music is before the menu, in one place under the cover and while reading.
+ * @param {string} what @param {Groups} hand @param {Groups} read @param {boolean} [even] held upright: all of them as far from each other
+ */
+function apart(what, hand, read, even = false) {
+  for (const { row, gap, gaps, signs, track } of [hand, read]) {
     const beside = row.filter((is) => is === 'before' || is === 'after')
     assert.deepEqual(beside, what === 'comic' ? ['before', 'after'] : [])
     if (beside.length) assert.equal(row.indexOf('after'), row.indexOf('before') + 1, `they are not together: ${row}`)
-    assert.ok(gap >= 0 && gap < 12, `${gap} px between them`) // each in its circle: as near as one is to the next
+    if (even) assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `from one to the next there are ${gaps} px`)
+    else assert.ok(gap >= 0 && gap < 12, `${gap} px between them`) // each in its circle: as near as one is to the next
     assert.deepEqual(row.slice(-2), ['music', 'menu'], `the music is not by itself: ${row}`)
     for (const sign of signs) assert.ok(!sign || !track.includes(sign), 'a volume has the sign of a song')
   }
   assert.deepEqual(hand.signs, read.signs)
-  for (const one of /** @type {const} */ (['first', 'music'])) assert.ok(Math.abs(hand[one] - read[one]) < 3, `${one} is at ${hand[one]} under the cover and at ${read[one]} while reading`)
+  // Spread, they give way to the word Read, which is wider than the circle that is there while reading.
+  for (const one of /** @type {const} */ (['first', 'music'])) assert.ok(Math.abs(hand[one] - read[one]) < (even ? 8 : 3), `${one} is at ${hand[one]} under the cover and at ${read[one]} while reading`)
 }
 /** The buttons in sight of the bar under the cover, from left to right, and what the one of the music says. @param {import('puppeteer-core').Page} page */
 const underCover = (page) => page.evaluate(() => {
@@ -152,7 +158,7 @@ try {
       await page.waitForFunction((bar) => document.querySelector(`${bar}.shown`), { timeout: 10000 }, bar)
     }
     await bring()
-    await check(`${what}: on a telephone the volumes are together, and the music is by itself where it was under the cover`, async () => apart(what, under, await groups(page, bar)))
+    await check(`${what}: on a telephone what is pressed is spread evenly, and the music is where it was under the cover`, async () => apart(what, under, await groups(page, bar), true))
     /** Writes down each thing the button says, from now on, and what Android had said by then. */
     await page.evaluate((bar) => {
       const w = /** @type {any} */ (window)

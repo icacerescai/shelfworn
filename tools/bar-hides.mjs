@@ -90,6 +90,30 @@ async function look(name, screen) {
     await page.screenshot({ path: `shots/bar-hides/${name}-${what}.png` })
   }
 
+  /** Any touch brings them, and does what it does: one that goes along the shelf or turns the case too. One where a button is out of sight is not for that button, however slow. @param {'explore' | 'inspect'} place */
+  async function touched(place) {
+    const at = `${name}, ${place}`
+    const state = () => page.evaluate(() => { const { state } = /** @type {any} */ (window).cds; return { goal: state.goal, yaw: state.chosen?.yaw ?? 0, view: state.view, out: Boolean(state.chosen), open: Boolean(state.chosen?.opening) } })
+    const was = await state()
+    const finger = await page.touchscreen.touchStart(260, 420)
+    for (let x = 250; x >= 100; x -= 10) { await finger.move(x, 420); await wait(16) }
+    if (!(await comes())) wrong.push(`${at}: a finger that drags does not bring them`)
+    await finger.end()
+    const now = await state()
+    if (place === 'explore' ? Math.abs(now.goal - was.goal) < 0.2 : Math.abs(now.yaw - was.yaw) < 0.2) wrong.push(`${at}: a drag only brings them: ${JSON.stringify([was, now])}`)
+    if (!(await leaves())) wrong.push(`${at}: they do not leave after a drag`)
+    const from = await state()
+    const on = await page.$eval(place === 'explore' ? '#views button:not([aria-pressed="true"])' : '#play', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+    const slow = await page.touchscreen.touchStart(on.x, on.y)
+    await wait(420)
+    await slow.end()
+    if (!(await comes())) wrong.push(`${at}: a slow finger does not bring them`)
+    await wait(600)
+    const to = await state()
+    if (to.view !== from.view || to.out !== from.out || to.open !== from.open || await page.evaluate(() => /** @type {any} */ (window).played)) wrong.push(`${at}: the touch that brings them presses what comes up under it: ${JSON.stringify([from, to])}`)
+    console.log(wrong.some((w) => w.startsWith(at)) ? `BAD ${at}, touched` : `ok  ${at}: any touch brings them and does what it does`)
+  }
+
   /** @param {keyof typeof LEAVES} place */
   async function check(place) {
     const at = `${name}, ${place}`
@@ -134,6 +158,7 @@ async function look(name, screen) {
       Object.defineProperty(navigator, 'getGamepads', { value: () => (w.pad ? [w.pad] : []) })
       w.cds.freeze(false)
       w.cds.speak('en')
+      for (const what of ['play', 'pause']) w.cds.player[what] = async () => { w.played = true }
       w.cds.tutorial.skip()
       w.cds.showCollection('music')
       w.cds.player.position = () => (w.cds.now.trackId ? { at: 72, of: 200 } : null)
@@ -148,10 +173,12 @@ async function look(name, screen) {
       await page.mouse.move(on.x, 200, { steps: 4 })
     }
     await check('explore')
+    if (screen.mobile) await touched('explore')
 
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
     await is('window.cds.state.chosen && !window.cds.state.then')
     await check('inspect')
+    if (screen.mobile) await touched('inspect')
 
     await page.evaluate(async () => {
       const { cds } = /** @type {any} */ (window)

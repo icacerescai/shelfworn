@@ -98,7 +98,6 @@
   .reader-panel { order: -1; padding: 4px 16px 16px; }
   .reader-line { display: flex; flex-wrap: wrap; align-items: center; }
   .reader-line > :not(.reader-back) { margin-left: auto; }
-  .reader-line > :is(.reader-before, .reader-after, .reader-music + .reader-menu) { margin-left: var(--apart, 8px); }
   .reader-line > input[type="range"] { order: -1; flex: 1 0 calc(100% - 32px); margin: -8px 16px -4px; }
 }
 /* On its side there is width and no height: one line, as the bar under what is in the hand. */

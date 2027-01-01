@@ -44,7 +44,7 @@ With something in the hand, open or being read, there is one bar at the foot, al
 | Being read | its name, the page, which can be moved, the volumes beside it, the reading options, the music |
 
 - Its measures are five names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`, and of what is pressed in it `--ring`, how large, and `--apart`, how far from each other. The reader (`src/reader/reader.css`) takes them from there.
-- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is under the cover and while reading too keeps its place: back and the volumes at the left, the music and the menu at the right. What is of each is spread evenly between them. On its side it is one line.
+- Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed, and what is pressed is spread evenly along it, in the same order: back and the volumes, what is of each, the music and the menu. The three of the player are together. On its side it is one line.
 - A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is by itself, before the menu, in one place under the cover and while reading. The reading options are Aa, in a comic as in a book. Held upright, a page of a comic or of a PDF is as large as all of it is seen over them while they are open; the letters of a book stay as large as they are, as they are what is being chosen. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
 - **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
 - The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.
@@ -66,7 +66,7 @@ With something in the hand, open or being read, there is one bar at the foot, al
 | The words of a song | it hides: there are only the case, which still turns, and the words |
 
 - With the case open it is what a player is for, and the case leaves its room at the foot: without it there would be a hole.
-- It is the same on a telephone, a PC and the page of Shelfworn. All of it goes together, and a finger, the mouse, a key or a controller brings all of it back. Over the words of a song too, where it comes with Lyrics lit, which is the way out of them.
+- It is the same on a telephone, a PC and the page of Shelfworn. All of it goes together, and any touch, the mouse, a key or a controller brings all of it back. The touch does what it does besides: the shelf goes by, the case turns. No line has to say how. Over the words of a song too, where it comes with Lyrics lit, which is the way out of them.
 - It stays while a menu or a panel is open, while the mouse is on it, and while the keys have chosen one of its buttons.
 - It goes out of sight and keeps its room, so nothing that is looked at moves: neither the case, nor the page, nor the words. Out of sight it takes neither a finger nor the keys.
 - The table is `LEAVES`, in `src/hud.js`, and `node tools/bar-hides.mjs` goes through the five.
