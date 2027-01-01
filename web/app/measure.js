@@ -1,5 +1,5 @@
 // What the site counts, for the owner's own Umami (docs/privacy.md says it in words). It is off until web/data/measure.json
-// says otherwise, sends nothing when the browser asks not to be followed, and in some places counts only who turns it on. Everything it may say is written here:
+// says otherwise. In some places, and for a browser that asks not to be followed, it counts only who turns it on. Everything it may say is written here:
 // a fact of this list, with words of these, and nothing else. No name of a file, disc, book or folder can get through,
 // nor anything a person typed.
 import config from '../data/measure.json' with { type: 'json' }
@@ -81,8 +81,8 @@ const zoneOf = (w) => {
     return undefined
   }
 }
-/** Whether this browser's visits are counted: never if it asks not to be; else what the person chose; else by the place. @param {any} w */
-export const counts = (w) => !askedNotTo(w) && (chosen(w) ?? !offThere(zoneOf(w), w.navigator.language))
+/** Whether this browser's visits are counted: what the person chose; with no choice, off if it asks not to be followed, and else by the place. @param {any} w */
+export const counts = (w) => chosen(w) ?? (!askedNotTo(w) && !offThere(zoneOf(w), w.navigator.language))
 /** @param {any} w @param {boolean} on */
 export const choose = (w, on) => w.localStorage.setItem(CHOICE, on ? 'on' : 'off')
 

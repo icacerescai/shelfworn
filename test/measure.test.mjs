@@ -60,11 +60,26 @@ test('no fact carries the name of a file, a title or anything a person typed', (
   }
 })
 
-test('a browser that asks not to be followed is told nothing of', () => {
+test('a browser that asks not to be followed starts off, and then the switch of the person wins, on or off', () => {
   for (const navigator of [{ doNotTrack: '1' }, { globalPrivacyControl: true }]) {
-    const { w, got } = windowWith(navigator)
-    teller(on, w).tell('door')
-    assert.deepEqual(got, [])
+    for (const [zone, saved, counted] of /** @type {const} */ ([
+      ['America/Asuncion', undefined, false], ['America/Asuncion', 'on', true], ['America/Asuncion', 'off', false],
+      ['Europe/Madrid', undefined, false], ['Europe/Madrid', 'on', true]
+    ])) {
+      const { w, got, loaded } = windowWith(navigator, zone, saved ? { [CHOICE]: saved } : {})
+      const { tell, start } = teller(on, w)
+      start('0.0.0')
+      tell('door')
+      const where = `${JSON.stringify(navigator)} ${zone} ${saved}`
+      assert.equal(counts(w), counted, where)
+      assert.equal(loaded.length, counted ? 1 : 0, `${where}: the counting script`)
+      assert.equal(got.length, counted ? 1 : 0, `${where}: what was told`)
+    }
+    const turned = windowWith(navigator)
+    choose(turned.w, true)
+    assert.equal(counts(turned.w), true)
+    choose(turned.w, false)
+    assert.equal(counts(turned.w), false)
   }
 })
 
@@ -111,5 +126,4 @@ test('what the person chose wins over the place, both ways', () => {
   assert.deepEqual(inAsuncion.loaded, [])
   choose(inAsuncion.w, true)
   assert.equal(counts(inAsuncion.w), true)
-  assert.equal(counts(windowWith({ doNotTrack: '1' }, 'America/Asuncion', { [CHOICE]: 'on' }).w), false, 'the browser asks not to be followed')
 })

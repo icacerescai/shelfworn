@@ -4,8 +4,7 @@ import { askedNotTo, choose, counts } from './measure.js'
 const room = /** @type {HTMLElement} */ (document.getElementById('count'))
 const box = /** @type {HTMLInputElement} */ (room.querySelector('input'))
 box.checked = counts(window)
-box.disabled = askedNotTo(window)
 const said = /** @type {HTMLElement} */ (room.querySelector('[data-asked]'))
-said.hidden = !box.disabled
+said.hidden = !askedNotTo(window)
 box.addEventListener('change', () => choose(window, box.checked))
 room.hidden = false
