@@ -93,6 +93,24 @@ How it is not used:
 
 `node --test test/theme.test.mjs` fails where a style leaves the scale, the sizes or the weights. The words of a song and what is drawn over the picture are measured with the picture, and have their own.
 
+## The shelf in its window
+
+One rule frames every view, from the shape and size of the window and the buttons in it, never from the name of a device (`src/layouts.js`). The site and the app have the same.
+
+- What is free is what is left between the top row and the bottom one, with the margin the buttons have at the sides.
+- The chosen thing is whole in it, and never under a button. What runs off an edge is the rest of the row, and it does so on purpose.
+- A view that shows one thing at a time, the crate, fills what is free: on a telephone held upright, most of its width. What has been flipped past keeps the foot of the window.
+- A view that shows a row is seen from farther the taller the window is, so that more of the row is there: 0.55 of its size when it is twice as tall as wide, all of it in a square window or a wider one.
+- The view called Shelf is framed apart, and does not follow this yet.
+
+## What zooms
+
+- **The shelf does not.** No wheel, pinch, key, button of a controller or setting brings a view closer or farther.
+- What is looked at closely is taken in the hand: a closed disc case, comic or book is brought closer there, and turned. An open disc case stays as it is.
+- The page of a comic, a manga, a book or a PDF is zoomed as it is read: on a telephone small letters cannot be read without it.
+
+`node tools/framing.mjs` and `node tools/zoom.mjs` fail where one of these two breaks.
+
 ## Everything else
 
 - With a finger, 44 px at least.

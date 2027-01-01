@@ -23,7 +23,7 @@ Necesitas Android 8 o posterior. Por ahora se probó en pocos teléfonos reales.
 2. Si Android pregunta, permite que tu navegador instale apps, y vuelve.
 3. Abre Shelfworn y elige una carpeta. Con una para tu música, cómics y libros alcanza. Lee solo las carpetas que eliges. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activas, también usa datos móviles.
 
-Toca una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Toca el borde de abajo de la pantalla para traer los botones. Arrastra con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen. Los botones que alcanza una caja agrandada se van, y un toque en el borde de abajo la devuelve a su tamaño con todos ellos. En un teléfono en vertical la colección empieza un poco más chica. Arrastra la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Desde la 0.5.2, Shelfworn te ofrece cada versión nueva y Android te pide que confirmes. Desde una anterior, abre el archivo nuevo una vez. En los dos casos, tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
+Toca una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Toca el borde de abajo de la pantalla para traer los botones. Arrastra con un dedo para recorrer el estante. Dos dedos acercan una caja o un tomo cerrado que tengas en la mano, y lo mueven: los botones que entonces alcanza se van, y un toque en el borde de abajo lo devuelve a su tamaño con todos ellos. Arrastra la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Desde la 0.5.2, Shelfworn te ofrece cada versión nueva y Android te pide que confirmes. Desde una anterior, abre el archivo nuevo una vez. En los dos casos, tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 
 **En una TV con Android** alcanza con el control remoto. Las flechas recorren el estante, OK saca un elemento, lo abre y reproduce o lee, y Atrás vuelve un paso. Con OK presionado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu colección.
 
@@ -42,7 +42,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | Sección | Qué tiene |
 | --- | --- |
 | **General** | El idioma, English o Español. *¿Dónde está tu colección?*, con tus carpetas y las búsquedas en internet. *Actualizar*, ahí, vuelve a leer las carpetas. Cuando algunos archivos no se pudieron abrir, una fila dice cuántos, y muestra cuáles y por qué. |
-| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. Una instalación nueva empieza en *Claro*, y su primera pantalla también tiene los tres. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el teléfono saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. En Android la pantalla queda encendida sola mientras lees, hasta que nadie toca nada por diez minutos; *Mantener la pantalla encendida mientras suena un disco*, apagado de entrada, lo hace también con el disco en la mano, mientras suene. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
+| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. Una instalación nueva empieza en *Claro*, y su primera pantalla también tiene los tres. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Pantalla completa*: en el teléfono saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. En Android la pantalla queda encendida sola mientras lees, hasta que nadie toca nada por diez minutos; *Mantener la pantalla encendida mientras suena un disco*, apagado de entrada, lo hace también con el disco en la mano, mientras suene. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Sonido** | *Efectos de sonido*, todos, sí o no. *Sonido de la apertura*, ese solo. Y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
 | **Lectura** | *Lado de lectura*, para lo que todavía no empezaste. La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tienes cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
@@ -110,23 +110,21 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 | `1` a `5` | Cambiar la vista; con una caja de dos discos abierta, `1` y `2` son sus CD |
 | `S` | Orden siguiente |
 | `H` | Mostrar letras y años |
-| `+` `−` `0` | Acercar, alejar, tamaño normal |
-| `Ctrl` + flechas | Mover la imagen |
+| `+` `−` `0` | Acercar, alejar, tamaño normal: una caja o un tomo cerrado en la mano |
+| `Ctrl` + flechas | Mover la imagen, con una caja acercada |
 | `F` | Pantalla completa |
 | `O` | Abrir el menú |
 | `?` | Mostrar estas teclas |
 
 ### Mouse
 
-Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja cerrada para mirarla desde todos lados. Abierta, queda de frente y no se mueve: con la mano gira solo el disco que suena. Para ir a otro momento de la canción, arrastra su línea en la barra. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, y la lista de temas cuando es más larga que la tapa. Con algo en la mano no hace nada más: cambia el volumen solo con el puntero sobre el volumen de la barra o el del menú. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja cerrada para mirarla desde todos lados. Abierta, queda de frente y no se mueve: con la mano gira solo el disco que suena. Para ir a otro momento de la canción, arrastra su línea en la barra. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, y la lista de temas cuando es más larga que la tapa. Con algo en la mano no hace nada más: cambia el volumen solo con el puntero sobre el volumen de la barra o el del menú. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom en una caja o un tomo cerrado que tengas en la mano.
 
 Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastra la caja y gira, y la letra queda en su lugar.
 
 ### Tamaño
 
-Puedes acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
-
-Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Suelto, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantén `Ctrl` y arrastra. Con zoom en una caja abierta, también la mueve arrastrar fuera del disco, con el mouse o con un dedo, y al volver al tamaño normal queda en el medio.
+Cada vista se acomoda sola a tu ventana, y no hay nada que ajustar. Lo que quieras mirar de cerca lo tomas en la mano: ahí una caja o un tomo cerrado se puede acercar, y la página que estás leyendo también. Con una caja acercada, mantén `Ctrl` y arrastra para mover la imagen.
 
 ### Gamepad
 
@@ -144,7 +142,7 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | Palanca derecha, arriba y abajo | Volumen, sin nada afuera, y en el menú y los lectores |
 | Palanca derecha, con una caja o un tomo cerrado en la mano | Mirarlo desde todos lados: arriba, abajo y a los costados |
 
-Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Con algo cerrado en la mano, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujas, y hacia arriba se mira desde arriba. En el estante, un empujón que empezó de costado no hace nada. Con una caja abierta no hace nada. Si sacas o guardas algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
+Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. En un lector *Acercar* es un botón de su barra. Con algo cerrado en la mano, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujas, y hacia arriba se mira desde arriba. En el estante, un empujón que empezó de costado no hace nada. Con una caja abierta no hace nada. Si sacas o guardas algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
 
 ## Tus archivos y tu conexión
 
