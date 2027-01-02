@@ -103,6 +103,34 @@ async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   await shell(`input tap ${x} ${y}`)
   await wait(900)
 }
+/** With no Music on the telephone, and into Download, which Android refuses: back from there the page says what to do. */
+async function refused() {
+  const says = () => page(() => document.getElementById('music-says')?.textContent)
+  assert.equal(await says(), '', 'it says something before anything happened')
+  await shell('mkdir -p /sdcard/Download; mv /sdcard/Music /sdcard/Elsewhere')
+  try {
+    await tap(await middle('#choose'))
+    await wait(2500)
+    await shot('02a-picker-without-music')
+    // Where it opens then is Android's to say: the list of places leads to the telephone's own from any.
+    if (!(await onScreen(/^Download$/))) {
+      await tapOn(/^Show roots$/)
+      await tapOn(/^(sdk_|Android SDK|Pixel)/)
+    }
+    await tapOn(/^Download$/)
+    await until(() => onScreen(/protect your privacy/i), 'Android to refuse Download')
+    await shot('02b-download-refused')
+    const use = nodesOf(await shell('cat /sdcard/ui.xml')).find((node) => /text="use this folder"/i.test(node))
+    assert.ok(!use || /enabled="false"/.test(use), `Download can be used: ${use}`)
+    for (let i = 0; i < 6 && !(await inFront()).includes(`${APP}/`); i++) {
+      await shell('input keyevent 4')
+      await wait(1200)
+    }
+    assert.match(await until(says, 'what to do, back from the picker', 5000), /Download/)
+    await shot('02c-says-what-to-do')
+  } finally { await shell('mv /sdcard/Elsewhere /sdcard/Music') }
+  ok('with no Music the picker opens all the same; Android refuses Download, and back from there the page says what to do')
+}
 /** Whose the telephone's own files are: it gives the permission of a folder. */
 const PROVIDER = 'com.android.externalstorage'
 /** What Android holds for the app: `kept` stays when the app ends, and one that is not kept goes with it. */
@@ -229,10 +257,14 @@ try {
   assert.equal(await page(() => /** @type {any} */ (document.getElementById('online')).checked), false, 'lookups are on')
   ok('it opens, asks for no storage permission, and has lookups off')
 
+  if (SHELF) await refused()
   await tap(await middle('#choose'))
   await wait(1500)
   await shot('02-picker')
-  if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
+  if (SHELF) {
+    await until(() => onScreen(/^Shelfworn$/), 'what is in Music, with nothing touched')
+    ok('the first time the picker opens in Music')
+  } else if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
   await tapOn(/^Shelfworn$/)
   await tapOn(/^use this folder$/i)
   await tapOn(/^allow$/i)
