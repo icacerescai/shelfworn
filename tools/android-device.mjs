@@ -242,6 +242,14 @@ try {
     await writeFile(join(music, '002 Covered', '01.flac'), soundingFlac(tone, { title: 'Covered', artist: '002 Covered', album: 'Covered', number: 1, year: 2003, picture: paper }))
     await writeReading(join(music, 'Comics'))
   }
+  if (!values.over) {
+    // A telephone's own sounds, and what an app hides: none of it is a disc, so they are not in the count. The older versions take them for discs.
+    for (const dir of ['Ringtones', 'Notifications', 'WhatsApp Voice Notes', 'Hidden/Sounds']) {
+      await mkdir(join(music, dir), { recursive: true })
+      await writeFile(join(music, dir, 'Ping.flac'), soundingFlac(tone, { title: 'Ping', artist: dir, album: dir, number: 1 }))
+    }
+    await writeFile(join(music, 'Hidden', '.nomedia'), '')
+  }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
   const songs = discs * 8 + 4 + Math.max(1, made.length) + (UPDATE ? 1 : 0)

@@ -181,6 +181,60 @@ test('a folder whose permission is gone says so, keeps all it had, and goes on o
   assert.equal((await library.audio(other.id))?.missing, 'closed', 'the song was said to be gone')
 })
 
+test('a telephone’s own sounds are not music in a wide folder, and are when they are what was chosen', async () => {
+  const folder = join(root, 'wide')
+  const put = async (/** @type {string} */ at, /** @type {Buffer | string} */ what) => {
+    await mkdir(path.dirname(join(folder, at)), { recursive: true })
+    await writeFile(join(folder, at), what)
+  }
+  const song = (/** @type {string} */ at, seconds = 200) => put(`Phone/${at}.flac`, flacFile({ title: at, artist: 'A', album: path.dirname(at) }, { seconds }))
+  const music = ['Music/Ana/One/Song', 'Music/Beto/Alarms/An album of that name', 'Music/Beto/Recordings/Another', 'Download/Bought', 'WhatsApp/Media/WhatsApp Audio/Sent by a friend']
+  const voice = 'Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Voice Notes'
+  const sounds = [
+    'Ringtones/Ring', 'Notifications/Ping', 'Alarms/Wake', 'Ringtones/An app/Ring', 'Music/Notifications/Ping', 'media/audio/notifications/Ping', 'media/audio/ringtones/Ring',
+    'Recordings/Voice Recorder/Memo', 'MIUI/sound_recorder/call_rec/Call', 'Music/Recordings/Standard Recordings/Memo', `${voice}/202601/Note`, 'Telegram/Telegram Audio/Note', 'Game/sounds/Jump'
+  ]
+  for (const at of [...music, ...sounds]) await song(at)
+  await song('Music/Ana/One/Interlude', 1)
+  // What an app hides. Android pays no attention to the one in Music, and many keep comics in a folder with one.
+  for (const at of ['Game', 'Telegram/Telegram Audio', voice, `${voice}/202601`, 'Music', 'Comics']) await put(`Phone/${at}/.nomedia`, '')
+  await put('Phone/Comics/One 1.cbz', zipOf([['1.jpg', JPEG], ['2.jpg', JPEG]]))
+
+  const from = files(folder)
+  const read = async (/** @type {string} */ chosen, store = memory()) => {
+    phone.use({ music: from, store })
+    const library = await phone.openLibrary({ data: '/data' })
+    await library.setFolders([chosen])
+    await settled(library)
+    return { library, store }
+  }
+  const titles = (/** @type {Awaited<ReturnType<typeof read>>['library']} */ library) => library.albums.flatMap(({ id }) => library.tracks(id).map(({ title }) => title)).sort()
+  const { library, store } = await read('/Phone')
+  assert.deepEqual(titles(library), [...music, 'Music/Ana/One/Interlude'].sort())
+
+  // An index of a version that took them for music: they go the next time the folder is read, and the rest is as it was.
+  const index = JSON.parse(String(store.kept.get('/data/library.json')))
+  const [one] = index.files
+  index.files.push(...sounds.map((at) => ({ ...one, path: `/Phone/${at}.flac`, tags: { ...one.tags, title: at, album: path.dirname(at) } })))
+  store.kept.set('/data/library.json', JSON.stringify(index))
+  const updated = await phone.openLibrary({ data: '/data' })
+  assert.equal(titles(updated).length, music.length + 1 + sounds.length)
+  const { reads } = from
+  await updated.refresh()
+  assert.deepEqual(updated.albums, library.albums)
+  assert.equal(from.reads, reads)
+
+  const comics = await phone.openComics({ data: '/data' })
+  await comics.setFolders(['/Phone'])
+  await comics.settled()
+  assert.equal(comics.volumes.length, 1)
+
+  for (const [chosen, ...has] of [
+    ['Notifications', 'Notifications/Ping'], ['Ringtones/An app', 'Ringtones/An app/Ring'], ['Recordings', 'Recordings/Voice Recorder/Memo'],
+    [voice, `${voice}/202601/Note`], ['Telegram/Telegram Audio', 'Telegram/Telegram Audio/Note'], ['Game/sounds', 'Game/sounds/Jump']
+  ]) assert.deepEqual(titles((await read(`/Phone/${chosen}`)).library), has, chosen)
+})
+
 test('a cover larger than one request to the Android half is read whole, out of its folder and out of a song', async () => {
   // What `MusicFiles.read` gives at once, and refuses past: the same number, out of it.
   const kotlin = await readFile(join(HERE, '../android/app/src/main/java/dev/shelfworn/android/MusicFiles.kt'), 'utf8')
