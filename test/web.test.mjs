@@ -9,7 +9,8 @@ import { frameIn as appFrameIn, windowOn as appWindowOn } from '../src/layouts.j
 import { VIEWS } from '../web/app/engine/views.js'
 import { WORDS } from '../web/app/engine/words.js'
 import { AIM, gainOf, USUAL, volumeFor } from '../web/app/loudness.js'
-import { hasNoApp, versionIn } from '../web/app/pages.js'
+import { versionIn } from '../web/app/pages.js'
+import { hasNoApp } from '../web/app/system.js'
 import { SAYS } from '../web/app/words.js'
 import { HEADERS } from '../web/tools/serve.mjs'
 

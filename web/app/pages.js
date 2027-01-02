@@ -3,6 +3,7 @@
 import { drawing } from './drawings.js'
 import { phone } from './engine/phone.js'
 import { isLidPage, isPage } from './frame.js'
+import { hasNoApp } from './system.js'
 import { WORDS } from './engine/words.js'
 import { FRONT, OTHERS, SAYS } from './words.js'
 
@@ -29,8 +30,6 @@ const link = (/** @type {string} */ to, /** @type {string} */ text, cls = 'act')
 export const versionIn = (address) => /\/releases\/download\/v(\d+(?:\.\d+)+)/.exec(address)?.[1] ?? ''
 /** Whether this is a telephone or a tablet with Android. One that asks for the pages of a computer says it is a Linux, but is touched. */
 const onAndroid = () => /Android/i.test(navigator.userAgent) || (/Linux/i.test(navigator.userAgent) && phone)
-/** Whether the browser says it is on a system with no app of its own: a Mac, Linux, an iPhone or an iPad. There the version in the browser is the one to use. @param {string} agent */
-export const hasNoApp = (agent) => !/Windows|Android/i.test(agent)
 
 /** A goal's drawing moves when it comes into sight, and then rests. */
 const inSight = 'IntersectionObserver' in globalThis ? new IntersectionObserver((all) => all.forEach((e) => e.target.classList.toggle('seen', e.isIntersecting)), { threshold: 0.6 }) : null

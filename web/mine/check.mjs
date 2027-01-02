@@ -18,6 +18,8 @@ const parts = ['start', 'wait', 'desk', 'phone', 'unable'].filter((p) => process
 const does = (/** @type {string} */ part) => !parts.length || parts.includes(part)
 const fill = (/** @type {string} */ text, /** @type {Record<string, string>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => what[k])
 const says = (/** @type {Page} */ page, /** @type {string} */ id) => page.$eval(`#${id}`, (e) => (/** @type {HTMLElement} */ (e).checkVisibility() ? e.textContent?.trim() ?? '' : ''))
+/** The two ways in, in the order they are seen, and which is full. */
+const ways = (/** @type {Page} */ page) => page.$$eval('#main, #sample', (all) => all.map((e) => `${e.id}${e.classList.contains('plain') ? '' : ' full'}`))
 const until = (/** @type {Page} */ page, /** @type {string} */ id, /** @type {string} */ text) => page.waitForFunction((id, text) => document.getElementById(id)?.textContent?.trim() === text, { timeout: SLOW }, id, text)
 const ok = (/** @type {string} */ what) => console.log(`ok ${what}`)
 
@@ -490,6 +492,7 @@ if (does('phone')) {
     await page.screenshot({ path: join(SHOTS, 'phone-start.png') })
     // A tap before the page can answer would be lost: until then the button is not one.
     await page.waitForSelector('#main:not([disabled])', { timeout: SLOW })
+    assert.deepEqual(await ways(page), ['sample full', 'main'], 'on a telephone with Android the made-up shelf goes first')
     const choose = async () => {
       const [chooser] = await Promise.all([page.waitForFileChooser(), page.click('#main')])
       await chooser.accept([folder])
@@ -524,7 +527,8 @@ if (does('unable')) {
   try {
     await v.page.waitForSelector('#main:enabled', { timeout: SLOW })
     assert.equal(await says(v.page, 'main'), MINE.en.choose)
-    ok('an iPhone with iOS 18.4: it is asked for a folder')
+    assert.deepEqual(await ways(v.page), ['main full', 'sample'], 'its own folder is not what there is to press first')
+    ok('an iPhone with iOS 18.4: it is asked for a folder, and the made-up shelf goes after it')
   } finally {
     await v.close()
   }
