@@ -106,8 +106,15 @@ async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
 /** With no Music on the telephone, and into Download, which Android refuses: back from there the page says what to do. */
 async function refused() {
   const says = () => page(() => document.getElementById('music-says')?.textContent)
+  const use = async () => /enabled="true"/.test(nodesOf(await shell('cat /sdcard/ui.xml')).find((node) => /text="use this folder"/i.test(node)) ?? '')
+  const back = async () => {
+    for (let i = 0; i < 6 && !(await inFront()).includes(`${APP}/`); i++) {
+      await shell('input keyevent 4')
+      await wait(1200)
+    }
+  }
   assert.equal(await says(), '', 'it says something before anything happened')
-  await shell('mkdir -p /sdcard/Download; mv /sdcard/Music /sdcard/Elsewhere')
+  await shell('mkdir -p /sdcard/Download/Inside; mv /sdcard/Music /sdcard/Elsewhere')
   try {
     await tap(await middle('#choose'))
     await wait(2500)
@@ -120,14 +127,25 @@ async function refused() {
     await tapOn(/^Download$/)
     await until(() => onScreen(/protect your privacy/i), 'Android to refuse Download')
     await shot('02b-download-refused')
-    const use = nodesOf(await shell('cat /sdcard/ui.xml')).find((node) => /text="use this folder"/i.test(node))
-    assert.ok(!use || /enabled="false"/.test(use), `Download can be used: ${use}`)
-    for (let i = 0; i < 6 && !(await inFront()).includes(`${APP}/`); i++) {
-      await shell('input keyevent 4')
-      await wait(1200)
-    }
+    assert.equal(await use(), false, 'Download can be used')
+    await tapOn(/^Inside$/)
+    await until(async () => !(await onScreen(/protect your privacy/i)) && use(), 'a folder inside Download to be one that can be used')
+    await back()
     assert.match(await until(says, 'what to do, back from the picker', 5000), /Download/)
     await shot('02c-says-what-to-do')
+    // In Spanish the folder has the same name in Android's window as in what the page says.
+    await page(() => /** @type {HTMLElement} */ (document.querySelector('#first-languages [lang=es]')).click())
+    assert.match(await says(), /^Android no permite elegir Download\./)
+    await shot('02d-says-it-in-spanish')
+    const files = /\S+(?=\/)/.exec(await shell('cmd package resolve-activity --brief -a android.intent.action.OPEN_DOCUMENT_TREE | tail -n 1'))?.[0]
+    await shell(`cmd locale set-app-locales ${files} --locales es-419`)
+    await tap(await middle('#choose'))
+    await until(() => onScreen(/^Usar esta carpeta$/i), 'the picker in Spanish')
+    await tapOn(/^Download$/)
+    await shot('02e-download-in-spanish')
+    await back()
+    await shell(`cmd locale set-app-locales ${files}`)
+    await page(() => /** @type {HTMLElement} */ (document.querySelector('#first-languages [lang=en]')).click())
   } finally { await shell('mv /sdcard/Elsewhere /sdcard/Music') }
   ok('with no Music the picker opens all the same; Android refuses Download, and back from there the page says what to do')
 }

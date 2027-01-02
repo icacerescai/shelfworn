@@ -52,6 +52,9 @@ class MusicFiles(private val context: Context) {
         val tree = roots().optString(path).takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: return null
         return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
     }
+    /** Where it opens while there is no folder: in Music, for Android may open it in Download, which it then refuses. With no Music, it opens where Android likes. */
+    fun firstPlace(): Uri? = if (roots().length() > 0) null else
+        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:${Environment.DIRECTORY_MUSIC}")
     @Synchronized fun keep(paths: Set<String>) {
         val roots = roots()
         val keys = roots.keys().asSequence().toList()

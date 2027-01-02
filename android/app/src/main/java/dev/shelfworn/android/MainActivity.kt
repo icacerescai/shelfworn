@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         val pending = pickerReply
         pickerReply = null
         if (pending != null) {
-            try { reply(pending.second, pending.first, JSONObject().put("path", if (uri == null) JSONObject.NULL else files.choose(uri))) }
+            try { reply(pending.second, pending.first, JSONObject().put("path", if (uri == null) JSONObject.NULL else files.choose(uri)).put("refuses", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)) }
             catch (_: Exception) { fail(pending.second, pending.first, "failed") }
         } else if (uri != null) try {
             val path = files.choose(uri)
@@ -436,7 +436,7 @@ class MainActivity : ComponentActivity() {
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
                     .put("now", now()).put("volume", volume()).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
-                "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
+                "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else files.firstPlace())
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> { lineVersion++; playVersion++; play(data, id, proxy) }

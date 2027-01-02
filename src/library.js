@@ -416,7 +416,7 @@ async function choose(title, again, at) {
   else if (!got) {
     failed(words.failed_picker, again)
     oneByOne.open = true // where it can be written
-  }
+  } else if (got.refuses && !got.path && !at && onScreen === null && !something() && 'download_refused' in words) say(String(words.download_refused))
   return got?.path ?? null
 }
 /** @param {Partial<Record<What, boolean>>} what @param {HTMLElement} from the button that was pressed @param {string} title */
