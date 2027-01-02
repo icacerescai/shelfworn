@@ -1,3 +1,4 @@
+// Timing test: one line in the engine.
 // The page: which view, which case is in focus, what the person's hand does, and playing the album.
 import { signature } from './signature.js' // before the rest: it plays while the rest loads
 import { Euler, Quaternion, Vector3 } from 'three'
