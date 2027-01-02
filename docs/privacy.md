@@ -109,7 +109,7 @@ What the page knows of your shelf is kept in that browser: the names of the fold
 
 ## What the site counts
 
-In Europe, South Korea and China, and where the browser gives no time zone or only UTC, nothing is counted unless you turn it on. Elsewhere it is on until you turn it off, unless your browser asks not to be followed. The switch is on [shelfworn.dev/privacy](https://shelfworn.dev/privacy/), and what you choose there wins over where you are. The site tells where you are by your browser's time zone and the region of its language, without asking anybody or looking at your address. While counting is off, the counting script is not loaded and nothing is sent. Your choice is kept in that browser.
+In Europe, Canada, South Korea and China, and where the browser gives no time zone or only UTC, nothing is counted unless you turn it on. Elsewhere it is on until you turn it off, unless your browser asks not to be followed. The switch is on [shelfworn.dev/privacy](https://shelfworn.dev/privacy/), and what you choose there wins over where you are. The site tells where you are by your browser's time zone and the region of its language, without asking anybody or looking at your address. While counting is off, the counting script is not loaded and nothing is sent. Your choice is kept in that browser.
 
 To know what works and what does not, shelfworn.dev counts:
 

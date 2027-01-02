@@ -106,7 +106,8 @@ test('in Europe, and where the place is not told, nothing is counted nor asked f
   const places = [
     ['Europe/Madrid', 'es-ES', false], ['Europe/London', 'en-GB', false], ['UTC', 'en-US', false], [undefined, 'en-US', false],
     ['America/Asuncion', 'es-PY', true], ['America/Asuncion', 'es-419', true], ['America/Asuncion', 'es', true], ['America/Asuncion', 'es-ES', false],
-    ['Atlantic/Canary', 'es', false], ['Asia/Seoul', 'ko', false], ['Asia/Shanghai', 'zh', false], ['Asia/Tokyo', 'zh-Hans-CN', false], ['Asia/Tokyo', 'ja-JP', true]
+    ['Atlantic/Canary', 'es', false], ['Asia/Seoul', 'ko', false], ['Asia/Shanghai', 'zh', false], ['Asia/Tokyo', 'zh-Hans-CN', false], ['Asia/Tokyo', 'ja-JP', true],
+    ['America/Toronto', 'en-US', false], ['Canada/Pacific', 'en-US', false], ['America/New_York', 'fr-CA', false], ['America/New_York', 'en-US', true], ['Atlantic/Jan_Mayen', 'en-US', false], ['Asia/Tokyo', 'es-EA', false]
   ]
   for (const [zone, language, counted] of places) {
     const { w, got, loaded } = windowWith({ language }, undefined, {})
