@@ -441,3 +441,5 @@ export function createSearch(opener, panel, page) {
   }
   return { open, pad, dress, forget, translate: () => { translate(); if (panel.open) draw() } }
 }
+
+// Timing test only.
