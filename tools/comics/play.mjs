@@ -36,6 +36,8 @@ async function toHand(page, title) {
 async function opened(page) {
   await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
   await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().reader?.ready, { timeout: 20000 })
+  // A book of words says it is ready from the start: it takes taps once the chapter has come and it is open.
+  await page.waitForSelector('.reader.open, .text-reader.open', { timeout: 20000 })
   await wait(500)
 }
 /**

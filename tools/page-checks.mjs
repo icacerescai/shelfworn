@@ -171,6 +171,49 @@ export const PARTS = {
   ]
 }
 
+// The short cases that a request into the version runs, by the areas of tools/what-changed.mjs: parts of the checks above,
+// which stay whole for the run after the merge. The first four are the engine's set: on the PC and on a telephone the shelf
+// comes, a disc opens and sounds, a comic opens and turns its pages, a book opens, and the menu changes what is set.
+/** @type {Record<string, string[]>} */
+export const WORKING = {
+  'working-pc': ['node tools/comics/walk.mjs pc comic'],
+  'working-phone': ['node tools/comics/walk.mjs phone comic'],
+  'working-menu-pc': ['node tools/menu-everywhere.mjs --only pc'],
+  'working-menu-phone': ['node tools/menu-everywhere.mjs --only phone'],
+  'working-keys': ['node tools/keyboard-flow.mjs', 'node tools/controller-flow.mjs'],
+  'working-look-pc': ['node tools/look.mjs --only pc --shots shots/look', 'node tools/contrast.mjs'],
+  'working-look-phone': ['node tools/look.mjs --only phone --shots shots/look'],
+  'working-settings-pc': ['node tools/settings.mjs --only pc'],
+  'working-settings-phone': ['node tools/settings.mjs --only phone'],
+  'working-bar-pc': ['node tools/bar.mjs --only pc'],
+  'working-bar-phone': ['node tools/bar.mjs --only phone'],
+  'working-framing-pc': ['node tools/framing.mjs --only monitor'],
+  'working-framing-phone': ['node tools/framing.mjs --only phone'],
+  'working-reading': ['node tools/comics/late.mjs', 'node tools/comics/epub-pictures.mjs'],
+  'working-reader': ['node tools/reader/check.mjs'],
+  'working-start': ['node tools/signature-short.mjs', 'node tools/signature-skip.mjs', 'node tools/signature-return.mjs'],
+  'working-library': ['node tools/first-language.mjs', 'node tools/one-screen.mjs', 'node tools/returns.mjs'],
+  'working-usage': ['node tools/usage.mjs'],
+  'working-sound': ['node tools/touches.mjs', 'node tools/lyrics.mjs', 'node tools/scratch.mjs', 'node tools/sound-lost.mjs'],
+  'working-shuffle': ['node tools/shuffle.mjs --only pc,phone'],
+  'working-site': ['node web/build.mjs', 'node web/tools/smoke.mjs'],
+  'working-mine': ['node web/build.mjs', 'node web/mine/check.mjs'],
+  'working-android': ['node tools/android.mjs --shots'],
+  'working-search': ['node tools/search-flow.mjs', 'node tools/search-covers.mjs --shots shots/search-covers']
+}
+
+/**
+ * The commands of a part: a whole one, a short case, or `one-<part>-<n>`, a single command of a part with the fetch that it
+ * needs before it. @param {string} name @returns {string[] | undefined}
+ */
+export function commandsOf(name) {
+  const [, part, n] = /^one-(.+)-(\d+)$/.exec(name) ?? []
+  if (!part) return PARTS[name] ?? WORKING[name]
+  const all = PARTS[part] ?? []
+  const at = Number(n)
+  return all[at] ? all.slice(all[at - 1]?.startsWith('git fetch ') ? at - 1 : at, at + 1) : undefined
+}
+
 /**
  * Runs one check. One that failed after GitHub's machine had no room to bring something of the page (browser.mjs) says nothing of the
  * page: it is run again whole, once, and it is said. Any other failure is one at once.
@@ -189,8 +232,11 @@ export function check(command, run = (program, args) => spawnSync(program, args,
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const part = process.argv[2] ?? ''
-  if (!Object.hasOwn(PARTS, part)) throw new Error(`no part is called '${part}': there are ${Object.keys(PARTS).join(', ')}`)
-  for (const command of PARTS[part]) {
+  const commands = commandsOf(part)
+  if (!commands) throw new Error(`no part is called '${part}': there are ${[...Object.keys(PARTS), ...Object.keys(WORKING)].join(', ')}`)
+  // The site is drawn by the processor where there is no card.
+  if (part === 'working-site' || part === 'working-mine') process.env.SOFT = '1'
+  for (const command of commands) {
     console.log(`::group::${command}`)
     const from = performance.now()
     const status = check(command)
