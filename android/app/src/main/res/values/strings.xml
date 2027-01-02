@@ -1,4 +1,6 @@
 <resources>
+    <string name="still_rule_name">Shelfworn · Do Not Disturb</string>
+    <string name="still_why">Allow Do Not Disturb access so Shelfworn can quiet notifications while you listen or read.</string>
     <string name="webview_update">Shelfworn needs Android System WebView version 111 or newer.</string>
     <string name="update">Update</string>
     <string name="fell">Shelfworn closed several times in a row.</string>

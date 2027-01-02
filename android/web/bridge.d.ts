@@ -31,6 +31,8 @@ export type Hello = {
   version: string
   /** As a report of a problem says it: "15 (API 35)" */
   android: string
+  stillAvailable: boolean
+  stillOn: boolean
   /** Of those in PLAYS (server/library/same.mjs), the ones this phone has a decoder for */
   formats: string[]
   now: Now
@@ -83,6 +85,8 @@ export type Orders = {
   full: [{ on: boolean }, {}]
   /** What keeps the screen on while the app is seen: something being read, or a disc that sounds, once asked for in Settings */
   awake: [{ reading: boolean, disc: boolean }, {}]
+  stillBook: [{ on: boolean }, {}]
+  still: [{ on: boolean }, { on: boolean }]
   /** One vibration of so many milliseconds, from 1 to 100. `strength`: from 1 to 255; without it, the phone's own */
   vibrate: [{ ms: number, strength?: number }, {}]
   /** Whether the Back button vibrates, which Android does by itself. It does until it is told */
@@ -98,6 +102,7 @@ export type Answer = { id: number, ok: unknown } | { id: number, error: 'bad' | 
 
 /** What the Android half says without being asked */
 export type Told =
+  | { event: 'still', on: boolean }
   | ({ event: 'now' } & Now)
   | { event: 'trouble', what: 'format' | 'unreadable' | 'file_gone' | 'away' | 'closed' | 'empty_file' | 'failed', trackId: string }
   | { event: 'volume', level: number }

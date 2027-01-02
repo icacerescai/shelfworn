@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var unheard: String? = null
     /** Whether Android ended the last page, or the app with it: swiped away by the person, an app has nothing saved. For the next page. */
     private var returned = false
+    private var askedStill = false
     private var controller: MediaController? = null
     /** How thick the black is, on each side. */
     private var strips = Insets.NONE
@@ -271,6 +272,7 @@ class MainActivity : ComponentActivity() {
                 returned = true
                 fell = detail.didCrash()
                 pickerReply = null
+                Still.book(false)
                 letGo()
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                 view.destroy()
@@ -311,11 +313,12 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == (if (ok) 1 else 0)) emit(JSONObject().put("event", "menu"))
         return true
     }
-    override fun onResume() { super.onResume(); emitNow() }
+    override fun onResume() { super.onResume(); Still.seen(true); if (askedStill) { askedStill = false; Still.choose(true); emit(JSONObject().put("event", "still").put("on", Still.chosen)) }; emitNow() }
+    override fun onPause() { Still.seen(false); super.onPause() }
     override fun onStart() { super.onStart(); deck()?.away(false); awake() }
     override fun onStop() { window.decorView.removeCallbacks(letSleep); letSleep.run(); deck()?.away(true); super.onStop() }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); dress(); emit(JSONObject().put("event", "night").put("on", night())); ViewCompat.requestApplyInsets(frame) }
-    override fun onDestroy() { letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { Still.clear(); letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
 
     private fun isOrigin(uri: Uri) = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443) && uri.userInfo == null
     private fun response(type: String, status: Int, body: ByteArray, headers: Map<String, String> = emptyMap()): WebResourceResponse =
@@ -436,7 +439,7 @@ class MainActivity : ComponentActivity() {
             when (data.getString("do")) {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
-                    .put("formats", formats())
+                    .put("formats", formats()).put("stillAvailable", Still.available).put("stillOn", Still.chosen)
                     .put("now", now()).put("volume", volume()).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("motor", motorOf(motor.hasVibrator(), motor.hasAmplitudeControl()) ?: JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else files.firstPlace())
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
@@ -459,6 +462,15 @@ class MainActivity : ComponentActivity() {
                 "theme" -> { choose(data.getString("theme")); reply(proxy, id, JSONObject()) }
                 "full" -> { require(fills); fill(data.getBoolean("on")); reply(proxy, id, JSONObject()) }
                 "awake" -> { awake(data.getBoolean("reading"), data.getBoolean("disc")); reply(proxy, id, JSONObject()) }
+                "stillBook" -> { Still.book(data.getBoolean("on")); reply(proxy, id, JSONObject()) }
+                "still" -> {
+                    if (data.getBoolean("on") && Still.available && !getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted) {
+                        AlertDialog.Builder(this).setMessage(R.string.still_why).setPositiveButton(android.R.string.ok) { _, _ ->
+                            askedStill = true; startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        }.setNegativeButton(android.R.string.cancel, null).show()
+                    } else Still.choose(data.getBoolean("on"))
+                    reply(proxy, id, JSONObject().put("on", Still.chosen))
+                }
                 "vibrate" -> { vibrate(data.getInt("ms"), if (data.has("strength")) data.getInt("strength") else null); reply(proxy, id, JSONObject()) }
                 "backVibrates" -> { backVibrates = data.getBoolean("on"); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }

@@ -2,6 +2,16 @@
 
 The same page, on a telephone: a small native app shows `src/` in the WebView that Android already has, lets it read the folders the person chose, and makes the sound. There is no Node and no server in it.
 
+## Do Not Disturb while listening or reading
+
+The control is offered from Android 10 (API 29), when an automatic rule gained its own `ZenPolicy` and could be activated with `setAutomaticZenRuleState`. Android 8 and 9 have automatic rules but not a policy of their own, so the control is absent there. On Android 15 and later an app targeting API 35 or later cannot change the global interruption filter directly: Android makes an app-owned rule instead. Newer Android also lets a person change or turn off rules in system settings. Calls and alarms are left unspecified in Shelfworn's policy so the person's own policy applies; system-critical and explicitly exempted notifications can still interrupt. See [automatic rules](https://developer.android.com/reference/android/app/AutomaticZenRule), [notification policy](https://developer.android.com/reference/android/service/notification/ZenPolicy.Builder), and [Android 15 changes](https://developer.android.com/about/versions/15/behavior-changes-15#DND).
+
+After an unexpected process death, a restarted playback service clears the app's rule; an inexact alarm is a fallback. Android may deliver that alarm up to an hour after its trigger, or later with battery restrictions. Force-stop cancels the alarm on Android 15 and later, so the rule is cleared when the person starts Shelfworn again. See [alarm timing](https://developer.android.com/develop/background-work/services/alarms) and [force-stop](https://developer.android.com/about/versions/15/behavior-changes-all#stopped-state).
+
+Windows can detect a focus session, but starting one through its official API requires a limited-access token and a session does not necessarily turn on Do Not Disturb. A web page can post its own notifications but has no equivalent control over the device's other notifications. Neither shows the control. See [Windows focus sessions](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/applifecycle/focus-session), [their limited-access start API](https://learn.microsoft.com/en-us/uwp/api/windows.ui.shell.focussessionmanager.trystartfocussession), and the [web Notifications API](https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API).
+
+With the control off, playback is unchanged: Media3 manages audio focus. A transient loss pauses playback and it resumes when focus returns; Android can instead lower music for a request that permits ducking. The existing device test covers transient and permanent focus loss, not a notification's actual sound level. See [Android's audio focus guidance](https://developer.android.com/media/optimize/audio-focus).
+
 ## Why this way
 
 Three ways were compared in December 2026.

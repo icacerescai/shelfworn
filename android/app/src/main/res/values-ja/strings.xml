@@ -1,4 +1,6 @@
 <resources>
+    <string name="still_rule_name">Shelfworn · サイレント モード</string>
+    <string name="still_why">音楽や読書の間に通知を静かにするため、サイレント モードへのアクセスを許可してください。</string>
     <string name="webview_update">Shelfworn を使うには、「Android システムの WebView」のバージョン 111 以降が必要です。</string>
     <string name="update">アップデート</string>
     <string name="fell">Shelfworn が繰り返し停止しました。</string>
