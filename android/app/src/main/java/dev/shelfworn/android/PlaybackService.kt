@@ -5,7 +5,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -15,7 +17,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.provider.DocumentsContract
+import java.io.File
 
 /** Playback belongs to the service, not to the WebView or its activity. */
 class PlaybackService : MediaSessionService() {
@@ -74,7 +78,8 @@ class PlaybackService : MediaSessionService() {
         }
         val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        session = MediaSession.Builder(this, player).setCallback(callback).setSessionActivity(activity).build()
+        val pictures = ResolvingDataSource.Factory(files) { if (it.uri.scheme == COVER) it.withUri(Uri.fromFile(File(covers(this), it.uri.schemeSpecificPart))) else it }
+        session = MediaSession.Builder(this, player).setBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(pictures).build()).setCallback(callback).setSessionActivity(activity).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
@@ -85,6 +90,13 @@ class PlaybackService : MediaSessionService() {
         var deck: Deck? = null; private set
     }
 }
+
+/**
+ * How a song says which cover is its disc's: this, and the name of a file in `covers`. The session hands the picture itself to
+ * the system, but it also copies the address, and the system goes for a file of its own accord, which in our folder it cannot open.
+ */
+internal const val COVER = "shelfworn-cover"
+internal fun covers(context: Context) = File(context.cacheDir, "artwork")
 
 /** Whether a document is on the drive mounted as /storage/`drive`: its id starts with the drive's own name. */
 internal fun onDrive(document: String, drive: String?): Boolean = document.substringBefore(':').equals(drive, ignoreCase = true)

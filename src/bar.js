@@ -1,7 +1,7 @@
 // The bar under what is in the hand: back at its left, what is its own in the middle, the menu at its right. It is one piece on
 // every screen, and only its middle changes: of a disc, what sounds and what is done with it; of a volume, how far it is read, and those beside it.
 // With nothing in the hand it can offer to go on with what was left: play, and a cross where back is, to forget it.
-import { clock, filled, icon, mark, pct, say, setDisabled, turnedOver, underFinger } from './parts.js'
+import { clock, filled, icon, mark, musicSign, pct, say, setDisabled, turnedOver, underFinger } from './parts.js'
 
 /**
  * What the bar says. `playing`: the disc in the hand is the one that is heard; `place`: seconds of its song, null while it is not
@@ -41,7 +41,8 @@ export function createBar(root, page) {
   const [volumeBefore, volumeAfter] = ['volume-before', 'volume-after'].map(part)
   // Where the bar of what is read has it.
   const volumePlay = part('volume-play')
-  let volumeShape = ''
+  const music = musicSign()
+  volumePlay.append(music.svg)
   play.addEventListener('click', page.play)
   volumePlay.addEventListener('click', page.play)
   volumeBefore.append(icon('volumeBefore'))
@@ -101,8 +102,8 @@ export function createBar(root, page) {
   function drawVolume(now) {
     if (now.music) {
       const to = now.music.playing ? 'pause' : 'play'
-      if (volumeShape !== to) volumePlay.replaceChildren(icon(volumeShape = to))
-      mark(volumePlay, 'aria-label', `${words[to]}. ${now.music.title}`)
+      music.does(to)
+      mark(volumePlay, 'aria-label', `${words[`music_${to}`]}. ${now.music.title}`)
     }
     quality.hidden = true
     say(time, now.said)

@@ -135,7 +135,7 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 .bar.of-volume #place { opacity: 1; pointer-events: none; }
 .bar.of-volume #place::-webkit-slider-thumb { opacity: 0; }
 .bar :is(#words, #read) { grid-area: words; padding: 0 1em; }
-#close-up #words { box-shadow: var(--outline); text-shadow: none; }
+#close-up :is(#words, #read) { box-shadow: var(--outline); text-shadow: none; }
 @media (hover: hover) { #close-up.bar :is(#before, #play, #after, #mute, #volume-before, #volume-after, #volume-play):not(:disabled):hover { background: var(--tone); } }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.5em 1em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
@@ -382,20 +382,21 @@ body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { trans
 :is(#views, #media, :is(#menu, #search-panel) .shows, #first-languages) button[aria-pressed="true"]::before, #tabs [aria-current]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
   content: ""; position: absolute; width: 1.02em; height: 0.3em; margin: calc(0.5lh - 0.96em) 0 0 0.02em; border-radius: 0.05em; background: var(--pink); transform: rotate(-7deg); pointer-events: none;
 }
-/* Full: what is chosen or on, and the one thing there is to do. Its ground and what is on it are said here, together, and nowhere else, and no state says
+/* Full: what is chosen or on, for as long as it is, and any pill with a line while it is pressed. At rest no other is. Its ground and what is on it are said here, together, and nowhere else, and no state says
    one of them without the other: a telephone takes a finger that has gone for a pointer that is still over the button, and with the colour of that its
    word was of the colour of the pill. docs/look.md; tools/pill-states.mjs asks it of every screen. */
 :is(
-  #close-up.bar :is(#read, #words[aria-pressed="true"]), :is(#menu, #settings, #search-panel) .choice:not(.shows) button[aria-pressed="true"], #menu .chip[aria-pressed="true"],
-  #first-themes button[aria-pressed="true"], .solid.main, #search-panel.with-keys .search-result:focus, #search-panel .key:focus
+  :is(#close-up.bar :is(#read, #words), .solid, #note-act, #menu :is(.chip, .now-row, .row-action, .out-row), #settings :is(.step, .set-back), :is(#menu, #settings, #search-panel) .choice:not(.shows) button, #first-themes button, .tut-skip):not([disabled], [aria-disabled="true"]):active,
+  #close-up.bar #words[aria-pressed="true"], :is(#menu, #settings, #search-panel) .choice:not(.shows) button[aria-pressed="true"], #menu .chip[aria-pressed="true"],
+  #first-themes button[aria-pressed="true"], #search-panel.with-keys .search-result:focus, #search-panel .key:focus
 ) { color: var(--night) !important; background: var(--cream) !important; box-shadow: none; text-shadow: none; }
 :is(:is(#menu, #settings, #search-panel) .choice:not(.shows), #first-themes) button[aria-pressed="true"], #menu .chip[aria-pressed="true"], .solid.main { font-weight: 640; }
-:is(#menu .chip[aria-pressed="true"] span, #search-panel.with-keys .search-result:focus :is(strong, small)) { color: inherit !important; } /* these have a colour of their own */
+:is(#menu .chip[aria-pressed="true"] span, #menu :is(.chip, .now-row, .row-action, .out-row):active :is(span, svg), #search-panel.with-keys .search-result:focus :is(strong, small)) { color: inherit !important; } /* these have a colour of their own */
 #close-up :is(svg, span), #more svg, #search-button svg, #help-button svg, #surprise svg, #menu :is(.tbtn, .round, .row-action, .chip) svg { transition: transform var(--press) var(--quick); }
 #close-up button:active :is(svg, span), #more:active svg, #search-button:active svg, #help-button:active svg, #surprise:active svg, #menu :is(.tbtn, .round, .row-action, .chip):active svg { transform: scale(0.94); transition-duration: 0s; }
 /* Under the hand, in the first picture. What is fainter in it is not, for as long as its ground is lighter: here and where a pointer is over it. */
 :is(#views, #media, #menu, dialog) button:not([disabled], .solid):active, #close-up button:active, :is(#fresh, #more, #search-button, #help-button, #surprise):active { --ash: var(--cream); --ash-flat: var(--cream); color: var(--bright); background-color: rgb(var(--ink) / 0.2); transition-duration: 0s; }
-.solid:not([disabled]):active { filter: brightness(0.82); transition-duration: 0s; }
+.solid:active, #note-act:active, .tut-skip:active { transition-duration: 0s; }
 /* It unfolds from the button that opens it, and folds back there. */
 #menu { transform-origin: 100% 0; transform: scale(0.96); }
 #menu[open] { transform: none; transition-timing-function: var(--quick); }

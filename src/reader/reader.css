@@ -64,7 +64,7 @@
 .reader-line > :is(.reader-back, .reader-menu, [aria-expanded]) { background: var(--room); box-shadow: var(--round); }
 .reader-line > button:has(> svg) { width: var(--ring, 44px); padding: 0; }
 /* Full, as all that is on: the ground and what is on it are said together, and no state says one of them without the other (public/style.css). */
-:is(.reader-line > button[aria-expanded="true"], .reader-opt .group button[aria-pressed="true"]) { color: var(--on) !important; background: var(--read) !important; }
+:is(.reader-line > button[aria-expanded="true"], .reader-line > button:not(:has(> svg)):active, .reader-opt .group button:is([aria-pressed="true"], :active), .reader-ask button:active) { color: var(--on) !important; background: var(--read) !important; }
 @media (hover: hover) { .reader-line > button:not([aria-expanded="true"]):hover { background-image: linear-gradient(rgb(var(--lit) / 0.12) 0 0); } }
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
 .reader-line > button[aria-expanded="true"]:focus-visible { outline-offset: 2px; }
