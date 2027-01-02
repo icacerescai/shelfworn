@@ -14,7 +14,7 @@ const STATES = [
   ['pressed, with the keyboard on it', ['hover', 'active', 'focus', 'focus-visible']]
 ]
 
-/** Marks all that is pressed and seen, and says how many they are. What is `disabled` takes no press, and need not be read; all else answers, if only to say why not. Runs in the page. */
+/** Marks all that is pressed and seen, and says how many they are. Runs in the page. */
 function mark() {
   const top = [...document.querySelectorAll('dialog[open]')].filter((d) => !d.parentElement?.closest('dialog')).at(-1) ?? document.body
   const all = [...top.querySelectorAll('button, a[href], summary')].filter((e) => {
@@ -71,6 +71,9 @@ function unread(least) {
     return Math.max(against([0, 0, 0, 1]), against([1, 1, 1, 1]))
   }
   const all = [...document.querySelectorAll('[data-asked]')]
+  // What takes no press while it works is faint meanwhile, as Look again while it reads, and is asked as it is once it does. In the bar nothing rests: all of it answers.
+  const resting = all.filter((e) => e.matches('[aria-disabled="true"]') && !e.closest('#close-up'))
+  for (const e of resting) e.setAttribute('aria-disabled', 'false')
   /** @param {boolean} other */
   const ask = (other) => all.flatMap((e) => {
     if (other && !e.matches('[aria-pressed], [aria-expanded]')) return []
@@ -99,6 +102,7 @@ function unread(least) {
     return [...now, ...ask(true)]
   } finally {
     turn()
+    for (const e of resting) e.setAttribute('aria-disabled', 'true')
   }
 }
 
