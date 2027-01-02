@@ -32,10 +32,11 @@ async function makeVolumes() {
   }
   const words = '<p>The harbour was quiet that morning, and nobody had yet counted the boats, though everyone on the pier had an opinion about how many there ought to be by noon.</p>'
   const chapters = [words.repeat(60), words.repeat(60), '<p>The end.</p>']
-  const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
+  const entry = (/** @type {string} */ name, /** @type {string | Buffer} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
   await writeFile(join(root, 'Salt Road.epub'), bookOf([
-    entry('book.opf', `<package><metadata><title>Salt Road</title><language>en</language></metadata><manifest>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`),
-    ...chapters.map((body, i) => entry(`c${i}.xhtml`, `<html><body>${body}</body></html>`))
+    entry('book.opf', `<package><metadata><title>Salt Road</title><language>en</language></metadata><manifest><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`),
+    ...chapters.map((body, i) => entry(`c${i}.xhtml`, `<html><body>${body}</body></html>`)),
+    entry('cover.jpg', await drawn('<rect width="300" height="440" fill="#7a3b2e"/><text x="150" y="200" font-family="Georgia" font-size="48" text-anchor="middle" fill="#f3e6c8">Salt Road</text>'))
   ]))
   return root
 }
@@ -99,7 +100,7 @@ async function look(where) {
     await open(title)
     for (const n of pages) {
       await run(`void cds.comics.reader().goTo(${n})`)
-      await until(`cds.comics.reader().state().seen.includes(${n}) && cds.comics.reader().state().doing === 'idle'`)
+      await until(`cds.comics.reader().state().seen.includes(${n}) && cds.comics.reader().state().doing === 'none'`)
       await wait(300)
     }
     await shut()
@@ -139,9 +140,16 @@ async function look(where) {
     await read('Harbour 1', 5, 2)
     const at = Number((await placeOf('Harbour 1')).place)
     assert.ok(at === 1 || at === 2, `it was left at ${at}`)
-    await page.evaluateOnNewDocument(() => {
+    const watching = await page.evaluateOnNewDocument(() => {
       const w = /** @type {any} */ (window)
       w.moves = []
+      // On the PC the answer that says its file is there waits, as on a slow disk: the shelf is seen for a while without the bar.
+      const { fetch } = w
+      const slow = new Promise((done) => { w.answers = done })
+      w.fetch = async (/** @type {any[]} */ ...asked) => {
+        if (String(asked[0]).includes('length=1')) await slow
+        return fetch(...asked)
+      }
       new PerformanceObserver((list) => {
         for (const e of /** @type {any[]} */ (list.getEntries())) w.moves.push({ at: e.startTime, what: e.sources.map((/** @type {any} */ s) => s.node?.id || s.node?.parentElement?.id || String(s.node?.nodeName)) })
       }).observe({ type: 'layout-shift', buffered: true })
@@ -161,12 +169,22 @@ async function look(where) {
       }
       requestAnimationFrame(each)
     })
-    await offers('Harbour 1', `${at + 1} / ${PAGES}`)
+    let answers = () => {}
+    if (app.phone) app.phone.files = new Promise((done) => { answers = () => done(null) })
+    await anew()
+    await wait(1500)
+    assert.equal(await isOffered(), false, 'it is offered before its file is known to be there')
+    answers()
+    await page.evaluate(() => /** @type {any} */ (window).answers())
+    await page.waitForSelector('#close-up.of-left:not([hidden]) #play', { visible: true, timeout: 30000 })
+    assert.deepEqual((await says()).slice(0, 2), ['Harbour 1', `${at + 1} / ${PAGES}`])
     await wait(1700)
     const { before, after, moves } = await page.evaluate(() => { const w = /** @type {any} */ (window); return { before: w.before, after: w.after, moves: w.moves.filter((/** @type {any} */ m) => m.at >= w.came - 50) } })
     assert.ok(before?.views, 'the views were there before the bar')
     assert.deepEqual(after, before, 'something moves as the bar comes')
     assert.deepEqual(moves, [], 'the browser says that something moved')
+    await page.removeScriptToEvaluateOnNewDocument(watching.identifier)
+    if (app.phone) app.phone.files = null
     ok('a comic is offered at the page it was left at, and not at the furthest; as the bar comes nothing else moves')
     await shot('comic')
 
@@ -247,10 +265,11 @@ async function look(where) {
 
     await read('Harbour 2', 4)
     const file = join(folder, 'Harbour 2.cbz')
+    const was = Number((await placeOf('Harbour 2')).place) // a telephone that looks at its folders takes it off the shelf meanwhile
     await rename(file, `${file}.away`)
     await nothing('its file is gone')
     await rename(`${file}.away`, file)
-    await offers('Harbour 2', `${Number((await placeOf('Harbour 2')).place) + 1} / ${PAGES}`)
+    await offers('Harbour 2', `${was + 1} / ${PAGES}`)
     ok('with its file gone nothing is offered nor said, and it is offered again once it is back')
 
     await open('Salt Road')
@@ -289,7 +308,8 @@ async function look(where) {
     await nothing('after its cross')
     assert.deepEqual(await placeOf('Harbour 1'), place, 'the page it was left at is kept')
     ok('its cross takes the offer away, and the page stays')
-    assert.deepEqual(app.wrong, [])
+    // Chrome writes down each answer that is a no: the one about the file that was gone is asked for here.
+    assert.deepEqual(app.wrong.filter((said) => !/404 .*\/api\/comic-range\/\w+\?from=0&length=1$/.test(said)), [])
   } catch (error) {
     if (shots) await page.screenshot({ path: join(shots, `${where}-failed.png`) }).catch(() => {})
     throw error
