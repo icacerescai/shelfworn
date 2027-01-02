@@ -3,14 +3,16 @@
 // app's, and the whole screen on one with its camera in it. It says what it saw and takes
 // pictures; only what is sure to be wrong makes it fail. On an emulator with root, with nothing of value on it.
 //
-//   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound | bars | full
+//   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound | bars | full | hidden
 import './own-folder.mjs'
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseArgs } from 'node:util'
+import { parseArgs, promisify } from 'node:util'
+import { countCard, inMB } from './card-memory.mjs'
 import { adbWithin, canSee, centreOf, doorTo, nodesOf, pageAt, until, wait } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { bookOf, zipOf } from './reader/zip.mjs'
@@ -30,7 +32,7 @@ const say = (/** @type {string} */ text) => {
 const wrong = []
 const holds = (/** @type {unknown} */ yes, /** @type {string} */ text) => { say(`${yes ? 'ok   ' : 'WRONG'} ${text}`); if (!yes) wrong.push(text) }
 // --- The page ----------------------------------------------------------------------------------------------
-const { connect, page, close } = doorTo({ adb, shell, app: APP, port: 9334, answer: 90000, where: (url) => url.startsWith('https://appassets'), ms: 60000 })
+const { connect, page, send, close } = doorTo({ adb, shell, app: APP, port: 9334, answer: 90000, where: (url) => url.startsWith('https://appassets'), ms: 60000 })
 // `shown`: and the signature has left, which takes every press while it is over the shelf.
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
@@ -393,6 +395,145 @@ try {
     }
     await again()
     holds((await state()).discs === before, 'with space again, everything is there')
+  }
+
+  // Out of sight it gives back what it drew with, the music goes on without a gap, and back it is as it was. The processor is the
+  // card here, and its memory is outside Android: what Android calls Graphics has little of it. So three things are measured: what the page
+  // asked the card for (the same on any telephone), what Android says, and what the emulator's own process has besides the telephone's memory.
+  if (PART === 'hidden') {
+    await discs(60)
+    const [song, comic] = [join(music, '000 Device', 'Hour'), join(music, 'Read', 'Comics')]
+    await Promise.all([song, comic].map((dir) => mkdir(dir, { recursive: true })))
+    await writeFile(join(song, '01 - Hour.wav'), wavFile(1500, 220))
+    const pages = await Promise.all(covers.slice(0, 12).map(async (name, i) => /** @type {[string, Buffer]} */ ([`0${10 + i}.webp`, await readFile(join(drawn, name))])))
+    for (const n of [1, 2, 3, 4, 5, 6]) await writeFile(join(comic, `Made Up Comic ${n}.cbz`), zipOf([...pages.slice(n), ...pages.slice(0, n)]))
+    await push(music, 'QA')
+    await first()
+    // As large as the screen where it was seen. The quality is held: this machine would go down to the coarsest.
+    await shell('wm size 1080x2400; wm density 440')
+    await connect()
+    await send('Page.enable', {})
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${countCard})()` })
+    await page(() => void setTimeout(() => location.replace('/?sharp=1'), 50))
+    await until(async () => (await state()).shown && page('typeof cardHolds === "function"'), 'the shelf, counted', 120000)
+    await page('cds.tutorial?.skip?.()')
+    await until(async () => (await library('/api/comics')).phase === 'ready', 'the comics, read', 60000)
+    const go = async (/** @type {number} */ to) => { await page(`cds.state.goal = ${to}, cds.wake()`); await until(() => page('cds.state.scroll === cds.state.goal && cds.shown()'), `place ${to}`, 60000) }
+    for (const to of [6, 12, 18, 24]) await go(to)
+    await until(() => page('cds.closeReady()'), 'all of the shelf', 60000)
+    await page(() => void /** @type {any} */ (window).cds.player.play(/** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.title === 'Hour' || a.album === 'Hour' || a.artist === '000 Device').id))
+    await until(async () => (await session()).playing, 'the music')
+    await wait(3000)
+    /** When the song would have begun, by Android's clock: it stays the same while there is no gap. */
+    const began = async () => { const [, at, updated] = /state=PLAYING\(3\), position=(\d+).*?updated=(\d+)/.exec((await shell('dumpsys media_session')).split(`package=${APP}`)[1] ?? '') ?? []; return Number(updated) - Number(at) }
+    const emulator = async () => {
+      const pid = String(await readFile('shots/emulator.pid')).trim()
+      const all = (await readdir('/proc')).filter((p) => /^\d+$/.test(p))
+      let most = 0
+      for (const p of all) {
+        if (!/qemu-system/.test(await readFile(`/proc/${p}/cmdline`, 'utf8').catch(() => ''))) continue
+        const maps = (await readFile(`/proc/${p}/smaps`, 'utf8').catch(() => '')).split(/^(?=[0-9a-f]+-[0-9a-f]+ )/m)
+        const own = maps.filter((m) => Number(/^Size:\s+(\d+)/m.exec(m)?.[1] ?? 0) < 1 << 20).reduce((sum, m) => sum + Number(/^Pss:\s+(\d+)/m.exec(m)?.[1] ?? 0), 0)
+        most = Math.max(most, own >> 10)
+      }
+      return most || `not found, ${pid}`
+    }
+    /** What Chrome says it has on the card, by who asked for it: the largest. */
+    const chrome = async () => {
+      const target = /** @type {any[]} */ (await (await fetch('http://127.0.0.1:9334/json')).json()).find((t) => t.type === 'page')
+      const line = new WebSocket(target.webSocketDebuggerUrl)
+      await new Promise((resolve) => { line.onopen = resolve })
+      /** @type {any[]} */
+      const events = []
+      const heard = /** @type {Map<unknown, (said: any) => void>} */ (new Map())
+      line.onmessage = ({ data }) => { const said = JSON.parse(data); if (said.method === 'Tracing.dataCollected') events.push(...said.params.value); heard.get(said.id ?? said.method)?.(said) }
+      const ask = (/** @type {number} */ id, /** @type {string} */ method, params = {}) => new Promise((resolve) => { heard.set(id, resolve); line.send(JSON.stringify({ id, method, params })) })
+      const limit = (/** @type {Promise<any>} */ what) => Promise.race([what, wait(15000).then(() => ({ error: { message: 'no answer' } }))])
+      const begun = await limit(ask(1, 'Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } }))
+      const dumped = begun.error ? begun : await limit(ask(2, 'Tracing.requestMemoryDump', { levelOfDetail: 'detailed' }))
+      const over = new Promise((resolve) => heard.set('Tracing.tracingComplete', resolve))
+      if (!begun.error) { void ask(3, 'Tracing.end'); await limit(over) }
+      line.close()
+      if (dumped.error) return dumped.error.message
+      /** @type {Map<string, number>} */
+      const sums = new Map()
+      for (const { args } of events) for (const [name, { attrs }] of Object.entries(/** @type {Record<string, any>} */ (args?.dumps?.allocators ?? {}))) {
+        if (!/^(gpu|skia|cc|canvas|media|shared_memory|webgl)/.test(name)) continue
+        const short = name.replace(/0x[0-9a-f]+|\d+/gi, 'N').split('/').slice(0, 4).join('/')
+        sums.set(short, (sums.get(short) ?? 0) + parseInt(attrs?.size?.value ?? '0', 16))
+      }
+      return [...sums].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([name, bytes]) => `${name} ${inMB(bytes)}`).join(', ')
+    }
+    const measure = async () => {
+      const told = await shell(`dumpsys meminfo ${APP}`)
+      const of = (/** @type {RegExp} */ line) => Number(line.exec(told)?.[1] ?? 0) >> 10
+      const asked = await page('cardHolds()')
+      return { page: inMB(asked.all), android: of(/^\s*Graphics:\s+(\d+)/m), egl: of(/EGL mtrack\s+(\d+)/), gl: of(/GL mtrack\s+(\d+)/), dev: of(/Gfx dev\s+(\d+)/), app: of(/TOTAL PSS:\s+(\d+)/), emulator: await emulator(), most: asked.most }
+    }
+    const where = () => page('JSON.stringify({ view: cds.state.view, collection: cds.collection, goal: cds.state.goal, out: cds.state.chosen?.album.id ?? null, lid: Boolean(cds.state.chosen?.opening), holds: cds.comics?.state().holds, page: cds.comics?.reader()?.state().page ?? null })')
+    /** Each picture of a film of the screen, small. @param {string} name */
+    const film = async (name) => {
+      await adb('pull', `/sdcard/${name}.mp4`, join(SHOTS, `${name}.mp4`))
+      const { stdout } = await promisify(execFile)('ffmpeg', ['-v', 'error', '-i', join(SHOTS, `${name}.mp4`), '-vf', 'scale=36:80', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { encoding: 'buffer', maxBuffer: 1 << 28 })
+      return Array.from({ length: Math.floor(stdout.length / 8640) }, (_, i) => stdout.subarray(i * 8640, (i + 1) * 8640))
+    }
+    const apart = (/** @type {Buffer} */ a, /** @type {Buffer} */ b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
+    await page(() => document.addEventListener('visibilitychange', () => {
+      const w = /** @type {any} */ (window)
+      if (document.hidden) return
+      const from = performance.now()
+      requestAnimationFrame(() => setTimeout(() => { w.back = Math.round(performance.now() - from) }))
+    }, { capture: true }))
+    /** @param {string} name @param {string} what */
+    const trip = async (name, what) => {
+      await wait(4000)
+      const [place, shown, song] = [await where(), await measure(), await began()]
+      await shot(`hidden-${name}-1-before`)
+      say(`${what}, shown: ${JSON.stringify(shown)}`)
+      if (name === 'shelf') say(`Chrome, shown: ${await chrome()}`)
+      await shell('input keyevent 3')
+      await wait(8000)
+      const soon = await measure()
+      holds(soon.page > shown.page * 0.95, `${what}: after eight seconds away nothing was let go, ${soon.page} of ${shown.page} MB`)
+      await wait(70000)
+      const hidden = await measure()
+      say(`${what}, hidden: ${JSON.stringify(hidden)}`)
+      if (name === 'shelf') say(`Chrome, hidden: ${await chrome()}`)
+      holds(hidden.page < shown.page * 0.3, `${what}: hidden, the page keeps ${hidden.page} of ${shown.page} MB`)
+      const filming = shell(`screenrecord --time-limit 9 --size 540x1200 /sdcard/${name}.mp4`)
+      await wait(2000)
+      await page('window.back = 0')
+      await start()
+      await filming
+      await shot(`hidden-${name}-2-back`)
+      say(`${what}: its first picture came ${await page('window.back')} ms after it was seen again`)
+      const pictures = await film(name)
+      const [home, last] = [pictures[0], pictures[pictures.length - 1]]
+      // Either the home screen or the app as it was: nothing else in between.
+      const between = pictures.map((p) => Math.min(apart(p, home), apart(p, last)))
+      const worst = Math.max(...between)
+      holds(worst < 12, `${what}: nothing flashes in ${pictures.length} pictures of its return (${worst.toFixed(1)} of 255 at most, picture ${between.indexOf(worst)}; the home screen is ${apart(home, last).toFixed(1)} away)`)
+      holds(await where() === place, `${what}: it is where it was, ${place}`)
+      const gap = Math.abs(await began() - song)
+      holds((await session()).playing && gap < 150, `${what}: the music went on without a gap (${gap} ms)`)
+    }
+    await trip('shelf', 'the shelf')
+    await page(`cds.choose(${await page('Math.round(cds.state.goal)')})`)
+    await until(() => page('cds.state.chosen?.out === 1'), 'the case in the hand', 60000)
+    await page('cds.toggleLid()')
+    await until(() => page('cds.state.chosen?.open === 1 && Boolean(cds.state.chosen.list)'), 'the lid, open', 60000)
+    await trip('case', 'an open case')
+    await page('cds.leave()')
+    await until(() => page('!cds.state.chosen'), 'the shelf again', 60000)
+    await page('cds.showCollection("comics")')
+    await until(() => page('cds.collection === "comics" && cds.comics.state().ready'), 'the comics', 60000)
+    await page('cds.comics.take(cds.comics.items[1], 1)')
+    await until(() => page('cds.comics.state().out?.phase === "held"'), 'one in the hand', 60000)
+    await page('void cds.comics.open()')
+    await until(() => page('document.querySelector(".comic-ask .ways button:last-child")?.click(), cds.comics.reader()?.state().ready && !cds.comics.reader().state().moves'), 'its pages', 60000)
+    await page('cds.comics.reader().turn(1)')
+    await until(() => page('cds.comics.reader().state().page > 0 && !cds.comics.reader().state().moves'), 'its second page', 60000)
+    await trip('comic', 'a comic that is read')
   }
 
   // The bar of the hour, the three buttons and the camera are outside the page, on black strips: nothing to press is to be

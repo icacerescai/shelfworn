@@ -333,7 +333,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.part && format('["{0}"]', inputs.part) || '["shuffle", "book", "folders", "low", "sound", "bars", "full"]') }}
+        part: ${{ fromJSON(inputs.part && format('["{0}"]', inputs.part) || '["shuffle", "book", "folders", "low", "sound", "bars", "full", "hidden"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

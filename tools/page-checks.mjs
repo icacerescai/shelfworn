@@ -165,6 +165,8 @@ export const PARTS = {
   ],
   // The shelf is there though the telephone was asleep while it was made, and whole though its volumes came in parts.
   asleep: [
+    // Out of sight a telephone's app gives back what it drew with, and back it is as it was.
+    'node tools/hidden.mjs',
     'node tools/comics/asleep.mjs',
     'node tools/comics/parts.mjs',
     // The light of a page as the reader takes it from the volume: it is here because this part is short, and that of the memory was full.
