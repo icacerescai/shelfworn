@@ -5,7 +5,7 @@ import { clock, filled, icon, mark, pct, say, setDisabled, turnedOver, underFing
 
 /**
  * What the bar says. `playing`: the disc in the hand is the one that is heard; `place`: seconds of its song, null while it is not
- * the one that sounds; `seeks`: whether it can be taken elsewhere; `quality`: what kind of file it is; `lyrics`: null where there are none to show;
+ * the one that sounds; `seeks`: whether it can be taken elsewhere; `quality`: what kind of file it is; `lyrics`: null where there are none to show, and the button says so when it is pressed;
  * `loud`: how loud all of it is, and null where that is for the buttons of the telephone.
  * @typedef {{ of: 'disc', title: string, quality: string, playing: boolean, place: { at: number, of: number } | null, seeks: boolean, lyrics: boolean | null, loud: { level: number, muted: boolean, language: string } | null }} Heard
  * `part`: how much of it is read, from 0 to 1, and `said`, in words; `before` and `after`: whether its series has another at that side;
@@ -172,7 +172,6 @@ export function createBar(root, page) {
     mark(place, 'aria-valuetext', `${clock(at)} / ${clock(of)}`)
     say(time, of ? `${clock(at)} / ${clock(of)}` : '')
     mark(lyrics, 'aria-pressed', String(Boolean(now.lyrics)))
-    mark(lyrics, 'aria-disabled', String(now.lyrics === null))
     drawLoud(now.loud)
     if (now.playing && seen()) timer = window.setTimeout(draw, EVERY)
   }
