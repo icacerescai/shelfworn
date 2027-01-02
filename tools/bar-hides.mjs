@@ -147,6 +147,8 @@ async function look(name, screen) {
       if (box === '#more') await page.keyboard.press('Escape')
       await page.evaluate((view) => {
         const { cds } = /** @type {any} */ (window)
+        // What the keys left on a button would hold them there.
+        ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur()
         if (cds.state.chosen) cds.leave()
         if (cds.state.view !== view) /** @type {HTMLElement} */ (document.querySelector(`#views button[data-view="${view}"]`))?.click()
       }, was)

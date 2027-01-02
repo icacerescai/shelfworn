@@ -29,4 +29,5 @@ body.controller-connected #choose { display: inline-block; }
   #media { left: calc(var(--pad-left) + 4px); }
 }
 .bare #home { visibility: hidden; }
-:is(.quiet, .coming) #home, body:has(:is(#menu, #settings, #music, #stuck)[open]) #home, body:has(.reader.open, .text-reader.open) #home { opacity: 0; pointer-events: none; }
+.quiet #home { opacity: 0; animation: let-go 0s var(--comes) forwards; }
+.coming #home, body:has(:is(#menu, #settings, #music, #stuck)[open]) #home, body:has(.reader.open, .text-reader.open) #home { opacity: 0; pointer-events: none; }

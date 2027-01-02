@@ -81,7 +81,7 @@ Over them are its name and, at the other end, its file and its time, or how much
 - With the case open it is what a player is for, and the case leaves its room at the foot: without it there would be a hole.
 - It is the same on a telephone, a PC and the page of Shelfworn. All of it goes together, and any touch, the mouse, a key or a controller brings all of it back. The touch does what it does besides: the shelf goes by, the case turns. No line has to say how. Over the words of a song too, where it comes with Lyrics lit, which is the way out of them.
 - It stays while a menu or a panel is open, while the mouse is on it, and while the keys have chosen one of its buttons.
-- It goes out of sight and keeps its room, so nothing that is looked at moves: neither the case, nor the page, nor the words. Out of sight it takes neither a finger nor the keys.
+- It goes out of sight and keeps its room, so nothing that is looked at moves: neither the case, nor the page, nor the words. While it can still be seen, as it fades, a finger on it is for it: it does what it says, and all of it comes back. Out of sight it takes neither a finger nor the keys.
 - The table is `LEAVES`, in `src/hud.js`, and `node tools/bar-hides.mjs` goes through the five.
 
 ## The block and the pill

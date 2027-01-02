@@ -155,7 +155,8 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .web-round.brand svg { width: 46%; height: 46%; }
 .outside :is(#out, #privacy) { visibility: hidden; }
 .bare :is(#out, #privacy), body:has(#views[hidden]) :is(#out, #privacy) { visibility: hidden; }
-:is(.outside, .arriving, .quiet) :is(#out > a, #privacy), body:has(:is(#menu, #settings, #stuck)[open]) :is(#out > a, #privacy), body:has(.reader.open, .text-reader.open) #privacy { opacity: 0; pointer-events: none; }
+.quiet :is(#out > a, #privacy) { opacity: 0; animation: let-go 0s var(--comes) forwards; }
+:is(.outside, .arriving) :is(#out > a, #privacy), body:has(:is(#menu, #settings, #stuck)[open]) :is(#out > a, #privacy), body:has(.reader.open, .text-reader.open) #privacy { opacity: 0; pointer-events: none; }
 #menu .out-row { display: none; }
 
 #licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
