@@ -4946,3 +4946,5 @@ lookBack()
 void waitVisible(8000).then(dress)
 void watchLibrary()
 void watchComics()
+
+// Timing test only.
