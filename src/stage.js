@@ -741,6 +741,19 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     quick.dispose()
     quick = null
   }
+  /**
+   * Something else covers all of it, for minutes: what it is drawn on is given back, until the next `resize`. What is drawn stays on the card.
+   * Without a card Chrome never gives back what a canvas took before it changed its size, so there the canvas stays.
+   */
+  function unseen() {
+    shed()
+    fine.resize(1, 1, 0, false)
+    made = ''
+    if (isSoftware(name)) return
+    renderer.setSize(1, 1, false)
+    renderer.setRenderTarget(null)
+    renderer.clear() // the page takes its new size with a picture
+  }
 
   /**
    * Draws light or not from now on, as it would have from the start: the buffers are made again, of the other
@@ -1740,5 +1753,5 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, plasticUnder, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, unseen, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, plasticUnder, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }
