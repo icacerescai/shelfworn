@@ -11,7 +11,7 @@ import { build } from 'esbuild'
 import { buildPage } from '../../android/web/build.mjs'
 import { createApp } from '../../server/app.mjs'
 import { openEpub } from '../../server/library/comics/epub.mjs'
-import { zipOf } from './zip.mjs'
+import { bookOf } from './zip.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const temp = await mkdtemp(join(tmpdir(), 'shelfworn-book-security-'))
@@ -26,9 +26,7 @@ const entry = (/** @type {string} */ name, /** @type {string | Buffer} */ body) 
 let browser
 try {
   const epub = join(temp, 'hostile.epub')
-  await writeFile(epub, zipOf([
-    entry('mimetype', 'application/epub+zip'),
-    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  await writeFile(epub, bookOf([
     entry('book.opf', '<package><metadata><title>Test</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="next.xhtml" media-type="application/xhtml+xml"/><item id="pic" href="pic.png" media-type="image/png"/></manifest><spine><itemref idref="one"/><itemref idref="two"/></spine></package>'),
     entry('one.xhtml', `<html><body>${hostile}</body></html>`),
     entry('next.xhtml', '<html><body><p id="end">Second chapter</p></body></html>'),

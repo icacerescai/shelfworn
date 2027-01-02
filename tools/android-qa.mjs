@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { adbWithin, canSee, centreOf, doorTo, nodesOf, pageAt, until, wait } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { bookOf, zipOf } from './reader/zip.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { part: { type: 'string', default: 'folders' }, app: { type: 'string', default: 'dev.shelfworn.app' } } })
 const [APP, PART] = [values.app, values.part]
@@ -407,9 +407,7 @@ try {
     await pdf(join(read, 'Made Up Papers.pdf'), 6, 60)
     await writeFile(join(read, 'Comics', 'Made Up Comic.cbz'), zipOf(await Promise.all(covers.slice(0, 6).map(async (name, i) => /** @type {[string, Buffer]} */ ([`00${i}.webp`, await readFile(join(drawn, name))])))))
     const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
-    await writeFile(join(read, 'Made Up Words.epub'), zipOf([
-      entry('mimetype', 'application/epub+zip'),
-      entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+    await writeFile(join(read, 'Made Up Words.epub'), bookOf([
       entry('book.opf', '<package><metadata><title>Made Up Words</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>'),
       entry('one.xhtml', `<html><body><h1>One</h1>${'<p>Written for this, and long enough to go over the end of a line. It goes on a little more.</p>'.repeat(80)}</body></html>`)
     ]))

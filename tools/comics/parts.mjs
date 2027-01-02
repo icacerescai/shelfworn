@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
 import { COMICS, openPhone } from '../made-phone.mjs'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 import { askComics, wait } from './app.mjs'
 import { SEE, tapFolder } from '../folders.mjs'
 
@@ -22,9 +22,7 @@ const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @t
 /** One comic and one book more. @param {number} n */
 async function add(n) {
   await writeFile(join(root, `Harbour ${String(n).padStart(2, '0')}.cbz`), zipOf(Array.from({ length: 6 }, (_, i) => /** @type {[string, Buffer]} */ ([`${i}.jpg`, cover]))))
-  await writeFile(join(root, `Book ${n}.epub`), zipOf([
-    entry('mimetype', 'application/epub+zip'),
-    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  await writeFile(join(root, `Book ${n}.epub`), bookOf([
     entry('book.opf', `<package><metadata><title>Book ${n}</title></metadata><manifest><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>`),
     ['cover.jpg', cover],
     entry('one.xhtml', '<html><body><p>Written for this.</p></body></html>')
