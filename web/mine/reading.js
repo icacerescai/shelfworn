@@ -40,8 +40,8 @@ export const follow = (around) => new Promise((done, failed) => {
       const n = music.discs + comics.volumes
       const [read, total] = [music.read + comics.read, music.total + comics.total]
       const looking = music.phase === 'looking' || comics.phase === 'looking'
-      // Until there is a total there is no bar: an empty one that does not move looks stuck, and the number says it goes on.
-      bar.hidden = looking || !total
+      // A bar that does not move looks stuck: there is none until there is a total, nor once it is full.
+      bar.hidden = looking || read >= total
       if (!bar.hidden) Object.assign(bar, { max: total, value: read })
       say(looking && !n ? fill(words.looking, { n: Math.max(music.files, answered) }) : fill(words.reading, { n, read, total }))
       const ready = [music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')
@@ -53,6 +53,7 @@ export const follow = (around) => new Promise((done, failed) => {
         done({ n, music: Boolean(music.discs || (!ready && music.total)), comics: Boolean(comics.volumes || (!ready && comics.total)), why: shut ? 'denied' : some ? 'unread' : 'none', covers: kept })
       }
       if (ready) {
+        if (n) say(words.opening)
         hears.close()
         return page.mark('whole read')
       }

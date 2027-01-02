@@ -261,6 +261,7 @@ let unread = true
 const fromBefore = []
 const readBefore = away ? Promise.resolve() : painters.kept((id, kept) => { if (unread) fromBefore.push({ id, kept }) })
 const stage = await createStage(canvas, {
+  watched: () => Boolean(document.getElementById('signature')),
   doubles: albums.some(isDouble),
   phone: handheld,
   light: (card) => lightWith(valuesOf(video, card, weak)),
