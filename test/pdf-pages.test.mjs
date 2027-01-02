@@ -75,7 +75,12 @@ const open = () => (session = createPdfSession({ id: 'made-up', pages: PAGES }, 
 /** How many times it was opened: each begins at the start of the file. */
 let openings = 0
 /** What comes of it, or that nothing does. @param {Promise<unknown>} asked @param {number} [ms] */
-const comes = (asked, ms = 5000) => Promise.race([asked.then(() => 'a page', () => 'no page'), new Promise((resolve) => setTimeout(resolve, ms, 'nothing, ever'))])
+const comes = (asked, ms = 5000) => {
+  /** @type {NodeJS.Timeout | undefined} */
+  let late
+  // The timer that is left would keep the process for as long as it still has to run.
+  return Promise.race([asked.then(() => 'a page', () => 'no page'), new Promise((resolve) => { late = setTimeout(resolve, ms, 'nothing, ever') })]).finally(() => clearTimeout(late))
+}
 
 for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['comes cut short', short]])) {
   test(`a page of a PDF fails when a part of it ${what}, and is there when asked for again`, { timeout: 60000 }, async () => {
@@ -223,7 +228,10 @@ test('a PDF is opened once for its cover, for the page it opens at and for its r
   assert.equal(openings, before + 1)
 })
 
-test('a PDF of more than a thousand pages in one list is read a few parts at a time, and no more of it once it is shut', { timeout: 60000 }, async () => {
+// Its first page takes about 6 s, and has taken more than 40 on a runner where the other tests took up to eight times as
+// long as they do. The wait is there to tell a page that never comes, so it is far above that.
+const LONG = 150000
+test('a PDF of more than a thousand pages in one list is read a few parts at a time, and no more of it once it is shut', { timeout: 2 * LONG + 60000 }, async () => {
   // Each page is in a piece of its own, and pdf.js asks for all of them before it gives any. Android refuses what comes after a thousand.
   file = madeUpPdf(Infinity, 1200, 66000)
   let [now, most, asked] = [0, 0, 0]
@@ -239,19 +247,22 @@ test('a PDF of more than a thousand pages in one list is read a few parts at a t
     return fetch(url)
   }
   answer = whole
+  const waited = (/** @type {unknown} */ came) => `${came}, waiting for its first page: ${asked} parts asked for, of more than 1200, and ${now} of them not yet come`
   try {
     const pdf = open()
-    assert.equal(await comes(pdf.picture(0), 40000), 'a page')
+    const first = await comes(pdf.picture(0), LONG)
+    assert.equal(first, 'a page', waited(first))
     assert.ok(asked > 1200, `${asked} parts`)
     assert.ok(most <= 6, `${most} at once`)
     await pdf.close()
     asked = 0
     const other = open()
-    const page = comes(other.picture(0), 40000)
+    const page = comes(other.picture(0), LONG)
     await some
     const then = asked
     await other.close()
-    assert.equal(await page, 'no page')
+    const shut = await page
+    assert.equal(shut, 'no page', waited(shut))
     await new Promise((resolve) => setTimeout(resolve, 100))
     assert.ok(asked <= then + 6, `${asked - then} parts more once it was to be shut`)
   } finally {

@@ -103,8 +103,6 @@ export function planFor(changed) {
   return { groups: GROUPS.filter((group) => groups.has(group)), parts: Object.keys(PARTS).filter((part) => parts.has(part)) }
 }
 
-/** Requests into this branch run the short cases of what they touch, and each merge into it runs everything. */
-const VERSION = 'icacerescai/shelfworn-054'
 const ENGINE = ['working-pc', 'working-phone', 'working-menu-pc', 'working-menu-phone']
 const MENUS = ['working-menu-pc', 'working-menu-phone']
 const LOOK = ['working-look-pc', 'working-look-phone', 'working-framing-pc', 'working-framing-phone']
@@ -174,8 +172,14 @@ export function workingPlanFor(changed) {
   return { groups: GROUPS.filter((group) => groups.has(group)), parts: [...parts] }
 }
 
+/** The branch of a version, by its three digits: icacerescai/shelfworn-054 is that of 0.5.4. */
+const BRANCH = String.raw`icacerescai/shelfworn-(\d)(\d)(\d)`
+
+/** The version a branch is that of, or nothing. Requests into it run the short cases of what they touch, and each merge into it runs everything. @param {string} branch */
+const versionOf = (branch) => new RegExp(`^${BRANCH}$`).exec(branch)?.slice(1).join('.') ?? ''
+
 /** Where changes come together: main, and the branch of a version. */
-const TOGETHER = /^(main|icacerescai\/shelfworn-\d{3})$/
+export const TOGETHER = new RegExp(`^(main|${BRANCH})$`)
 
 /**
  * Whether a pull request leaves its checks for later, so that a change is not put to the same test three times: one on top of
@@ -185,14 +189,15 @@ const TOGETHER = /^(main|icacerescai\/shelfworn-\d{3})$/
 export const waits = (base, head) => !TOGETHER.test(base) || (base !== 'main' && TOGETHER.test(head))
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { BASE = 'main', HEAD = '', GITHUB_OUTPUT } = process.env
+  const { BASE = 'main', HEAD = '', GITHUB_OUTPUT, GITHUB_REF_NAME = '', GITHUB_REF_TYPE } = process.env
   const changed = process.argv.includes('--all') ? [] : readFileSync(0, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean)
-  const working = changed.length > 0 && BASE === VERSION
+  const working = changed.length > 0 && versionOf(BASE) !== ''
   const later = !working && changed.length > 0 && waits(BASE, HEAD)
   const { groups, parts } = working ? workingPlanFor(changed) : later ? { groups: [], parts: [] } : planFor(changed)
   console.log(`${changed.length ? `${changed.length} files changed` : 'Everything'}: ${groups.join(', ') || 'only what runs for every change'}`)
   if (parts.length) console.log(`Of the page: ${parts.join(', ')}`)
   if (working) console.log(`Left for the run after the merge: ${[...Object.keys(PARTS), ...GROUPS].filter((it) => it !== 'page' && !parts.includes(it) && !groups.some((group) => group === it)).join(', ') || 'nothing'}`)
   if (later) console.log(`NOT the rest: ${TOGETHER.test(HEAD) ? `the complete run is asked for once, with: gh workflow run check.yml --ref ${HEAD}` : `it is checked when it comes into a version, and this goes on top of ${BASE}`}`)
-  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, [...GROUPS.map((group) => `${group}=${groups.includes(group)}\n`), `parts=${JSON.stringify(parts)}\n`].join(''))
+  // The version of the branch this is run on, which the trials say.
+  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, [...GROUPS.map((group) => `${group}=${groups.includes(group)}\n`), `parts=${JSON.stringify(parts)}\n`, `version=${GITHUB_REF_TYPE === 'branch' ? versionOf(GITHUB_REF_NAME) : ''}\n`].join(''))
 }

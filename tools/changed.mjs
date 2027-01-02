@@ -4,6 +4,7 @@
 //   npm run changed
 import { execFileSync, spawn } from 'node:child_process'
 import { PARTS } from './page-checks.mjs'
+import { TOGETHER } from './what-changed.mjs'
 
 const MOST = 120 // seconds: no check of the page starts after them
 const from = performance.now()
@@ -12,7 +13,7 @@ const git = (/** @type {string[]} */ ...args) => execFileSync('git', args, { enc
 
 // What it goes on top of: main or a version, whichever has the fewest changes left to it.
 const [base] = git('for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin')
-  .filter((name) => /^origin\/(main|icacerescai\/shelfworn-\d{3})$/.test(name))
+  .filter((name) => name.startsWith('origin/') && TOGETHER.test(name.slice('origin/'.length)))
   .map((name) => ({ name, ahead: Number(git('rev-list', '--count', `${name}..HEAD`)) }))
   .sort((a, b) => a.ahead - b.ahead)
 const changed = [...git('diff', '--name-only', '--no-renames', '--merge-base', base.name), ...git('ls-files', '--others', '--exclude-standard')]
