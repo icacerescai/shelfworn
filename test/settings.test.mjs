@@ -8,8 +8,8 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
   general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
-  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'full', 'awake', 'shelfRows', 'guides', 'preset', 'fine', ...KEYS],
-  sound: ['touches', 'opening', 'touchLevel'],
+  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'full', 'awake', 'shelfRows', 'guides', 'zoomViews', 'preset', 'fine', ...KEYS],
+  sound: ['touches', 'opening', 'touchLevel', 'vibration'],
   reading: ['side', 'light', 'sound', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
@@ -21,7 +21,7 @@ const THERE = {
 const now = () => ({
   playing: false, sounds: '', place: null, seeks: true, level: 0.8, muted: false,
   video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
-  zoom: 1, canZoomOut: true, canZoomIn: true, zoomed: true, full: false, canFill: true, order: 'artist', guides: false, touches: true, opening: true, touchLevel: 0.7, lyrics: null,
+  zoom: 1, canZoomOut: true, canZoomIn: true, zoomed: true, full: false, canFill: true, order: 'artist', guides: false, touches: true, opening: true, touchLevel: 0.7, vibration: 0.5, lyrics: null,
   folders: true, comics: true, medium: 'music', collection: 'music', media: ['all', 'music', 'comics', 'books'], tastes: { light: 0.35, sound: 0.6 },
   text: { size: 19, margin: 'medium', leading: 1.62, font: 'serif', theme: 'warm' }, worn: { on: true, level: 0.5 }, reports: true, guide: true, language: 'en', unopened: 3
 })
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, usage: { on: () => false, turn: note('usage'), last: () => [] }, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), shelfRows: note('shelfRows'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), openingSound: note('openingSound'), awake: note('awake'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
+  const page = /** @type {any} */ ({ act, usage: { on: () => false, turn: note('usage'), last: () => [] }, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), shelfRows: note('shelfRows'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), vibration: note('vibration'), zoomViews: note('zoomViews'), openingSound: note('openingSound'), awake: note('awake'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
   return { page, asked, at: (/** @type {'en' | 'es' | 'ja'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -72,6 +72,8 @@ test('a section with nothing real in it does not appear', () => {
   assert.equal(seen({ media: ['comics'] }, 'skin'), false, 'and the case is that of a disc')
   assert.equal(seen({ media: ['music'] }, 'folders'), true, 'the first comic can be added')
   assert.equal(seen({ unopened: 0 }, 'unopened'), false)
+  assert.equal(seen({ vibration: undefined }, 'vibration'), false, 'where nothing vibrates, there is nothing to choose')
+  assert.equal(seen({ vibration: 0, touches: false }, 'vibration'), true, 'off it is still there, and the sounds are apart')
   for (const [fingers, keyboard] of [[true, false], [true, true], [false, true]]) {
     const at = { ...pretend().at(), fingers, keyboard }
     assert.deepEqual([row('gestures').shown(at), row('keys').shown(at)], [fingers, keyboard], 'a telephone lists what the fingers do, and keys only with a keyboard')
@@ -101,6 +103,8 @@ test('each row says how it is, and asks the page for the change', () => {
     ['touches', false, true, ['act.touches']],
     ['opening', false, true, ['openingSound', false]],
     ['touchLevel', 0.2, 0.7, ['touchVolume', 0.2]],
+    ['vibration', 0.9, 0.5, ['vibration', 0.9]],
+    ['zoomViews', true, false, ['zoomViews', true]],
     ['light', 0.1, 0.35, ['taste', 'light', 0.1]],
     ['sound', 0, 0.6, ['taste', 'sound', 0]],
     ['side', 'rtl', 'auto', ['side', 'rtl']],

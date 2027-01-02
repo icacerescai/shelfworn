@@ -30,11 +30,12 @@ export function loudnessOf({ loud, over }, { level, muted }, playing, music = nu
  *   sound: { level: number, muted: boolean }, now: { playing: boolean }, on: () => boolean,
  *   open: () => Promise<{ context: AudioContext, files: Parameters<typeof soundIn>[1] }>, music?: () => number | null,
  *   vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, rest?: number, clock?: () => number, level?: () => number,
+ *   feel?: (ms: number) => void,
  *   doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null
- * }} app `open`: the audio and the recordings; `music`: how loud the disc is now, as `loudnessOf` wants it;
+ * }} app `vibrate`: with each sound that is heard; `feel`: instead of it, whether there is a sound or not; `open`: the audio and the recordings; `music`: how loud the disc is now, as `loudnessOf` wants it;
  *   `rest`: milliseconds without one after which the audio sleeps
  */
-export function createTouches({ sound, now, on, open, music = () => null, vibrate, still, rest = 15000, clock = () => performance.now(), level = () => 1, doc = typeof document === 'undefined' ? null : document }) {
+export function createTouches({ sound, now, on, open, music = () => null, vibrate, feel: felt, still, rest = 15000, clock = () => performance.now(), level = () => 1, doc = typeof document === 'undefined' ? null : document }) {
   /** @type {{ context: AudioContext, feel: ReturnType<typeof createFeedback> } | null} */
   let ears = null
   /** @type {Promise<void> | null} */
@@ -72,8 +73,11 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
 
   /** @param {import('./feedback.js').Name} name @param {{ volume?: { pages?: number | null, text?: boolean } } | null} [thing] */
   function did(name, thing = null) {
-    if (!on() || doc?.hidden || clock() - last < (name === 'next' ? ONE_NEXT : ONE)) return
+    if ((!on() && !felt) || doc?.hidden || clock() - last < (name === 'next' ? ONE_NEXT : ONE)) return
     last = clock()
+    const action = browseAction(thing, name, take++)
+    felt?.(action.feel)
+    if (!on()) return
     wake()
     if (!ears) {
       const asked = clock()
@@ -82,14 +86,12 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
         if (on() && !doc?.hidden && clock() - asked < LATE && ears) {
           wake()
           const ready = ears
-          const action = browseAction(thing, name, take++)
           void ready.context.resume().then(() => clock() - asked < LATE && ready.feel(name, action))
         }
       })
       return
     }
     const { context, feel } = ears
-    const action = browseAction(thing, name, take++)
     if (context.state === 'running') return feel(name, action)
     const asked = clock()
     void context.resume().then(() => !doc?.hidden && clock() - asked < LATE && feel(name, action))

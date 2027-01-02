@@ -101,6 +101,7 @@ export const shelf = {
   spines: true,
   dim: 0.85, // so many tops in a line would be one white band
   rows: 1,
+  ends: true,
   lift: () => room.lift,
   guide: [{ at: [-7.1, 6.6, 0], right: [0, 0, 1], up: [0, 1, 0], left: 0.5 }],
   place,

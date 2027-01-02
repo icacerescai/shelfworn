@@ -5,8 +5,8 @@ import { seeded } from './art.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM } from './verses.js'
-import { ACROSS, albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, only, pacedTo, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, shelfSize, frameIn, standBack, pullOf, viewOf, windowOn } from './layouts.js'
-import { FARTHEST, seenBy, settled, slack } from './zoom.js'
+import { ACROSS, albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, only, pacedTo, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, shelfSize, frameIn, spotOf, standBack, strideOf, pullOf, viewOf, windowOn } from './layouts.js'
+import { bringing, FARTHEST, farthestIn, heavier, seenBy, settled, slack } from './zoom.js'
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { askForget, createForget } from './forget.js'
@@ -41,6 +41,7 @@ import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { effectsLevel, effectsOn } from './effects.js'
+import { createVibration, levelFrom } from './vibration.js'
 import { createGlass } from './glass.js'
 import { createLoudness } from './loudness.js'
 import { createReopen, placeIn } from './reopen.js'
@@ -1127,8 +1128,10 @@ function stepZoom(dt) {
 
 /** The picture never shows what is outside of it, and there is always some case in its middle. */
 function holdZoom() {
-  const most = zoom.toZ === normalSize() ? 0 : slack(zoom.toZ, farthest()) // at normal size it is in the middle
-  const [x0, y0, x1, y1] = stage.extent(placed.slice(0, 1))
+  const { size, y } = normal()
+  if (zoom.toZ === size) return void Object.assign(zoom, { toX: 0, toY: y })
+  const most = slack(zoom.toZ, farthest())
+  const [x0, y0, x1, y1] = stage.extent(state.chosen ? placed.slice(0, 1) : placed)
   const within = (/** @type {number} */ v, /** @type {number} */ from, /** @type {number} */ to) =>
     Math.max(-most, -Math.max(0, to) * zoom.toZ, Math.min(most, -Math.min(0, from) * zoom.toZ, v))
   zoom.toX = within(zoom.toX, x0, x1)
@@ -1137,7 +1140,7 @@ function holdZoom() {
 
 /** Moves the closer picture, in half pictures. @param {number} x @param {number} y @param {boolean} [softly] instead of with the hand */
 function moveZoom(x, y, softly = false) {
-  if (!inspecting() || zoom.toZ === normalSize()) return
+  if (!zooms() || zoom.toZ === normalSize()) return
   const { toX, toY } = zoom
   zoom.toX += x
   zoom.toY += y
@@ -1150,7 +1153,28 @@ function moveZoom(x, y, softly = false) {
   wake()
 }
 
-const pullNow = () => pullOf(viewOf(state.view), aspect(), canvas.clientWidth, canvas.clientHeight)
+/** While the discs go by, the closer picture goes along so that the one in front is in sight, whatever moves them. */
+function keepFront() {
+  if (state.chosen || !zooms() || zoom.toZ === normalSize() || fingers.pinching()) return
+  const [x, y] = spotOf(viewOf(state.view), aspect())
+  Object.assign(zoom, { toX: bringing(x, zoom.toZ, zoom.toX), toY: bringing(y, zoom.toZ, zoom.toY) })
+  holdZoom()
+  nearSoon()
+}
+/** How many times farther than as the view is framed a hand goes now, across and down. @param {number} [scale] what a pixel across takes, against the view's own @returns {[number, number]} */
+function heavy(scale = 1) {
+  if (state.chosen || !zooms()) return [1, 1]
+  const view = viewOf(state.view)
+  const size = Math.max(1, normalSize())
+  const [across, down] = strideOf(view, aspect())
+  const pull = pullOf(view, aspect(), canvas.clientWidth, canvas.clientHeight)
+  return [heavier(zoom.z / size, (across * size * canvas.clientWidth) / 2, pull[0] * (view.rows ? 1 : scale)), heavier(zoom.z / size, (down * size * canvas.clientHeight) / 2, pull[1])]
+}
+/** How many places a hand takes with each pixel, across and down. @param {number} [scale] as for `heavy` @returns {[number, number]} */
+function pullNow(scale = 1) {
+  const [pull, [across, down]] = [pullOf(viewOf(state.view), aspect(), canvas.clientWidth, canvas.clientHeight), heavy(scale)]
+  return [pull[0] / across, pull[1] / down]
+}
 
 /** Of the view that has them, also while going to another. */
 const ROWS = Math.max(0, ...VIEWS.map((v) => v.rows ?? 0))
@@ -1190,10 +1214,12 @@ function closest(cases) {
 
 /** The words of a song are beside its case, and not under it: the two are one thing that already fills the window. */
 const wordsBeside = () => Boolean(state.chosen?.reading) && !reading().stacked
-/** Only what is taken out and shut is looked at closer or farther: the shelf is framed, and an open case stays put. */
-const inspecting = () => Boolean(state.chosen && turns(state.chosen))
-/** The farthest that goes: with the words beside it, no farther than normal. */
-const farthest = () => (wordsBeside() ? 1 : FARTHEST)
+/** Whether the views are brought closer and farther too: asked for in Settings, and off for who never did. */
+let zoomsViews = remember('zoom-views') === 'on'
+/** What is taken out and shut is looked at closer or farther, and an open case stays put. The shelf is framed, but for who asked for more. */
+const zooms = () => (state.chosen ? turns(state.chosen) : zoomsViews && !state.then && !snake.on && !serpent.here() && !comics?.holds())
+/** The farthest that goes: with the words beside a case, no farther than normal. */
+const farthest = () => (!state.chosen ? farthestIn(viewOf(state.view), aspect(), normalSize()) : wordsBeside() ? 1 : FARTHEST)
 /** What the margin and the rows of buttons take of the window: asked of the page once for each shape of it. @type {Parameters<typeof frameIn>[3] | null} */
 let rowsTaken = null
 function takenNow() {
@@ -1219,12 +1245,12 @@ function closestAt(places = []) {
 }
 
 /**
- * Brings what is taken out closer, or further, about a point of the picture. @param {number} times @param {number} x @param {number} y from -1 to 1
+ * Brings what is taken out, or the view, closer or further about a point of the picture. @param {number} times @param {number} x @param {number} y from -1 to 1
  * @param {boolean} [held] by fingers, which it follows at once
  * @returns {number} how much of `times` there was room for
  */
 function zoomBy(times, x, y, held = false) {
-  if (!inspecting()) return 1
+  if (!zooms()) return 1
   const page = [((x + 1) / 2) * canvas.clientWidth, ((1 - y) / 2) * canvas.clientHeight]
   const under = stage.pick(placed, page[0], page[1])
   const was = zoom.asked
@@ -1237,7 +1263,7 @@ function zoomBy(times, x, y, held = false) {
   if (held) Object.assign(zoom, { z: zoom.toZ, x: zoom.toX, y: zoom.toY })
   nearSoon()
   wake()
-  if (times > 1) usage.note('feature', 'closer')
+  if (times > 1 && state.chosen) usage.note('feature', 'closer')
   return zoom.asked / was
 }
 
@@ -1247,6 +1273,13 @@ function zoomRest(atOnce = false) {
   Object.assign(zoom, { toZ: size, toX: 0, toY: y, asked: size }, atOnce ? { z: size, x: 0, y } : {})
   nearSoon()
   wake()
+}
+
+/** The shelf is as it is framed, also while something is out in front of it. */
+function frameShelf() {
+  if (!state.chosen) return zoomRest(true)
+  const { size, y } = framed()
+  Object.assign(other, { z: size, toZ: size, asked: size, x: 0, toX: 0, y, toY: y })
 }
 
 let nearTimer = 0
@@ -1395,6 +1428,7 @@ function step(/** @type {number} */ dt) {
       if (restful.matches) state.fade = 1
     }
   } else state.fade = Math.min(1, state.fade + dt / EXIT)
+  if (state.scroll !== state.goal || state.side) keepFront()
   // With less motion, what is on its way is there.
   // One taken out leaves its place slower than it comes, or it would be swung past the hand.
   const pace = state.goal === state.thrown || state.chosen ? PACE.glide : PACE.step
@@ -1691,7 +1725,7 @@ function endsNow() {
   const much = mix.shelf ** 2
   if (much < 0.004) return null
   const { frame, back } = shelfRows.room()
-  return { ...frame, across: (frame.across * back) / (back + shelfAside), far: frame.far + shelfAside, much, normal: normalSize() }
+  return { ...frame, across: (frame.across * back) / (back + shelfAside), far: frame.far + shelfAside, much, normal: shelfSize(aspect()) }
 }
 /** How much one stands out from the shelf, as the one in front. @param {number} slot */
 function litAt(slot) {
@@ -2675,7 +2709,8 @@ function choose(/** @type {number} */ slot) {
     if (state.chosen || state.then || !comics || comics.holds()) return
     state.goal = slot
     comics.take(volume, slot) // it is heard as the paper it is, and not as a case
-    if (touching() && !restful.matches) shake?.(12)
+    if (vibration) vibration.feel(12)
+    else if (touching() && !restful.matches) shake?.(12)
     return wake()
   }
   if (!state.then) takeOutOf(rows.album(slot), slot)
@@ -2729,7 +2764,11 @@ function goToGroup(by) {
 /** How loud what the hand does is, from 0 to 1, and whether it is heard at all. */
 const touchLevel = () => effectsLevel(remember)
 const touching = () => effectsOn(remember)
-const shake = matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (/** @type {number} */ ms) => navigator.vibrate(ms) : null
+/** The telephone's own motor, in the Android app: how strong it is has its own slider, apart from the sounds. */
+const motor = /** @type {{ shelfworn?: { motor?: import('./vibration.js').Motor | null } }} */ (globalThis).shelfworn?.motor
+const vibration = motor ? createVibration(motor, { level: levelFrom(remember('vibration'), touching()), still: () => restful.matches, keep: (level) => remember('vibration', String(level)) }) : null
+/** In a browser, which only says how long: it goes with the sounds. */
+const shake = !motor && matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (/** @type {number} */ ms) => navigator.vibrate(ms) : null
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
   sound, now,
@@ -2743,6 +2782,7 @@ const touches = createTouches({
   },
   music: () => player.loudness?.() ?? null,
   vibrate: shake,
+  feel: vibration?.feel,
   still: () => restful.matches
 })
 touches.prepare()
@@ -3262,9 +3302,11 @@ function letGo(along, down) {
   const smaller = Math.min(1, zoom.z)
   /** As fast as takes it there, when that is not as far as the hand threw it. @param {number} speed @param {number} far */
   const enough = (speed, far) => (speed * far > 0 ? Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(far) * PACE.glide * 1.25) : 0)
+  // Closer, a hand takes fewer of them along, but throws as many.
   const narrow = pullScale(canvas.clientWidth)
+  const [across, below] = heavy(narrow)
   if (down) {
-    const lines = Math.max(-ROWS_THROWN, Math.min(ROWS_THROWN, restFor(state.side, down / smaller)))
+    const lines = Math.max(-ROWS_THROWN, Math.min(ROWS_THROWN, restFor(state.side, (down * below) / smaller)))
     if (lines) changeRow(lines)
     state.sideSpeed = enough(down / smaller, -state.side)
   }
@@ -3272,7 +3314,7 @@ function letGo(along, down) {
   const left = hand.left * along > 0 && performance.now() - hand.since < AGAIN ? hand.left : 0
   hand.left = 0
   // In rows a narrow window does not hurry the case under the finger, only the throw.
-  const throws = along * (viewOf(state.view).rows ? narrow : 1)
+  const throws = along * across * (viewOf(state.view).rows ? narrow : 1)
   state.goal = isShelf() ? shelfRows.thrown(state.scroll + left, throws / smaller) : restFor(state.scroll + left, throws / smaller)
   state.speed = enough(along / smaller, state.goal - state.scroll)
   state.thrown = state.speed || state.sideSpeed ? state.goal : null // a hand that stopped first only puts it right
@@ -3373,7 +3415,7 @@ const fingers = createTouchGestures({
   view: () => ({
     // A volume in the hand is a case that is shut: it is turned, comes closer, and a tap on it is the next step.
     chosen: state.chosen !== null || inHand() !== null, turns: !state.chosen || turns(state.chosen), opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then) || hand.caught,
-    width: canvas.clientWidth, height: canvas.clientHeight, pull: pullNow(), rows: viewOf(state.view).rows ?? 0
+    width: canvas.clientWidth, height: canvas.clientHeight, pull: pullNow(pullScale(canvas.clientWidth)), rows: viewOf(state.view).rows ?? 0
   }),
   pick: under,
   onList: (x, y) => listUnder(x, y) !== null,
@@ -3431,7 +3473,7 @@ const fingers = createTouchGestures({
   wake
 })
 const scratch = bindScratch(canvas, player, now, {
-  wake, fingers, project: stage.roundDisc, restful: () => restful.matches,
+  wake, fingers, project: stage.roundDisc, restful: () => restful.matches, feel: vibration?.feel,
   tap: playOrPause, grabbed: () => usage.note('feature', 'turn by hand'),
   open: () => !state.then && state.chosen?.opening && state.chosen.open > 0.9 && placed[0]?.seen ? placed[0] : null
 })
@@ -3527,7 +3569,7 @@ canvas.addEventListener('pointermove', (e) => {
   const c = state.chosen
   if (hand.moves && inHand()) return
   if (hand.moves) {
-    canvas.classList.toggle('dragging', zoom.toZ > 1)
+    canvas.classList.toggle('dragging', zooms() && zoom.toZ !== normalSize())
     return moveZoom((2 * dx) / canvas.clientWidth, (-2 * dy) / canvas.clientHeight)
   }
   if (hand.far < SLACK) return
@@ -3685,11 +3727,17 @@ function enter() {
   else toggleLid()
 }
 
-/** The keys zoom about the middle of the case close up. They stop at normal. @param {number} times */
+/** About the middle of the case close up, or about the case in front, where no pointer says. @param {number} times */
+function zoomFront(times) {
+  const front = state.chosen ? undefined : placed[slots.indexOf(Math.round(state.goal))]
+  const { x, y } = front ? stage.discAt(front) : { x: 0, y: 0 }
+  zoomBy(times, Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)))
+}
+/** The keys stop at normal. @param {number} times */
 function zoomKey(times) {
   const normal = normalSize()
   if ((zoom.asked - normal) * (zoom.asked * times - normal) < 0) times = normal / zoom.asked
-  zoomBy(times, 0, 0)
+  zoomFront(times)
 }
 
 const browse = (/** @type {1 | -1} */ by) => {
@@ -3709,7 +3757,7 @@ const browse = (/** @type {1 | -1} */ by) => {
 /** One step back: what is wrong and in sight is closed, then what the bar offers is put away, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
   if (stopPick() || comics?.back() || notices.close() || putAway()) return true
-  if (zoom.toZ > normalSize()) zoomRest()
+  if (zoom.toZ > normalSize() || (zooms() && !state.chosen && zoom.toZ !== normalSize())) zoomRest()
   else if (state.chosen?.opening) toggleLid()
   else if (state.chosen) leave()
   else return tutorial.skip()
@@ -3888,6 +3936,7 @@ const panels = {
     wake()
   },
   inHand: () => state.chosen !== null || Boolean(comics?.holds()),
+  zooms: () => zooms() && !state.chosen,
   /** The search, asked for with a controller. */
   search(controller) {
     if (!isOut() && !comics?.holds()) void searchPanel?.open(controller)
@@ -3897,7 +3946,8 @@ const panels = {
     // Up looks from above: the top of the thing comes forward.
     const [yaw, pitch] = [x * dt * 2.2, -y * dt * 1.6]
     if (inHand()) return comics?.nudge(yaw, pitch)
-    if (!state.chosen || !turns(state.chosen)) return
+    if (!state.chosen) return void zoomFront(Math.exp(x * dt * 1.5))
+    if (!turns(state.chosen)) return
     pinHere()
     state.chosen.yaw += yaw
     state.chosen.pitch += pitch
@@ -3971,7 +4021,13 @@ const panels = {
     remember('awake', on ? 'on' : 'off')
     screenOn()
   }),
+  zoomViews(on) {
+    zoomsViews = on
+    remember('zoom-views', on ? 'on' : 'off')
+    if (!on) frameShelf()
+  },
   left: () => leftFiles,
+  vibration: vibration ? (level) => vibration.set(level) : undefined,
   touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
   shuffle: (to) => setShuffle(modeFrom(to)),
@@ -3999,7 +4055,7 @@ const panels = {
       light: themed ? isLight() : undefined,
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       chapters: Boolean(comics?.reader()?.chapters()), playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, shelfRows: shelfRows.count(), folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, shelfRows: shelfRows.count(), zoomViews: zoomsViews, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), vibration: restful.matches ? undefined : vibration?.level(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -4344,10 +4400,7 @@ function reshape() {
   stage.reshape()
   // Another window is framed anew. What is looked at closer is left as it is.
   rowsTaken = null
-  if (state.chosen) {
-    const { size, y } = framed()
-    Object.assign(other, { z: size, toZ: size, asked: size, x: 0, toX: 0, y, toY: y })
-  } else zoomRest(true)
+  frameShelf()
   clearTimeout(still)
   still = window.setTimeout(async () => {
     const now = still

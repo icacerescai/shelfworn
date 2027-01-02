@@ -40,6 +40,8 @@ export type Hello = {
   night: boolean
   /** Whether it takes the whole screen, as it was left the last time; null on a television, which has no bars to take away */
   full: boolean | null
+  /** What moves it: `strength`, a motor that can be told how strong; `length`, one that is only told how long; null, none */
+  motor: 'strength' | 'length' | null
   /** A folder chosen while Android had ended the app behind the picker: nobody was there to hear it */
   chosen: string | null
   /** Whether Android ended the page before this one, or the app with it, and not the person */
@@ -81,6 +83,10 @@ export type Orders = {
   full: [{ on: boolean }, {}]
   /** What keeps the screen on while the app is seen: something being read, or a disc that sounds, once asked for in Settings */
   awake: [{ reading: boolean, disc: boolean }, {}]
+  /** One vibration of so many milliseconds, from 1 to 100. `strength`: from 1 to 255; without it, the phone's own */
+  vibrate: [{ ms: number, strength?: number }, {}]
+  /** Whether the Back button vibrates, which Android does by itself. It does until it is told */
+  backVibrates: [{ on: boolean }, {}]
   leave: [{}, {}]
   /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
   update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]

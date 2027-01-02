@@ -128,7 +128,7 @@ Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la reco
 
 ### Tamaño
 
-Cada vista se acomoda sola a tu ventana, y no hay nada que ajustar. Lo que quieras mirar de cerca lo tomas en la mano: ahí una caja o un tomo cerrado se puede acercar, y la página que estás leyendo también. Con una caja acercada, mantén `Ctrl` y arrastra para mover la imagen.
+Cada vista se acomoda sola a tu ventana. Lo que quieras mirar de cerca lo tomas en la mano: ahí una caja o un tomo cerrado se puede acercar, y la página que estás leyendo también. Con una caja acercada, mantén `Ctrl` y arrastra para mover la imagen.
 
 ### Gamepad
 
@@ -146,7 +146,7 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | Palanca derecha, arriba y abajo | Volumen, sin nada afuera, y en el menú y los lectores |
 | Palanca derecha, con una caja o un tomo cerrado en la mano | Mirarlo desde todos lados: arriba, abajo y a los costados |
 
-Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. En un lector *Acercar* es un botón de su barra. Con algo cerrado en la mano, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujas, y hacia arriba se mira desde arriba. En el estante, un empujón que empezó de costado no hace nada. Con una caja abierta no hace nada. Si sacas o guardas algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
+Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. En un lector *Acercar* es un botón de su barra. Con algo cerrado en la mano, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujas, y hacia arriba se mira desde arriba. Con una caja abierta no hace nada. Si sacas o guardas algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
 
 ## Tus archivos y tu conexión
 

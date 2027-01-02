@@ -35,6 +35,7 @@ import { TURNED } from '../tray.js'
  *   guide?: Spot[],
  *   whole?: boolean,
  *   alone?: boolean,
+ *   ends?: boolean,
  *   deep?: number,
  *   lift?: () => number,
  * }} View
@@ -46,7 +47,7 @@ import { TURNED } from '../tray.js'
  *   many, and are gone over both ways
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
  *   case in focus is seen from side to side in a tall window too, from further back; `alone`: it shows one thing at a
- *   time, which fills what is free of the window; `deep`: its row goes away from the eye: more cases
+ *   time, which fills what is free of the window; `ends`: its rows end where the window does, and it is never seen from farther than it is framed; `deep`: its row goes away from the eye: more cases
  *   each side, beyond the share of what more is seen, for each time more; `lift`: how far up the whole picture goes, in half pictures at size 1: the eye is over what it looks at, and nothing leans
  */
 

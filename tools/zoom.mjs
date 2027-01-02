@@ -1,6 +1,7 @@
 // What zooms and what does not, in a hidden browser: on the page of the Android app with two fingers, and on the
 // PC's with Ctrl and the wheel and the keys. No view is brought closer or farther: each is framed for its window,
-// and a size saved before changes nothing. A case taken out and shut is looked at closer or farther, and open it
+// and a size saved before changes nothing. With the switch of Settings on, every view is, and has its framing back at
+// each way out of it. The slider of the vibration is tried on the same telephone. A case taken out and shut is looked at closer or farther, and open it
 // is at its size again.
 //
 //   node tools/zoom.mjs [--shots]
@@ -50,7 +51,7 @@ const tools = (page) => {
 }
 
 async function telephone() {
-  const { page, port, wrong, close } = await openPhone({ discs: 60 })
+  const { page, phone, port, wrong, close } = await openPhone({ discs: 60 })
   const { until, rests, shot, shown, keys } = tools(page)
   const cdp = await page.createCDPSession()
   /** Two fingers, side by side, that go from so far apart to so far. @param {number} x @param {number} from @param {number} to */
@@ -134,6 +135,80 @@ async function telephone() {
     assert.equal((await rests('the case again')).toZ, 1, 'a size of before was kept')
     ok('a case taken out and shut goes closer and farther with two fingers, open it does not, and no size is kept')
 
+    await back()
+    await until((s) => !s.out, 'back to the shelf')
+    const press = (/** @type {string} */ id) => page.evaluate((id) => {
+      const { cds } = /** @type {any} */ (window)
+      cds.settings.open(id === 'vibration' ? 'sound' : 'appearance')
+      const row = /** @type {HTMLElement} */ (document.querySelector(`#settings [data-set="${id}"]`))
+      if (id !== 'vibration') row.click()
+      const is = row.getAttribute('aria-checked') ?? row.querySelector('input')?.value
+      return { is, kept: localStorage.getItem(id === 'vibration' ? 'vibration' : 'zoom-views') }
+    }, id)
+    const closed = () => page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
+    const show = (/** @type {string} */ view) => page.evaluate((view) => /** @type {any} */ (window).cds.show(view), view)
+    assert.deepEqual(await press('zoomViews'), { is: 'true', kept: 'on' })
+    await closed()
+    await page.reload()
+    await shown()
+    await rests('opened again')
+    for (const view of ['skewed', 'wave', 'shelf', 'floor', 'crate']) {
+      await show(view)
+      const framed = await rests(view)
+      const near = await pinch(196, 120, 220)
+      assert.ok(near.toZ > framed.toZ * 1.2 && !near.out, `${view} came no closer: ${framed.toZ} to ${near.toZ}`)
+      await shot(`phone-${view}-closer`)
+      assert.equal(await back(), true, 'Back is for the zoom first')
+      const again = await rests('Back')
+      assert.deepEqual([again.toZ, again.x, again.y], [framed.toZ, framed.x, framed.y], `${view}: Back gives it its framing`)
+      const far = await pinch(196, 300, 60)
+      assert.ok(view === 'shelf' ? far.toZ === framed.toZ : far.toZ < framed.toZ * 0.95, `${view} went no farther, or the Shelf did: ${framed.toZ} to ${far.toZ}`) // its rows end where the window does
+      await shot(`phone-${view}-farther`)
+    }
+    await show('skewed')
+    assert.equal((await until((s) => s.z === usual, 'another view')).toZ, usual, 'a view that is come to has its framing')
+    await pinch(196, 120, 260)
+    await takeOut()
+    await back()
+    await until((s) => !s.out, 'put back')
+    assert.equal((await rests('put back')).toZ, usual, 'what was taken out and put back leaves the view framed')
+    await pinch(196, 120, 220)
+    assert.deepEqual(await press('zoomViews'), { is: 'false', kept: 'off' })
+    await closed()
+    assert.equal((await rests('off again')).toZ, usual, 'turned off, the view is framed at once')
+    assert.equal((await pinch(196, 120, 260)).toZ, usual, 'and two fingers do nothing again')
+    ok('asked for, every view goes closer and farther with two fingers, and Back, another view or a disc put back frame it again')
+
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
+    assert.deepEqual(await press('vibration'), { is: '0.5', kept: '0.5' }, 'it starts as it was')
+    const feel = async (/** @type {number} */ level) => {
+      phone.felt = []
+      await wait(120)
+      await page.$eval('#settings [data-set="vibration"] input', (e, level) => {
+        const input = /** @type {HTMLInputElement} */ (e)
+        input.value = String(level)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }, level)
+      await wait(120)
+      return phone.felt
+    }
+    assert.deepEqual(await feel(1), [{ ms: 30, strength: 255 }])
+    assert.ok(Number((await feel(0.2))[0]?.strength) < 200, 'softer')
+    assert.deepEqual([await feel(0), phone.backVibrates], [[], false], 'off is off, for Back too')
+    await closed()
+    phone.motor = 'length'
+    await page.reload()
+    await shown()
+    assert.deepEqual(await press('vibration'), { is: '0', kept: '0' }, 'it is remembered')
+    assert.deepEqual(await feel(1), [{ ms: 30 }], 'a telephone that cannot be told how strong vibrates a little longer')
+    await closed()
+    phone.motor = null
+    await page.reload()
+    await shown()
+    await press('vibration')
+    assert.equal(await page.$eval('#settings [data-set="vibration"]', (e) => e.getClientRects().length), 0, 'with no motor there is no slider')
+    ok('the vibration has its slider, which is felt as it is dragged, is remembered, and is not there where nothing vibrates')
+
     assert.deepEqual(wrong, [], 'the page complained')
   } catch (error) {
     await shot('failed-phone')
@@ -183,6 +258,38 @@ async function computer() {
     await page.keyboard.press('Escape')
     await until((s) => !s.out, 'back to the shelf')
     ok('a case taken out and shut goes closer and farther, and open it does not')
+
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('appearance'))
+    await page.click('#settings [data-set="zoomViews"]')
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
+    for (const key of ['1', '2', '3', '4', '5']) {
+      await keys(key)
+      const framed = await rests('the view rests')
+      await wheel(-100, 4)
+      const near = await rests('closer')
+      assert.ok(near.toZ > framed.toZ * 1.2, `view ${key} came no closer with the wheel`)
+      await keys('ArrowRight')
+      const along = await until((s) => s.z === s.toZ && Number.isInteger(s.goal) && s.goal === framed.goal + 1, 'along the shelf, closer')
+      assert.equal(along.toZ, near.toZ, 'going along changes no size')
+      await keys('0')
+      const again = await rests('0')
+      assert.deepEqual([again.toZ, again.x, again.y], [framed.toZ, framed.x, framed.y], `view ${key}: 0 frames it again`)
+      await keys('-', '-')
+      const far = (await rests('farther')).toZ
+      assert.ok(key === '3' ? far === framed.toZ : far < framed.toZ * 0.95, `view ${key} went no farther, or the Shelf did`)
+      await keys('Escape')
+      assert.equal((await rests('Escape')).toZ, framed.toZ, `view ${key}: Escape frames it again`)
+      await keys('ArrowLeft')
+      await rests('where it was')
+    }
+    const before = (await rests('before the stick')).toZ
+    await page.evaluate(() => {
+      const pad = { index: 0, id: 'made up', connected: true, mapping: 'standard', axes: [0, 0, 1, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
+      navigator.getGamepads = () => /** @type {any} */ ([pad])
+      dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }))
+    })
+    await until((s) => s.toZ > before * 1.2, 'the right stick brings the view closer')
+    ok('asked for, on a PC every view goes closer and farther with Ctrl and the wheel, the keys and the right stick')
   } catch (error) {
     await shot('failed-pc')
     throw error

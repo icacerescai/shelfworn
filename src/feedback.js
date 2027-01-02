@@ -24,7 +24,7 @@ export const ACTIONS = /** @satisfies {Record<string, Action>} */ ({
 /** @typedef {keyof typeof ACTIONS} Name */
 
 /** Milliseconds between one vibration and the next: closer, they are a buzz. */
-const APART = 90
+export const APART = 90
 
 /**
  * @param {{ play: (action: Action) => boolean, vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, now?: () => number }} how

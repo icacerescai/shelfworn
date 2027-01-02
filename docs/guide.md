@@ -128,7 +128,7 @@ With the words of a song beside its case, the wheel or a drag over them goes alo
 
 ### Size
 
-Each view frames itself to your window, and there is nothing to set. What you want to look at closely you take in your hand: a closed case or volume can be brought closer there, and a page you are reading can be zoomed. With a case brought closer, hold `Ctrl` and drag to move the picture.
+Each view frames itself to your window. What you want to look at closely you take in your hand: a closed case or volume can be brought closer there, and a page you are reading can be zoomed. With a case brought closer, hold `Ctrl` and drag to move the picture.
 
 ### Gamepad
 
@@ -146,7 +146,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | Right stick, up and down | Volume, with nothing taken out, and in the menu and the readers |
 | Right stick, with a closed case or volume in your hand | Look around it: up, down and sideways |
 
-The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. In a reader *Zoom* is a button of its bar. With something closed in your hand the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On the shelf, a push that began sideways does nothing. On an open case it does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
+The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. In a reader *Zoom* is a button of its bar. With something closed in your hand the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On an open case it does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
 
 ## Your files and your connection
 

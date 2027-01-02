@@ -1516,9 +1516,11 @@ void main() {
     }
     if (view.frame && !under && !alone) {
       const { across, soft, low, high, under: below, over: above, much, normal } = view.frame
-      ends.uniforms.uFrame.value.set(across, 0, low, high)
-      ends.uniforms.uSoft.value.set(Math.max(soft, 0.001), below, above)
-      ends.uniforms.uZoom.value.set(z / normal, view.zoom.x, view.zoom.y)
+      // Its sides are the window's, however large the picture is seen; its foot and its top are the picture's.
+      const larger = z / normal
+      ends.uniforms.uFrame.value.set(across / larger, -view.zoom.x / larger, low, high)
+      ends.uniforms.uSoft.value.set(Math.max(soft, 0.001) / larger, below, above)
+      ends.uniforms.uZoom.value.set(larger, view.zoom.x, view.zoom.y)
       ends.uniforms.uMuch.value = much
       renderer.render(past, flat)
     }

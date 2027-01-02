@@ -47,6 +47,7 @@ A text with something put in it is a whole sentence with its own order: `{all} �
 | spine | 背表紙 | Of books, and understood for a case |
 | volume, of a series | 巻 | 前の巻, 次の巻. Where it is any book or comic, 本 |
 | volume, of sound | 音量 | As Windows and Android |
+| vibration | 振動 | バイブレーション is Android's, and three times as long |
 | comic | コミック | The word of a bookshop's shelf, and it takes in those of other countries. マンガ is said beside it where a folder is asked for. Doubtful |
 | book | 本 | 書籍 is for a shop or an office |
 | collection | コレクション | |
@@ -54,6 +55,7 @@ A text with something put in it is a whole sentence with its own order: `{all} �
 | folder | フォルダー | Windows and NeeView |
 | view | 表示形式 | 表示 alone is also showing, and full screen; 並べ方 is too near 並び順, the order |
 | Cascade, Wave, Shelf, Crate, Floor | 重ね, 波, 棚, 箱, 床 | Things one sees. カスケード, ウェーブ, シェルフ, ボックス, フロア are three times as long and do not fit on a telephone. Doubtful |
+| zoom | 拡大, and 拡大、縮小する where it goes both ways | |
 | read | 読む | |
 | reading, as a section | 読書 | |
 | chapters | 目次 | The list of them is a table of contents |
