@@ -125,9 +125,9 @@ export function maskTexture(image, anisotropy) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ night?: string, light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean }} [how] `night`: its ground when the page is dark; `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
+ * @param {{ night?: string, light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean, watched?: () => boolean }} [how] `watched`: whether something else is drawn while this starts, which must not be held up; `night`: its ground when the page is dark; `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
  */
-export async function createStage(canvas, { night: byNight = NIGHT, light: modest = () => false, phone = false, taken, given, doubles = false } = {}) {
+export async function createStage(canvas, { night: byNight = NIGHT, light: modest = () => false, phone = false, taken, given, doubles = false, watched = () => true } = {}) {
   /** What is where nothing is drawn. */
   const ground = new Vector3()
   const grounded = () => void ground.set(...lit(isLight() ? CREAM : byNight))
@@ -1416,7 +1416,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     // Not with three's own compileAsync: if the card goes meanwhile that breaks, and what waits for it waits for ever.
     const waits = () => [...materials].some((m) => /** @type {any} */ (renderer.properties.get(m)).currentProgram?.isReady() === false)
     while (!lost && waits()) await new Promise((resolve) => setTimeout(resolve, 10))
-    await done()
+    // With nobody else drawing it is for nothing: given no picture to make, the card says it is done only a quarter of a second later, each time.
+    if (watched()) await done()
   }
   /**
    * Until the card has done what it was given. As the page starts there is a lot of it, and whoever else draws, as the
