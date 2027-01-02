@@ -2115,7 +2115,7 @@ function controls() {
   if ($('close-up').hidden && (c || volume || left)) hud.come(FIRST)
   else if ($('views').hidden !== out || wasOpen !== Boolean(c?.opening)) hud.come()
   wasOpen = Boolean(c?.opening)
-  $('views').hidden = out
+  overShelf(out)
   $('close-up').hidden = !(c || volume || left)
   $('read').hidden = !volume
   bar?.draw() // before anybody asks how much room it takes
@@ -2125,10 +2125,7 @@ function controls() {
   for (const b of $('views').querySelectorAll('button')) press(b, b.dataset.view === state.view)
   drawMedia()
   const picks = words[`surprise_${collection}`]
-  const die = document.getElementById('surprise')
-  die?.setAttribute('aria-label', picks)
-  die?.setAttribute('title', picks)
-  die?.toggleAttribute('hidden', out || !things().length)
+  for (const name of ['aria-label', 'title']) document.getElementById('surprise')?.setAttribute(name, picks)
   caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? OWN_TITLE
   if (!running) document.title = caption
 }
@@ -2142,21 +2139,31 @@ const isOut = () => Boolean(state.chosen || comics?.holds())
 
 /** Whether the words of a song were beside the case, as the buttons were last told. */
 let wordsOut = false
-/** How they were the last time, and how far down the menu's reaches in its corner: beside the words of a song a case stays under there. */
-let [buttonsWere, corner] = ['', 0]
+/** How far down the menu's reaches in its corner: beside the words of a song a case stays under there. */
+let corner = 0
+/**
+ * All of it goes at once, or comes. The page is measured before, and never between one and the next: a measure begins the fade
+ * of those already told, and the one told after it began a picture later, which a slow machine shows for as long as it stands still.
+ * @param {boolean} out
+ */
+function overShelf(out) {
+  const [more, search, help, die] = ['more', 'search-button', 'help-button', 'surprise'].map((id) => document.getElementById(id))
+  if (out && more && !more.hidden) corner = more.getBoundingClientRect().bottom
+  $('views').hidden = out
+  for (const e of [more, search, help]) e?.toggleAttribute('hidden', out)
+  die?.toggleAttribute('hidden', out || !things().length)
+}
+
+/** How they were the last time. */
+let buttonsWere = ''
 /**
  * With something in the hand the menu leaves its corner, and a case takes their room. The menu is then in the row
  * under it, with Back.
  */
 function buttonsAway() {
-  const held = isOut()
-  const are = `${held} ${wordsOut}`
+  const are = `${isOut()} ${wordsOut}`
   if (are === buttonsWere) return
   buttonsWere = are
-  const more = document.getElementById('more')
-  document.getElementById('search-button')?.toggleAttribute('hidden', held)
-  if (more && !more.hidden) corner = more.getBoundingClientRect().bottom
-  for (const e of [more, document.getElementById('help-button')]) e?.toggleAttribute('hidden', held)
   if (spared) spared = freeNow()
   drawTutorial()
 }
