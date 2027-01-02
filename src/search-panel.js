@@ -1,3 +1,4 @@
+// Timing example: one line in the search screen.
 // Searching the names already on this device. The circle of the magnifying glass stretches into the field; what is found
 // is read on something solid under it; and with a controller there is a keyboard of the same glass at the foot.
 import { ordered, orderSays, ordersFor } from './order.js'
