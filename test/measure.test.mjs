@@ -87,6 +87,7 @@ test('a browser that asks not to be followed starts off, and then the switch of 
 
 test('how many there are is told in ranges', () => {
   assert.deepEqual([0, 1, 10, 11, 100, 101, 1000, 1001].map(bucket), ['0', '1-10', '1-10', '11-100', '11-100', '101-1000', '101-1000', '1000+'])
+  assert.deepEqual(allowed('folder', { did: 'nothing' }), { did: 'nothing' })
   assert.deepEqual(allowed('folder_holds', { discs: 12 }), {})
   assert.equal(typeof holds, 'function')
 })
