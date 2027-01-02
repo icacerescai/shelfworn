@@ -41,7 +41,8 @@ async function look(name, screen) {
   const is = (/** @type {string} */ what, ms = 30000) => page.waitForFunction(what, { timeout: ms })
   /** Whether what governs this place is seen. What is read has its own. */
   const SEEN = `(document.body.classList.contains('reader-bar-on') || (window.cds.comics?.holds() !== 'reading' && [...document.querySelectorAll('#close-up, #views')].some((e) => e.checkVisibility() && Number(getComputedStyle(e).opacity) > 0.99)))`
-  const GONE = `!document.body.classList.contains('reader-bar-on') && (window.cds.comics?.holds() === 'reading' || [...document.querySelectorAll('#close-up, #views')].every((e) => !e.checkVisibility() || Number(getComputedStyle(e).opacity) < 0.01))`
+  // And their fade has ended: until then they still take a finger.
+  const GONE = `!document.body.classList.contains('reader-bar-on') && (window.cds.comics?.holds() === 'reading' || [...document.querySelectorAll('#close-up, #views')].every((e) => !e.checkVisibility() || (Number(getComputedStyle(e).opacity) < 0.01 && e.getAnimations().every((a) => a.playState === 'finished'))))`
   const comes = (ms = 3000) => is(SEEN, ms).then(() => true, () => false)
   const leaves = (ms = LONGEST + 4000) => is(GONE, ms).then(() => true, () => false)
   /** What is looked at: where the case is and how large, the words beside it, and the page. */
@@ -114,6 +115,51 @@ async function look(name, screen) {
     console.log(wrong.some((w) => w.startsWith(at)) ? `BAD ${at}, touched` : `ok  ${at}: any touch brings them and does what it does`)
   }
 
+  /**
+   * What can still be seen is for the finger: pressed half way out, a button does what it says and they come back. The fade
+   * is held there, so that it is the same on any machine.
+   */
+  async function fading() {
+    const had = wrong.length
+    // GitHub's machines ask for less movement, and then there is no fade to press during.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
+    for (const [what, on, box] of [['the button of the menu', '#more', '#more'], ['a view', '#views button[aria-pressed="false"]', '#views']]) {
+      await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(3000))
+      await is(`!document.body.matches('.quiet, .coming') && getComputedStyle(document.querySelector('${box}')).opacity === '1'`)
+      const was = await page.evaluate(() => /** @type {any} */ (window).cds.state.view)
+      const held = await page.evaluate((on, box) => {
+        const button = /** @type {HTMLElement} */ (document.querySelector(on))
+        const around = /** @type {HTMLElement} */ (document.querySelector(box))
+        // A tap on nothing sends them away.
+        ;/** @type {any} */ (window).cds.hud.tapped()
+        for (const fade of around.getAnimations({ subtree: true })) {
+          fade.pause()
+          fade.currentTime = 80
+        }
+        const r = button.getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, opacity: Number(getComputedStyle(around).opacity) }
+      }, on, box)
+      assert.ok(held.opacity > 0.3 && held.opacity < 0.8, `${what} is not half way out: ${held.opacity}`)
+      await page.touchscreen.tap(held.x, held.y)
+      const does = box === '#more' ? "document.querySelector('#menu[open]')" : `window.cds.state.view !== '${was}'`
+      const did = await is(does, 3000).then(() => true, () => false)
+      const after = await page.evaluate(() => { const { state } = /** @type {any} */ (window).cds; return { discOut: Boolean(state.chosen), resting: document.body.classList.contains('quiet') } })
+      if (!did || after.discOut || after.resting) wrong.push(`${name}, fading: ${what} at ${held.opacity.toFixed(2)} opacity: ${JSON.stringify({ did, ...after })}`)
+      // As it was, for what is looked at next.
+      if (box === '#more') await page.keyboard.press('Escape')
+      await page.evaluate((view) => {
+        const { cds } = /** @type {any} */ (window)
+        // What the keys left on a button would hold them there.
+        ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur()
+        if (cds.state.chosen) cds.leave()
+        if (cds.state.view !== view) /** @type {HTMLElement} */ (document.querySelector(`#views button[data-view="${view}"]`))?.click()
+      }, was)
+      await is(`!document.querySelector('dialog[open]') && !window.cds.state.chosen && !window.cds.state.then && window.cds.state.view === '${was}'`)
+    }
+    await page.emulateMediaFeatures([])
+    console.log(wrong.length > had ? `BAD ${wrong.slice(had).join('\nBAD ')}` : `ok  ${name}: half way out, a button is still for the finger`)
+  }
+
   /** @param {keyof typeof LEAVES} place */
   async function check(place) {
     const at = `${name}, ${place}`
@@ -173,7 +219,10 @@ async function look(name, screen) {
       await page.mouse.move(on.x, 200, { steps: 4 })
     }
     await check('explore')
-    if (screen.mobile) await touched('explore')
+    if (screen.mobile) {
+      await touched('explore')
+      await fading()
+    }
 
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
     await is('window.cds.state.chosen && !window.cds.state.then')

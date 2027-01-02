@@ -57,11 +57,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #foot #views { position: relative; left: auto; bottom: auto; translate: none; font-size: inherit; }
 #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
 .quiet :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { opacity: 0; }
-/* And the row they are in at the foot: it took the finger that was to bring them. */
-:is(.quiet, .coming) :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { pointer-events: none; }
+/* What rests is for the finger for as long as it is seen: it lets go when its fade has ended, and so does the row it is in at
+   the foot, which took the finger that was to bring them. What comes under a finger lets go at once: that touch is not for it. */
+.quiet :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { animation: let-go 0s var(--comes) forwards; }
+@keyframes let-go { to { pointer-events: none; } }
+.coming :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { pointer-events: none; }
 /* What is out, made bigger on a telephone, has reached them: src/main.js, uncover. */
 :is(#more, #fresh, #close-up).aside { opacity: 0 !important; visibility: hidden; pointer-events: none !important; }
-@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: none !important; } .quiet :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { animation: none; pointer-events: none; } }
 .quiet #stage { cursor: none; }
 /* Until there is something on the shelf, what is over it would be over black. */
 .bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides) { visibility: hidden; }

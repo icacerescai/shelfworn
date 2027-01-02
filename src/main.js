@@ -2864,13 +2864,15 @@ function moveBy(seconds) {
 
 // --- Nothing on screen but the discs ------------------------------------------------------------------
 
-const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, .web-round'
+const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, .web-round, #home'
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
 /** The fingers that are down, and whether they found the controls there. @type {Set<number>} */
 const fingersDown = new Set()
 let found = false
+/** Whether a control took the last finger that came down: it was still seen, and that touch is for it. */
+let forControl = false
 const place = () => placeOf({ out: isOut(), open: Boolean(state.chosen?.opening), reads: comics?.holds() === 'reading', lyrics: showsWords() })
 const hud = createHud({
   held: () => !LEAVES[place()] || (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
@@ -2878,7 +2880,7 @@ const hud = createHud({
     const { classList } = document.body
     classList.toggle('quiet', !shown)
     // The touch that brings them is not for whatever comes up under it, however long it takes to leave.
-    classList.toggle('coming', shown && pointer === 'touch')
+    classList.toggle('coming', shown && pointer === 'touch' && !forControl)
     if (shown) haveCome()
     else if (!keyboard.used) reachFor(-1)
     if (!shown) trayRises(false)
@@ -2899,6 +2901,7 @@ for (const what of /** @type {const} */ (['pointermove', 'pointerdown'])) {
         if (e.isPrimary) {
           fingersDown.clear()
           found = hud.shown()
+          forControl = onControl(e.target)
         }
         fingersDown.add(e.pointerId)
       }
