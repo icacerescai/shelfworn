@@ -352,8 +352,16 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(pc.videoState().soloSamples, 0, 'and gives back what the still picture took')
     pc.resize({ sharp: 1, samples: 8 })
     assert.equal(pc.canRest(), false, 'at a fine level there is nothing to gain')
+    // A telephone's shelf too: once it has stood still it is drawn with all of them, and that picture is let go as it moves.
     phone.resize({ sharp: 0.42, samples: 0, clear: true })
-    assert.equal(phone.canRest(), false, 'a phone keeps its memory')
+    const onPhone = (/** @type {number} */ x, /** @type {boolean} */ rests) => {
+      phone.draw(moved(x), { ...view, rests })
+      return [phone.videoState().solo, phone.videoState().soloSamples > 0]
+    }
+    onPhone(0, false)
+    assert.deepEqual(onPhone(1, false), [false, false], 'it moves with the pixels of its level')
+    assert.deepEqual(onPhone(1, true), [true, true], 'a phone’s shelf stands still with all of them')
+    assert.deepEqual(onPhone(2, false), [false, false], 'and gives back what that picture took')
 
     // Without a card Chrome never gives back what a canvas took before it changed its size: from the first volume in the hand on, it keeps one.
     for (const [name, sizes] of /** @type {const} */ ([['Test GPU', 3], ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 1]])) {

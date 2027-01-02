@@ -84,6 +84,8 @@ export const PARTS = {
     'node tools/card-formats.mjs',
     // The app for Android, in a browser: it is here because this part is short.
     'node tools/android.mjs --shots',
+    // And on a telephone what stands still is drawn with all of the screen's pixels.
+    'node tools/still-phone.mjs',
     // What that page asks of the screen.
     'node tools/awake.mjs'
   ],
