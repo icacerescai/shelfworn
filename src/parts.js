@@ -12,6 +12,7 @@ export function controllerLabels(id) {
 /** Drawn here, in a square of 24. @type {Record<string, string>} */
 const ICONS = {
   // What stands where a cover is not: a disc, a comic of panels, and the book below.
+  note: 'M9.25 17.5a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0zM9.25 17.5V4c.6 3 4.6 3.3 4.6 7',
   disc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   comic: 'M5 4h14v16H5zM5 11h14M12 11v9',
   menu: 'M4 7h16M4 12h16M4 17h16',
@@ -59,6 +60,8 @@ const ICONS = {
   surprise: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M12.5 12a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M9 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0'
 }
 const SOLID = ['play', 'before', 'after']
+/** The music while something else is in the hand: a note, and small at its foot what a press does. A play alone would be that of a voice that reads. */
+const MUSIC = { play: 'M15.5 14v6.5l5.25-3.25z', pause: 'M16.5 14.25v6M20.25 14.25v6' }
 /** @param {string} name */
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -68,6 +71,16 @@ export function icon(name) {
   path.setAttribute('d', ICONS[name])
   svg.classList.toggle('solid-icon', SOLID.includes(name))
   return svg
+}
+/** That sign, and `does`, which changes what it says a press does. The drawing itself stays: a finger may be on it, and one taken away under it is no press. */
+export function musicSign() {
+  const svg = icon('note')
+  const small = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  svg.append(small)
+  return { svg, does(/** @type {'play' | 'pause'} */ to) {
+    small.setAttribute('d', MUSIC[to])
+    small.setAttribute('fill', to === 'play' ? 'currentColor' : 'none')
+  } }
 }
 /** Minutes and seconds, and hours from one on: 3:45, 1:02:33. @param {number} s in seconds */
 export const clock = (s) => {
