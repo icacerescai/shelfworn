@@ -25,6 +25,7 @@ Var actual
 Var stamp
 Var savedStamp
 Var checkFile
+Var says
 
 !define MUI_PAGE_HEADER_TEXT "$title"
 !define MUI_PAGE_HEADER_SUBTEXT "$why"
@@ -43,6 +44,8 @@ LangString closed 1033 "Shelfworn cannot write in this folder:$\r$\n$EXEDIR$\r$\
 LangString closed 3082 "Shelfworn no puede escribir en esta carpeta:$\r$\n$EXEDIR$\r$\n$\r$\nGuarda tus ajustes y tu biblioteca a su lado. Muévelo a una carpeta tuya, o a una memoria USB sin protección contra escritura, y ábrelo de nuevo."
 LangString noRoom 1033 "Shelfworn could not unpack itself here:$\r$\n$EXEDIR$\r$\n$\r$\nIt needs about 500 MB free the first time."
 LangString noRoom 3082 "Shelfworn no pudo desempaquetarse aquí:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
+LangString noStart 1033 "Shelfworn was unpacked, but Windows could not start it.$\r$\n$\r$\nAn antivirus or a rule of this PC may be blocking it."
+LangString noStart 3082 "Shelfworn se desempaquetó, pero Windows no pudo iniciarlo.$\r$\n$\r$\nPuede que lo bloquee un antivirus o una norma de esta PC."
 LangString oldOpened 1033 "Shelfworn could not prepare the new version, so the previous version is opening.$\r$\n$\r$\nFree some space and open the portable again to retry."
 LangString oldOpened 3082 "Shelfworn no pudo preparar la versión nueva, así que abre la versión anterior.$\r$\n$\r$\nLibera espacio y abre el portable de nuevo para reintentar."
 
@@ -184,6 +187,7 @@ Function .onInit
   Delete "$data\app\writing"
 
   StrCpy $process ""
+  StrCpy $says "$(noRoom)"
   StrCpy $title "$(opening)"
   StrCpy $why "$(openingWhy)"
   Call CheckApp
@@ -228,6 +232,8 @@ Function .onInit
       SetErrorLevel 0
       Quit
     ${EndIf}
+    ; Whole, and Windows would not start it: the section unpacks it again.
+    StrCpy $process ""
   ${EndIf}
 FunctionEnd
 
@@ -283,7 +289,7 @@ Function UnpackFailed
       Quit
     ${EndIf}
   ${EndIf}
-  MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
+  MessageBox MB_OK|MB_ICONEXCLAMATION "$says" /SD IDOK
   SetErrorLevel 4
   Quit
 FunctionEnd
@@ -395,6 +401,7 @@ Section
   ${EndIf}
   Call Open
   ${If} $process = 0
+    StrCpy $says "$(noStart)"
     Call UnpackFailed
   ${EndIf}
   Call Show
