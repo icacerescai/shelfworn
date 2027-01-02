@@ -9,7 +9,7 @@ import { frameIn as appFrameIn, windowOn as appWindowOn } from '../src/layouts.j
 import { VIEWS } from '../web/app/engine/views.js'
 import { WORDS } from '../web/app/engine/words.js'
 import { AIM, gainOf, USUAL, volumeFor } from '../web/app/loudness.js'
-import { versionIn } from '../web/app/pages.js'
+import { hasNoApp, versionIn } from '../web/app/pages.js'
 import { SAYS } from '../web/app/words.js'
 import { HEADERS } from '../web/tools/serve.mjs'
 
@@ -127,6 +127,12 @@ test('download offers Windows and Android, each with what it needs and how it is
   assert.doesNotMatch(`${SAYS.en.signing} ${SAYS.es.signing}`, /signpath|approv|aprue/i)
   const html = await read('index.html')
   assert.doesNotMatch(html, /tray is still empty/i)
+})
+
+test('the version in the browser goes first where there is no app, and only there', () => {
+  for (const agent of ['Macintosh; Intel Mac OS X 10_15_7', 'X11; Linux x86_64', 'iPhone; CPU iPhone OS 26_0 like Mac OS X', 'iPad; CPU OS 26_0 like Mac OS X']) assert.equal(hasNoApp(`Mozilla/5.0 (${agent})`), true, agent)
+  for (const agent of ['Windows NT 10.0; Win64; x64', 'Linux; Android 10; K']) assert.equal(hasNoApp(`Mozilla/5.0 (${agent})`), false, agent)
+  for (const [language, { elsewhere }] of Object.entries(SAYS)) assert.match(elsewhere, /Mac.*Linux.*iPhone.*iPad/, language)
 })
 
 test('the version said is the one of the address, and none when it is always the latest', () => {

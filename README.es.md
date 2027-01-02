@@ -6,13 +6,13 @@
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn con CD, mangas y libros puestos juntos. Una caja de CD viene al frente, se abre en su lista de temas y suena, con el disco girando. Vuelve a su lugar, y un manga viene al frente y se abre en sus páginas."></picture></p>
 
-<p align="center">Shelfworn es un reproductor de música, un lector de cómics y mangas, y un lector de libros electrónicos para Windows y Android. Es de código abierto y funciona sin conexión con tus propios archivos. En su estante 3D, tus álbumes en FLAC y MP3 son cajas de CD que abres y escuchas. Tus cómics y mangas en CBZ, y tus libros EPUB, son tomos que tomas y lees.</p>
+<p align="center">Shelfworn es un reproductor de música, un lector de cómics y mangas, y un lector de libros electrónicos para Windows, Android y el navegador. Es de código abierto y funciona sin conexión con tus propios archivos. En su estante 3D, tus álbumes en FLAC y MP3 son cajas de CD que abres y escuchas. Tus cómics y mangas en CBZ, y tus libros EPUB, son tomos que tomas y lees.</p>
 
 ## Descargar para Windows y Android
 
 - **Windows 10 u 11, de 64 bits.** [Descarga el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe), o [la versión portable](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), un solo archivo que no se instala. No tienen firma, así que Windows puede mostrar un aviso. [Qué hacer en ese caso](docs/guide.es.md#cómo-conseguirlo).
 - **Android 8 o posterior.** [Descarga el APK](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono y ábrelo. Se probó en pocos teléfonos reales. [Cómo instalarlo](docs/guide.es.md#en-android).
-- **En tu navegador.** [Pruébalo en shelfworn.dev](https://shelfworn.dev/es/), con música, cómics y un libro de muestra.
+- **Mac, Linux, iPhone y iPad.** Se usa en el navegador, gratis y sin instalar nada. [Ábrelo con tu propia carpeta](https://shelfworn.dev/es/mine/), o [pruébalo con muestras](https://shelfworn.dev/es/). Un iPhone o iPad necesita iOS 18.4, e iOS 26 para reproducir MP3 y FLAC.
 
 ## Qué puedes hacer en el estante 3D
 

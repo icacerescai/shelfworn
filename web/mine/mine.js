@@ -174,6 +174,7 @@ function start(why = '') {
   $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
   $('drop').textContent = picker || byFolder ? (touch ? '' : t.drop) : t.many
   show(true, 'lead', 'main', 'drop', 'sample', 'ways')
+  show(!('AudioDecoder' in globalThis), 'unheard')
   show(back, 'second')
   sample(touch && !back, back)
   show(false, 'reading', 'dots')
@@ -185,7 +186,7 @@ function start(why = '') {
 function stop(why) {
   start()
   dropsWelcome = false
-  show(false, 'lead', 'main', 'second', 'drop')
+  show(false, 'lead', 'unheard', 'main', 'second', 'drop')
   sample(true, false) // with nothing to choose, it is what there is to press
   $('cannot').textContent = why
   show(true, 'cannot')
@@ -215,7 +216,7 @@ async function shelve(roots) {
   mark('given')
   tell('folder', { did: 'chosen' })
   dropsWelcome = false
-  show(false, 'main', 'second', 'drop', 'ways', 'sample')
+  show(false, 'unheard', 'main', 'second', 'drop', 'ways', 'sample')
   $('lead').textContent = ''
   const again = roots.every((r) => shelf.roots.some((was) => was.path === r.path))
   say(again ? t.opening : fill(t.looking, { n: 0 }))

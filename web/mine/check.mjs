@@ -529,6 +529,17 @@ if (does('unable')) {
     await v.close()
   }
 }
+// Safari before its version 26 lends no decoder: the shelf opens, and most music stays silent.
+if (does('unable')) for (const lends of [false, true]) {
+  const v = await visit({ path: '/mine/', screen: 'desk', before: async (page) => { if (!lends) await page.evaluateOnNewDocument(() => { delete (/** @type {any} */ (window)).AudioDecoder }) } })
+  try {
+    await v.page.waitForSelector('#main:enabled', { timeout: SLOW })
+    assert.equal(await says(v.page, 'unheard'), lends ? '' : MINE.en.unheard)
+    ok(lends ? 'a browser that plays MP3 and FLAC: nothing is said of it' : 'a browser that does not play MP3 or FLAC says so before a folder is chosen')
+  } finally {
+    await v.close()
+  }
+}
 if (does('unable')) for (const [what, text, how] of /** @type {[string, string, Parameters<typeof visit>[0]][]} */ ([
   ['an iPhone that cannot choose folders', MINE.en.nofolder, iphone('18_3')],
   ['no 3D', MINE.en.flat, { webgl: false }],

@@ -40,6 +40,7 @@
 <noscript><main class="no-script">
   <p>{{noscript_description}}</p>
   <p><a href="{{windows}}">{{get_windows}}</a> · <a href="{{portable}}">{{get_portable}}</a> · <a href="{{android}}">{{get_android}}</a>{{noscript_support}} · <a href="{{source}}">{{github}}</a></p>
+  <p>{{elsewhere}}</p>
   <p>{{noscript_javascript}}</p>
 </main></noscript>
 <canvas id="stage" tabindex="0" data-label="collection"></canvas>
@@ -76,7 +77,7 @@
   <h2 class="title" id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h2>
   <p data-say="download_why"></p>
   <div id="get"></div>
-  <p><a class="pill" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
+  <p id="try-own"><a class="pill" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
   <ul id="ways"></ul>
   <p data-say="own_files"></p>
   {{find_links}}

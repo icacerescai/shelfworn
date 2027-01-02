@@ -33,7 +33,7 @@ export const FIND = [
     en: {
       at: '/pdf-reader-like-a-book/',
       title: 'PDF reader like a book, free and with no ads',
-      description: 'Open your PDFs as a book whose pages you turn. Try it in your browser with your own folder, or download it free for Windows and Android.',
+      description: 'Open your PDFs as a book whose pages you turn. Free on Windows and Android, and in your browser on Mac, Linux, iPhone and iPad.',
       link: 'PDFs like a book',
       heading: 'Read your PDFs like a book',
       lead: 'Your PDF opens as a book on the screen, and you turn each page by dragging it with the mouse or a finger.',
@@ -48,7 +48,7 @@ export const FIND = [
     es: {
       at: '/es/lector-de-pdf-como-libro/',
       title: 'Lector de PDF como libro, gratis y sin anuncios',
-      description: 'Abre tus PDF como un libro y pasa las páginas. Pruébalo en el navegador con tu propia carpeta, o descárgalo gratis para Windows y Android.',
+      description: 'Abre tus PDF como un libro y pasa las páginas. Gratis en Windows y Android, y en el navegador en Mac, Linux, iPhone y iPad.',
       link: 'PDF como libro',
       heading: 'Lee tus PDF como un libro',
       lead: 'Tu PDF se abre como un libro en la pantalla, y pasas cada página arrastrándola con el mouse o con el dedo.',
@@ -65,7 +65,7 @@ export const FIND = [
     en: {
       at: '/cbz-cbr-comic-reader/',
       title: 'CBZ and CBR comic reader, free and with no ads',
-      description: 'Your CBZ and CBR comics and manga on a 3D shelf, to read in either direction. Try it in your browser, or download it free for Windows and Android.',
+      description: 'Your CBZ and CBR comics and manga on a 3D shelf, to read in either direction. Free on Windows and Android, and in your browser on Mac, Linux, iPhone and iPad.',
       link: 'CBZ and CBR comics',
       heading: 'Your CBZ and CBR comics, on a shelf',
       lead: 'Your comics and manga stand on a 3D shelf with their covers, and you take one out, open it and read it there.',
@@ -80,7 +80,7 @@ export const FIND = [
     es: {
       at: '/es/lector-de-comics-cbz-cbr/',
       title: 'Lector de cómics CBZ y CBR, gratis y sin anuncios',
-      description: 'Tus cómics y manga en CBZ y CBR en un estante 3D, para leer en los dos sentidos. Pruébalo en el navegador, o descárgalo gratis para Windows y Android.',
+      description: 'Tus cómics y manga en CBZ y CBR en un estante 3D, para leer en los dos sentidos. Gratis en Windows y Android, y en el navegador en Mac, Linux, iPhone y iPad.',
       link: 'Cómics CBZ y CBR',
       heading: 'Tus cómics CBZ y CBR, en un estante',
       lead: 'Tus cómics y manga están en un estante 3D con sus tapas, y sacas uno, lo abres y lo lees ahí mismo.',
@@ -97,7 +97,7 @@ export const FIND = [
     en: {
       at: '/music-like-cover-flow/',
       title: 'Music like Cover Flow, free and with no ads',
-      description: 'Go through your own albums disc by disc, on a 3D shelf. Try it in your browser with your own folder, or download it free for Windows and Android.',
+      description: 'Go through your own albums disc by disc, on a 3D shelf. Free on Windows and Android, and in your browser on Mac, Linux, iPhone and iPad.',
       link: 'Music like Cover Flow',
       heading: 'Go through your music disc by disc',
       lead: 'Your albums become CDs in a row, and you go through them by their covers, much as in Cover Flow.',
@@ -106,14 +106,14 @@ export const FIND = [
       opens: 'FLAC, WAV, MP3, AAC, Ogg Vorbis and Opus. On Windows, also Apple Lossless and AIFF.',
       asked: [
         ['Does it play from streaming services?', 'No. It plays the music files you have on your PC or your phone.'],
-        ['Is there an app for iPhone?', 'No. With iOS 18.4 or newer, you can open a folder in the version that runs in the browser.']
+        ['Is there an app for iPhone?', 'No. With iOS 26 or newer, you can play a folder of your music in the version that runs in the browser.']
       ],
       note: 'Cover Flow is a name of Apple. Shelfworn has no connection with Apple.'
     },
     es: {
       at: '/es/musica-como-cover-flow/',
       title: 'Tu música como en Cover Flow, gratis y sin anuncios',
-      description: 'Recorre tus propios álbumes disco por disco, en un estante 3D. Pruébalo en el navegador con tu carpeta, o descárgalo gratis para Windows y Android.',
+      description: 'Recorre tus propios álbumes disco por disco, en un estante 3D. Gratis en Windows y Android, y en el navegador en Mac, Linux, iPhone y iPad.',
       link: 'Música como en Cover Flow',
       heading: 'Recorre tu música disco por disco',
       lead: 'Tus álbumes se vuelven CD en una fila, y los recorres por sus tapas, de forma parecida a Cover Flow.',
@@ -122,7 +122,7 @@ export const FIND = [
       opens: 'FLAC, WAV, MP3, AAC, Ogg Vorbis y Opus. En Windows, también Apple Lossless y AIFF.',
       asked: [
         ['¿Reproduce música de servicios de streaming?', 'No. Reproduce los archivos de música que tienes en la PC o en el teléfono.'],
-        ['¿Hay una app para iPhone?', 'No. Con iOS 18.4 o posterior puedes abrir una carpeta en la versión que funciona en el navegador.']
+        ['¿Hay una app para iPhone?', 'No. Con iOS 26 o posterior puedes escuchar una carpeta con tu música en la versión que funciona en el navegador.']
       ],
       note: 'Cover Flow es un nombre de Apple. Shelfworn no tiene relación con Apple.'
     }

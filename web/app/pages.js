@@ -29,6 +29,8 @@ const link = (/** @type {string} */ to, /** @type {string} */ text, cls = 'act')
 export const versionIn = (address) => /\/releases\/download\/v(\d+(?:\.\d+)+)/.exec(address)?.[1] ?? ''
 /** Whether this is a telephone or a tablet with Android. One that asks for the pages of a computer says it is a Linux, but is touched. */
 const onAndroid = () => /Android/i.test(navigator.userAgent) || (/Linux/i.test(navigator.userAgent) && phone)
+/** Whether the browser says it is on a system with no app of its own: a Mac, Linux, an iPhone or an iPad. There the version in the browser is the one to use. @param {string} agent */
+export const hasNoApp = (agent) => !/Windows|Android/i.test(agent)
 
 /** A goal's drawing moves when it comes into sight, and then rests. */
 const inSight = 'IntersectionObserver' in globalThis ? new IntersectionObserver((all) => all.forEach((e) => e.target.classList.toggle('seen', e.isIntersecting)), { threshold: 0.6 }) : null
@@ -76,6 +78,10 @@ export function write(language, support, artists) {
     const key = /** @type {keyof typeof says} */ (/** @type {HTMLElement} */ (e).dataset.say)
     e.textContent = says[key].replace('{artists}', named)
   }
+  // Where there is no app the version in the browser is the title and the first button, and the quiet one under the downloads would be the same again.
+  const inBrowser = !onAndroid() && hasNoApp(navigator.userAgent)
+  if (inBrowser) $('download-title').textContent = says.title_here
+  $('try-own').hidden = inBrowser
   // The circle says which language this is, and its whole name to who does not see it.
   $('other').setAttribute('lang', language)
   $('other').setAttribute('aria-label', says.language_name)
@@ -195,17 +201,17 @@ export function write(language, support, artists) {
   )
   dismiss.addEventListener('click', () => {
     dismissCard()
-    const first = document.querySelector('#get a.main')
+    const first = document.querySelector('#get a.main[target]')
     if (first instanceof HTMLElement) first.focus()
   })
   afterDownload.hidden = !downloaded || downloadDismissed || !primarySupportUrl
 
   $('get').replaceChildren(
-    make('div', { class: 'actions' }, ...systems.map(({ to, text, tag }, i) => {
+    make('div', { class: 'actions' }, ...(inBrowser ? [make('a', { href: `${FRONT[language]}mine/`, class: 'main', 'data-shelf': '' }, says.open_here)] : []), ...systems.map(({ to, text, tag }, i) => {
       const button = main(to, text, says.soon)
       if (!to) return button
       for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) button.setAttribute(k, v) // what plays goes on
-      button.classList.toggle('side', i > 0)
+      button.classList.toggle('side', inBrowser || i > 0)
       if (tag) button.append(make('b', {}, tag))
       button.addEventListener('click', () => {
         if (downloadDismissed || !primarySupportUrl) return
@@ -215,6 +221,7 @@ export function write(language, support, artists) {
       })
       return button
     })),
+    make('p', {}, says.elsewhere),
     make('p', { class: 'get-discord' }, discord(`${says.discord_before}Discord`, 'pill')),
     afterDownload,
     ...systems.flatMap(({ to, notes }) => (to ? notes : []))

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, readdir, readFile } from 'node:fs/promises'
 import sharp from 'sharp'
+import { SAYS } from '../app/words.js'
 import { lookForPrivate } from './private.mjs'
 import { SOFT, visit } from './visit.mjs'
 
@@ -256,6 +257,19 @@ const VISITS = {
     await v.page.waitForSelector('#settings:not([open])')
     return 'takes a case out, puts it back, opens Support with the amounts and both ways to give, and shows the grouped keys'
   }],
+  ...Object.fromEntries(/** @type {const} */ ([['a Mac', 'desk', 'Macintosh; Intel Mac OS X 10_15_7'], ['Linux', 'desk', 'X11; Linux x86_64'], ['an iPhone', 'phone', 'iPhone; CPU iPhone OS 26_0 like Mac OS X']]).map(([what, screen, system]) => [`the download page from ${what}`, [{ screen, hash: '#download', reduced: true, before: async (/** @type {import('puppeteer-core').Page} */ page) => page.setUserAgent(`Mozilla/5.0 (${system}) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36`) }, async (/** @type {any} */ v) => {
+    await v.page.waitForSelector('#download-words:not([inert])', { timeout: SLOW })
+    const { first, all, said, twice } = await v.page.evaluate(() => {
+      const buttons = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll('#get a.main')])
+      return { first: buttons.filter((a) => !a.classList.contains('side')).map((a) => a.pathname), all: buttons.map((a) => a.href), said: /** @type {HTMLElement} */ (document.getElementById('download-words')).innerText, twice: [...document.querySelectorAll('#download-words a[data-shelf]')].filter((a) => a.checkVisibility()).length }
+    })
+    assert.deepEqual(first, ['/mine/'], 'what opens in the browser is the one full button')
+    assert.deepEqual(all.slice(1), [support.links.windows, support.links.portable, support.links.android], 'the downloads go after it')
+    assert.ok(said.startsWith(SAYS.en.title_here), 'its title is of the systems that have an app')
+    assert.equal(twice, 1, 'the way to the version in the browser is there twice')
+    assert.equal(said.split(SAYS.en.elsewhere).length, 2, 'that it is used in the browser is said once')
+    return 'the version in the browser is first, and the downloads after it'
+  }]])),
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {
     await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW }) // no door to come through
     await v.page.waitForSelector('#download-words:not([inert])', { timeout: 8000 })
