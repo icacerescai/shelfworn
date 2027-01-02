@@ -712,8 +712,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     solo = null
     soloDrawn = false
   }
-  /** Whether what stands still would be drawn finer than it moves. A telephone's memory is small: there only what is in the hand is. Without a card one such picture takes seconds. @param {boolean} [inHand] */
-  const canRest = (inHand = false) => (!phone || inHand) && soloNeeded && !soloFailed && !isSoftware(name)
+  /** Whether what stands still would be drawn finer than it moves. Without a card one such picture takes seconds. A telephone's shelf is too: that picture takes the memory a case in its hand does, and gives it back as it moves. */
+  const canRest = () => soloNeeded && !soloFailed && !isSoftware(name)
   function setCanvasScale(/** @type {number} */ shows) {
     const pw = Math.floor(baseW * shows)
     const ph = Math.floor(baseH * shows)
@@ -1169,7 +1169,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     // The level is what the card can do while things move. Still, there is time for a whole picture, and it is looked at.
     // Not with letters on a canvas that the page stretches: they need all of the screen's pixels.
     // A telephone's picture is the light one, and what is in its hand has the edges that show the most.
-    const rests = Boolean(view.rests) && canRest(view.close === 1) && !(view.close && light && !phone)
+    const rests = Boolean(view.rests) && canRest() && !(view.close && light && !phone)
     const wasSolo = soloDrawn
     let soloNow = false
     if ((alone || rests) && still && soloNeeded && !soloFailed) {
