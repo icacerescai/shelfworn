@@ -249,6 +249,11 @@ try {
       await writeFile(join(music, dir, 'Ping.flac'), soundingFlac(tone, { title: 'Ping', artist: dir, album: dir, number: 1 }))
     }
     await writeFile(join(music, 'Hidden', '.nomedia'), '')
+    // And its photos, which are no comics.
+    for (const dir of ['DCIM/Camera', 'WhatsApp Images/Private']) {
+      await mkdir(join(music, dir), { recursive: true })
+      await writeFile(join(music, dir, 'Photo.jpg'), JPEG)
+    }
   }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
@@ -340,32 +345,37 @@ try {
   await shot('04-shelf')
   if (SHELF) console.log('    milliseconds each, afterwards:', JSON.stringify(await page(times, ...sample(30))))
 
+  /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
+  const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
+    // The answer goes to whoever asked, and to nobody else. As the page does, each question has a name of its own, and it
+    // is said that the answer came: the library keeps it until then, for the same name asked again.
+    const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+    const ask = `check ${Math.random()}`
+    answers.onmessage = ({ data }) => {
+      if (data.answer !== ask) return
+      api.postMessage({ came: ask })
+      api.close()
+      answers.close()
+      done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
+    }
+    api.postMessage({ ask, url, method: body ? 'POST' : 'GET', body })
+  }), url, how ? JSON.stringify(how) : '')
+  const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
+    const { status, text } = await toLibrary(url, how)
+    assert.equal(status, 200, url)
+    return JSON.parse(text)
+  }
+  if (!values.over) {
+    const { volumes } = await until(async () => { const comics = await asked('/api/comics', {}); return comics.phase === 'ready' && comics }, 'the comics to be read', 120000)
+    assert.equal(volumes, 0, 'the photos of the telephone are comics')
+  }
+
   // --- A newer one over it -----------------------------------------------------------------------------------
   if (UPDATE) {
     /** Which one is installed, as Android says. */
     const installed = async () => {
       const is = await shell(`dumpsys package ${APP}`)
       return { code: Number(/versionCode=(\d+)/.exec(is)?.[1]), name: /versionName=(\S+)/.exec(is)?.[1] }
-    }
-    /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
-    const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
-      // The answer goes to whoever asked, and to nobody else. As the page does, each question has a name of its own, and it
-      // is said that the answer came: the library keeps it until then, for the same name asked again.
-      const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
-      const ask = `check ${Math.random()}`
-      answers.onmessage = ({ data }) => {
-        if (data.answer !== ask) return
-        api.postMessage({ came: ask })
-        api.close()
-        answers.close()
-        done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
-      }
-      api.postMessage({ ask, url, method: body ? 'POST' : 'GET', body })
-    }), url, how ? JSON.stringify(how) : '')
-    const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
-      const { status, text } = await toLibrary(url, how)
-      assert.equal(status, 200, url)
-      return JSON.parse(text)
     }
     const comicsRead = () => until(async () => {
       const { phase, folders, shelf = [] } = await asked('/api/comics', {})
