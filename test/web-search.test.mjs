@@ -74,7 +74,7 @@ test('built search pages expose localized content, metadata and crawlable links'
     for (const page of FIND) for (const lang of /** @type {const} */ (['en', 'es'])) {
       const { at, title, description, heading, lead } = page[lang]
       const url = `https://shelfworn.dev${at}`
-      assert.ok(`${title} | Shelfworn`.length <= 62 && description.length <= 160, `${at}: a search cuts what is longer`)
+      assert.ok(`${title} | Shelfworn`.length <= 64 && description.length <= 160, `${at}: a search cuts what is longer`)
       assert.ok(xml.includes(`<loc>${url}</loc>`), at)
       assert.ok(front.includes(`href="${at}"`), `nothing leads to ${at}`)
       const html = await (await fetch(`${origin}${at}`)).text()

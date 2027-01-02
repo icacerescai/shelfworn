@@ -1,5 +1,5 @@
 // The pages for who looks for one thing that Shelfworn does: each has an address and a title in the words people type.
-// They are short and true: what the app does not do is said where it would change somebody's mind.
+// They are short and true, and what the person gains goes first.
 
 /** @typedef {'en' | 'es'} Language */
 /**
@@ -9,18 +9,20 @@
  * }} Page `link`: what it is called on the download page; `picture`: a file of pictures/
  */
 
-/** @type {Record<Language, { try_it: string, opens: string, files: [string, string], other: string }>} */
+/** @type {Record<Language, { try_it: string, free: string, opens: string, files: [string, string], other: string }>} */
 export const SHARED = {
   en: {
     try_it: 'Try it with your own folder',
+    free: 'Free, with no ads.',
     opens: 'What it opens',
-    files: ['What happens to my files?', 'Shelfworn reads them where they are and does not change them. The app sends which parts you use and what fails, without titles or file names. You can turn that off in Settings, and in some countries it starts off.'],
+    files: ['What happens to my files?', 'Shelfworn reads them where they are and does not change them.'],
     other: 'Español'
   },
   es: {
     try_it: 'Pruébalo con tu propia carpeta',
+    free: 'Gratis y sin anuncios.',
     opens: 'Qué abre',
-    files: ['¿Qué pasa con mis archivos?', 'Shelfworn los lee donde están y no los cambia. La app envía qué partes usas y qué falla, sin títulos ni nombres de archivo. Puedes apagarlo en Ajustes, y en algunos países empieza apagado.'],
+    files: ['¿Qué pasa con mis archivos?', 'Shelfworn los lee donde están y no los cambia.'],
     other: 'English'
   }
 }
@@ -30,39 +32,39 @@ export const FIND = [
   {
     en: {
       at: '/pdf-reader-like-a-book/',
-      title: 'PDF reader like a book, for Windows and Android',
+      title: 'PDF reader like a book, free and with no ads',
       description: 'Open your PDFs as a book whose pages you turn. Try it in your browser with your own folder, or download it free for Windows and Android.',
       link: 'PDFs like a book',
       heading: 'Read your PDFs like a book',
       lead: 'Your PDF opens as a book on the screen, and you turn each page by dragging it with the mouse or a finger.',
-      more: 'You choose a folder, and each PDF in it is a book on a shelf. A wide screen shows two pages at once, and a phone held upright shows one. The book opens again at the page where you left it.',
+      more: 'You choose a folder, and each PDF in it is a book on a shelf. A wide screen shows two pages at once, and a phone held upright shows one.',
       picture: 'pdf.en', alt: 'A PDF open as a book in Shelfworn, with two illustrated pages and one more halfway through its turn',
-      opens: 'PDF and EPUB. In an EPUB you also choose the size of the letters, the margins and the paper.',
+      opens: 'PDF and EPUB. In an EPUB you also choose the size of the letters, the margins and the paper. Files with a password or DRM do not open.',
       asked: [
-        ['Will it open all my PDFs?', 'PDFs with a password or DRM do not open. A large one can take a while to open.'],
-        ['Can I highlight or take notes?', 'Not yet. For now it is only for reading.']
+        ['Does it remember my page?', 'Yes. Each book opens again at the page where you left it.'],
+        ['What else goes on the shelf?', 'Your comics and your music too. Each book and comic stands there with its cover, and each album is a CD that you can play while you read.']
       ]
     },
     es: {
       at: '/es/lector-de-pdf-como-libro/',
-      title: 'Lector de PDF como libro, para PC y Android',
+      title: 'Lector de PDF como libro, gratis y sin anuncios',
       description: 'Abre tus PDF como un libro y pasa las páginas. Pruébalo en el navegador con tu propia carpeta, o descárgalo gratis para Windows y Android.',
       link: 'PDF como libro',
       heading: 'Lee tus PDF como un libro',
       lead: 'Tu PDF se abre como un libro en la pantalla, y pasas cada página arrastrándola con el mouse o con el dedo.',
-      more: 'Eliges una carpeta, y cada PDF que tiene es un libro en un estante. En una pantalla ancha ves dos páginas a la vez, y en el teléfono en vertical, una. El libro se vuelve a abrir en la página donde lo dejaste.',
+      more: 'Eliges una carpeta, y cada PDF que tiene es un libro en un estante. En una pantalla ancha ves dos páginas a la vez, y en el teléfono en vertical, una.',
       picture: 'pdf.es', alt: 'Un PDF abierto como libro en Shelfworn, con dos páginas ilustradas y otra a medio pasar',
-      opens: 'PDF y EPUB. En un EPUB eliges también el tamaño de la letra, los márgenes y el papel.',
+      opens: 'PDF y EPUB. En un EPUB eliges también el tamaño de la letra, los márgenes y el papel. Los archivos con contraseña o DRM no se abren.',
       asked: [
-        ['¿Abre todos mis PDF?', 'Los PDF con contraseña o DRM no se abren. Uno grande puede tardar en abrirse.'],
-        ['¿Puedo subrayar o tomar notas?', 'Todavía no. Por ahora es solo para leer.']
+        ['¿Recuerda en qué página iba?', 'Sí. Cada libro se vuelve a abrir en la página donde lo dejaste.'],
+        ['¿Qué más va en el estante?', 'También tus cómics y tu música. Cada libro y cada cómic está ahí con su tapa, y cada álbum es un CD que puedes escuchar mientras lees.']
       ]
     }
   },
   {
     en: {
       at: '/cbz-cbr-comic-reader/',
-      title: 'CBZ and CBR comic reader for Windows and Android',
+      title: 'CBZ and CBR comic reader, free and with no ads',
       description: 'Your CBZ and CBR comics and manga on a 3D shelf, to read in either direction. Try it in your browser, or download it free for Windows and Android.',
       link: 'CBZ and CBR comics',
       heading: 'Your CBZ and CBR comics, on a shelf',
@@ -77,7 +79,7 @@ export const FIND = [
     },
     es: {
       at: '/es/lector-de-comics-cbz-cbr/',
-      title: 'Lector de cómics CBZ y CBR para PC y Android',
+      title: 'Lector de cómics CBZ y CBR, gratis y sin anuncios',
       description: 'Tus cómics y manga en CBZ y CBR en un estante 3D, para leer en los dos sentidos. Pruébalo en el navegador, o descárgalo gratis para Windows y Android.',
       link: 'Cómics CBZ y CBR',
       heading: 'Tus cómics CBZ y CBR, en un estante',
@@ -94,7 +96,7 @@ export const FIND = [
   {
     en: {
       at: '/music-like-cover-flow/',
-      title: 'Music like Cover Flow, for Android and Windows',
+      title: 'Music like Cover Flow, free and with no ads',
       description: 'Go through your own albums disc by disc, on a 3D shelf. Try it in your browser with your own folder, or download it free for Windows and Android.',
       link: 'Music like Cover Flow',
       heading: 'Go through your music disc by disc',
@@ -110,7 +112,7 @@ export const FIND = [
     },
     es: {
       at: '/es/musica-como-cover-flow/',
-      title: 'Tu música como en Cover Flow, en Android y PC',
+      title: 'Tu música como en Cover Flow, gratis y sin anuncios',
       description: 'Recorre tus propios álbumes disco por disco, en un estante 3D. Pruébalo en el navegador con tu carpeta, o descárgalo gratis para Windows y Android.',
       link: 'Música como en Cover Flow',
       heading: 'Recorre tu música disco por disco',

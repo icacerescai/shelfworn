@@ -15,6 +15,7 @@ h1 { margin: 0.5rem 0 0; font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem); font-w
 #lead { font-size: 1.25rem; line-height: 1.4; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .fine { margin-top: -0.5rem; color: var(--ash); font-size: 0.875rem; }
+.fine b { color: var(--cream); font-weight: 640; }
 .pill, .main { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1rem; border-radius: var(--pill); box-shadow: var(--outline); color: var(--cream); font-weight: 540; line-height: 1.25; text-align: center; text-decoration: none; }
 /* Full: what the page is for, and any other for as long as it is pressed. */
 .main, .pill:active { color: var(--night) !important; background: var(--cream) !important; box-shadow: none; }
