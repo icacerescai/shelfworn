@@ -39,7 +39,7 @@ jobs:
         shell: bash
         env: { BASE: '${{ github.base_ref }}', HEAD: '${{ github.head_ref }}' }
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && { [ "$BASE" = icacerescai/shelfworn-054 ] || [ "$BASE" = icacerescai/shelfworn-054-tiempos ]; }; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$BASE" = icacerescai/shelfworn-054 ]; then
             git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
             node tools/what-changed.mjs --working < "$RUNNER_TEMP/changed"
           else
