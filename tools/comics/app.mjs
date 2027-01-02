@@ -29,6 +29,45 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
+ * In a page, before it is asked for: counts its waits for the graphics card, and those it gave up, which it does after 2 s
+ * (src/stage.js, `done`). Its start makes dozens of them, one after another.
+ */
+export function countCardWaits() {
+  const waits = /** @type {any} */ (window).cardWaits = { asked: 0, givenUp: 0 }
+  /** @type {Map<WebGLSync | null, number>} */
+  const since = new Map()
+  const { fenceSync, deleteSync } = WebGL2RenderingContext.prototype
+  WebGL2RenderingContext.prototype.fenceSync = function (/** @type {number} */ condition, /** @type {number} */ flags) {
+    const sync = fenceSync.call(this, condition, flags)
+    since.set(sync, performance.now())
+    waits.asked++
+    return sync
+  }
+  WebGL2RenderingContext.prototype.deleteSync = function (/** @type {WebGLSync | null} */ sync) {
+    if (performance.now() - Number(since.get(sync)) >= 2000) waits.givenUp++
+    since.delete(sync)
+    deleteSync.call(this, sync)
+  }
+}
+
+/**
+ * Waits for the page to begin. A slow runner has taken over 30 s. If it never comes, what is said tells a page that is stuck
+ * from one that is slow. @param {import('puppeteer-core').Page} page @param {string[]} wrong what it complained of
+ */
+export async function begins(page, wrong, ms = 90000) {
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: ms }).catch(async (error) => {
+    const got = await Promise.race([wait(5000).then(() => 'it does not answer'), page.evaluate(() => JSON.stringify({
+      document: document.readyState,
+      cds: 'cds' in window,
+      files: performance.getEntriesByType('resource').length,
+      seconds: Math.round(performance.now() / 1000),
+      waitsForTheCard: /** @type {any} */ (window).cardWaits
+    })).catch(String)])
+    throw new Error(`The page did not start in ${ms / 1000} s. Where it was: ${got}. Its errors: ${wrong.join('; ') || 'none'}`, { cause: error })
+  })
+}
+
+/**
  * @param {{ phone?: boolean, mobile?: boolean, discs?: number, playable?: boolean, width?: number, height?: number, scale?: number, folders?: string[], songs?: string, query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `songs`: on the telephone, a folder that is its music; `before`: done to the page before it is asked for
  */
 export async function openApp({ phone = false, mobile = false, discs = 24, playable = false, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, songs, query = '', gpu = false, before = async () => {} } = {}) {
@@ -51,16 +90,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, playa
       get('done').click()
     })
     it.phone.picks = COMICS
-    // A slow runner has taken over 30 s. If it never comes, what is said tells a page that is stuck from one that is slow.
-    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 }).catch(async (error) => {
-      const got = await Promise.race([wait(5000).then(() => 'it does not answer'), it.page.evaluate(() => JSON.stringify({
-        document: document.readyState,
-        cds: 'cds' in window,
-        files: performance.getEntriesByType('resource').length,
-        seconds: Math.round(performance.now() / 1000)
-      })).catch(String)])
-      throw new Error(`The page did not start in 90 s. Where it was: ${got}. Its errors: ${it.wrong.join('; ') || 'none'}`, { cause: error })
-    })
+    await begins(it.page, it.wrong)
     return { ...it, close: () => it.close().then(tidy), comics: null }
   }
   await makeMusic(join(root, 'Music'), discs, playable)
