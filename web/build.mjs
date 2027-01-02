@@ -11,7 +11,8 @@ import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { writeBook } from './books.mjs'
 import { FRONT, SAYS } from './app/words.js'
-import { buildMine, PLACES } from './mine/build.mjs'
+import { buildFind, findLinks, findPaths } from './find/build.mjs'
+import { buildMine, palettes, PLACES } from './mine/build.mjs'
 import { sameAnywhere } from '../tools/ships.mjs'
 
 const WEB = dirname(fileURLToPath(import.meta.url))
@@ -136,6 +137,9 @@ for (const file of ['share.jpg', 'share.ja.jpg']) {
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
 assets.set('/404.css', { bytes: lostStyle, to: signed('/404.css', lostStyle), used: false })
+// That of the pages of web/find/, with the colours of the app's own.
+const findStyle = (await build({ ...shared, entryPoints: [join(WEB, 'find/find.css')], write: false, external: ['/static/*'], plugins: [palettes, addresses] })).outputFiles[0].contents
+assets.set('/find.css', { bytes: findStyle, to: signed('/find.css', findStyle), used: false })
 
 await rm(DIST, { recursive: true, force: true })
 await mkdir(join(DIST, 'api/tracks'), { recursive: true })
@@ -228,7 +232,7 @@ await Promise.all([
   cp(join(WEB, 'static', GOOGLE), join(DIST, GOOGLE)),
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),
-  writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.values(FRONT).map((path) => `  <url><loc>${SITE}${path}</loc></url>\n`).join('')}</urlset>\n`),
+  writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...Object.values(FRONT), ...findPaths].map((path) => `  <url><loc>${SITE}${path}</loc></url>\n`).join('')}</urlset>\n`),
   // What the site counts, in words, in each language.
   ...[['privacy.html', 'privacy'], ['privacy.es.html', 'es/privacy']].map(([from, to]) => readFile(join(WEB, from), 'utf8').then(async (page) => {
     await mkdir(join(DIST, to), { recursive: true })
@@ -270,10 +274,11 @@ function page(lang) {
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${path}`, downloadUrl: [support.links.windows, support.links.portable, support.links.android].filter(Boolean), softwareVersion: version, inLanguage: Object.keys(languages), license: 'https://spdx.org/licenses/GPL-3.0-or-later.html', image: `${SITE}${share}`, featureList: words.features, sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
   const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
   const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
-  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, share, alternate_locales, lang, own_shelf_at: PLACES[lang], wall, url: `${SITE}${path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
+  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, share, alternate_locales, lang, own_shelf_at: PLACES[lang], find_links: findLinks, wall, url: `${SITE}${path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)
 }
+await buildFind(DIST, { site: SITE, links: support.links, signed, readdress })
 const html = Object.entries(FRONT).map(([lang, path]) => ({ path, text: page(/** @type {keyof typeof FRONT} */ (lang)) }))
 const lost = [...assets, ...lines].filter(([, { used }]) => !used).map(([path]) => path)
 if (lost.length) throw new Error(`Nobody asks for ${lost.join(', ')}: its address changed in the code, and build.mjs has the old one`)

@@ -29,7 +29,7 @@ const seams = {
   }
 }
 /** The start page is of the app: its colours and its shapes are those of the app's own page, and are written once. @type {import('esbuild').Plugin} */
-const palettes = {
+export const palettes = {
   name: 'palettes',
   setup(b) {
     b.onResolve({ filter: /^palettes$/ }, () => ({ path: join(ROOT, 'public/style.css'), namespace: 'palettes' }))

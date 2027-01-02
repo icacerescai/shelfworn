@@ -163,7 +163,7 @@ const rulesIn = (css) => {
   }
   return all
 }
-const PRESSED = [...STYLES, 'web/app/site.css']
+const PRESSED = [...STYLES, 'web/app/site.css', 'web/find/find.css']
 
 test('what is full has its ground and its letters said together, and no state says one of them alone', async () => {
   for (const file of PRESSED) {

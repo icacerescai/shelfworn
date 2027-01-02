@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { readInEveryState } from '../../tools/pill-states.mjs'
+import { findPaths } from '../find/build.mjs'
 import { grounds } from './grounds.mjs'
 import { visit } from './visit.mjs'
 
@@ -205,6 +206,35 @@ for (const [path, by] of /** @type {const} */ ([['/', /public domain, by [^.,]+(
   } catch (error) {
     failures++
     console.error(`FAIL ${path} without 3D:`, error)
+  } finally {
+    await v.close()
+  }
+}
+// The pages for who looks for one thing: whole at the narrowest, on a telephone and on a computer, by day and by night, with their picture, and all
+// that is pressed is read and has room for a finger.
+{
+  const v = await visit({ path: findPaths[0], screen: 'desk', webgl: false, reduced: true })
+  try {
+    for (const path of findPaths) for (const theme of ['light', 'dark']) for (const width of [320, 393, 1440]) {
+      const where = `${path} at ${width}, ${theme}`
+      await v.page.evaluate((theme) => localStorage.setItem('theme', theme), theme)
+      await v.page.setViewport({ width, height: 2400, isMobile: width < 1000, hasTouch: width < 1000 })
+      await v.page.goto(new URL(path, v.page.url()).href, { waitUntil: 'load' })
+      const seen = await v.page.evaluate(() => ({
+        theme: document.documentElement.dataset.theme ?? 'dark', wide: document.documentElement.scrollWidth - innerWidth,
+        cut: [...document.querySelectorAll('h1, h2, p, a')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent),
+        drawn: /** @type {HTMLImageElement} */ (document.querySelector('#picture')).naturalWidth,
+        small: [...document.querySelectorAll('a')].filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent)
+      }))
+      assert.deepEqual(seen, { theme, wide: 0, cut: [], drawn: 1600, small: [] }, where)
+      await readInEveryState(v.page, where, 7)
+    }
+    assert.deepEqual(relevant(v.errors), [])
+    assert.deepEqual(v.outside, [])
+    console.log(`ok the ${findPaths.length} pages of web/find/, at three widths, by day and by night`)
+  } catch (error) {
+    failures++
+    console.error('FAIL web/find/:', error, v.errors)
   } finally {
     await v.close()
   }
