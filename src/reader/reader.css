@@ -5,7 +5,7 @@
   --round: var(--edge, inset 0 0 0 1px #7e7272); --float: var(--round), 0 12px 32px rgb(var(--shade, 0 0 0) / calc(0.32 * var(--deep, 1)));
 }
 /* end of theme */
-.reader { position: fixed; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; color: var(--read); background-color: var(--room); font: 540 15px/1.3 'Schibsted Grotesk', system-ui, sans-serif; opacity: 0; z-index: 10; }
+.reader { position: fixed; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; color: var(--read); background-color: var(--room); font: 540 15px/1.3 var(--letters); opacity: 0; z-index: 10; }
 /* What the telephone takes at each edge for its own buttons, its line of gestures and its camera. The app is told by Android,
    because in its page the browser's own answer can be nothing; the trial on the site has only that one. */
 .reader {
@@ -33,7 +33,7 @@
 
 /* The bar of a comic and that of a book are one, and it is the one under what is in the hand (.bar, in public/style.css): the same place, the same
    size and the same order, back, what is its own, and the menu. Here it is solid. The trial on the site has no such page: what is after each comma is for it. */
-:is(.reader-bar, .text-reader-bar) { position: fixed; z-index: 45; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--bar-low, max(18px, var(--clear-bottom) + 8px)); translate: -50% 0; width: var(--bar-wide, min(700px, 100% - 24px - var(--clear-left) - var(--clear-right))); min-height: var(--tall, 80px); display: grid; grid-template-columns: auto auto auto minmax(80px, 1fr) repeat(5, auto) auto; align-items: center; align-content: center; padding: 0.5em 12px; font: 540 var(--ui, 14px)/1 "Schibsted Grotesk", system-ui, sans-serif; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.16s, visibility 0s 0.16s; touch-action: manipulation; }
+:is(.reader-bar, .text-reader-bar) { position: fixed; z-index: 45; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--bar-low, max(18px, var(--clear-bottom) + 8px)); translate: -50% 0; width: var(--bar-wide, min(700px, 100% - 24px - var(--clear-left) - var(--clear-right))); min-height: var(--tall, 80px); display: grid; grid-template-columns: auto auto auto minmax(80px, 1fr) repeat(5, auto) auto; align-items: center; align-content: center; padding: 0.5em 12px; font: 540 var(--ui, 14px)/1 var(--letters); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.16s, visibility 0s 0.16s; touch-action: manipulation; }
 :is(.reader-bar, .text-reader-bar).shown { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.12s; }
 .reader-line { display: contents; }
 .reader-title { grid-area: 2 / 1 / auto / -1; display: flex; align-items: center; gap: 0.75em; min-width: 0; margin: 0 12px; line-height: 1.5; }

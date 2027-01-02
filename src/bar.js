@@ -103,7 +103,7 @@ export function createBar(root, page) {
     if (now.music) {
       const to = now.music.playing ? 'pause' : 'play'
       music.does(to)
-      mark(volumePlay, 'aria-label', `${words[`music_${to}`]}. ${now.music.title}`)
+      mark(volumePlay, 'aria-label', `${words[`music_${to}`]}${words.stop}${now.music.title}`)
     }
     quality.hidden = true
     say(time, now.said)

@@ -5,5 +5,6 @@ import { MINE } from './says.js'
 
 export const WORDS = {
   en: { ...PC.en, ...MINE.en.app },
-  es: { ...PC.es, ...MINE.es.app }
+  es: { ...PC.es, ...MINE.es.app },
+  ja: { ...PC.ja, ...MINE.ja.app }
 }

@@ -1,6 +1,6 @@
 // Settings in a real page, over music, comics and books: everything that can be set is found and does what it says, by mouse,
 // finger, keyboard and controller; what is chosen is there the next time; the shelf rests meanwhile; and on each screen, in
-// both languages, nothing is cut. A hidden browser, on the processor's own drawing.
+// every language, nothing is cut. A hidden browser, on the processor's own drawing.
 //
 //   node tools/settings.mjs [--only pc,pc-keys,pc-sizes,phone,phone-sizes] [--shots folder]
 import assert from 'node:assert/strict'
@@ -209,11 +209,11 @@ async function everything(page, at) {
   await pick('language', 'en')
 }
 
-/** Each place, measured in both languages; with `--shots`, seen as well. @param {import('puppeteer-core').Page} page @param {Hands} at @param {string} name */
+/** Each place, measured in every language; with `--shots`, seen as well. @param {import('puppeteer-core').Page} page @param {Hands} at @param {string} name */
 async function seen(page, at, name) {
   /** @type {string[]} */
   const wrong = []
-  for (const language of ['en', 'es']) {
+  for (const language of ['en', 'es', 'ja']) {
     for (const [i, id] of ['list', ...SECTIONS, 'fine', 'unopened'].entries()) {
       await page.evaluate((language, id) => {
         const { cds } = /** @type {any} */ (window)
@@ -303,7 +303,7 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   assert.equal(await drawn(page), 0, 'the shelf rests, with music and all')
   step(`${name}: the menu leads to Settings, all its sections are there, and the shelf rests`)
   await seen(page, at, name)
-  step(`${name}: nothing is cut nor too small, in both languages`)
+  step(`${name}: nothing is cut nor too small, in every language`)
   // The files that could not be opened: only which and why, with a way back; where the collection is, is another row.
   await at.section('general')
   await at.press(at.row('unopened'))

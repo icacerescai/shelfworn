@@ -1,5 +1,6 @@
 // The words of a song, as its file or the .lrc beside it bring them. They come from strangers' files, so what comes
 // out of here is plain lines of text, few and short enough, whatever went in. Pure: node --test checks it.
+import { latinOr } from './written.mjs'
 
 /** Everything a file can bring, at most: more is nobody's song. */
 export const MOST = { bytes: 1 << 20, lines: 2000, letters: 400 }
@@ -74,7 +75,7 @@ function ends(b, from, wide) {
 }
 /** @param {Buffer} b @param {number} how the frame's own number for how its text is written */
 function decoded(b, how) {
-  if (how === 0) return b.toString('latin1')
+  if (how === 0) return latinOr(b)
   if (how === 3) return b.toString('utf8')
   const marked = b.length > 1 && ((b[0] === 0xfe && b[1] === 0xff) || (b[0] === 0xff && b[1] === 0xfe))
   const big = marked ? b[0] === 0xfe : how === 2

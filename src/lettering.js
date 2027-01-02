@@ -37,7 +37,7 @@ const LEGIBLE = font('"Atkinson Hyperlegible", "Inter"')
 export const listFont = (weight) => GROTESK().replace('700', String(weight))
 
 /** The families of a volume's, which are the app's own. */
-export const volumeFamilies = () => `"Schibsted Grotesk", system-ui, sans-serif${again}`
+export const volumeFamilies = () => `"Schibsted Grotesk", system-ui, ${SYSTEM}${again}`
 
 /** What a record's lettering is: `large` for its titles when they are printed big, `small` for all the rest. */
 export const FACES = [[GROTESK, GROTESK], [LEGIBLE, LEGIBLE], [font('"Literata"'), LEGIBLE]].map(([large, small]) => ({ get large() { return large() }, get small() { return small() } }))

@@ -32,7 +32,7 @@ function pretend(state = now()) {
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
   const page = /** @type {any} */ ({ act, usage: { on: () => false, turn: note('usage'), last: () => [] }, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), openingSound: note('openingSound'), awake: note('awake'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
-  return { page, asked, at: (/** @type {'en' | 'es'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
+  return { page, asked, at: (/** @type {'en' | 'es' | 'ja'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
   const found = SECTIONS.flatMap(rowsOf).find((r) => r.id === id)
@@ -44,8 +44,8 @@ test('every setting is in Settings once, in its section', () => {
   assert.deepEqual(Object.fromEntries(SECTIONS.map((s) => [s.id, rowsOf(s).map((r) => r.id)])), THERE)
 })
 
-test('with everything there, every row is seen, and has its words in both languages', () => {
-  for (const language of /** @type {const} */ (['en', 'es'])) {
+test('with everything there, every row is seen, and has its words in every language', () => {
+  for (const language of /** @type {const} */ (['en', 'es', 'ja'])) {
     const at = pretend().at(language)
     assert.deepEqual(settingsShown(at).map((s) => s.id), Object.keys(THERE))
     for (const section of SECTIONS) {

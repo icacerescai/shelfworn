@@ -24,9 +24,9 @@ import { WORDS as READS } from './words.js'
  */
 
 const FONTS = {
-  serif: '"Literata", Georgia, serif',
-  hyper: '"Atkinson Hyperlegible", system-ui, sans-serif',
-  sans: '"Schibsted Grotesk", system-ui, sans-serif'
+  serif: '"Literata", Georgia, "Yu Mincho", "Yu Gothic Medium", serif',
+  hyper: '"Atkinson Hyperlegible", system-ui, "Yu Gothic Medium", sans-serif',
+  sans: '"Schibsted Grotesk", system-ui, "Yu Gothic Medium", sans-serif'
 }
 const MARGINS = { narrow: 22, medium: 46, wide: 82 }
 const BAR_MS = 4500
@@ -43,6 +43,12 @@ const READER_WORDS = {
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c} de ${n}`
+  },
+  ja: {
+    loading: '開いています...', failed: 'この章を開けませんでした。', back: '← 戻る',
+    pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `${p}/${n} ページ`,
+    chShort: (/** @type {number} */ c, /** @type {number} */ n) => `${c}/${n} 章`,
+    chLong: (/** @type {number} */ c, /** @type {number} */ n) => `第 ${c} 章 (全 ${n} 章)`
   }
 }
 
@@ -533,10 +539,10 @@ export function openTextReader({
     colGap = isSpread ? Math.max(64, Math.round(padX * 1.45)) : 32
     const colW = isSpread ? Math.floor((innerW - colGap) / 2) : innerW
 
-    // Hyphenate using the book's language; left-align on narrow columns or unknown language so phones never get wide rivers.
+    // Hyphenate using the book's language; left-align on narrow columns or unknown language so phones never get wide rivers. Japanese has no spaces to widen, and is set in full lines.
     if (bookLang) flow.lang = bookLang
     else flow.removeAttribute('lang')
-    const canJustify = colW >= 340 && Boolean(bookLang)
+    const canJustify = (colW >= 340 && Boolean(bookLang)) || /^ja\b/.test(bookLang)
     flow.style.textAlign = canJustify ? 'justify' : 'left'
     flow.style.hyphens = bookLang ? 'auto' : 'none'
 
@@ -1040,7 +1046,7 @@ export function openTextReader({
       buildTypePanel()
       applyStyle()
     },
-    /** @param {'en' | 'es'} to */
+    /** @param {import('../words.js').Language} to */
     speak(to) {
       ;[w, says, reads] = [READER_WORDS[to], TEXT_WORDS[to], READS[to]]
       for (const [e, text] of /** @type {const} */ ([[backBtn, w.back], [zoomBtn, reads.zoom]])) e.textContent = text

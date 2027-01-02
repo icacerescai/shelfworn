@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize } from 'node:path'
 import { imageDimensions, imageType } from '../images.mjs'
-import { parseCue, textOf } from './cue.mjs'
+import { parseCue } from './cue.mjs'
 import { completed, findDiscArt, identify, lacks, wants } from './identify.mjs'
 import { askable } from './lrclib.mjs'
 import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
@@ -16,6 +16,7 @@ import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
 import { readLyrics, readPicture, readTags } from './tags.mjs'
 import { lengthOf } from './length.mjs'
 import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
+import { textOf } from './written.mjs'
 
 /**
  * @typedef {import('./model.mjs').FileRecord} FileRecord

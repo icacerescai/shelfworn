@@ -140,14 +140,14 @@ async function dropped(data) {
       roots.push({ path: await placeFor(entry.name), files: files.map(([path, f]) => [path.split('/').slice(1).join('/'), f]) })
     } else if (entry) await walk(entry, '', loose)
   }
-  if (loose.length) roots.push({ path: await placeFor(lang === 'es' ? 'Sueltos' : 'Loose'), files: loose })
+  if (loose.length) roots.push({ path: await placeFor({ en: 'Loose', es: 'Sueltos', ja: '単独のファイル' }[lang]), files: loose })
   return roots
 }
 
 // --- The page ---------------------------------------------------------------------------------------
 
 const say = (/** @type {string} */ text) => void ($('says').textContent = text)
-const names = (/** @type {{ path: string }[]} */ roots) => roots.map((r) => r.path.slice(1)).join(', ')
+const names = (/** @type {{ path: string }[]} */ roots) => roots.map((r) => r.path.slice(1)).join(lang === 'ja' ? '、' : ', ')
 const show = (/** @type {boolean} */ on, /** @type {string[]} */ ...ids) => { for (const id of ids) $(id).hidden = !on }
 /** Whether a folder can be dropped now. */
 let dropsWelcome = true

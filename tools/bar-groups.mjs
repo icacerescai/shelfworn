@@ -35,7 +35,7 @@ for (const way of values.only?.split(',') ?? ['phone', 'pc']) {
   const app = await openApp({ gpu: values.gpu ? 'integrated' : false, scale: values.gpu ? 2 : 1, width, height, mobile: phone, discs: 3, folders: [await makeShelves(), await makeIllustrated()] })
   const { page } = app
   const until = (/** @type {() => unknown} */ what) => page.waitForFunction(what, { timeout: 40000, polling: 100 })
-  const sizes = /** @type {[number, 'en' | 'es'][]} */ (phone ? [[393, 'en'], [360, 'es'], [320, 'es']] : [[1440, 'en']])
+  const sizes = /** @type {[number, import('../src/words.js').Language][]} */ (phone ? [[393, 'en'], [360, 'es'], [320, 'es'], [320, 'ja']] : [[1440, 'en'], [1440, 'ja']])
   const speak = (/** @type {string} */ to) => page.evaluate((to) => { const { cds } = /** @type {any} */ (window); cds.speak(to); cds.comics.speak() }, to)
   const resize = (/** @type {number} */ to) => page.setViewport({ width: to, height, isMobile: phone, hasTouch: phone, deviceScaleFactor: values.gpu ? 2 : 1 })
   const shown = () => page.$(':is(.reader-bar, .text-reader-bar).shown')

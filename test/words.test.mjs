@@ -28,6 +28,7 @@ test('each key is in one group of the keys screen', () => {
 
 test('the browser’s language decides, and English is for everyone else', () => {
   assert.deepEqual(['es', 'es-AR', 'ES-es,en;q=0.5', 'en-US', 'pt-BR', 'est', '', undefined].map(languageFor), ['es', 'es', 'es', 'en', 'en', 'en', 'en', 'en'])
+  assert.deepEqual(['ja', 'ja-JP', 'JA-jp,en;q=0.5', 'jav', 'zh-TW'].map(languageFor), ['ja', 'ja', 'ja', 'en', 'en'])
 })
 
 // The Spanish of the app is neutral, for everybody who reads it: elige and not elegí, tarjeta gráfica and not placa de video.
@@ -37,5 +38,34 @@ test('the Spanish is of no one country', () => {
     // The line breaks of the installer are written as letters.
     const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\$\\[rn]/g, ' ')
     assert.deepEqual(text.match(regional) ?? [], [], file)
+  }
+})
+
+/** Every text written in Japanese, wherever it is. @returns {[string, string][]} */
+function japanese() {
+  const said = ['src/words.js', 'src/updates.js', 'src/book-open.js', 'src/reader/words.js', 'src/reader/reader.js', 'src/reader/options.js', 'src/reader/text-reader.js', 'src/reader/text-tastes.js', 'android/web/words.js', 'web/mine/says.js', 'desktop/fallen.mjs', 'desktop/installer.nsh', 'desktop/portable.nsi'].flatMap((file) => [...readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}](?:(?!\1)[^\\\n]|\\.)*)\1/gu)].map((m) => /** @type {[string, string]} */ ([file, m[2].replace(/\$?\\[rn]/g, '\n')])))
+  const phone = readFileSync(new URL('../android/app/src/main/res/values-ja/strings.xml', import.meta.url), 'utf8')
+  return [...said, ...[...phone.matchAll(/<string[^>]*>(.*?)<\/string>/gs)].map((m) => /** @type {[string, string]} */ (['values-ja/strings.xml', m[1]]))]
+}
+
+// How docs/japanese.md says it is written.
+test('the Japanese is written one way: half-width signs and figures, and a space between both widths', () => {
+  const all = japanese()
+  assert.ok(all.length > 450, String(all.length))
+  const wide = '\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Han}ー'
+  const wrong = new RegExp(`[？！（）：％…０-９Ａ-Ｚａ-ｚ]|[${wide}][A-Za-z0-9{]|[A-Za-z0-9}][${wide}]|[、。」] | [、。]`, 'gu')
+  for (const [file, text] of all) assert.deepEqual(text.match(wrong) ?? [], [], `${file}: ${text}`)
+})
+
+test('what is filled in is the same in every language', () => {
+  const holes = (/** @type {string} */ text) => (text.match(/\{\w+\}/g) ?? []).sort()
+  for (const [language, words] of Object.entries(WORDS)) for (const [key, text] of Object.entries(words)) assert.deepEqual(holes(text), holes(/** @type {Record<string, string>} */ (WORDS.en)[key]), `${language} ${key}`)
+})
+
+test('the installer and the portable say each thing in every language', () => {
+  for (const file of ['desktop/installer.nsh', 'desktop/portable.nsi']) {
+    const said = Object.groupBy(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/^LangString (\w+) (\d+) "/gm), ([, name]) => name)
+    assert.ok(Object.keys(said).length, file)
+    for (const [name, all] of Object.entries(said)) assert.deepEqual(all?.map(([, , language]) => language).sort(), ['1033', '1041', '3082'], `${file} ${name}`)
   }
 })
