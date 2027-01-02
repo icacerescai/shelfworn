@@ -43,7 +43,7 @@ npm run changed    # while you work: types, style, tests and the page, in two mi
 npm run check      # types, style and tests: for every change
 ```
 
-GitHub runs that for every pull request, with `node tools/reader/book-security.mjs`, and also what its files can break. The updates over a published version and the app on Android run only when their own files change, and with everything else on `main`. A pull request into `icacerescai/shelfworn-054` runs only short cases of the parts its files touch, and everything runs once after it is merged. To know which part that is:
+GitHub runs that for every pull request, with `node tools/reader/book-security.mjs`, and also what its files can break. The updates over a published version and the app on Android run only when their own files change, and with everything else on `main`. A pull request into a version's branch (`icacerescai/shelfworn-054`, `-055` and so on) runs only short cases of the parts its files touch, and everything runs once after it is merged. To know which part that is:
 
 ```
 git diff --name-only --no-renames origin/main...HEAD | node tools/what-changed.mjs
