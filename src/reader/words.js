@@ -9,7 +9,12 @@ const es = {
   page: 'Página {page} de {pages}', pages: 'Páginas {first} y {last} de {pages}', go: 'Ir a la página', close: 'Cerrar', pause: 'Pausar la música', play: 'Reproducir la música',
   look: 'Opciones de lectura', light: 'Luz cálida', sound: 'Sonido del papel', off: 'No', bar: 'Lectura', side: 'Lado de lectura', rtl: 'De derecha a izquierda', ltr: 'De izquierda a derecha', asks: '¿Hacia dónde se lee?', failed: 'La página {page} no se puede abrir', zoom: 'Acercar', menu: 'Menú', before: 'Tomo anterior', after: 'Tomo siguiente', chapters: 'Capítulos'
 }
-export const WORDS = { en, es }
+/** @type {typeof en} */
+const ja = {
+  page: '{page}/{pages} ページ', pages: '{first}、{last}/{pages} ページ', go: 'ページに移動', close: '閉じる', pause: '音楽を一時停止', play: '音楽を再生',
+  look: '読書の設定', light: '暖色の明かり', sound: '紙の音', off: 'オフ', bar: '読書', side: '本を開く方向', rtl: '右開き', ltr: '左開き', asks: 'どちら開きですか?', failed: '{page} ページを開けません', zoom: '拡大', menu: 'メニュー', before: '前の巻', after: '次の巻', chapters: '目次'
+}
+export const WORDS = { en, es, ja }
 
 /** @param {string} text @param {Record<string, string | number>} values */
 export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => String(values[name]))

@@ -226,13 +226,13 @@ test('a disc has the same name for the same thing: the hash is Node’s', () => 
   }
 })
 
-test('both languages say the telephone’s own things, and nothing the page says speaks of a PC', () => {
-  assert.deepEqual(Object.keys(OWN.es).sort(), Object.keys(OWN.en).sort())
-  for (const language of /** @type {const} */ (['en', 'es'])) {
+test('every language says the telephone’s own things, and nothing the page says speaks of a PC', () => {
+  for (const own of Object.values(OWN)) assert.deepEqual(Object.keys(own).sort(), Object.keys(OWN.en).sort())
+  for (const language of /** @type {const} */ (['en', 'es', 'ja'])) {
     const words = { ...WORDS[language], ...OWN[language] }
     /** Texts of what a telephone does not show: AIMP, the box to write a place, the page away from the PC, a gamepad's lines. */
     const unseen = /^(bside_closed|no_seek|or_write|whole_path|from_pc|browse_|consent_|help_(?!how|view)|menu_test_build)/
-    const wrong = Object.entries(words).filter(([key, text]) => !unseen.test(key) && /\bPCs?\b|Windows|OneDrive|\bkeys?\b|\bteclas?\b/i.test(text))
+    const wrong = Object.entries(words).filter(([key, text]) => !unseen.test(key) && /\bPCs?\b|Windows|OneDrive|\bkeys?\b|\bteclas?\b|(?<!十字)キー(?!ボード)/i.test(text))
     assert.deepEqual(wrong, [], language)
   }
 })
@@ -243,11 +243,11 @@ test('the page made for Android asks for nothing outside, and carries the licenc
   const html = await readFile(join(web, 'index.html'), 'utf8')
   assert.match(html, /content-security-policy" content="default-src 'none'/)
   assert.doesNotMatch(html, /importmap|https?:\/\//)
-  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'vendor/shelfworn-archive.wasm', 'vendor/pdfjs/build/pdf.min.mjs', 'vendor/pdfjs/build/pdf.worker.min.mjs', 'vendor/pdfjs/wasm/openjpeg.wasm', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
+  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'vendor/shelfworn-archive.wasm', 'vendor/pdfjs/build/pdf.min.mjs', 'vendor/pdfjs/build/pdf.worker.min.mjs', 'vendor/pdfjs/wasm/openjpeg.wasm', 'vendor/pdfjs/cmaps/UniJIS-UTF16-H.bcmap', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
   assert.doesNotMatch(await readFile(join(web, 'src/main.js'), 'utf8'), /stages print/, 'it carries the log of a build made to be measured')
   const licences = await readFile(join(web, 'licences.txt'), 'utf8')
   assert.ok(licences.startsWith(`Shelfworn ${version}\n`))
-  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /libarchive 3\.8\.12/i, /XZ Utils/i, /zlib 1\.4/i, /bzip2 1\.0\.6/i, /OpenJPEG/i, /PDFium/i, /Denis Pushkarev/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/, /LIBERATION FONT SOFTWARE/, /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\//, /Foxit.*https:\/\/pdfium\.googlesource\.com\//, /Copyright 2014 PDFium Authors/]) assert.match(licences, what)
+  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /libarchive 3\.8\.12/i, /XZ Utils/i, /zlib 1\.4/i, /bzip2 1\.0\.6/i, /OpenJPEG/i, /PDFium/i, /Denis Pushkarev/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/, /LIBERATION FONT SOFTWARE/, /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\//, /Foxit.*https:\/\/pdfium\.googlesource\.com\//, /Copyright 2014 PDFium Authors/, /Copyright 1990-2009 Adobe Systems/]) assert.match(licences, what)
   // Whatever else esbuild puts in one day has to be named there too.
   assert.deepEqual(inside, ['base64-js', 'buffer', 'ieee754', 'three'])
 })

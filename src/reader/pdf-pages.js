@@ -142,7 +142,10 @@ async function openPdfTask(id, spoilt = () => {}, mend = false, gone) {
     enableScripting: false,
     isEvalSupported: false,
     wasmUrl: '/vendor/pdfjs/wasm/',
-    standardFontDataUrl: '/vendor/pdfjs/standard_fonts/'
+    standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
+    // Which character each code is, in a Japanese PDF that only names its font: without them nothing of it is drawn.
+    cMapUrl: '/vendor/pdfjs/cmaps/',
+    cMapPacked: true
   })
   try {
     return { task, doc: await whole(task.promise), whole }

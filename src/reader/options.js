@@ -62,7 +62,7 @@ export function panelTitle(label) {
 
 /**
  * The warm light and the sound of the paper. The light is seen as it moves; the sound is heard once let go.
- * @param {import('./reader.js').Tastes} mode @param {typeof import('./words.js').WORDS.en} words @param {'en' | 'es'} language @param {(which: keyof import('./reader.js').Tastes) => void} tasted
+ * @param {import('./reader.js').Tastes} mode @param {typeof import('./words.js').WORDS.en} words @param {import('../words.js').Language} language @param {(which: keyof import('./reader.js').Tastes) => void} tasted
  */
 export function tasteLines(mode, words, language, tasted) {
   /** @type {(() => void)[]} */

@@ -18,9 +18,9 @@ export const comicsNow = (version, signal) => ask('/api/comics', { version }, si
 export function folderSays(words, { closed = 0, others, broken, cloud, protected: locked = 0, tooLarge = 0, left = [] }) {
   /** Which they are, inside the sentence that counts them. @param {string} text @param {number} n @param {NonNullable<Status['folders'][number]['left']>[number]['why']} why */
   const which = (text, n, why) => {
-    const names = left.filter((one) => one.why === why).map(({ name }) => name).join(', ')
+    const names = left.filter((one) => one.why === why).map(({ name }) => name).join(words.comma)
     const more = n - left.filter((one) => one.why === why).length
-    return names ? text.replace(/\.$/, () => ` (${names}${more > 0 ? ` ${fill(words.and_more, { n: more })}` : ''}).`) : text
+    return names ? text.replace(/[.。]$/, (stop) => ` (${names}${more > 0 ? ` ${fill(words.and_more, { n: more })}` : ''})${stop}`) : text
   }
   return [
     closed ? fill(words.folders_closed, { n: closed }) : '',

@@ -46,9 +46,9 @@ test('what could not be opened is told by its reason, of all the folders togethe
   ])
 })
 
-test('what was left out of a folder is said in a line, in both languages, and nothing when nothing was', () => {
+test('what was left out of a folder is said in a line, in every language, and nothing when nothing was', () => {
   const folder = { path: 'C:/x', trouble: null, others: 0, broken: 0, cloud: 0 }
-  for (const words of [WORDS.en, WORDS.es]) {
+  for (const words of Object.values(WORDS)) {
     assert.equal(folderSays(words, folder), '')
     assert.equal(folderSays(words, { ...folder, closed: 2 }), words.folders_closed.replace('{n}', '2'))
     assert.equal(folderSays(words, { ...folder, others: 1 }), words.comics_other)

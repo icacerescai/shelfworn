@@ -44,7 +44,7 @@ try {
   const out = []
   for (const [width, height] of [[1366, 768], [2560, 1440], [1100, 700], [480, 360]]) {
     await page.setViewport({ ...was, width, height })
-    for (const language of ['en', 'es']) {
+    for (const language of ['en', 'es', 'ja']) {
       await page.evaluate((language) => /** @type {any} */ (window).cds.speak(language), language)
       const worst = await page.evaluate(() => {
         const pages = /** @type {HTMLElement} */ (document.querySelector('#settings .set-pages'))
@@ -71,7 +71,7 @@ try {
   await down('the wheel')
   await unplugPad(page)
   await page.waitForFunction(() => !document.querySelector('#settings .set-own.pad')?.getClientRects().length, { timeout: 5000 })
-  console.log('ok  the two lists fit in English and in Spanish, in four sizes, and that of the controller goes with it')
+  console.log('ok  the two lists fit in every language, in four sizes, and that of the controller goes with it')
 } finally {
   await close()
 }

@@ -1,7 +1,10 @@
 // The app's texts, and the few the page says about its samples.
 import { WORDS as APP } from '../../../src/words.js'
 
-export { decadeIn, KEYS, languageFor, LANGUAGES } from '../../../src/words.js'
+export { decadeIn, KEYS, LANGUAGES } from '../../../src/words.js'
+
+/** The site is not in Japanese yet, as the app is: it answers in English. @param {string | null | undefined} wanted @returns {'en' | 'es'} */
+export const languageFor = (wanted) => (/^es\b/i.test(wanted ?? '') ? 'es' : 'en')
 
 // The sound of this page cannot be turned by hand, so its help does not say so, as the app's does. Its entrance has a button of its own for the sound.
 export const WORDS = {

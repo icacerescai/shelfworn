@@ -13,7 +13,7 @@ answerHere('/api/library/known', async () => ({ paths: [] }))
 answerHere('/api/library/choose', () => around.chooseFolder())
 await import('../../src/main.js')
 
-const text = () => MINE[/** @type {'en' | 'es'} */ (document.documentElement.lang)] ?? MINE.en
+const text = () => MINE[/** @type {import('./says.js').Language} */ (document.documentElement.lang)] ?? MINE.en
 /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {Partial<HTMLElementTagNameMap[K]>} how @param {...(Node | string)} children @returns {HTMLElementTagNameMap[K]} */
 const make = (tag, how, ...children) => {
   const e = Object.assign(document.createElement(tag), how)

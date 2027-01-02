@@ -260,6 +260,7 @@
   box-sizing: border-box;
   column-fill: auto;
   overflow-wrap: break-word;
+  word-break: normal; /* in Japanese the page is for phrases, and the text of a book fills its line */
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   text-rendering: optimizeLegibility;
 }
@@ -278,6 +279,7 @@
   margin: 0.85em 0 0.45em;
   text-align: left;
   hyphens: none;
+  word-break: auto-phrase;
   break-after: avoid;
 }
 .text-reader-flow p {
@@ -369,7 +371,7 @@
   gap: 12px;
   min-height: 32px;
   padding: 4px 32px 12px;
-  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  font-family: var(--letters);
   font-size: 12px;
   letter-spacing: 0.01em;
   opacity: 0.68;

@@ -14,6 +14,7 @@ test('falls that are far apart never add up, however long the program is open', 
 test('what is shown then speaks the language of the system and leads back', () => {
   const page = (/** @type {string} */ locale) => decodeURIComponent(fallenPage('http://127.0.0.1:47810', locale))
   assert.match(page('es-AR'), /Probar de nuevo/)
+  assert.match(page('ja-JP'), /再試行/)
   assert.match(page('fr'), /Try again/)
   assert.match(page('en-US'), /href="http:\/\/127\.0\.0\.1:47810\/"/)
 })

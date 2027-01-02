@@ -21,7 +21,7 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 - `src/shaders.js` has the materials. `src/stage.js` draws the cases from the farthest to the nearest, so that each is seen through the next.
 - `src/glass.js` is the glass of the controls. It is smoked glass that darkens only what is inside its shape, and the letters have a thin shadow, so they can be read over any cover. The discs never change. `src/hud.js` says when they come and go.
 - `src/art.js` paints the disc and the worn spine out of the cover.
-- `src/words.js` has all the texts, in English and in Spanish.
+- `src/words.js` has all the texts, in English, Spanish and Japanese; how the Japanese is written is in [japanese.md](japanese.md).
 - `src/players/` has the two ways for the sound to come out. `src/sounds/` can open each format.
 - `server/library/` reads the folders, works out the discs and keeps the index. `online.mjs` (MusicBrainz and the Cover Art Archive) and `lrclib.mjs` (lyrics) are the only files there that go out to the internet.
 - `server/` serves the page and the music on 127.0.0.1.

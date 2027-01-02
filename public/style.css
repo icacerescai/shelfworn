@@ -27,7 +27,9 @@
   --halo: 242 232 203; --shade: 92 62 20; --deep: 0.55;
 }
 /* end of theme */
-:root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.93rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, sans-serif; }
+:root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.93rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, "Yu Gothic UI", sans-serif; }
+/* Japanese breaks between phrases, and not inside a word. */
+:root:lang(ja) { word-break: auto-phrase; line-break: strict; }
 /* The shapes, and there are no more: docs/look.md. What is pressed is a pill, a panel is a sheet, what goes together in one is a card, and a key
    or a tick has the corner of its letters. `--hit`: the least a finger is given. */
 :root, .on-card { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --line: rgb(var(--ink) / 0.16); --tone: rgb(var(--ink) / 0.14); --outline: inset 0 0 0 1px rgb(var(--ink) / 0.24); --hit: 0px; } /* `--outline`: of a pill in a panel that is not on; a grey ground would say that it cannot be pressed. `--tone`: what is under the mouse */
@@ -460,7 +462,7 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 :is(#menu, #settings, #search-panel) button { color: var(--cream); touch-action: manipulation; }
 :is(#menu, #settings) button[disabled] { opacity: 0.38; cursor: default; }
 :is(#menu, #settings) [hidden] { display: none !important; }
-:is(#menu, #settings, #search-panel) :is(button, span, p, dt, dd, h2) { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+:is(#menu, #settings, #search-panel) :is(button, span, p, dt, dd, h2) { overflow-wrap: break-word; hyphens: none; }
 
 
 :is(#menu, #search-panel) .sec-label { margin: 0 0 0.5em calc(0.75em / 0.875); font-size: 0.875em; color: var(--ash); letter-spacing: 0.01em; }
