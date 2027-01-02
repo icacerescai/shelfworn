@@ -121,6 +121,8 @@ async function look(name, screen) {
    */
   async function fading() {
     const had = wrong.length
+    // GitHub's machines ask for less movement, and then there is no fade to press during.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
     for (const [what, on, box] of [['the button of the menu', '#more', '#more'], ['a view', '#views button[aria-pressed="false"]', '#views']]) {
       await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(3000))
       await is(`!document.body.matches('.quiet, .coming') && getComputedStyle(document.querySelector('${box}')).opacity === '1'`)
@@ -154,6 +156,7 @@ async function look(name, screen) {
       }, was)
       await is(`!document.querySelector('dialog[open]') && !window.cds.state.chosen && !window.cds.state.then && window.cds.state.view === '${was}'`)
     }
+    await page.emulateMediaFeatures([])
     console.log(wrong.length > had ? `BAD ${wrong.slice(had).join('\nBAD ')}` : `ok  ${name}: half way out, a button is still for the finger`)
   }
 
