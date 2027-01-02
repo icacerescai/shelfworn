@@ -1,27 +1,23 @@
 // Comics and manga: made-up archives, built here, good ones and hostile ones.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, open, readdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { after, before, test } from 'node:test'
-import { pathToFileURL, fileURLToPath } from 'node:url'
+import { mkdir, rename, symlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { before, test } from 'node:test'
 import { crc32, deflateRawSync } from 'node:zlib'
 import sharp from 'sharp'
-import { bundleLibrary } from '../android/web/build.mjs'
 import { ComicError, LIMITS, openComic } from '../server/library/comics/pages.mjs'
 import { pictureInfo } from '../server/library/comics/picture.mjs'
 import { comicInfo, namesOf, openVolume } from '../server/library/comics/volume.mjs'
+import { lookAt, phoneBundle, tempRoot } from './fixtures/comics-kit.mjs'
 
-/** @type {string} */
-let root
+const { root, put } = await tempRoot('comics')
+
 /** @type {Record<'jpg' | 'png' | 'webp' | 'gif' | 'avif', Buffer>} */
 let art
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const blank = () => sharp({ create: { width: 40, height: 60, channels: 3, background: '#e8e0cc' } })
   art = { jpg: await blank().jpeg().toBuffer(), png: await blank().png().toBuffer(), webp: await blank().webp().toBuffer(), gif: await blank().gif().toBuffer(), avif: await blank().avif().toBuffer() }
 })
-after(() => rm(root, { recursive: true, force: true }))
 
 /** Bytes written out, for names in other encodings than UTF-8. */
 const hex = (/** @type {string} */ text) => Buffer.from(text.replaceAll(' ', ''), 'hex')
@@ -66,10 +62,7 @@ function zip(entries, { count } = {}) {
 let made = 0
 /** @param {Buffer | string} what */
 async function book(what, name = `book${made++}.cbz`) {
-  const path = join(root, name)
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, what)
-  return path
+  return put(name, what)
 }
 /** Opens it and reads all of it: what a reader would come to. */
 async function readAll(/** @type {string} */ path) {
@@ -269,9 +262,7 @@ test('a folder too deep or too full is refused', async () => {
 
 test('inside the telephone’s bundle it reads the same, and only what is asked for', async () => {
   const outfile = join(root, 'bundle.mjs')
-  await bundleLibrary(join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures/comics-library.js'), outfile)
-  /** @type {typeof import('./fixtures/comics-library.js')} */
-  const phone = await import(pathToFileURL(outfile).href)
+  const phone = await phoneBundle(outfile)
 
   // A second page far larger than what is read of a file as it is opened.
   const noise = Buffer.alloc(600 * 400 * 3).map((_, i) => (i * 7919 + (i >> 8) * 104729) % 251)
@@ -279,28 +270,7 @@ test('inside the telephone’s bundle it reads the same, and only what is asked 
   await book(zip([['1.png', art.png], ['2.png', large], ['3.jpg', art.jpg], ['ComicInfo.xml', xml('<Manga>YesAndRightToLeft</Manga>')]]), 'phone/Manga v1.cbz')
   await book(art.webp, 'phone/Folder/1.webp')
 
-  let asked = 0
-  const says = async (/** @type {string} */ at) => {
-    const s = await stat(join(root, at))
-    return { dir: s.isDirectory(), size: s.isDirectory() ? 0 : s.size, mtime: Math.round(s.mtimeMs) }
-  }
-  phone.use({
-    store: { get: async () => undefined, put: async () => {}, move: async () => {}, remove: async () => {} },
-    music: {
-      stat: says,
-      list: async (at) => Promise.all((await readdir(join(root, at))).map(async (name) => ({ name, ...await says(`${at}/${name}`) }))),
-      async read(at, from, length) {
-        const file = await open(join(root, at))
-        try {
-          const { bytesRead, buffer } = await file.read(new Uint8Array(length), 0, length, from)
-          asked += bytesRead
-          return { bytes: buffer.subarray(0, bytesRead), size: (await file.stat()).size }
-        } finally {
-          await file.close()
-        }
-      }
-    }
-  })
+  const given = lookAt(phone, root)
   for (const path of ['/phone/Manga v1.cbz', '/phone/Folder']) {
     const [there, here] = await Promise.all([openVolume(join(root, path), 'd'), phone.openVolume(path, 'd')])
     assert.deepEqual(here.volume, there.volume)
@@ -310,7 +280,7 @@ test('inside the telephone’s bundle it reads the same, and only what is asked 
     }
   }
   const comic = await phone.openVolume('/phone/Manga v1.cbz', 'd')
-  asked = 0
+  given.read = 0
   await comic.page(2)
-  assert.ok(asked < 140000, `${asked} bytes for a small page`)
+  assert.ok(given.read < 140000, `${given.read} bytes for a small page`)
 })
