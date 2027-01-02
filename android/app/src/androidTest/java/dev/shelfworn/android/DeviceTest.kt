@@ -1,15 +1,20 @@
 package dev.shelfworn.android
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSession
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.media3.common.MediaItem
@@ -112,6 +117,18 @@ class DeviceTest {
                     waitUntil { js("window.__said.some((m)=>m.id===918275)") == "true" }
                     val before = "window.__said.slice(0,window.__said.findIndex((m)=>m.id===918275)).filter((m)=>m.event==='now').at(-1)"
                     assertEquals("true", js("Boolean($before && $before.albumId==='b' && ($before.playing || $before.loading))"))
+                    // The system is given the cover itself, and no address in our folder, which it would try to open and cannot.
+                    val jpeg = java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+                    js("android.postMessage(JSON.stringify({id:918276,do:'artwork',albumId:'b',jpeg:'${Base64.encodeToString(jpeg, Base64.NO_WRAP)}'})); true")
+                    val shown = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    @Suppress("DEPRECATION")
+                    fun told() = shown.activeNotifications.firstNotNullOfOrNull { it.notification.extras.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION) }
+                        ?.let { android.media.session.MediaController(context, it).metadata }
+                    waitUntil { told()?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) != null }
+                    for (key in listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)) {
+                        val address = told()!!.getString(key)
+                        assertFalse("$key: $address", address.orEmpty().startsWith("file:"))
+                    }
                     // Stopped, nothing is on its way.
                     main { controller.stop() }
                     waitUntil { js("(()=>{const m=window.__said.filter((m)=>m.event==='now').at(-1); return m.playing===false && m.loading===false})()") == "true" }
@@ -181,6 +198,29 @@ class DeviceTest {
         } finally {
             main { controller.stop(); controller.clearMediaItems(); controller.release() }
             broken.delete()
+            wav.delete()
+        }
+    }
+
+    /** Why the page asks for a new line once the queue ran out: what is only added after its last song does not sound. */
+    @Test fun whatIsAddedAfterTheQueueRanOutDoesNotSoundByItself() {
+        val wav = File(context.cacheDir, "instrumented-end.wav").apply { writeBytes(TestDocuments.wav()) }
+        val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
+        val song = { id: String -> MediaItem.Builder().setUri(Uri.fromFile(wav)).setMediaId(id).build() }
+        try {
+            main { controller.setMediaItem(song("a"), 29_000); controller.prepare(); controller.play() }
+            waitUntil { var ended = false; main { ended = controller.playbackState == Player.STATE_ENDED }; ended }
+            main { controller.addMediaItems(listOf(song("b"))) }
+            // There is nothing to wait for: it is given the time in which it would have begun.
+            Thread.sleep(2000)
+            main {
+                assertTrue("It was told to sound, and still is", controller.playWhenReady)
+                assertEquals("a", controller.currentMediaItem?.mediaId)
+                assertEquals(Player.STATE_ENDED, controller.playbackState)
+                assertFalse(controller.isPlaying)
+            }
+        } finally {
+            main { controller.stop(); controller.clearMediaItems(); controller.release() }
             wav.delete()
         }
     }

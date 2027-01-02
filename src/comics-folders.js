@@ -14,22 +14,25 @@ async function ask(what, body = {}, signal) {
 /** @param {number} [version] the one already known @param {AbortSignal} [signal] @returns {Promise<Told>} */
 export const comicsNow = (version, signal) => ask('/api/comics', { version }, signal)
 
+/** Sentences one after another: in Japanese there is no space between them. @param {string[]} all */
+const sentences = (all) => all.filter(Boolean).join(' ').replaceAll('。 ', '。')
+
 /** What there is to say of a folder: what of it was left out. @param {Words} words @param {Status['folders'][number]} folder */
 export function folderSays(words, { closed = 0, others, broken, cloud, protected: locked = 0, tooLarge = 0, left = [] }) {
   /** Which they are, inside the sentence that counts them. @param {string} text @param {number} n @param {NonNullable<Status['folders'][number]['left']>[number]['why']} why */
   const which = (text, n, why) => {
-    const names = left.filter((one) => one.why === why).map(({ name }) => name).join(', ')
+    const names = left.filter((one) => one.why === why).map(({ name }) => name).join(words.comma)
     const more = n - left.filter((one) => one.why === why).length
-    return names ? text.replace(/\.$/, () => ` (${names}${more > 0 ? ` ${fill(words.and_more, { n: more })}` : ''}).`) : text
+    return names ? text.replace(/[.。]$/, (stop) => ` (${names}${more > 0 ? ` ${fill(words.and_more, { n: more })}` : ''})${stop}`) : text
   }
-  return [
+  return sentences([
     closed ? fill(words.folders_closed, { n: closed }) : '',
     others ? which(others === 1 ? words.comics_other : fill(words.comics_others, { n: others }), others, 'others') : '',
     locked ? which(fill(words.comics_protected, { n: locked }), locked, 'protected') : '',
     tooLarge ? which(fill(words.comics_too_large, { n: tooLarge }), tooLarge, 'tooLarge') : '',
     broken ? which(fill(words.comics_broken, { n: broken }), broken, 'broken') : '',
     cloud ? which(fill(words.comics_cloud, { n: cloud }), cloud, 'cloud') : ''
-  ].filter(Boolean).join(' ')
+  ])
 }
 
 /** @typedef {{ why: 'broken' | 'others' | 'protected' | 'tooLarge' | 'cloud', names: string[], more: number }} Left files that could not be opened, by why: those that are named, and how many more there are */
@@ -67,8 +70,8 @@ export function placeSays(words, place, { music, comics }) {
   const links = (songs?.skipped ?? []).map((link) => fill(words.folder_link_skipped, { path: link }))
   const shut = Math.max(songs?.closed ?? 0, volumes?.closed ?? 0)
   const left = volumes ? folderSays(words, { ...volumes, closed: shut }) : shut ? fill(words.folders_closed, { n: shut }) : ''
-  const more = [left, ...links].filter(Boolean).join(' ')
+  const more = sentences([left, ...links])
   // For one of them alone, it says which: there may be others in it.
   const none = !reads ? words.folder_empty : !place.music ? words.comics_empty : words.nothing_there
-  return { says: [all || (more ? '' : none), more].filter(Boolean).join('. '), wrong: Boolean(more), lost: false }
+  return { says: [all || (more ? '' : none), more].filter(Boolean).join(words.stop), wrong: Boolean(more), lost: false }
 }

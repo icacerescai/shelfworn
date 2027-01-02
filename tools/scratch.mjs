@@ -3,7 +3,7 @@
 //
 //   node tools/scratch.mjs [--gpu]
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -133,30 +133,12 @@ try {
   assert.equal(beyond.scratching, false, 'the case took the disc with it')
   ok('and beside the disc the hand moves nothing')
 
-  // Made bigger, a drag beside it moves the picture; on it, it is still the disc that goes with the hand, and the picture stays.
+  // An open case stays its size: no key brings it closer.
   for (let i = 0; i < 3; i++) await page.keyboard.press('+')
   await wait(900)
-  const framed = () => page.evaluate(() => { const { zoom } = /** @type {any} */ (window).cds; return { x: zoom.toX, y: zoom.toY, z: zoom.toZ } })
-  const near = await page.evaluate(() => {
-    const { stage, placed } = /** @type {any} */ (window).cds
-    for (let y = innerHeight * 0.3; y < innerHeight * 0.7; y += 6) for (let x = innerWidth * 0.3; x < innerWidth * 0.8; x += 6) {
-      const at = stage.roundDisc(placed()[0], x, y)
-      if (at && at.radius > 0.6 && at.radius < 0.8) return { x, y }
-    }
-    throw new Error('no disc in sight')
-  })
-  const was = await framed()
-  assert.ok(was.z > 1.2, `it is not bigger: ${was.z}`)
-  await go([near])
-  await page.mouse.down()
-  await go(Array.from({ length: 5 }, (_, i) => ({ x: near.x + (i + 1) * 5, y: near.y })))
-  const turning = await now()
-  await page.mouse.up()
-  assert.equal(turning.scratching, true, 'made bigger, the disc is not for the hand')
-  assert.deepEqual(await framed(), was, 'the hand on the disc moved the picture')
-  ok('made bigger, the disc still goes with the hand, and the picture stays')
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ), 1, '+ brought an open case closer')
+  ok('and no key brings the open case closer')
 } finally {
   await close()
-  await rm(folder, { recursive: true, force: true })
 }
 process.exit()

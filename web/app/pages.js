@@ -3,13 +3,16 @@
 import { drawing } from './drawings.js'
 import { phone } from './engine/phone.js'
 import { isLidPage, isPage } from './frame.js'
-import { SAYS } from './words.js'
+import { WORDS } from './engine/words.js'
+import { FRONT, OTHERS, SAYS } from './words.js'
 
 /** What works today, by name: each has its words and its drawing. @typedef {{ today: string[] }} Goals */
 /** @typedef {{ provider?: string, needsAccount?: boolean, amounts?: number[] }} Give */
 /** @typedef {{ sponsors: string | null, give?: Give, goals: Goals, links: Record<'windows' | 'portable' | 'releases' | 'android' | 'source', string | null> & { issues?: string | null, sponsors?: string | null, fourthwall?: string | null } }} Support */
 /** @typedef {import('./words.js').Language} Language */
 
+/** The one the page is in. */
+const saysNow = () => SAYS[/** @type {Language} */ (document.documentElement.lang)]
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 /** @param {string} tag @param {Record<string, string>} [more] @param {(Node | string)[]} inside */
 const make = (tag, more = {}, ...inside) => {
@@ -20,7 +23,7 @@ const make = (tag, more = {}, ...inside) => {
 }
 /** What the page is for, as a button: a link once there is where to go, and until then the same one saying so. @param {string | null} to @param {string} text @param {string} soon */
 const main = (to, text, soon) => (to ? make('a', { href: to, class: 'main' }, text) : make('p', { class: 'main soon' }, make('span', {}, text), ' ', make('b', {}, soon)))
-const link = (/** @type {string} */ to, /** @type {string} */ text) => make('a', { href: to, class: 'act', target: '_blank', rel: 'noopener' }, text)
+const link = (/** @type {string} */ to, /** @type {string} */ text, cls = 'act') => make('a', { href: to, class: cls, target: '_blank', rel: 'noopener' }, text)
 
 /** The version an address is of, or nothing when it is always that of the latest one. @param {string} address */
 export const versionIn = (address) => /\/releases\/download\/v(\d+(?:\.\d+)+)/.exec(address)?.[1] ?? ''
@@ -67,6 +70,7 @@ let downloadDismissed = false
 /** Writes every text of the page. @param {Language} language @param {Support | null} support @param {string[]} artists */
 export function write(language, support, artists) {
   const says = SAYS[language]
+  const stop = WORDS[language].stop.trim()
   const named = new Intl.ListFormat(language).format(artists)
   for (const e of document.querySelectorAll('[data-say]')) {
     const key = /** @type {keyof typeof says} */ (/** @type {HTMLElement} */ (e).dataset.say)
@@ -75,10 +79,10 @@ export function write(language, support, artists) {
   // The circle says which language this is, and its whole name to who does not see it.
   $('other').setAttribute('lang', language)
   $('other').setAttribute('aria-label', says.language_name)
-  for (const row of document.querySelectorAll('[data-say=other_name]')) row.setAttribute('lang', language === 'en' ? 'es' : 'en')
+  for (const [i, say] of ['other_name', 'third_name'].entries()) for (const row of document.querySelectorAll(`[data-say=${say}]`)) row.setAttribute('lang', OTHERS[language][i])
   // A person's own shelf has an address for each language, and here the language can change without going anywhere.
-  for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
-  for (const a of document.querySelectorAll('a[data-privacy]')) a.setAttribute('href', language === 'en' ? '/privacy/' : '/es/privacy/')
+  for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', `${FRONT[language]}mine/`)
+  for (const a of document.querySelectorAll('a[data-privacy]')) a.setAttribute('href', language === 'es' ? '/es/privacy/' : '/privacy/')
   $('tabs').setAttribute('aria-label', says.tabs)
   $('home').setAttribute('aria-label', says.home_tab)
   $('thanks-licence').textContent = says.music_from.replace('{licence}', 'CC0 1.0')
@@ -107,12 +111,12 @@ export function write(language, support, artists) {
   let copyTimer = 0
   const shareButton = make(
     'button',
-    { type: 'button', class: 'free-way free-action', 'data-share': 'true' },
-    make('span', { class: 'free-text' }, make('span', { class: 'free-name' }, says.free_tell), make('span', { class: 'free-desc' }, says.free_tell_is)),
-    make('span', { class: 'free-right' }, shareNote, freeIcon('M10 3.5h3v3M13 3.5l-5.5 5.5M6.5 4.5H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 13.5h6a1.5 1.5 0 0 0 1.5-1.5V9.5'))
+    { type: 'button', class: 'pill', 'data-share': 'true' },
+    says.free_tell,
+    freeIcon('M10 3.5h3v3M13 3.5l-5.5 5.5M6.5 4.5H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 13.5h6a1.5 1.5 0 0 0 1.5-1.5V9.5')
   )
   shareButton.addEventListener('click', async () => {
-    const address = language === 'es' ? 'https://shelfworn.dev/es/' : 'https://shelfworn.dev/'
+    const address = `https://shelfworn.dev${FRONT[language]}`
     const payload = { title: 'Shelfworn', text: says.share_text, url: address }
     if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))) {
       try {
@@ -128,17 +132,16 @@ export function write(language, support, artists) {
       copyTimer = window.setTimeout(() => { shareNote.textContent = '' }, 4500)
     }
   })
+  /** A pill to press and, under it, what it is for. With nowhere to go there is no pill. @param {Node | string} way @param {string} desc @param {Node[]} more */
+  const freeWay = (way, desc, ...more) => make('div', { class: 'free-way' }, way, ...more, make('p', { class: 'free-desc' }, desc))
   /** @param {string | null} href @param {string} title @param {string} desc */
-  const freeLink = (href, title, desc) => {
-    const text = make('span', { class: 'free-text' }, make('span', { class: 'free-name' }, title), make('span', { class: 'free-desc' }, desc))
-    if (!href) return make('div', { class: 'free-way' }, text)
-    return make('a', { href, class: 'free-way free-action', target: '_blank', rel: 'noopener' }, text, freeIcon('M5.5 3.5h7v7M12.5 3.5l-8.5 8.5'))
-  }
+  const freeLink = (href, title, desc) =>
+    freeWay(href ? make('a', { href, class: 'pill', target: '_blank', rel: 'noopener' }, title, freeIcon('M5.5 3.5h7v7M12.5 3.5l-8.5 8.5')) : make('b', {}, title), desc)
   const freeWays = make(
     'div',
     { class: 'free-ways' },
     make('h3', {}, says.free_ways_title),
-    shareButton,
+    freeWay(shareButton, says.free_tell_is, shareNote),
     freeLink(support.links.source, says.free_star, says.free_star_is),
     freeLink(issuesUrl, says.free_fault, says.free_fault_is)
   )
@@ -154,7 +157,7 @@ export function write(language, support, artists) {
   $('giving').replaceChildren(
     make('div', { class: 'actions' }, give, discord(says.discord, 'main side'), ...(repo ? [repo] : [])),
     ...(givingAmounts ? [givingAmounts] : []),
-    make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, '.'] : [])),
+    make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, stop] : [])),
     freeWays
   )
   const { windows, portable, android, releases, source } = support.links
@@ -212,7 +215,7 @@ export function write(language, support, artists) {
       })
       return button
     })),
-    make('p', { class: 'get-discord' }, says.discord_before, discord('Discord', 'act'), '.'),
+    make('p', { class: 'get-discord' }, discord(`${says.discord_before}Discord`, 'pill')),
     afterDownload,
     ...systems.flatMap(({ to, notes }) => (to ? notes : []))
   )
@@ -221,7 +224,7 @@ export function write(language, support, artists) {
     footSupport.hidden = !primarySupportUrl
     if (primarySupportUrl) {
       const footLink = make('a', { href: primarySupportUrl, class: 'act', target: '_blank', rel: 'noopener' }, says.foot_support_link)
-      footSupport.replaceChildren(says.foot_support_before, footLink, '.')
+      footSupport.replaceChildren(says.foot_support_before, footLink, stop)
     }
   }
   const pinned = versionIn(android ?? '')
@@ -229,8 +232,8 @@ export function write(language, support, artists) {
   const ways = [
     [says.windows, says.windows_needs],
     [says.android, pinned ? `${says.android_needs} · ${pinned}` : says.android_needs],
-    [says.source, source ? link(source, says.read) : says.closed],
-    ...(releases ? [/** @type {[string, Node]} */ ([says.releases, link(releases, says.see_releases)])] : [])
+    [says.source, source ? link(source, says.read, 'pill') : says.closed],
+    ...(releases ? [/** @type {[string, Node]} */ ([says.releases, link(releases, says.see_releases, 'pill')])] : [])
   ]
   $('ways').replaceChildren(...ways.map(([name, what]) => make('li', {}, make('span', {}, name), typeof what === 'string' ? make('span', { class: 'how' }, what) : what)))
 }
@@ -246,7 +249,7 @@ export function createPages(cds) {
   /** Whose the music of the open case is, one touch away. */
   function credit() {
     const { licence, page } = state.chosen?.album ?? {}
-    const says = SAYS[document.documentElement.lang === 'es' ? 'es' : 'en']
+    const says = saysNow()
     const a = $('licence')
     a.hidden = !page
     if (!page) return
@@ -283,7 +286,7 @@ export function createPages(cds) {
       lastThanksPlaying = playing
       const btn = document.getElementById('thanks-play')
       if (btn) {
-        const says = SAYS[document.documentElement.lang === 'es' ? 'es' : 'en']
+        const says = saysNow()
         btn.textContent = playing ? says.thanks_pause : says.thanks_play
         btn.setAttribute('aria-pressed', String(playing))
       }

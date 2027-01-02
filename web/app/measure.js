@@ -2,6 +2,7 @@
 // says otherwise. In some places, and for a browser that asks not to be followed, it counts only who turns it on. Everything it may say is written here:
 // a fact of this list, with words of these, and nothing else. No name of a file, disc, book or folder can get through,
 // nor anything a person typed.
+import { startsOff } from '../../src/usage-list.js'
 import config from '../data/measure.json' with { type: 'json' }
 
 const KINDS = ['disc', 'comic', 'book', 'pdf']
@@ -17,10 +18,10 @@ export const FACTS = {
   open: { kind: KINDS },
   song: {},
   page_turned: { kind: KINDS },
-  view: { view: ['shelf', 'floor', 'crate', 'pile', 'wall', 'flow', 'spread'] },
+  view: { view: ['shelf', 'floor', 'crate', 'wall', 'flow', 'spread'] },
   theme: { theme: ['light', 'dark'] },
-  language: { to: ['en', 'es'] },
-  folder: { did: ['tapped', 'chosen', 'cancelled', 'failed'] },
+  language: { to: ['en', 'es', 'ja'] },
+  folder: { did: ['tapped', 'chosen', 'cancelled', 'failed', 'nothing'] },
   folder_holds: { discs: COUNTS, volumes: COUNTS, comics: COUNTS, books: COUNTS },
   download: { system: ['windows', 'portable', 'android'] },
   support_seen: {},
@@ -42,24 +43,21 @@ export function allowed(fact, with_ = {}) {
 /** Whether the browser asks not to be followed. @param {any} w */
 export const askedNotTo = (w) => w.navigator.globalPrivacyControl === true || w.navigator.doNotTrack === '1' || w.doNotTrack === '1'
 
-// Where nothing is counted until the person turns it on: Europe, and for now South Korea and China. The browser says
-// where it is by its time zone and by the region of its language; nobody is asked, and no address is looked at.
-/** Zones of Europe and of the Union that are not named Europe/. */
-const EUROPE_ZONES = ['Atlantic/Reykjavik', 'Atlantic/Faroe', 'Atlantic/Faeroe', 'Atlantic/Canary', 'Atlantic/Madeira', 'Atlantic/Azores', 'Atlantic/Jan_Mayen', 'Arctic/Longyearbyen', 'Africa/Ceuta', 'Asia/Nicosia', 'Asia/Famagusta', 'Asia/Istanbul', 'America/Guadeloupe', 'America/Martinique', 'America/Cayenne', 'America/Marigot', 'Indian/Reunion', 'Indian/Mayotte']
-const EUROPE = 'AD AL AT AX BA BE BG BY CH CY CZ DE DK EA EE ES EU FI FO FR GB GF GG GI GP GR HR HU IC IE IM IS IT JE LI LT LU LV MC MD ME MF MK MQ MT NL NO PL PT RE RO RS RU SE SI SJ SK SM TR UA VA XK YT 150'.split(' ')
-/** To count in these two as anywhere else, empty both. */
-const ALSO_OFF = { zones: ['Asia/Seoul', 'Asia/Shanghai', 'Asia/Urumqi', 'Asia/Chongqing', 'Asia/Chungking', 'Asia/Harbin', 'Asia/Kashgar'], regions: ['KR', 'CN'] }
+// Where nothing is counted until the person turns it on is the apps' own list (src/usage-list.js). The browser says where
+// it is by its time zone and by the region of its language; nobody is asked, and no address is looked at.
+/** What a browser can say of Europe and a device does not: a language of all of it, or of a part with no country of its own. */
+const EUROPE_TOO = ['EA', 'EU', 'IC', '150']
 
 /** Whether counting is off until turned on. No zone, or one of no place (UTC), says nothing of where: off. @param {string | undefined} zone @param {string | undefined} language */
 export function offThere(zone, language) {
-  if (!zone?.includes('/') || /^(Etc|Europe)\//.test(zone) || EUROPE_ZONES.includes(zone) || ALSO_OFF.zones.includes(zone)) return true
+  if (startsOff(zone, null) || zone === 'Atlantic/Jan_Mayen') return true
   let region
   try {
     region = new Intl.Locale(language ?? '').region
   } catch {
     return false // no language said: the zone has decided
   }
-  return region !== undefined && (EUROPE.includes(region) || ALSO_OFF.regions.includes(region))
+  return region !== undefined && (startsOff(zone, region) || EUROPE_TOO.includes(region))
 }
 
 /** Where the person's own choice is kept, as 'on' or 'off'. It tells nobody apart. */

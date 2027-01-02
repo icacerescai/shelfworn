@@ -1,7 +1,7 @@
 // The rule of docs/look.md, as something a page can be asked: what of it is broken on what is seen now. It runs inside the
 // page, so it is one function with nothing from outside. tools/look.mjs goes round every screen and asks it on each.
 
-/** @typedef {{ rule: 'colour' | 'corner' | 'glass' | 'block' | 'chosen' | 'contrast' | 'touch' | 'small' | 'cut', what: string, is: string }} Broken */
+/** @typedef {{ rule: 'colour' | 'corner' | 'loose' | 'glass' | 'block' | 'chosen' | 'contrast' | 'touch' | 'small' | 'cut', what: string, is: string }} Broken */
 
 /** @param {{ finger: boolean }} how @returns {Broken[]} */
 export function broken({ finger }) {
@@ -26,7 +26,7 @@ export function broken({ finger }) {
   const NAMES = ['--page', '--night', '--cream', '--bright', '--ash', '--pink', '--flat', '--ash-flat', '--ink', '--pure', '--panel', '--veil', '--halo', '--shade', '--rim']
   const palette = NAMES.map((name) => ({ name, rgb: named(name) })).filter((c) => c.rgb)
   const near = (/** @type {number[]} */ a, /** @type {number[]} */ b) => [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) < 1.5)
-  const pink = /** @type {number[]} */ (named('--pink')), flat = /** @type {number[]} */ (named('--flat')), cream = /** @type {number[]} */ (named('--cream'))
+  const pink = /** @type {number[]} */ (named('--pink')), flat = /** @type {number[]} */ (named('--flat')), cream = /** @type {number[]} */ (named('--cream')), rim = /** @type {number[]} */ (named('--rim'))
   probe.remove()
 
   /** Not the page's: the paper of a book and what is printed on it, and pictures. */
@@ -70,7 +70,11 @@ export function broken({ finger }) {
   }
 
   const PANELS = 'dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial, #waits, .reader-bar, .text-reader-bar, .reader-ask, .reader-note, .reader-number'
-  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up:not(.of-left) > :is(#back, #row-menu)'
+  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up :is(#back, #row-menu)'
+  /** What acts on what is played or read: the only thing that is pressed with nothing round it. */
+  const ACTS = '#before, #play, #after, #mute, #volume-before, #volume-after, #volume-play, #menu :is(.tbtn, .round), .reader-before, .reader-after, .reader-music'
+  /** What has its shape from what it is in: a row, from its card or its list; one of a few to choose from, from the pill they are in together, and its own once it is chosen. */
+  const IN = '.set-group *, .set-item, .row-action, summary, #first-languages *, #first-themes *, .choice *, .group *, #views *, #media *, .text-reader-toc *'
   const [pill, sheet, card] = ['--pill', '--sheet', '--card'].map((name) => px(root.getPropertyValue(name)))
   const corners = (/** @type {CSSStyleDeclaration} */ s, /** @type {DOMRect} */ r) => [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? (px(v) / 100) * Math.min(r.width, r.height) : px(v)))
   for (const e of here) {
@@ -90,6 +94,19 @@ export function broken({ finger }) {
       const row = e.closest('.set-group') !== null || (e.matches('.set-item') && e.closest('.narrow') !== null)
       const good = all.every((c) => c >= half - 1 || (row && (c < 1 || Math.abs(c - card) < 1)))
       if (!good) say('corner', e, `${all.map((c) => c.toFixed(0)).join(' ')} on ${r.width.toFixed(0)}x${r.height.toFixed(0)}: a button is a pill`)
+    }
+    // --- What is pressed: glass leaves or opens, loose acts on what is played or read, and a word is a pill with a line, full once it is on ---
+    if (e.matches('button, a[href], summary') && !e.matches(IN) && !(e.matches('a') && s.display === 'inline')) {
+      const glassy = e.matches('[data-glazed]') || colours(s.boxShadow).some((c) => near(read(c), rim))
+      const much = read(s.backgroundColor)[3]
+      const lined = colours(s.boxShadow).some((c) => read(c)[3] > 0)
+      const word = [e, ...e.querySelectorAll('span')].some((part) => writes(part) && part.getClientRects().length)
+      if (e.matches(ACTS)) {
+        if (glassy) say('glass', e, 'it acts on what is played or read, and that is loose: glass is for what leaves or opens')
+      } else if (word && e.closest(`${PANELS}, #close-up`)) {
+        if (glassy || much < 1 && (much > 0 || !lined)) say('glass', e, `a word in a panel is a pill with a line, or full once it is on, and this one ${glassy ? 'is glass' : much ? 'is grey, as if it could not be pressed' : 'has nothing'}`)
+      } else if (!much && !glassy && !lined) say('loose', e, 'it is pressed, and has nothing round it')
+      else if (!writes(e) && e.childElementCount === 1 && e.firstElementChild?.matches('svg') && Math.abs(r.width - r.height) > 1) say('loose', e, `${r.width.toFixed(0)}x${r.height.toFixed(0)}: a drawing that is pressed is in a circle`)
     }
     const panel = e.matches(PANELS) && !(e.matches('dialog') && e.parentElement?.closest('dialog'))
     if (panel) {

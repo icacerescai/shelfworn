@@ -11,14 +11,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
-import { SEE } from './folders.mjs'
-import { openPhone } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 import { plugPad, pulsePad, unplugPad } from './pad.mjs'
+import { readInEveryState } from './pill-states.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, only: { type: 'string' } } })
 const only = values.only?.split(',')
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 
 /** The page's side of what a person does and sees. @param {import('puppeteer-core').Page} page */
@@ -91,6 +92,10 @@ function hands(page) {
         return out
       })
       assert.deepEqual(wrong, [], when)
+      for (const theme of ['light', 'dark']) {
+        await run(`cds.theme.set('${theme}')`)
+        await readInEveryState(page, `${when}, ${theme}`, 2)
+      }
     },
     /** Nothing sounds, and nothing is loaded. */
     async quiet() {
@@ -101,13 +106,7 @@ function hands(page) {
 
 async function pc() {
   const SECONDS = 60
-  const silence = Buffer.alloc(44 + 8000 * SECONDS * 2)
-  silence.write('RIFF', 0)
-  silence.writeUInt32LE(silence.length - 8, 4)
-  silence.write('WAVEfmt ', 8)
-  for (const [at, value] of [[16, 16], [24, 8000], [28, 16000], [40, silence.length - 44]]) silence.writeUInt32LE(value, at)
-  for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) silence.writeUInt16LE(value, at)
-  silence.write('data', 36)
+  const silence = wavFile(SECONDS, 0)
   const file = join(await mkdtemp(join(tmpdir(), 'shelfworn-resume-')), 'silence.wav')
   await writeFile(file, silence)
 
@@ -304,10 +303,7 @@ async function telephone() {
   const half = /** @type {any} */ (phone)
   try {
     await page.goto(`http://127.0.0.1:${port}/?sharp=0.3`)
-    await page.waitForSelector('#music[open]')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     await it.ready()
     await it.until('cds.albums.length > 1')
     await it.run('cds.tutorial?.skip?.()')

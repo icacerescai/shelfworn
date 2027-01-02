@@ -6,7 +6,7 @@
 //   --theme: by day, and with several the case in the hand is looked at in each; --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -15,14 +15,13 @@ import sharp from 'sharp'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
-import { openPhone } from './made-phone.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 
 const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, theme: { type: 'string', default: 'dark' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, check: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
 // A colour takes no fine pixels to be measured.
 const [width, height, scale] = (values.size ?? (phone ? values.check ? '393x873x1' : '393x873x2.29' : '1440x810x1')).split('x').map(Number)
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** @type {Record<string, { title: string, artist: string, songs: number, twin?: boolean }>} */
 const DISCS = {
@@ -236,7 +235,6 @@ try {
 } finally {
   if (shots) await writeFile(join(shots, 'numbers.txt'), rows.join('\n'))
   await app.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 if (values.check) assert.deepEqual(wrong, [])
 process.exit()

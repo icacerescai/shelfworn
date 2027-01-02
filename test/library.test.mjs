@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { promisify } from 'node:util'
-import { parseCue, textOf } from '../server/library/cue.mjs'
+import { parseCue } from '../server/library/cue.mjs'
 import { cleanFolders, openLibrary } from '../server/library/library.mjs'
 import { buildModel, fromFolder } from '../server/library/model.mjs'
 import { countDiscs, farEnd, findFolders, scanFolder } from '../server/library/scan.mjs'
 import { lengthOf } from '../server/library/length.mjs'
 import { readPicture, readTags } from '../server/library/tags.mjs'
+import { textOf } from '../server/library/written.mjs'
 import { programs } from '../server/programs.mjs'
 import { apeFile, dffFile, dsfFile, flacFile, id3Tag, JPEG } from '../tools/made.mjs'
 import { moved } from '../tools/tidy.mjs'
@@ -423,6 +424,16 @@ test('the folders found say how many discs each has', async () => {
   const dir = await folder({ 'one/A/B/1.flac': '', 'one/A/C/CD1/1.flac': '', 'one/A/C/CD2/1.flac': '', 'two/x.txt': '' })
   assert.deepEqual(await countDiscs(join(dir, 'one')), { discs: 2, more: false })
   assert.deepEqual((await findFolders(async () => [join(dir, 'two'), join(dir, 'one'), join(dir, 'one')])).map((f) => f.discs), [2, 0])
+})
+
+test('a copy of a telephone on the PC has its music and not its sounds, and no disc goes for the .nomedia beside it', async () => {
+  const dir = await folder({
+    'Music/Ana/One/1.flac': '', 'Music/Ana/One/.nomedia': '', 'Music/Ana/Alarms/1.flac': '', 'DCIM/1.jpg': '', 'Ringtones/1.flac': '', 'Notifications/1.flac': '', 'Recordings/1.flac': '',
+    'Band/Recordings/1.flac': '', 'Band/Podcasts/1.flac': ''
+  })
+  const { files } = await scanFolder(dir)
+  assert.deepEqual(files.filter((f) => f.kind === 'audio').map((f) => f.path.slice(dir.length + 1).replaceAll('\\', '/')), ['Band/Podcasts/1.flac', 'Band/Recordings/1.flac', 'Music/Ana/Alarms/1.flac', 'Music/Ana/One/1.flac'])
+  assert.equal((await countDiscs(dir)).discs, 4)
 })
 
 test('no track goes missing without a word: damaged, empty, oddly named or in a format not played', async () => {

@@ -73,7 +73,7 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 
 /**
  * @param {{
- *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
+ *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => import('./words.js').Language, still: () => boolean,
  *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, known?: () => void, beside?: (item: Item) => import('./reader/reader.js').Beside, heard?: () => number, bends?: boolean, titled?: (item: Item) => import('three').Texture | null
  * }} page `titled`: the words of its spine, for one on the shelf that has not its own yet; `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */

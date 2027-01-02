@@ -209,6 +209,8 @@ export async function openEpub(path) {
   const spineAttrs = parseAttrs(spineOpen.attrs)
   const ppd = (spineAttrs['page-progression-direction'] ?? '').toLowerCase()
   const rtl = ppd === 'rtl' ? true : ppd === 'ltr' ? false : null
+  // Japanese and Chinese go to that side because they are written downwards. Here their letters are laid across, and so are their pages.
+  const across = rtl && /^(?:ja|zh)\b/i.test(language ?? '') ? false : rtl
   const ncxId = spineAttrs.toc ?? ''
 
   /** @type {{ id: string, path: string, properties: string, size: number }[]} */
@@ -316,7 +318,7 @@ export async function openEpub(path) {
     pages: estimatedPages,
     chapters: spine.length,
     strangers: 0,
-    info: async () => ({ title: title || null, author: author || null, year, rtl: rtl ?? false, kind: 'book', book: true, language }),
+    info: async () => ({ title: title || null, author: author || null, year, rtl: across ?? false, kind: 'book', book: true, language }),
     cover: async () => (coverPath && bookImageMime(coverPath) ? zip.read(coverPath, LIMITS.page) : null),
     toc: getToc,
     async chapter(index) {

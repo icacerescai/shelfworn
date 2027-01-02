@@ -70,12 +70,6 @@ export function qualityMode({ values, preset, away, levels }) {
   return { modest, start }
 }
 
-/** @param {Values} a @param {Values} b */
-export const same = (a, b) => KEYS.every((key) => a[key] === b[key])
-
-/** The preset some values are, or null. @param {Values} values @returns {Preset | null} */
-export const presetOf = (values) => NAMES.find((name) => same(PRESETS[name], values)) ?? null
-
 /** Where it starts when nobody has said. @type {Settings} */
 export const FIRST = { preset: 'auto', values: PRESETS.high, picked: null, card: '' }
 

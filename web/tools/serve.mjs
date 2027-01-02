@@ -22,7 +22,7 @@ const POLICY = HEADERS['content-security-policy']
 /** The same policy for each file, but for what a person's own shelf (web/mine/) cannot do without. The same is in web/README.md, for Caddy. @param {string} path */
 export function policyFor(path) {
   // The app is in a frame of that page, and of nobody else's.
-  if (/^\/(es\/)?mine\/(index\.html)?$/.test(path)) return `${POLICY}; frame-src 'self'`
+  if (/^\/((es|ja)\/)?mine\/(index\.html)?$/.test(path)) return `${POLICY}; frame-src 'self'`
   if (/^\/mine\/[0-9A-F]{8}\/app\.html$/.test(path)) return POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
   // Two workers open what is packed (CBR, CB7) and the pictures of a PDF with a program in WebAssembly, from this same place.
   if (/^\/mine\/[0-9A-F]{8}\/(library\.js|vendor\/pdfjs\/build\/pdf\.worker\.min\.mjs)$/.test(path)) return POLICY.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")

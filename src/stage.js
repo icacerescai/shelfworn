@@ -145,9 +145,9 @@ export function maskTexture(image, anisotropy) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ night?: string, light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean }} [how] `night`: its ground when the page is dark; `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
+ * @param {{ night?: string, light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean, watched?: () => boolean }} [how] `watched`: whether something else is drawn while this starts, which must not be held up; `night`: its ground when the page is dark; `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
  */
-export async function createStage(canvas, { night: byNight = NIGHT, light: modest = () => false, phone = false, taken, given, doubles = false } = {}) {
+export async function createStage(canvas, { night: byNight = NIGHT, light: modest = () => false, phone = false, taken, given, doubles = false, watched = () => true } = {}) {
   /** What is where nothing is drawn. */
   const ground = new Vector3()
   const grounded = () => void ground.set(...lit(isLight() ? CREAM : byNight))
@@ -791,8 +791,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     solo = null
     soloDrawn = false
   }
-  /** Whether a shelf at rest would be drawn finer than it moves. A telephone's memory is small, and without a card one such picture takes seconds. */
-  const canRest = () => !phone && soloNeeded && !soloFailed && !isSoftware(name)
+  /** Whether what stands still would be drawn finer than it moves. A telephone's memory is small: there only what is in the hand is. Without a card one such picture takes seconds. @param {boolean} [inHand] */
+  const canRest = (inHand = false) => (!phone || inHand) && soloNeeded && !soloFailed && !isSoftware(name)
   function setCanvasScale(/** @type {number} */ shows) {
     const pw = Math.floor(baseW * shows)
     const ph = Math.floor(baseH * shows)
@@ -819,6 +819,19 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     if (on === quick) on = fine
     quick.dispose()
     quick = null
+  }
+  /**
+   * Something else covers all of it, for minutes: what it is drawn on is given back, until the next `resize`. What is drawn stays on the card.
+   * Without a card Chrome never gives back what a canvas took before it changed its size, so there the canvas stays.
+   */
+  function unseen() {
+    shed()
+    fine.resize(1, 1, 0, false)
+    made = ''
+    if (isSoftware(name)) return
+    renderer.setSize(1, 1, false)
+    renderer.setRenderTarget(null)
+    renderer.clear() // the page takes its new size with a picture
   }
 
   /**
@@ -1141,9 +1154,9 @@ void main() {
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
     shared.uLabel.value = c.skin.label
     const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
-    const sideFacing = Math.abs(localEye.x) > Math.abs(localEye.z)
+    const sideFacing = -localEye.x > Math.abs(localEye.z)
     frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
-    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
+    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), localEye) ? 0 : 2
     // The double case is deeper, and its paper as much wider: the lettering is as large as on the single case.
     sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
@@ -1326,7 +1339,8 @@ void main() {
     const still = !view.live || far < 0.01
     // The level is what the card can do while things move. Still, there is time for a whole picture, and it is looked at.
     // Not with letters on a canvas that the page stretches: they need all of the screen's pixels.
-    const rests = Boolean(view.rests) && canRest() && !(view.close && light)
+    // A telephone's picture is the light one, and what is in its hand has the edges that show the most.
+    const rests = Boolean(view.rests) && canRest(view.close === 1) && !(view.close && light && !phone)
     const wasSolo = soloDrawn
     let soloNow = false
     if ((alone || rests) && still && soloNeeded && !soloFailed) {
@@ -1356,7 +1370,8 @@ void main() {
     if (soloNow && !holds && isSoftware(name)) holdCanvas()
     // Letters are drawn on the canvas itself: it has the screen's pixels while there are any. Without a card it would never give them back.
     letters = view.close === 1 && cases.some((c) => c.list && c.open > 0.98) && !isSoftware(name)
-    setCanvasScale(soloNow ? soloShows : letters ? Math.max(baseShows, fullShows) : baseShows)
+    const shows = soloNow ? soloShows : baseShows
+    setCanvasScale(letters ? Math.max(shows, fullShows) : shows)
     // Said for each picture anew, and not as the case is drawn: when only discs moved, or nothing did, the case is not drawn again.
     lettered = view.close === 1 && !alone ? cases.find(bareList) ?? null : null
     soloDrawn = soloNow
@@ -1647,7 +1662,8 @@ void main() {
     // Not with three's own compileAsync: if the card goes meanwhile that breaks, and what waits for it waits for ever.
     const waits = () => [...materials].some((m) => /** @type {any} */ (renderer.properties.get(m)).currentProgram?.isReady() === false)
     while (!lost && waits()) await new Promise((resolve) => setTimeout(resolve, 10))
-    await done()
+    // With nobody else drawing it is for nothing: given no picture to make, the card says it is done only a quarter of a second later, each time.
+    if (watched()) await done()
   }
   /**
    * Until the card has done what it was given. As the page starts there is a lot of it, and whoever else draws, as the
@@ -1974,5 +1990,5 @@ void main() {
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, /** How many pixels tall the picture is when nothing moves. */ finest: () => Math.max(soloSize.y, whole.y), setLight, renew, refuses, shed, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, plasticUnder, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, /** How many pixels tall the picture is when nothing moves. */ finest: () => Math.max(soloSize.y, whole.y), setLight, renew, refuses, shed, unseen, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, plasticUnder, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }

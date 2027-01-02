@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
 import { addFolder } from '../folders.mjs'
 
@@ -21,9 +21,7 @@ const PICTURES = [
   { name: 'salt & sea.png', says: '<img src="../Images/salt%20&amp;%20sea.png" alt="salt"/>', colour: [190, 170, 30], format: 'png' }
 ]
 const chapter = (/** @type {string} */ body) => `<html><body>${body}</body></html>`
-await writeFile(join(root, 'Illustrated.epub'), zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>'),
+await writeFile(join(root, 'Illustrated.epub'), bookOf([
   entry('OEBPS/book.opf', '<package><metadata><title>Illustrated</title></metadata><manifest><item id="one" href="Text/one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="Text/two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/><itemref idref="two"/></spine></package>'),
   entry('OEBPS/Text/one.xhtml', chapter(PICTURES.map(({ says }) => `<p>Before it.</p>${says}`).join(''))),
   entry('OEBPS/Text/two.xhtml', chapter('<p>Only words.</p>')),

@@ -3,8 +3,13 @@
 /** @typedef {'music' | 'comics' | 'books'} SearchMedium */
 /** `song`: it is one of a disc's, and comes after all the discs and volumes; its first name is its own title. @typedef {{ id: string, medium: SearchMedium, names: string[], song?: boolean }} SearchEntry */
 
-/** A substring can start anywhere, including before an article. @param {string} text */
-export const searchText = (text) => text.normalize('NFD').toLowerCase().replace(/\p{M}/gu, '').replace(/ς/g, 'σ').replace(/ß/g, 'ss')
+/**
+ * A substring can start anywhere, including before an article. Either width and either kana are the same, but the marks of a
+ * kana stay: カラス is a crow and ガラス is glass.
+ * @param {string} text
+ */
+export const searchText = (text) => text.normalize('NFKD').toLowerCase().replace(/[^\P{M}\u3099\u309a]/gu, '').replace(/ς/g, 'σ').replace(/ß/g, 'ss')
+  .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
 
 /**
  * Normalize once when the collection changes, rather than for every key pressed.

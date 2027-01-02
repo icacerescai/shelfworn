@@ -2,7 +2,7 @@
 // that is over the volume there is nothing at its sides. A comic and a manga made here, whose spines are at either side.
 // A hidden Chrome without the graphics card, and its clock moved by hand. With a folder, its pictures are left there.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -61,6 +61,5 @@ try {
   console.log('ok  the shadow of a volume that shuts goes in with its cover')
 } finally {
   await it.close()
-  await rm(place, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 process.exit()

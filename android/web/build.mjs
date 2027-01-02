@@ -1,6 +1,6 @@
 // node android/web/build.mjs [folder]: the page and its workers as the Android app carries them, out of src/ and server/library/.
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
@@ -68,6 +68,7 @@ const OTHERS = [
   ['QCMS (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_QCMS'],
   ['Liberation Sans 1.07.4 (via pdfjs-dist). Its source: https://packages.debian.org/source/bookworm/fonts-liberation', 'node_modules/pdfjs-dist/standard_fonts/LICENSE_LIBERATION'],
   ['Foxit fonts, from PDFium (via pdfjs-dist). Their source: https://pdfium.googlesource.com/pdfium/', 'node_modules/pdfjs-dist/standard_fonts/LICENSE_FOXIT'],
+  ['The CMaps of Adobe (via pdfjs-dist)', 'node_modules/pdfjs-dist/cmaps/LICENSE'],
   ['B-Side, its tag reader and its rules to work out the discs', 'server/library/LICENSE'],
   ['FidelityFX Super Resolution 1, its idea to stretch', 'licenses/fsr1.txt'],
   ['Schibsted Grotesk', 'public/font/OFL.txt'],
@@ -89,6 +90,9 @@ function swap(text, what, to) {
   return text.replace(what, () => to)
 }
 
+/** The tables of pdf.js that say which character each code is, for PDFs that only name their font: the Japanese ones, 0.4 MB of 1.2. The installer carries the same (electron-builder.yml). @param {string} to the folder of pdf.js */
+export const japaneseTables = (to) => cp(join(ROOT, 'node_modules/pdfjs-dist/cmaps'), join(to, 'cmaps'), { recursive: true, filter: (path) => !/^(Adobe-(CNS|GB|Korea)|B5|CNS|ET|GB|HK|KSC|Uni(CNS|GB|KS))/.test(basename(path)) })
+
 /** What that build of pdf.js calls and does not bring: Chrome has it from 119, and the app is for 111 and later. The page and the worker each need it. */
 export const RESOLVERS = 'Promise.withResolvers??=function(){let a,b;const promise=new this((c,d)=>{a=c;b=d});return{promise,resolve:a,reject:b}};\n'
 
@@ -105,6 +109,7 @@ export async function buildPage(to) {
   for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await writeFile(join(to, 'vendor/pdfjs/build', f), RESOLVERS + await readFile(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', f), 'utf8'))
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
+  await japaneseTables(join(to, 'vendor/pdfjs'))
   await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))
   await cp(join(ROOT, 'src/reader/text-reader.css'), join(to, 'src/reader/text-reader.css'))
   await cp(join(ROOT, 'public'), to, { recursive: true, filter: (path) => !path.endsWith('.d.ts') })

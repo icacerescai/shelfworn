@@ -3,15 +3,14 @@
 // The same button is under the cover in the hand, where there is music. And on a PC the mouse brings the bar of what is read: moved
 // it comes, still it goes, a shaken table does not bring it, and a page that is turned does not take it away.
 import assert from 'node:assert/strict'
-import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
 import { addFolder } from '../folders.mjs'
-import { zipOf } from '../reader/zip.mjs'
-import { comicsCome, openApp, settled, wait } from './app.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
+import { checks, comicsCome, openApp, settled, wait } from './app.mjs'
 
 const asked = process.argv.slice(2)
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-play-'))
@@ -19,24 +18,13 @@ const [comics, shots] = [join(root, 'Comics'), join(process.cwd(), 'shots', 'pla
 await Promise.all([mkdir(comics, { recursive: true }), mkdir(shots, { recursive: true })])
 const picture = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#d9c9a4' } }).jpeg().toBuffer()
 for (const n of [1, 2, 3]) await writeFile(join(comics, `Lamp ${n}.cbz`), zipOf(Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${10 + i}.jpg`, picture]))))
-await writeFile(join(comics, 'Harbour.epub'), zipOf(/** @type {[string, string][]} */ ([
-  ['mimetype', 'application/epub+zip'],
-  ['META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'],
+await writeFile(join(comics, 'Harbour.epub'), bookOf([
   ['book.opf', '<package><metadata><title>Harbour</title><language>en</language></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/><item id="p" href="p.jpg" media-type="image/jpeg" properties="cover-image"/></manifest><spine><itemref idref="c"/></spine></package>'],
-  ['c.xhtml', `<html><body>${'<p>The harbour was quiet that morning, and nobody had yet counted the boats.</p>'.repeat(60)}</body></html>`]
-]).map(([name, body]) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])).concat([['p.jpg', picture]])))
+  ['c.xhtml', `<html><body>${'<p>The harbour was quiet that morning, and nobody had yet counted the boats.</p>'.repeat(60)}</body></html>`],
+  ['p.jpg', picture]
+]))
 
-let bad = 0
-/** @param {string} what @param {() => Promise<unknown>} act */
-async function check(what, act) {
-  try {
-    await act()
-    console.log(`  ok  ${what}`)
-  } catch (error) {
-    bad++
-    console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
-  }
-}
+const { check, done } = checks()
 
 const VOLUMES = [['comic', 'Lamp 2', '.reader-bar'], ['book', 'Harbour', '.text-reader-bar']].filter(([what]) => !asked.length || asked.includes(what))
 /** @param {import('puppeteer-core').Page} page @param {string} title */
@@ -48,33 +36,34 @@ async function toHand(page, title) {
 async function opened(page) {
   await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
   await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().reader?.ready, { timeout: 20000 })
+  // A book of words says it is ready from the start: it takes taps once the chapter has come and it is open.
+  await page.waitForSelector('.reader.open, .text-reader.open', { timeout: 20000 })
   await wait(500)
 }
 /**
  * Where the music's button and those of the volumes are in the bar in sight, and their signs. @param {import('puppeteer-core').Page} page @param {string} bar
- * @typedef {{ row: string[], first: number, music: number, gap: number, signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
- * @returns {Promise<Groups>} `row`: what is in it from left to right; `first` and `music`: the middle of the first volume's button and of its own; `gap`: the pixels between the two volumes
+ * @typedef {{ row: string[], first: number, signs: (string | null | undefined)[], track: (string | null | undefined)[] }} Groups
+ * @returns {Promise<Groups>} `row`: what is in it from left to right; `first`: the middle of the first volume's button
  */
 const groups = (page, bar) => page.evaluate((bar) => {
   const of = (/** @type {Element} */ e) => ({ 'volume-before': 'before', 'volume-after': 'after', 'volume-play': 'music', 'row-menu': 'menu' })[e.id] ?? (/reader-(before|after|music|menu)/.exec(e.className)?.[1] || (e.matches('input') ? 'line' : 'other'))
   const all = [.../** @type {Element} */ (document.querySelector(bar)).querySelectorAll('button, input')].filter((e) => e.getClientRects().length && !e.closest('.reader-panel')).map((e) => ({ is: of(e), r: e.getBoundingClientRect(), sign: e.querySelector('path')?.getAttribute('d') })).sort((a, b) => a.r.x - b.r.x)
   const one = (/** @type {string} */ is) => all.find((e) => e.is === is)
-  const [before, after, music] = ['before', 'after', 'music'].map(one)
-  const middle = (/** @type {typeof music} */ e) => (e ? e.r.x + e.r.width / 2 : 0)
-  return { row: all.map((e) => e.is), first: middle(before), music: middle(music), gap: before && after ? after.r.left - before.r.right : 0, signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
+  const [before, after] = ['before', 'after'].map(one)
+  return { row: all.map((e) => e.is), first: before ? before.r.x + before.r.width / 2 : 0, signs: [before?.sign, after?.sign], track: ['before', 'after'].map((id) => document.querySelector(`#${id} path`)?.getAttribute('d')) }
 }, bar)
-/** The volumes are together and with a sign of their own; the music is by itself, before the menu, in one place under the cover and while reading. @param {string} what @param {Groups} hand @param {Groups} read */
+/**
+ * The volumes are beside back and with a sign of their own, and the music is the first of what is at the right, before Read or the options and the menu.
+ * tools/bar-groups.mjs measures how far they are. @param {string} what @param {Groups} hand @param {Groups} read
+ */
 function apart(what, hand, read) {
-  for (const { row, gap, signs, track } of [hand, read]) {
-    const beside = row.filter((is) => is === 'before' || is === 'after')
-    assert.deepEqual(beside, what === 'comic' ? ['before', 'after'] : [])
-    if (beside.length) assert.equal(row.indexOf('after'), row.indexOf('before') + 1, `they are not together: ${row}`)
-    assert.ok(Math.abs(gap) < 4, `${gap} px between them`)
-    assert.deepEqual(row.slice(-2), ['music', 'menu'], `the music is not by itself: ${row}`)
+  for (const { row, signs, track } of [hand, read]) {
+    const pressed = row.filter((is) => is !== 'line')
+    assert.deepEqual(pressed, ['other', ...(what === 'comic' ? ['before', 'after'] : []), 'music', 'other', 'menu'])
     for (const sign of signs) assert.ok(!sign || !track.includes(sign), 'a volume has the sign of a song')
   }
   assert.deepEqual(hand.signs, read.signs)
-  for (const one of /** @type {const} */ (['first', 'music'])) assert.ok(Math.abs(hand[one] - read[one]) < 3, `${one} is at ${hand[one]} under the cover and at ${read[one]} while reading`)
+  assert.ok(Math.abs(hand.first - read.first) < 3, `the volumes are at ${hand.first} under the cover and at ${read.first} while reading`)
 }
 /** The buttons in sight of the bar under the cover, from left to right, and what the one of the music says. @param {import('puppeteer-core').Page} page */
 const underCover = (page) => page.evaluate(() => {
@@ -115,7 +104,7 @@ try {
     await toHand(page, title)
     await check(`${what}: the music's button is under the cover too, and pauses and plays from there`, async () => {
       const { order, says } = await underCover(page)
-      assert.deepEqual([order.filter((id) => !/^volume-(before|after)$/.test(id)), says], [['back', 'read', 'volume-play', 'row-menu'], 'Pause'])
+      assert.deepEqual([order.filter((id) => !/^volume-(before|after)$/.test(id)), says], [['back', 'volume-play', 'read', 'row-menu'], 'Pause'])
       for (const [plays, then] of /** @type {const} */ ([[false, 'Play'], [true, 'Pause']])) {
         await page.tap('#volume-play')
         await page.waitForFunction((then) => document.getElementById('volume-play')?.ariaLabel?.startsWith(then), { timeout: 5000 }, then)
@@ -152,7 +141,7 @@ try {
       await page.waitForFunction((bar) => document.querySelector(`${bar}.shown`), { timeout: 10000 }, bar)
     }
     await bring()
-    await check(`${what}: on a telephone the volumes are together, and the music is by itself where it was under the cover`, async () => apart(what, under, await groups(page, bar)))
+    await check(`${what}: on a telephone the volumes are beside back, and the music before what is at the right`, async () => apart(what, under, await groups(page, bar)))
     /** Writes down each thing the button says, from now on, and what Android had said by then. */
     await page.evaluate((bar) => {
       const w = /** @type {any} */ (window)
@@ -293,7 +282,5 @@ try {
   assert.deepEqual(pc.wrong, [])
 } finally {
   await pc.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
-console.log(bad ? `${bad} bad` : 'all well')
-process.exit(bad ? 1 : 0)
+done()

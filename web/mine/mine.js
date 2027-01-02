@@ -140,14 +140,14 @@ async function dropped(data) {
       roots.push({ path: await placeFor(entry.name), files: files.map(([path, f]) => [path.split('/').slice(1).join('/'), f]) })
     } else if (entry) await walk(entry, '', loose)
   }
-  if (loose.length) roots.push({ path: await placeFor(lang === 'es' ? 'Sueltos' : 'Loose'), files: loose })
+  if (loose.length) roots.push({ path: await placeFor({ en: 'Loose', es: 'Sueltos', ja: '単独のファイル' }[lang]), files: loose })
   return roots
 }
 
 // --- The page ---------------------------------------------------------------------------------------
 
 const say = (/** @type {string} */ text) => void ($('says').textContent = text)
-const names = (/** @type {{ path: string }[]} */ roots) => roots.map((r) => r.path.slice(1)).join(', ')
+const names = (/** @type {{ path: string }[]} */ roots) => roots.map((r) => r.path.slice(1)).join(lang === 'ja' ? '、' : ', ')
 const show = (/** @type {boolean} */ on, /** @type {string[]} */ ...ids) => { for (const id of ids) $(id).hidden = !on }
 /** Whether a folder can be dropped now. */
 let dropsWelcome = true
@@ -176,7 +176,7 @@ function start(why = '') {
   show(true, 'lead', 'main', 'drop', 'sample', 'ways')
   show(back, 'second')
   sample(touch && !back, back)
-  show(false, 'reading')
+  show(false, 'reading', 'dots')
   dropsWelcome = true
   $('wall').replaceChildren(...shelf.covers.map((blob) => Object.assign(new Image(), { src: URL.createObjectURL(blob) })))
   say(why)
@@ -217,9 +217,10 @@ async function shelve(roots) {
   dropsWelcome = false
   show(false, 'main', 'second', 'drop', 'ways', 'sample')
   $('lead').textContent = ''
-  say('')
-  fetchAhead()
   const again = roots.every((r) => shelf.roots.some((was) => was.path === r.path))
+  say(again ? t.opening : fill(t.looking, { n: 0 }))
+  show(true, 'dots')
+  fetchAhead()
   if (!again) $('wall').replaceChildren()
   await give(roots)
   if (!again) await folders(roots)
@@ -228,8 +229,11 @@ async function shelve(roots) {
   const first = again ? null : await (await import('./reading.js')).follow({ say, fill, words: t, call, wall: $('wall'), bar: $('reading'), over: over.signal, wait, mark })
   if (first && !first.n) {
     // It is as if it had not been chosen: a shelf there was before is still the one to come back to.
+    tell('folder', { did: 'nothing' })
     await folders(shelf.roots)
-    return start(fill(t[first.why], { folder: names(roots) }))
+    start(fill(t[first.why], { folder: names(roots) }))
+    if (!shelf.roots.length) $('main').textContent = t.other
+    return
   }
   await keep({ roots: again ? shelf.roots.map((was) => ({ ...was, ...withHandle(roots.find((r) => r.path === was.path)) })) : roots.map((r) => ({ path: r.path, ...withHandle(r) })), n: first?.n ?? shelf.n })
   // The made-up shelf keeps its own under the same name, and that says nothing of this one.
@@ -344,13 +348,30 @@ else start()
 $('second').onclick = () => void begin(choose)
 $('language').addEventListener('click', () => localStorage.setItem('language', $('language').lang))
 let over = 0
-addEventListener('dragenter', (e) => { e.preventDefault(); over++; show(dropsWelcome, 'over') })
-addEventListener('dragleave', () => { if (!--over) show(false, 'over') })
+/** The button's own words, while a folder is held over the page. */
+let worded = ''
+/** While it is held the button says what to do, in the same pill, and the hint under it keeps its place and says nothing. @param {boolean} on */
+function held(on) {
+  const main = $('main')
+  if (on && !worded) {
+    const { width, height } = getComputedStyle(main) // as laid out, whatever it is beating
+    Object.assign(main.style, { minWidth: width, minHeight: height })
+    worded = main.textContent ?? ''
+    main.textContent = t.drop_now
+  } else if (!on && worded) {
+    if (main.textContent === t.drop_now) main.textContent = worded // the page can have said something else meanwhile
+    Object.assign(main.style, { minWidth: '', minHeight: '' })
+    worded = ''
+  }
+  $('drop').style.visibility = on ? 'hidden' : ''
+}
+addEventListener('dragenter', (e) => { e.preventDefault(); over++; held(dropsWelcome) })
+addEventListener('dragleave', () => { if (!--over) held(false) })
 addEventListener('dragover', (e) => e.preventDefault())
 addEventListener('drop', (e) => {
   e.preventDefault()
   over = 0
-  show(false, 'over')
+  held(false)
   const { dataTransfer } = e
   if (dataTransfer && dropsWelcome) void begin(() => dropped(dataTransfer))
 })

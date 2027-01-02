@@ -1,4 +1,4 @@
-// node web/mine/check.mjs [start|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
+// node web/mine/check.mjs [start|wait|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
 // made-up collection. SOFT=1: without a graphics card, as on GitHub. The browser's own windows, to choose a folder and to let it be
 // read again, no tool can answer: what they would give is put in their place, and that is what is NOT proved here.
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import { MINE } from './says.js'
 const SHOTS = resolve('shots/mine')
 await mkdir(SHOTS, { recursive: true })
 const SLOW = 90000 // milliseconds: without a card each picture takes up to a second and a half
-const parts = ['start', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
+const parts = ['start', 'wait', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
 const does = (/** @type {string} */ part) => !parts.length || parts.includes(part)
 const fill = (/** @type {string} */ text, /** @type {Record<string, string>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => what[k])
 const says = (/** @type {Page} */ page, /** @type {string} */ id) => page.$eval(`#${id}`, (e) => (/** @type {HTMLElement} */ (e).checkVisibility() ? e.textContent?.trim() ?? '' : ''))
@@ -123,7 +123,8 @@ if (does('start')) {
       // On a telephone there is seldom a folder to choose: there the sample shelf is the first and the strong one.
       assert.deepEqual(words, [t.title, t.lead, ...(screen === 'desk' ? [t.choose, t.drop, t.made] : [t.made, t.choose]), t.other_language, 'Windows', 'Android', t.privacy])
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'it does not fit')
-      if (screen === 'desk') assert.equal(await page.$$eval('#ways a', (all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size), 1, 'the last row is broken in two')
+      const tops = await page.$$eval('#ways a', (all) => all.map((a) => Math.round(a.getBoundingClientRect().top)))
+      assert.deepEqual([...new Set(tops)].map((top) => tops.filter((t) => t === top).length), screen === 'desk' ? [4] : [2, 2], 'a pill is left alone at the foot')
       assert.deepEqual(await page.evaluate(() => ['main', 'sample'].map((id) => document.getElementById(id)?.classList.contains('plain'))), screen === 'phone' ? [true, false] : [false, true])
       const strong = screen === 'phone' ? '#sample' : '#main'
       assert.deepEqual(await beat(page, screen === 'phone' ? '#main' : '#sample'), [], 'both beat')
@@ -151,6 +152,147 @@ if (does('start')) {
   }
 }
 
+/** @typedef {{ what: string, box: number[] }} Piece */
+/** What is seen of the start page, and where each piece of it is: a sheet over the whole window is seen too. @param {Page} page */
+const seen = (page) => page.evaluate(() => ({
+  words: /** @type {string} */ (document.body.innerText).split('\n').map((w) => w.trim()).filter(Boolean),
+  places: [...document.querySelectorAll('main, main *')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => {
+    const { x, y, width, height } = e.getBoundingClientRect()
+    return { what: `${e.id || e.tagName} ${getComputedStyle(e).fontSize}`, box: [x, y, width, height] }
+  })
+}))
+/** The same pieces, each where it was: the browser's own rounding is not a move. @param {Piece[]} now @param {Piece[]} was */
+function still(now, was) {
+  assert.deepEqual(now.map((p) => p.what), was.map((p) => p.what))
+  for (const [i, { what, box }] of now.entries()) assert.ok(box.every((n, j) => Math.abs(n - was[i].box[j]) < 0.5), `${what} moved from ${was[i].box} to ${box}`)
+}
+// A folder held over the page: one sentence, said by the button itself, and nothing else moves.
+if (does('start')) {
+  for (const lang of /** @type {const} */ (['en', 'es'])) for (const screen of /** @type {const} */ (['desk', 'tablet'])) for (const theme of ['light', 'dark']) {
+    const t = MINE[lang]
+    const v = await visit({ path: lang === 'en' ? '/mine/' : '/es/mine/', screen, reduced: true, before: (page) => page.evaluateOnNewDocument((theme) => localStorage.setItem('theme', theme), theme).then(() => {}) })
+    const { page } = v
+    try {
+      await page.waitForSelector('#main:enabled', { timeout: SLOW })
+      const before = await seen(page)
+      const cdp = await page.createCDPSession()
+      const data = { items: [], files: [resolve('dist/mine-made/odd')], dragOperationsMask: 1 }
+      const drag = (/** @type {'dragEnter' | 'dragOver'} */ type, x = 5, y = 5) => cdp.send('Input.dispatchDragEvent', { type, x, y, data })
+      await drag('dragEnter')
+      // From the ground to the button, on to the words above it and back: it is held all along.
+      for (const id of ['main', 'lead', 'main']) {
+        const box = await (await page.$(`#${id}`))?.boundingBox()
+        assert.ok(box)
+        await drag('dragOver', box.x + box.width / 2, box.y + box.height / 2)
+        await drag('dragOver', box.x + box.width / 2, box.y + box.height / 2)
+      }
+      const held = await seen(page)
+      await page.screenshot({ path: join(SHOTS, `held-${lang}-${screen}-${theme}.png`) })
+      const without = (/** @type {string[]} */ all) => all.filter((w) => w !== t.choose && w !== t.drop && w !== t.drop_now)
+      assert.equal(await says(page, 'main'), t.drop_now, 'the button does not say it')
+      assert.equal(held.words.filter((w) => w === t.drop_now).length, 1, 'it is said twice')
+      assert.ok(!held.words.includes(t.choose) && !held.words.includes(t.drop), 'the other sentences stay')
+      assert.deepEqual(without(held.words), without(before.words))
+      still(held.places, before.places.filter((p) => !p.what.startsWith('drop ')))
+      // It leaves the window: no tool can take it out, so what the browser says then is said for it.
+      await page.$eval('#main', (e) => e.dispatchEvent(new DragEvent('dragleave', { bubbles: true })))
+      const after = await seen(page)
+      assert.deepEqual(after.words, before.words, 'it does not say again what it said')
+      still(after.places, before.places)
+      assert.deepEqual([v.outside, v.errors], [[], []])
+      ok(`a folder held over the page, ${lang}, ${screen}, ${theme}: the button says it, once, and nothing moves`)
+    } finally {
+      await v.close()
+    }
+  }
+}
+
+/** Notes what is seen in every picture from the choice until the shelf, what the site would count, and how often the card is waited for with nothing drawn since the last time. @param {Page} page */
+const watchWait = (page) => page.evaluateOnNewDocument(() => {
+  const all = /** @type {any} */ (window)
+  if (window !== top) {
+    const gl = WebGL2RenderingContext.prototype
+    all.idle = 0
+    let drew = false
+    for (const draw of /** @type {const} */ (['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])) {
+      const was = /** @type {(...of: any[]) => void} */ (gl[draw])
+      Object.assign(gl, { [draw](/** @type {any[]} */ ...of) { drew = true; was.apply(this, of) } })
+    }
+    const { fenceSync } = gl
+    gl.fenceSync = function (...of) {
+      if (!drew) all.idle++
+      drew = false
+      return fenceSync.apply(this, of)
+    }
+    return
+  }
+  localStorage.setItem('count-visits', 'on')
+  /** @type {string[]} */
+  const told = JSON.parse(sessionStorage.getItem('told') ?? '[]')
+  // A counter that sends nothing.
+  all.umami = { track(/** @type {(page: object) => { name?: string, data?: object }} */ make) {
+    const { name, data } = make({})
+    told.push([name, ...Object.values(data ?? {})].join(' '))
+    sessionStorage.setItem('told', JSON.stringify(told))
+  } }
+  /** @type {Set<string>} */
+  const waits = all.waits = new Set()
+  const look = () => {
+    requestAnimationFrame(look)
+    const at = (/** @type {string} */ id) => /** @type {HTMLElement | null} */ (document.getElementById(id))
+    const [main, bar, dots] = [at('main'), /** @type {HTMLProgressElement | null} */ (at('reading')), at('dots')]
+    if (!main?.hidden || at('app')?.classList.contains('in')) return
+    const moves = bar?.checkVisibility() ? (bar.value < bar.max ? 'bar' : 'FULL BAR') : dots?.checkVisibility() && dots.getAnimations({ subtree: true }).length === 3 ? 'dots' : 'NOTHING MOVES'
+    waits.add(`${moves}: ${at('says')?.textContent?.replace(/[\d.,]+/g, 'n') || 'NO WORDS'}`)
+  }
+  look()
+})
+// From the choice until the shelf: it never looks stuck, it does not wait for nothing, and a folder with nothing is said and counted.
+if (does('wait')) for (const lang of /** @type {const} */ (['en', 'es'])) {
+  const t = MINE[lang]
+  const v = await visit({ path: lang === 'en' ? '/mine/' : '/es/mine/', screen: 'phone', before: async (page) => { await standIn(page); await watchWait(page) } })
+  const { page } = v
+  const told = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('told') ?? '[]').filter((/** @type {string} */ what) => what.startsWith('folder ')))
+  const waited = () => page.evaluate(() => [.../** @type {any} */ (window).waits])
+  const stuck = (/** @type {string[]} */ seen) => seen.filter((what) => /FULL BAR|NOTHING MOVES|NO WORDS/.test(what))
+  try {
+    await page.waitForSelector('#main:enabled', { timeout: SLOW })
+    await lay(page, 'Empty', [], [])
+    await lay(page, 'Broken', ['dist/mine-made/odd/broken.cbz'], ['broken.cbz'])
+    await lay(page, 'Mine', files, files.map((f) => relative(folder, f).replaceAll('\\', '/')))
+    for (const [n, [name, why]] of /** @type {const} */ ([['Empty', 'none'], ['Empty', 'none'], ['Broken', 'unread']]).entries()) {
+      await answer(page, { choose: name })
+      await page.click('#main')
+      await page.waitForFunction((n) => JSON.parse(sessionStorage.getItem('told') ?? '[]').filter((/** @type {string} */ what) => what === 'folder nothing').length === n + 1, { timeout: 15000 }, n)
+      await until(page, 'says', fill(t[why], { folder: name }))
+      assert.equal(await says(page, 'main'), t.other, 'the button does not say what to do next')
+      if (n === 1) await page.screenshot({ path: join(SHOTS, `nothing-${lang}.png`) })
+    }
+    assert.deepEqual(await told(), Array.from({ length: 3 }, () => ['folder tapped', 'folder chosen', 'folder nothing']).flat())
+    ok(`nothing in the folder, ${lang}, twice, and nothing that opens: it says what to do next, and it is counted at once`)
+
+    await answer(page, { choose: 'Mine' })
+    await page.click('#main')
+    const app = await onShelf(v, `waited-${lang}`)
+    const first = await waited()
+    assert.deepEqual(stuck(first), [], `it looked stuck: ${first.join(' | ')}`)
+    assert.ok(first.includes(`dots: ${t.opening}`), first.join(' | '))
+    const idle = await app.evaluate(() => /** @type {any} */ (window).idle)
+
+    assert.equal(idle, 0, 'the card was waited for with nothing to draw: a quarter of a second each time')
+    assert.equal((await told()).at(-1), 'folder chosen')
+    await page.reload()
+    await onShelf(v, `waited-again-${lang}`)
+    assert.deepEqual(await waited(), [`dots: ${t.opening}`], 'coming back it looked stuck')
+    ok(`the wait, ${lang}, for a folder and for coming back: something moves and says what it is, in every picture`)
+  } catch (error) {
+    await page.screenshot({ path: join(SHOTS, `wait-${lang}-failed.png`) }).catch(() => {})
+    throw error
+  } finally {
+    await v.close()
+  }
+}
+
 if (does('desk')) {
   const t = MINE.en
   const v = await visit({ path: '/mine/', screen: 'desk', reduced: true, before: standIn })
@@ -171,7 +313,7 @@ if (does('desk')) {
       await answer(page, { choose: name })
       await page.click('#main')
       await until(page, 'says', fill(t[why], { folder: name }))
-      assert.equal(await says(page, 'main'), t.choose)
+      assert.equal(await says(page, 'main'), t.other)
       ok(`${name}: ${why}`)
     }
 
@@ -291,7 +433,7 @@ if (does('desk')) {
     assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/#look')
     await v.wait(600)
     const [foot, ...rows] = await app.$$eval('#menu .sheet-foot, #menu .sheet-foot > .row-action:not([hidden])', (all) => all.map((e) => e.getBoundingClientRect().width))
-    assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)
+    assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.45), `what is at the foot of the menu is squeezed, it goes two by two at least: ${rows} of ${foot}`)
     await page.screenshot({ path: join(SHOTS, 'desk-menu.png') })
     await page.keyboard.press('Escape')
     await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu .settings-row')).click())

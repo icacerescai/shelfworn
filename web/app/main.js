@@ -1,14 +1,15 @@
 // The page: the entrance, and from there the app itself, with its tabs.
 import { isLight } from '../../src/theme.js'
-import { createIntro, loadSounds } from '../../public/brand/shelfworn-intro.js'
+import { loadSounds } from '../../public/brand/shelfworn-intro.js'
 import { framing } from './engine/framing.js'
 import { phone } from './engine/phone.js'
 import { findLevel } from './engine/quality.js'
 import { renewed, without } from './engine/stage.js'
 import { didTouch, handTouches } from './engine/touches.js'
-import { languageFor } from './engine/words.js'
-import { enterBy, rehearse } from './entrance.js'
-import { pilePlace } from './engine/pile.js'
+import { languageFor, WORDS } from './engine/words.js'
+import { enterBy } from './entrance.js'
+import { opening } from './opening.js'
+import { openingPlace } from './engine/opening-place.js'
 import { ownFolder, savedShelf } from './own.js'
 import { seconds, startCounting, tell } from './measure.js'
 import { watch, watchLinks } from './watch.js'
@@ -17,7 +18,7 @@ import { frameFor, isLidPage, isPage, PAGES } from './frame.js'
 import { createPages, write } from './pages.js'
 import { showPlain } from './plain.js'
 import { keepUnderBar } from './strip.js'
-import { SAYS } from './words.js'
+import { OTHERS, SAYS } from './words.js'
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const query = new URLSearchParams(location.search)
@@ -43,7 +44,9 @@ const NEW = 9000
 // --- Words ------------------------------------------------------------------------------------------
 
 let silentDoor = kept('silent') === '1'
-let language = location.pathname === '/es/' || location.pathname === '/es/index.html' ? 'es' : languageFor(kept('language') ?? navigator.language)
+/** The language of an address that has one of its own. */
+const addressed = /^\/(es|ja)\/(?:index\.html)?$/.exec(location.pathname)?.[1]
+let language = languageFor(addressed ?? kept('language') ?? navigator.language)
 /** @type {import('./pages.js').Support | null} */
 let support = null
 /** Whose music the samples are. @type {string[]} */
@@ -77,7 +80,7 @@ let appFailed = false
 let lost = false
 const showFlat = () => (flatShown ??= (async () => {
   abortDoor?.()
-  for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+  for (const id of ['door', 'signature']) document.getElementById(id)?.remove()
   tell('no_3d', { why: lost ? 'lost' : document.createElement('canvas').getContext('webgl2') ? 'failed' : 'no webgl' })
   name(await showPlain(language))
 })())
@@ -150,12 +153,12 @@ const sampleVolumes = async () => {
   return shelf ?? (await volumesAsked)
 }
 
-/** Stopped with its first five cases in a pile. */
+/** Stopped where the shelf opens, with all that is seen there drawn. */
 const app = (async () => {
   await Promise.race([import('../../src/main.js'), new Promise((_, reject) => (without.lost = reject))])
   const { cds } = /** @type {any} */ (window)
   renewed.draw = () => cds.wake()
-  if (location.pathname === '/es/' || location.pathname === '/es/index.html') cds.speak(language)
+  if (addressed) cds.speak(language)
   cds.freeze(true)
   name(cds.albums)
   frameFor(cds)
@@ -175,13 +178,14 @@ const app = (async () => {
   privacy.className = 'row-action out-row privacy-row'
   settingsRow?.before(privacy)
   // Upright on a telephone the top has one row: the language and the help are in the menu instead.
-  for (const [say, button] of /** @type {const} */ ([['other_name', 'other'], ['controls', 'help-button']])) {
-    const row = Object.assign(document.createElement('button'), { type: 'button', className: 'row-action out-row narrow-row', textContent: SAYS[language][say] })
+  // The third language has no button at the top, and is in the menu of a computer too.
+  for (const [say, act] of /** @type {const} */ ([['other_name', () => $('other').click()], ['third_name', () => turnTo(OTHERS[language][1])], ['controls', () => $('help-button').click()]])) {
+    const row = Object.assign(document.createElement('button'), { type: 'button', className: `row-action out-row narrow-row${say === 'third_name' ? ' third-row' : ''}` })
     row.dataset.say = say
-    if (say === 'other_name') row.lang = language === 'en' ? 'es' : 'en'
-    row.addEventListener('click', () => $(button).click())
+    row.addEventListener('click', act)
     settingsRow?.before(row)
   }
+  speak()
   addEventListener('pointerup', () => cds.wake()) // let go where it already was, the picture has nothing new to draw
   /** @type {string | null} */
   let chosen = null
@@ -208,7 +212,7 @@ const app = (async () => {
   late = !together
   if (together) comicsJoined = Promise.resolve()
   const row = cds.rows.row().map((/** @type {{ volume?: { kind: string } }} */ thing) => thing.volume?.kind)
-  const at = pilePlace(row, Math.max(0, cds.rows.placeOf('take-one-out')))
+  const at = openingPlace(row, Math.max(0, cds.rows.placeOf('take-one-out')))
   // The clock is stopped, and a volume's cover is put on it as the shelf is laid out: with volumes, the wait lays it out.
   const until = async (/** @type {() => boolean} */ done, /** @type {number} */ ms) => {
     for (const from = performance.now(); !done() && performance.now() - from < ms;) {
@@ -216,32 +220,21 @@ const app = (async () => {
       if (together) cds.arrange()
     }
   }
-  if (together) {
-    // In the pile the volumes wait out of the picture: their covers are asked for where they will be seen, and first,
-    // while those of the discs are made.
-    cds.still({ view: FIRST, since: 60, goal: at, scroll: at })
-    await until(() => cds.comics.state().ready, 4000)
-  }
-  cds.still({ view: 'pile', since: 60, goal: at, scroll: at })
+  cds.still({ view: FIRST, since: 60, goal: at, scroll: at })
+  // The covers of the volumes are asked for first, while those of the discs are made.
+  if (together) await until(() => cds.comics.state().ready, 4000)
   await until(() => cds.shown(), 20000)
-  if (!phone) {
-    cds.still({ view: FIRST, since: 60 })
-    await findLevel(cds)
-    cds.still({ view: 'pile', since: 60 })
-  }
+  if (!phone) await findLevel(cds)
   addEventListener('click', (e) => e.target instanceof Element && e.target.closest('a.main') && didTouch('button'))
   const files = /** @type {Record<string, { data: Float32Array<ArrayBuffer>, start: number, gain: number }>} */ (await decodedSounds)
   return { cds, pages, sounds: files }
 })()
 let entered = false
-app.then(
-  () => (entered || still.matches || !SIGNATURE ? undefined : rehearse($('signature'), createIntro)),
-  (error) => {
-    appFailed = true
-    console.warn(error)
-    void showFlat()
-  }
-).then(() => {
+app.catch((error) => {
+  appFailed = true
+  console.warn(error)
+  void showFlat()
+}).then(() => {
   if (appFailed || flatShown) return
   document.getElementById('enter')?.classList.add('ready')
   if (straight) void enterDoor()
@@ -271,8 +264,9 @@ $('stage').addEventListener('webglcontextrestored', () => {
   document.body.classList.remove('dark')
 })
 
-$('other').addEventListener('click', () => {
-  language = language === 'en' ? 'es' : 'en'
+/** @param {import('./words.js').Language} to */
+function turnTo(to) {
+  language = to
   kept('language', language)
   speak()
   void app.then(({ cds, pages }) => {
@@ -280,7 +274,8 @@ $('other').addEventListener('click', () => {
     pages.credit()
     nameCases(cds)
   }, () => showFlat())
-})
+}
+$('other').addEventListener('click', () => turnTo(OTHERS[language][0]))
 
 let lastTouch = 0
 let pointerDown = false
@@ -341,19 +336,15 @@ async function enterDoor() {
   let failDoor = () => {}
   const cancelled = new Promise((_, reject) => { failDoor = () => reject(new Error('app-failed')) })
   cancelled.catch(() => {})
-  /** @type {ReturnType<typeof createIntro> | null} */
+  /** @type {ReturnType<typeof opening> | null} */
   let intro = null
-  /** @type {HTMLDivElement | null} */
-  let host = null
   abortDoor = () => {
     if (aborted) return
     aborted = true
     intro?.destroy()
     intro = null
-    host?.remove()
-    host = null
     void context.close().catch(() => {})
-    for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+    for (const id of ['door', 'signature']) document.getElementById(id)?.remove()
     failDoor()
   }
   try {
@@ -362,21 +353,9 @@ async function enterDoor() {
     ready.catch(() => {})
     if (!plain) {
       // The pink piece fades out right where it is, losing its word on the way, and the signature starts from there.
-      const files = /** @type {Record<string, { data: Float32Array<ArrayBuffer>, start: number, gain: number }>} */ (await Promise.race([decodedSounds, cancelled]))
-      if (aborted || appFailed) return
       await Promise.race([Promise.allSettled([...document.querySelectorAll('#enter .box')].flatMap((box) => box.getAnimations()).filter((a) => a instanceof CSSTransition).map((a) => a.finished)), cancelled])
       if (aborted || appFailed) return
-      host = document.createElement('div')
-      $('signature')?.append(host)
-      intro = createIntro(host, {
-        version: 'short',
-        theme: isLight() ? 'light' : 'dark',
-        sound: !silent,
-        audioContext: context,
-        sounds: Object.fromEntries(Object.entries(files).map(([name, { data, start, gain }]) => [name, { src: data, start, gain }]))
-      })
-      const play = intro.play.bind(intro)
-      intro.play = async (from = 0) => { await Promise.race([play(from), cancelled]) }
+      intro = opening({ cover: $('signature'), theme: isLight() ? 'light' : 'dark', silent, context, sounds: decodedSounds, ready, words: WORDS[language] })
     }
     const inside = ready.then((the) => {
       if (plain ? silentDoor : silent) {
@@ -387,13 +366,13 @@ async function enterDoor() {
       return the.cds
     })
     inside.catch(() => {})
-    await enterBy({ intro, host, ready: inside, pieces: /** @type {any} */ ($('pieces')), first: firstView() })
+    await enterBy({ intro, ready: inside, first: firstView() })
     const { cds, pages, sounds } = await ready
     if (aborted) return
     if (!straight) tell('shelf_ready', { seconds: seconds((performance.now() - pressed) / 1000) })
     watch(cds, () => fetch('/api/comics').then((r) => r.json()))
     abortDoor = null
-    for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+    for (const id of ['door', 'signature']) document.getElementById(id)?.remove()
     $('stage').focus({ preventScroll: true })
     await handTouches({ context, files: sounds })
     if (plain && !silent) didTouch('take')

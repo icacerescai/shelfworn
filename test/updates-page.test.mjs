@@ -9,9 +9,9 @@ const STATES = [
   .../** @type {const} */ (['away', 'refused', 'older', 'broken', 'certificate', 'room', 'launcher', 'failed', 'unfinished']).map((what) => /** @type {const} */ ({ at: 'trouble', what }))
 ]
 
-test('whatever goes on is said whole, in both languages', () => {
-  assert.deepEqual(Object.keys(WORDS.en), Object.keys(WORDS.es))
-  for (const language of /** @type {const} */ (['en', 'es'])) for (const state of STATES) for (const phone of [false, true]) {
+test('whatever goes on is said whole, in every language', () => {
+  for (const words of Object.values(WORDS)) assert.deepEqual(Object.keys(words), Object.keys(WORDS.en))
+  for (const language of /** @type {const} */ (['en', 'es', 'ja'])) for (const state of STATES) for (const phone of [false, true]) {
     const [row, card] = [rowOf(state, language), cardOf(state, language, phone)]
     for (const text of [row.title, row.sub, card?.title, card?.sub, card?.yes?.[0], card?.no?.[0]]) assert.doesNotMatch(text ?? '', /\{|undefined|NaN/, JSON.stringify(state))
     assert.ok(row.title)

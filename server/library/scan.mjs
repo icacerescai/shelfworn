@@ -6,6 +6,7 @@ import { basename, dirname, extname, join, parse, resolve } from 'node:path'
 import { PROGRAMS } from '../programs.mjs'
 import { isIn, pathKey } from './model.mjs'
 import { isAudio } from './tags.mjs'
+import { withoutSounds } from './telephone.mjs'
 
 /** @typedef {import('./model.mjs').FileRecord} FileRecord */
 
@@ -150,7 +151,7 @@ async function walk(root, look, stopped) {
 /**
  * Goes through a folder and all inside it.
  * @param {string} root
- * @param {{ onFolder?: (files: number) => void, stopped?: () => boolean, marks?: typeof marksOf, folders?: string[], kind?: (path: string) => FileRecord['kind'] | null }} [how] `folders`: all the ones chosen; `kind`: which files are wanted, by their names
+ * @param {{ onFolder?: (files: number) => void, stopped?: () => boolean, marks?: typeof marksOf, folders?: string[], kind?: (path: string) => FileRecord['kind'] | null }} [how] `folders`: all the ones chosen; `kind`: which files are wanted, by their names, if not those of music
  * @returns {Promise<{ files: FileRecord[], closed: string[], away: boolean, skipped?: string[] }>} `skipped`: links outside the chosen folders; `away`: the folder itself is not there
  */
 export async function scanFolder(root, { onFolder = () => {}, stopped = () => false, marks = marksOf, folders = [root], kind: kindIs = kindOf } = {}) {
@@ -173,7 +174,7 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
     const dirs = []
     /** @type {string[]} */
     const links = []
-    await Promise.all(inside.map(async (entry) => {
+    await Promise.all((kindIs === kindOf ? withoutSounds(inside, dir, root) : inside).map(async (entry) => {
       const path = join(dir, entry.name)
       const kind = kindIs(path)
       if (entry.isDirectory()) return void (SKIP.test(entry.name) || dirs.push(path))
@@ -237,7 +238,7 @@ export async function countDiscs(root, ms = 4000, folders = [root]) {
   const until = performance.now() + ms
   const discs = new Set()
   const more = await walk(root, async (dir) => {
-    const inside = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    const inside = withoutSounds(await readdir(dir, { withFileTypes: true }).catch(() => []), dir, root)
     if (inside.some((e) => !e.isDirectory() && isAudio(e.name))) discs.add(pathKey(/^(cd|dis[ck]|disco|part)[\s._-]*\d/i.test(basename(dir)) ? join(dir, '..') : dir))
     const all = inside.filter((e) => !SKIP.test(e.name))
     const of = (/** @type {typeof all} */ some) => some.map((e) => join(dir, e.name))

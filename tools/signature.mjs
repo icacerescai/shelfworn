@@ -3,8 +3,12 @@
 // it goes by when the shelf is ready tools/signature-short.mjs. And how long the app takes to open with it.
 // The collection is made up, and the pictures are left in shots/.
 //
+// The door of the site plays it too, from the same code (src/signature-play.js): the site is built and opened at the end,
+// in English and Spanish, light and dark, as a telephone and as a PC.
+//
 //   node tools/signature.mjs [--gpu]
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import sharp from 'sharp'
 import { openPage } from './browser.mjs'
@@ -235,4 +239,149 @@ try {
     await close()
   }
 }
+
+/**
+ * Runs in the site's page: the theme it is opened in, and of each sound that begins, how long it is, how long after
+ * beginning it is ended, and how loud it is where the rattle would be, from 3.4 to 4.5 s of it.
+ * @param {string} theme
+ */
+function hears(theme) {
+  localStorage.setItem('theme', theme)
+  const sounds = (/** @type {any} */ (window).sounds = /** @type {{ seconds: number, ends: number | null, rattle: number }[]} */ ([]))
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function (/** @type {[number?, number?, number?]} */ ...args) {
+    const buffer = /** @type {AudioBuffer} */ (this.buffer)
+    const stretch = buffer.getChannelData(0).subarray(Math.round(3.4 * buffer.sampleRate), Math.round(4.5 * buffer.sampleRate))
+    const one = { seconds: buffer.duration, ends: /** @type {number | null} */ (null), rattle: stretch.reduce((most, x) => Math.max(most, Math.abs(x)), 0) }
+    sounds.push(one)
+    const began = (args[0] ?? 0) - (args[1] ?? 0)
+    const stop = this.stop.bind(this)
+    this.stop = (when = 0) => {
+      one.ends = when - began
+      stop(when)
+    }
+    return start.apply(this, args)
+  }
+}
+
+/**
+ * The signature at the door of the site: the same drawing and sound as the app's when the shelf is ready, ended by a press,
+ * and none for who asked for less movement. The site never goes on to what the app does while it waits: its logo stays
+ * still until the shelf is there.
+ */
+async function atTheDoor() {
+  execFileSync(process.execPath, ['web/build.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] })
+  if (!gpu) process.env.SOFT ??= '1'
+  const { visit } = await import('../web/tools/visit.mjs')
+  const SLOW = 90000
+  /** Seconds of its sound, at the most, when it leaves early: the pile lands and what sounds then dies away. */
+  const DIES = 3.4
+  /** Its sound, which is no shorter than all of it: those of the shelf are a moment. @param {import('puppeteer-core').Page} page */
+  const its = (page) => page.evaluate((whole) => /** @type {any} */ (window).sounds.find((/** @type {{ seconds: number }} */ s) => s.seconds >= whole) ?? null, WHOLE)
+  const inside = () => !document.getElementById('door') && !document.body.classList.contains('outside') && !document.body.classList.contains('arriving')
+  /** @typedef {{ path: '/' | '/es/', theme: 'light' | 'dark', screen: 'phone' | 'desk', press?: boolean, reduced?: boolean }} How */
+  const called = (/** @type {How} */ { path, theme, screen, press, reduced }) => `the door, ${path === '/' ? 'en' : 'es'}, ${theme}, ${screen}${press ? ', pressed' : ''}${reduced ? ', less movement' : ''}`
+  /** @param {How} how @param {(path: string) => Promise<void> | void} [gate] */
+  const open = ({ path, theme, screen, reduced }, gate) => visit({ path, screen, reduced, gate, language: path === '/' ? 'en-US' : 'es-AR', before: async (page) => { await page.evaluateOnNewDocument(hears, theme) } })
+
+  /** @param {How} asked */
+  async function comeIn(asked) {
+    const { path, theme, screen, press = false, reduced = false } = asked
+    const name = called(asked)
+    const v = await open(asked)
+    const { page } = v
+    try {
+      await page.waitForSelector('#enter.ready', { timeout: SLOW })
+      if (screen === 'desk') await page.click('#enter')
+      else await page.tap('#enter')
+      if (!reduced) {
+        await page.waitForFunction(() => performance.getEntriesByName('signature begins')[0], { timeout: SLOW })
+        await v.wait(press ? 900 : 2600)
+        if (press) await (screen === 'desk' ? page.mouse.click(40, 40) : page.touchscreen.tap(40, 40))
+        else {
+          const { channels } = await sharp(await page.screenshot({ path: `shots/signature-site-${path === '/' ? 'en' : 'es'}-${theme}-${screen}.png` })).stats()
+          assert.ok(theme === 'light' ? channels[0].mean > 140 : channels[0].mean < 80, `${name}: the ground is not that of the theme`)
+          assert.ok(channels[0].stdev > 4, `${name}: nothing is drawn`)
+        }
+      }
+      await page.waitForFunction(inside, { timeout: SLOW })
+      const how = await page.evaluate(() => /** @type {any} */ (performance.getEntriesByName('signature')[0])?.detail ?? null)
+      const sound = await its(page)
+      if (reduced) {
+        assert.equal(await page.evaluate(() => performance.getEntriesByName('signature begins').length), 0, `${name}: it moved`)
+        assert.equal(sound, null, `${name}: it sounded`)
+      } else {
+        assert.ok(sound, `${name}: its sound did not begin`)
+        assert.ok(sound.ends !== null && sound.ends <= DIES, `${name}: its sound goes on after it: ${JSON.stringify(sound)}`)
+        assert.ok(sound.rattle < 0.001, `${name}: the rattle is in its sound`)
+        if (!press) {
+          assert.ok(how?.pictures > 30, `${name}: it was not drawn apart, as the app draws it: ${JSON.stringify(how)}`)
+          assert.ok(how.early !== null && Math.abs(how.early - LANDED) < NEAR, `${name}: it did not leave as soon as its pile had landed: ${how.early}`)
+        } else assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen), null, `${name}: the press did something else too`)
+      }
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#signature').length), 0, `${name}: something of it was left`)
+      assert.deepEqual([v.outside, v.errors], [[], []])
+      console.log(`ok ${name}`, how ? JSON.stringify(how) : '')
+    } finally {
+      await v.close()
+    }
+  }
+
+  /**
+   * The shelf is held back for longer than it takes to say so: by its list, which the app has words for, or by a few of its
+   * covers, which the door says in the same words.
+   * @param {How} asked @param {'list' | 'covers'} what @param {boolean} [again] whether the button that asks again is pressed
+   */
+  async function heldBack(asked, what, again = false) {
+    const name = `${called(asked)}, held back by its ${what}${again ? ', asked again' : ''}`
+    let free = () => {}
+    const held = new Promise((resolve) => { free = () => resolve(undefined) })
+    let covers = 0
+    const v = await open(asked, (path) => ((what === 'list' ? path === '/api/albums' : path.startsWith('/covers/') && ++covers <= 4) ? held : undefined))
+    const { page } = v
+    try {
+      await page.waitForSelector('#enter', { timeout: SLOW })
+      await v.wait(1500)
+      await page.click('#enter')
+      await page.waitForFunction(() => performance.getEntriesByName('signature begins')[0], { timeout: SLOW })
+      const picture = async () => sharp(await page.screenshot()).raw().toBuffer()
+      await v.wait(3500)
+      const early = await picture()
+      await v.wait(2500)
+      assert.ok(early.equals(await picture()), `${name}: something moves while it waits`)
+      assert.equal(await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.getElementById('stage'))).visibility), 'hidden', `${name}: the cases are seen before the shelf is there`)
+      await page.waitForSelector('#stuck[open]', { timeout: 20000 })
+      await v.wait(400)
+      await page.screenshot({ path: `shots/signature-site-held-${what}.png` })
+      const panel = await page.$eval('#stuck', (e) => ({ top: e.getBoundingClientRect().top / innerHeight, says: document.getElementById('stuck-says')?.textContent }))
+      assert.ok(panel.top > 0.55, `${name}: what it says covers the logo: ${JSON.stringify(panel)}`)
+      assert.match(panel.says ?? '', asked.path === '/' ? /taking long/ : /tardando/)
+      const sound = await its(page)
+      assert.ok(sound.ends !== null && sound.ends <= DIES && sound.rattle < 0.001, `${name}: it sounds while it waits: ${JSON.stringify(sound)}`)
+      if (again) {
+        const reloaded = page.waitForNavigation({ timeout: 20000 })
+        await page.click('#stuck-again')
+        // The list is asked for again where the app was asking for it; for the rest, the page starts again.
+        if (what === 'covers') await reloaded
+        else reloaded.catch(() => {})
+      }
+      free()
+      await page.waitForFunction(what === 'covers' && again ? () => document.getElementById('enter')?.classList.contains('ready') : inside, { timeout: SLOW })
+      assert.equal(await page.evaluate(() => document.querySelector('#stuck[open]')), null, `${name}: what it says stays`)
+      console.log(`ok ${name}`)
+    } finally {
+      free()
+      await v.close()
+    }
+  }
+
+  for (const path of /** @type {const} */ (['/', '/es/'])) for (const theme of /** @type {const} */ (['light', 'dark'])) for (const screen of /** @type {const} */ (['phone', 'desk'])) await comeIn({ path, theme, screen })
+  await comeIn({ path: '/', theme: 'light', screen: 'desk', press: true })
+  await comeIn({ path: '/es/', theme: 'dark', screen: 'phone', press: true })
+  await comeIn({ path: '/', theme: 'light', screen: 'phone', reduced: true })
+  await heldBack({ path: '/', theme: 'light', screen: 'phone' }, 'list')
+  await heldBack({ path: '/es/', theme: 'dark', screen: 'desk' }, 'covers')
+  await heldBack({ path: '/es/', theme: 'light', screen: 'phone' }, 'covers', true)
+}
+await atTheDoor()
 process.exit()

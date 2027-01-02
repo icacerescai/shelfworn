@@ -2,7 +2,8 @@
 
 /** A volume says its author and its year in `volume`. @typedef {{ id: string, title: string, artist: string, year: number | null, volume?: { author?: string, year?: number | null } }} Named */
 
-const { compare } = new Intl.Collator('en', { sensitivity: 'base', numeric: true, ignorePunctuation: true })
+// Any language puts Latin letters the same. The Japanese one puts the kanji by how they are most often read, and not by how they are drawn.
+const { compare } = new Intl.Collator('ja', { sensitivity: 'base', numeric: true, ignorePunctuation: true })
 const ARTICLE = /^(?:(?:the|an?|el|l[ao]s?|un[ao]?s?|les?)\s+|l['’])(?=\S)/i
 const LIGATURES = /** @type {Record<string, string>} */ ({
   ø: 'o', Ø: 'O', æ: 'ae', Æ: 'Ae', œ: 'oe', Œ: 'Oe',
@@ -18,8 +19,10 @@ export function sought(name) {
 
 const PART = /\b(part[es]?|partie|teil|vol(?:ume|umen)?|tom[eo]|book|libro|livre|chapter|capitulo|act[eo]?|season|temporada|episod[eio]+)([\s.:#-]+)(?=[ivx])(x{0,3})(ix|iv|v?i{0,3})(?![\p{L}\p{N}])/giu
 const ROMAN = /** @type {Record<string, number>} */ ({ i: 1, v: 5, x: 10 })
-/** A name as it is put in order: `Part IX` is the ninth. Only after such a word are those letters a number. @param {string} name */
-const inOrder = (name) => sought(name).replace(PART, (_, word, gap, tens, ones) =>
+/** First, middle and last, of a work in two or three volumes. */
+const THIRDS = /(?<=[\s（(])([上中下])巻?[)）]?$|([前中後])[編篇][)）]?$/
+/** A name as it is put in order: `Part IX` is the ninth, and 上, 中, 下 the first three. Only after such a word, and there, are those letters a number. @param {string} name */
+const inOrder = (name) => sought(name).replace(THIRDS, (_, one, half) => String(one ? '上中下'.indexOf(one) : '前中後'.indexOf(half))).replace(PART, (_, word, gap, tens, ones) =>
   `${word}${gap}${[...`${tens}${ones}`.toLowerCase()].reduce((sum, c, i, all) => sum + (ROMAN[c] < (ROMAN[all[i + 1]] ?? 0) ? -1 : 1) * ROMAN[c], 0)}`)
 
 const byArtist = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(inOrder(a.artist), inOrder(b.artist))
@@ -63,7 +66,7 @@ const SAYS = {
   music: { artist: 'artist', album: 'album', year: 'year', recent: 'order_played', most: 'order_most_played' },
   comics: { artist: 'order_series', author: 'order_author', year: 'year', recent: 'order_read', most: 'order_most_read' },
   books: { author: 'order_author', album: 'order_title', year: 'year', recent: 'order_read', most: 'order_most_read' },
-  all: { artist: 'order_name', album: 'order_title', year: 'year', recent: 'order_used', most: 'order_most_used' }
+  all: { artist: 'order_author', album: 'order_title', year: 'year', recent: 'order_used', most: 'order_most_used' }
 }
 /** @param {Order} by @param {Medium} medium */
 export const orderSays = (by, medium) => SAYS[medium][by] ?? by
@@ -83,9 +86,15 @@ export const ordered = (albums, by, used = () => 0) =>
     return 0
   })
 
+/** Where each row of the kana begins, and what it is called. */
+const [FROM, ROWS] = ['ぁかさたなはまゃらゎ', 'あかさたなはまやらわ']
 const letter = (/** @type {string} */ name) => {
-  const first = sought(name).charAt(0).toUpperCase()
-  return /[A-Z]/.test(first) ? first : '#'
+  const first = sought(name.normalize('NFKC')).charAt(0).toUpperCase()
+  if (/[A-Z]/.test(first)) return first
+  if (/\p{Script=Han}/u.test(first)) return '漢'
+  const kana = first.replace(/[ァ-ヶ]/, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+  if (!/[ぁ-ん]/.test(kana)) return '#'
+  return ROWS[[...FROM].findLastIndex((from) => from <= kana)]
 }
 
 /**

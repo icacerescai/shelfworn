@@ -21,7 +21,7 @@ test('one mark of the brand at a time, none under the white border, and no live 
   assert.match(css, /#settings \.set-item\[aria-current="page"\]:focus-visible \.row-title::before, body\.controller-connected #settings \.set-item:focus \.row-title::before \{ visibility: hidden/)
   assert.match(css, /body:has\(#menu\[open\]\) :is\(#views, #media,[^{]*\{ opacity: 0;/, 'the menu says where one is, and the shelf behind it does not say it again')
   assert.doesNotMatch(css, /backdrop-filter/)
-  assert.match(css, /\ndialog, #note, #tutorial, #waits, #hint \{[^}]*background: var\(--flat\);/, 'all that is read or asked is one solid surface')
+  assert.match(css, /\ndialog, #note, #tutorial, #waits \{[^}]*background: var\(--flat\);/, 'all that is read or asked is one solid surface')
   assert.equal(css.match(/--flat: #\w{6};/g)?.length, 2, 'by night and by day')
 })
 
@@ -346,77 +346,6 @@ for (const narrow of [false, true]) test(`from the menu to Settings, further in 
   }
 })
 
-// Normal is 1, or 0.8 on a phone held upright: the readout is the real size either way.
-for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [0.8, '80%', '64%']])) test(`Size control keeps Farther enabled at normal size ${at} down to the view limit, shows saved size, and resets with Normal size`, () => {
-  const h = makeHarness()
-  let zoom = /** @type {number} */ (normal)
-  const [farthest, closest] = [0.55, 3.5]
-  /** @type {string[]} */
-  const called = []
-  try {
-    const { settings, speak } = h.both({
-      act: {
-        closer() { zoom = Math.min(closest, zoom * 1.25); called.push('closer') },
-        farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
-        normal() { zoom = normal; called.push('normal') }
-      },
-      video: {},
-      now: () => ({
-        playing: false, sounds: '', place: null, seeks: false, level: 0.8, muted: false,
-        video: { preset: 'auto', values: { scale: 1, aa: 2, glass: 'full', shine: 'soft', shadows: 'off', detail: 6, cap: 0 }, picked: 'high', shape: true },
-        zoom, canZoomOut: zoom > farthest + 0.001, canZoomIn: zoom < closest - 0.001, zoomed: zoom !== normal,
-        full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1,
-        lyrics: null, folders: false, reports: false, language: 'en'
-      })
-    })
-    speak(WORDS.en)
-    settings.open('appearance')
-
-    const sizeOut = h.row('size').findAll((e) => e.className === 'step farther')[0]
-    const sizeIn = h.row('size').findAll((e) => e.className === 'step closer')[0]
-    const sizeReset = h.row('size').findAll((e) => e.className === 'step normal')[0]
-    const sizeReadout = h.row('size').findAll((e) => e.className === 'step-value')[0]
-    assert.equal(sizeOut.getAttribute('aria-label'), 'Farther')
-    assert.equal(sizeReset.getAttribute('aria-label'), 'Normal size')
-
-    // At normal size, Farther stays enabled because the view allows going farther; Normal is disabled.
-    assert.equal(sizeReadout.textContent, at)
-    assert.equal(sizeOut.disabled, false)
-    assert.equal(sizeReset.disabled, true)
-
-    // Stepping farther updates the saved-size readout and enables Normal size.
-    sizeOut.click()
-    assert.equal(sizeReadout.textContent, farther)
-    assert.equal(sizeOut.disabled, false)
-    assert.equal(sizeReset.disabled, false)
-
-    // Reaching the view limit disables Farther while keeping Normal size enabled, and the focus on it moves on.
-    zoom = farthest
-    sizeOut.focus()
-    settings.draw()
-    assert.equal(sizeReadout.textContent, '55%')
-    assert.equal(sizeOut.disabled, true)
-    assert.equal(sizeReset.disabled, false)
-    assert.equal(h.doc.activeElement, sizeIn, 'focus left on a greyed button')
-
-    // At the closest, Closer greys instead.
-    zoom = closest
-    sizeIn.focus()
-    settings.draw()
-    assert.deepEqual([sizeIn.disabled, sizeOut.disabled, sizeReset.disabled], [true, false, false])
-    assert.equal(h.doc.activeElement, sizeOut)
-
-    // Normal size invokes the normal action and returns there.
-    sizeReset.click()
-    assert.equal(called.at(-1), 'normal')
-    assert.equal(sizeReadout.textContent, at)
-    assert.equal(sizeOut.disabled, false)
-    assert.equal(sizeReset.disabled, true)
-  } finally {
-    h.restore()
-  }
-})
-
 test('every action the page offers has a control in the menu or in Settings', () => {
   const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   const menuCall = mainSource.slice(mainSource.indexOf('const panels = {'))
@@ -602,7 +531,7 @@ test('what is under the medium follows it: its controls and its orders', () => {
     Object.assign(state, { medium: 'all', collection: 'all', order: 'recent' })
     menu.draw()
     assert.deepEqual(out('play-block'), [true])
-    assert.deepEqual(offered(), ['Name', 'Title', 'Year', 'Last used', 'Most used'])
+    assert.deepEqual(offered(), ['Author', 'Title', 'Year', 'Last used', 'Most used'])
 
     // With nothing to choose between, there is no choice.
     Object.assign(state, { medium: 'music', collection: null, order: 'artist' })

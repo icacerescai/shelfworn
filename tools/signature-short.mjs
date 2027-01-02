@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavOf } from './made.mjs'
 
 const { values } = parseArgs({ options: { to: { type: 'string' } } })
 const [LANDED, ENDS, WHOLE] = [2.02, 0.8, 6] // seconds: the pile is there, how long an early end takes, and all of it
@@ -259,21 +260,8 @@ try {
     const gap = new Float32Array(RATE * 1.2)
     const all = [early.sound.subarray(0, 4 * RATE), gap, middle.sound.subarray(0, 5.5 * RATE), gap, late.sound.subarray(0, 6.6 * RATE)]
     const data = Buffer.concat(all.map((part) => Buffer.from(Int16Array.from(part, (v) => Math.max(-1, Math.min(1, v)) * 32767).buffer)))
-    const head = Buffer.alloc(44)
-    head.write('RIFF', 0)
-    head.writeUInt32LE(36 + data.length, 4)
-    head.write('WAVEfmt ', 8)
-    head.writeUInt32LE(16, 16)
-    head.writeUInt16LE(1, 20)
-    head.writeUInt16LE(1, 22)
-    head.writeUInt32LE(RATE, 24)
-    head.writeUInt32LE(RATE * 2, 28)
-    head.writeUInt16LE(2, 32)
-    head.writeUInt16LE(16, 34)
-    head.write('data', 36)
-    head.writeUInt32LE(data.length, 40)
     await mkdir(values.to, { recursive: true })
-    await writeFile(join(values.to, 'signature-three.wav'), Buffer.concat([head, data]))
+    await writeFile(join(values.to, 'signature-three.wav'), wavOf(data, RATE))
     console.log(join(values.to, 'signature-three.wav'))
   }
 } finally {

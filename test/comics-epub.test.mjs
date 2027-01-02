@@ -2,41 +2,27 @@
 // DRM refusal vs benign font obfuscation, server endpoints, text pagination math, and Android bundle.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { after, before, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { before, test } from 'node:test'
 import sharp from 'sharp'
-import { bundleLibrary } from '../android/web/build.mjs'
 import { createApp } from '../server/app.mjs'
 import { sanitizeBookHtml } from '../server/library/comics/html-safe.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
 import { textPageMetrics } from '../src/reader/text-reader.js'
 import { zipOf } from '../tools/reader/zip.mjs'
+import { listening, lookAt, phoneBundle, tempRoot } from './fixtures/comics-kit.mjs'
 
-const HERE = fileURLToPath(new URL('.', import.meta.url))
-/** @type {string} */
-let root
+const { root, put } = await tempRoot('epub')
 /** @type {Buffer} */
 let coverJpg
 /** @type {Buffer} */
 let pagePng
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), 'shelfworn-epub-'))
   coverJpg = await sharp({ create: { width: 60, height: 90, channels: 3, background: '#c9a679' } }).jpeg().toBuffer()
   pagePng = await sharp({ create: { width: 60, height: 90, channels: 3, background: '#d7e2ec' } }).png().toBuffer()
 })
-after(() => rm(root, { recursive: true, force: true }))
-
-/** @param {string} rel @param {Buffer | string} bytes */
-async function put(rel, bytes) {
-  const p = join(root, rel)
-  await mkdir(dirname(p), { recursive: true })
-  await writeFile(p, bytes)
-  return p
-}
 
 /** Builds a valid EPUB 3 zip (stored mimetype first). @param {[string, Buffer | string][]} files */
 function makeEpub(files) {
@@ -201,8 +187,7 @@ test('server exposes /api/book endpoints, shelf counts DRM EPUB as protected, an
 
   const collection = { albums: [], cover: async () => null, tracks: () => [], audio: async () => null }
   const app = createApp(collection, { comics })
-  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(null)))
-  const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  const { base, close } = await listening(app)
   try {
     const id = comics.volumes[0].id
     const meta = await (await fetch(`${base}/api/book/${id}/meta`)).json()
@@ -217,35 +202,13 @@ test('server exposes /api/book endpoints, shelf counts DRM EPUB as protected, an
     assert.equal(shelfCover.status, 200)
     assert.deepEqual(Buffer.from(await shelfCover.arrayBuffer()), coverJpg)
   } finally {
-    app.close()
-    app.closeAllConnections()
+    close()
   }
 
   // Android bundle parity
   const outfile = join(root, 'epub-phone.mjs')
-  await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
-  /** @type {typeof import('./fixtures/comics-library.js')} */
-  const phone = await import(pathToFileURL(outfile).href)
-  const says = async (/** @type {string} */ at) => {
-    const s = await stat(join(root, at))
-    return { dir: s.isDirectory(), size: s.isDirectory() ? 0 : s.size, mtime: Math.round(s.mtimeMs) }
-  }
-  phone.use({
-    store: { get: async () => undefined, put: async () => {}, move: async () => {}, remove: async () => {} },
-    music: {
-      stat: says,
-      list: async (at) => Promise.all((await readdir(join(root, at))).map(async (name) => ({ name, ...await says(`${at}/${name}`) }))),
-      async read(at, from, length) {
-        const file = await open(join(root, at))
-        try {
-          const { bytesRead, buffer } = await file.read(new Uint8Array(length), 0, length, from)
-          return { bytes: buffer.subarray(0, bytesRead), size: (await file.stat()).size }
-        } finally {
-          await file.close()
-        }
-      }
-    }
-  })
+  const phone = await phoneBundle(outfile)
+  lookAt(phone, root)
   const bPhone = await phone.openBook('/shelf/Pocket.epub', 'ep')
   assert.deepEqual([bPhone.format, bPhone.mode, bPhone.chapters, bPhone.volume.title], ['epub', 'text', 1, 'Pocket Book'])
   assert.match((await bPhone.chapter?.(0))?.html ?? '', /Texto/)

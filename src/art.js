@@ -146,9 +146,10 @@ export function blankCover(album) {
 
 /** The square of a cover that covers the whole disc: the largest in the middle of its drawing. @param {CanvasImageSource & { width: number, height: number }} cover */
 function onDisc(cover) {
-  const { g } = canvas(LOOKED_AT, LOOKED_AT)
+  const { c, g } = canvas(LOOKED_AT, LOOKED_AT)
   g.drawImage(cover, 0, 0, LOOKED_AT, LOOKED_AT)
   const { left, top, right, bottom } = drawing(g.getImageData(0, 0, LOOKED_AT, LOOKED_AT))
+  c.width = c.height = 0
   const [x0, x1, y0, y1] = [left * cover.width, right * cover.width, top * cover.height, bottom * cover.height]
   const side = Math.min(x1 - x0, y1 - y0)
   return { x: (x0 + x1 - side) / 2, y: (y0 + y1 - side) / 2, side }

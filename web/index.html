@@ -8,22 +8,23 @@
 <link rel="canonical" href="{{url}}" />
 <link rel="alternate" hreflang="en" href="{{here}}/" />
 <link rel="alternate" hreflang="es" href="{{here}}/es/" />
+<link rel="alternate" hreflang="ja" href="{{here}}/ja/" />
 <link rel="alternate" hreflang="x-default" href="{{here}}/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Shelfworn" />
 <meta property="og:title" content="{{share_title}}" />
 <meta property="og:description" content="{{description}}" />
 <meta property="og:url" content="{{url}}" />
-<meta property="og:image" content="{{here}}/static/share.jpg" />
+<meta property="og:image" content="{{here}}{{share}}" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="{{share_alt}}" />
 <meta property="og:locale" content="{{locale}}" />
-<meta property="og:locale:alternate" content="{{alternate_locale}}" />
+{{alternate_locales}}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{share_title}}" />
 <meta name="twitter:description" content="{{description}}" />
-<meta name="twitter:image" content="{{here}}/static/share.jpg" />
+<meta name="twitter:image" content="{{here}}{{share}}" />
 <meta name="twitter:image:alt" content="{{share_alt}}" />
 <script type="application/ld+json">{{structured_data}}</script>
 <meta name="theme-color" content="#3b3435" />
@@ -52,10 +53,12 @@
 
 <a id="privacy" data-privacy href="/privacy/" data-say="privacy">Privacy</a>
 <nav id="tabs">
-  <button id="home" data-tab="collection" aria-current="page"><img src="/static/icono-32.svg" alt=""></button>
-  <a id="own" href="{{own_shelf_at}}" data-shelf data-say="use_folder">Use my folder</a>
-  <button data-tab="download" data-say="download_tab">Download</button>
-  <button data-tab="support" data-say="support_tab">Support</button>
+  <button id="home" class="web-round" data-tab="collection" aria-current="page"><img src="/static/icono-32.svg" alt=""></button>
+  <div id="pages">
+    <a id="own" href="{{own_shelf_at}}" data-shelf><span class="long" data-say="use_folder">Use my folder</span><span class="short" data-say="my_folder">My folder</span></a>
+    <button data-tab="download" data-say="download_tab">Download</button>
+    <button data-tab="support" data-say="support_tab">Support</button>
+  </div>
   <button id="other" class="web-round" data-say="other" lang="en">EN</button>
 </nav>
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
@@ -73,15 +76,15 @@
   <h2 class="title" id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h2>
   <p data-say="download_why"></p>
   <div id="get"></div>
-  <p><a class="act" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
+  <p><a class="pill" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
   <ul id="ways"></ul>
   <p data-say="own_files"></p>
   <div class="fine">
     <p data-say="credit_music"></p>
-    <p><span data-say="credit_idea"></span> <a href="https://x.com/yixiang6688/status/2127591909258584370">yi.xiang</a>.</p>
-    <p><span data-say="credit_data"></span> <a href="https://musicbrainz.org/">MusicBrainz</a>, <a href="https://coverartarchive.org/">Cover Art Archive</a>, <a href="https://lrclib.net/">LRCLIB</a>.</p>
+    <p><span data-say="credit_idea"></span> <a href="https://x.com/yixiang6688/status/2127591909258584370">yi.xiang</a><span data-say="credit_idea_after">.</span></p>
+    <p><span data-say="credit_data"></span> <a href="https://musicbrainz.org/">MusicBrainz</a>, <a href="https://coverartarchive.org/">Cover Art Archive</a>, <a href="https://lrclib.net/">LRCLIB</a><span data-say="credit_data_after">.</span></p>
     <p id="foot-support" class="foot-support" hidden></p>
-    <p><a class="act" href="/credits.txt" data-say="credits"></a> · <a class="act" data-privacy href="/privacy/" data-say="privacy"></a> · <a class="act" href="/discord/">Discord</a></p>
+    <p><a class="act" href="/credits.txt" data-say="credits"></a> · <a class="act" data-privacy href="/privacy/" data-say="privacy"></a></p>
   </div>
 </section>
 <section id="thanks-words" class="page thanks-page on-card" tabindex="0" inert aria-labelledby="thanks-title">
@@ -121,7 +124,6 @@
 
 <main id="plain" hidden></main>
 <div id="signature" aria-hidden="true"></div>
-<svg id="pieces" aria-hidden="true"></svg>
 <!-- One thing to press, the version that runs in the browser; under the phrase, the quiet way into this page. Behind, the
      covers of what is in it. -->
 <div id="door">

@@ -25,7 +25,8 @@ export type Song = {
   to?: number
 }
 /** The truth and not the wish: `playing` is sound coming out. `at` and `of` are seconds of the track, when it was sent */
-export type Now = { playing: boolean, loading: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
+/** `ended`: the queue ran out, and its last song is still the one named */
+export type Now = { playing: boolean, loading: boolean, ended?: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
 export type Hello = {
   version: string
   /** As a report of a problem says it: "15 (API 35)" */
@@ -48,8 +49,8 @@ export type Hello = {
 /** What the page asks for, by name: what goes with it, and what comes back */
 export type Orders = {
   hello: [{}, Hello]
-  /** `at`: the folder it opens at, by its path, to choose it again */
-  choose: [{ at?: string }, { path: string | null, picker?: false }]
+  /** `at`: the folder it opens at, by its path, to choose it again. `refuses`: this Android gives nobody the whole of Download, nor of a storage */
+  choose: [{ at?: string }, { path: string | null, picker?: false, refuses?: boolean }]
   roots: [{}, { paths: string[] }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]

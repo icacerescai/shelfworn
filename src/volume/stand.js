@@ -11,6 +11,12 @@ import { DEEP, FOOT } from '../views/shelf.js'
 const TALLEST = {
   skewed: { tall: 14.6, stands: 0 }, wave: { tall: 14.6, stands: 0 }, shelf: { tall: 26, stands: 1 }, crate: { tall: 15.4, stands: 1 }, floor: { tall: 13, stands: 0 }
 }
+/** From how far under the middle of a case's place to how far over it the tallest volume reaches in a view, in centimetres. @param {string} view @returns {[number, number]} */
+export function tallestIn(view) {
+  const { tall, stands } = TALLEST[view]
+  const up = (tall / 2 - FOOT) * stands
+  return [up - tall / 2, up + tall / 2]
+}
 /** A manga is not as much smaller than a comic as it really is, or its cover would not be seen. */
 const SMALLER = 0.88
 /** How tall each really is: a volume of a manga, a comic, and a novel, which is made as large as a comic. What it takes of the shelf is as thick as that. */

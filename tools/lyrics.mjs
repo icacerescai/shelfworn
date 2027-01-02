@@ -242,11 +242,17 @@ try {
   await is('window.read()?.lit')
   await page.keyboard.press('g')
   assert.equal((await look()).framed, 1, 'who goes by keys sees which line it is')
-  const line = await page.evaluate(() => {
+  // They slide to their place as the case comes out: the line is pressed once it is still, and is what is under the mouse.
+  await page.waitForFunction(() => {
+    const w = /** @type {any} */ (window)
     const p = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#lyrics p.seek-line'))].filter((p) => p.textContent && Number(p.style.opacity) > 0.3 && Number(p.style.opacity) < 0.95).at(-1)
     const r = /** @type {HTMLElement} */ (p).getBoundingClientRect()
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2, says: p?.textContent }
-  })
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]
+    const was = w.line
+    w.line = { x, y, says: p?.textContent }
+    return JSON.stringify(was) === JSON.stringify(w.line) && p?.contains(document.elementFromPoint(x, y))
+  }, { timeout: 25000, polling: 150 })
+  const line = await page.evaluate(() => /** @type {any} */ (window).line)
   await page.mouse.click(line.x, line.y)
   await is('window.sought.length === 1')
   await is(`window.read()?.lit === ${JSON.stringify(line.says)}`)

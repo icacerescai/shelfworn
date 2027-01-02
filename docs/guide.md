@@ -21,9 +21,9 @@ You need Android 8 or newer. So far it has been tried on few real phones.
 
 1. On the phone, [download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) and open it.
 2. If Android asks, allow your browser to install apps, and go back.
-3. Open Shelfworn and choose a folder. One for your music, comics and books is enough. It reads only the folders you choose. Looking things up on the internet is off unless you turn it on. When it is on, it also uses mobile data.
+3. Open Shelfworn and choose a folder. One for your music, comics and books is enough. From Android 11 on, Android does not allow *Download* itself, but a folder inside it, or another one, does work. It reads only the folders you choose. Looking things up on the internet is off unless you turn it on. When it is on, it also uses mobile data.
 
-Tap a case or volume to take it out, and again to open or read it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the shelf, at any size. Two fingers change the size and move the picture. The buttons that a case made bigger reaches go away, and a tap on the bottom edge brings it back to its size with all of them. On a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in *Settings*, in *Controls*. From 0.5.2 on, Shelfworn offers you each new version itself, and Android asks you to confirm. From an older one, open the new file once. Either way your folders and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
+Tap a case or volume to take it out, and again to open or read it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the shelf. Two fingers bring closer a closed case or volume that is in your hand, and move it: the buttons it then reaches go away, and a tap on the bottom edge brings it back to its size with all of them. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in *Settings*, in *Controls*. From 0.5.2 on, Shelfworn offers you each new version itself, and Android asks you to confirm. From an older one, open the new file once. Either way your folders and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
 
 **On a TV with Android**, the remote is enough. The arrows go along the shelf, OK takes an item out, opens it and plays or reads, and Back goes one step back. Hold OK, or press the menu key, for the menu. Many TVs have no way to choose a folder, and there Shelfworn cannot reach your collection yet.
 
@@ -45,8 +45,8 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 
 | Section | What is in it |
 | --- | --- |
-| **General** | The language, English or Español. *Where is your collection?*, with your folders and the online lookups. *Refresh* there reads the folders again. When some files could not be opened, a row says how many, and shows which and why. |
-| **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. A new installation begins in *Light*, and its first screen has the three too. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Size*: farther, closer or normal. *Rows on the shelf*: 1, 2 or 3. *Full screen*: on a phone it takes Android's bars away, also the next time you open it, and a swipe from an edge shows them for a moment. On Android the screen stays on by itself while you read, until nobody touches anything for ten minutes; *Keep the screen on while a disc plays*, off at first, does it for the disc in your hand too, for as long as it sounds. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
+| **General** | The language: English, Español or 日本語 (Japanese). *Where is your collection?*, with your folders and the online lookups. *Refresh* there reads the folders again. When some files could not be opened, a row says how many, and shows which and why. |
+| **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. A new installation begins in *Light*, and its first screen has the three too. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Rows on the shelf*: 1 or 2. *Full screen*: on a phone it takes Android's bars away, also the next time you open it, and a swipe from an edge shows them for a moment. On Android the screen stays on by itself while you read, until nobody touches anything for ten minutes; *Keep the screen on while a disc plays*, off at first, does it for the disc in your hand too, for as long as it sounds. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
 | **Sound** | *Sound effects*, all of them, on or off. *Sound of the opening*, that one alone. And their volume, from 0 (silence) to 100% (as loud as these sounds go). |
 | **Reading** | *Reading side*, for what you have not begun yet. The warm light and the sound of the paper. For books, the size, the font, the margins and the paper. It appears when you have comics or books. |
 | **Controls** | *Interactive guide*, and the list of keys. On a phone, the gestures. |
@@ -114,23 +114,21 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `1` to `5` | Change the view; with a case of two discs open, `1` and `2` are its CDs |
 | `S` | Next order |
 | `H` | Show letters and years |
-| `+` `−` `0` | Zoom in, zoom out, normal size |
-| `Ctrl` + arrows | Move the picture |
+| `+` `−` `0` | Closer, farther, normal size: a closed case or volume in your hand |
+| `Ctrl` + arrows | Move the picture, with it brought closer |
 | `F` | Full screen |
 | `O` | Open the menu |
 | `?` | Show these keys |
 
 ### Mouse
 
-Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a closed case to look at it from all sides. Open, it comes to its front and stays there: only the disc that plays goes round with your hand. To go to another moment of the song, drag its line in the bar. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, and along a list of tracks that is longer than the lid. With something in your hand it does nothing else: it changes the volume only with the pointer on the volume of the bar or of the menu. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a closed case to look at it from all sides. Open, it comes to its front and stays there: only the disc that plays goes round with your hand. To go to another moment of the song, drag its line in the bar. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, and along a list of tracks that is longer than the lid. With something in your hand it does nothing else: it changes the volume only with the pointer on the volume of the bar or of the menu. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom a closed case or volume that is in your hand.
 
 With the words of a song beside its case, the wheel or a drag over them goes along them, and a click on a line plays from there. After a few seconds they go back to the line that is sung; a double click takes them there at once. Drag the case and it turns, while the words stay where they are.
 
 ### Size
 
-You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
-
-However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag. Zoomed in on an open case, a drag beside the disc moves it too, with the mouse or one finger, and at normal size it is in the middle again.
+Each view frames itself to your window, and there is nothing to set. What you want to look at closely you take in your hand: a closed case or volume can be brought closer there, and a page you are reading can be zoomed. With a case brought closer, hold `Ctrl` and drag to move the picture.
 
 ### Gamepad
 
@@ -148,7 +146,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | Right stick, up and down | Volume, with nothing taken out, and in the menu and the readers |
 | Right stick, with a closed case or volume in your hand | Look around it: up, down and sideways |
 
-The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. The size of the picture is in *Settings*, in *Appearance*, and in a reader *Zoom* is a button of its bar. With something closed in your hand the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On the shelf, a push that began sideways does nothing. On an open case it does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
+The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. In a reader *Zoom* is a button of its bar. With something closed in your hand the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On the shelf, a push that began sideways does nothing. On an open case it does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
 
 ## Your files and your connection
 
@@ -172,7 +170,7 @@ The rest is in the menu: previous and next track, the lyrics, shuffle and the re
 
 A track that cannot play is crossed out, and the open case says why.
 
-**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. An EPUB without a cover gets one made for it. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
+**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. A phone's own photos are not comics: its camera, its screenshots, and the pictures that WhatsApp, Instagram and Telegram save are left out, unless you choose one of those folders itself. An EPUB without a cover gets one made for it. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
 **Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use *Reading side* in the reading options, the sun of a comic's bar or the **Aa** of a text book's. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
 
@@ -182,6 +180,8 @@ A track that cannot play is crossed out, and the open case says why.
 <br>
 
 The tags of each file say it. Where they are missing, the folders do: `Artist/Album`, `Artist/1999 - Album`, `Artist - Album`, and `CD1` and `CD2` as one disc.
+
+A phone's ringtones, notifications, alarms, voice notes and recordings are left out, and so is what an app on Android hides with a `.nomedia` file. To see one of those folders, choose that folder itself, and not a larger one that has it inside.
 
 The cover is the picture called `cover`, `folder`, `front` or `album`; or else the one inside the music; or else another picture in the folder.
 

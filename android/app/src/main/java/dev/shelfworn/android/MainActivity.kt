@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         val pending = pickerReply
         pickerReply = null
         if (pending != null) {
-            try { reply(pending.second, pending.first, JSONObject().put("path", if (uri == null) JSONObject.NULL else files.choose(uri))) }
+            try { reply(pending.second, pending.first, JSONObject().put("path", if (uri == null) JSONObject.NULL else files.choose(uri)).put("refuses", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)) }
             catch (_: Exception) { fail(pending.second, pending.first, "failed") }
         } else if (uri != null) try {
             val path = files.choose(uri)
@@ -405,7 +405,7 @@ class MainActivity : ComponentActivity() {
         val loading = held == null && c != null && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING && c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
         return JSONObject().put("playing", held != null || c?.isPlaying ?: false).put("loading", loading).put("albumId", extra?.getString("albumId") ?: JSONObject.NULL)
             .put("trackId", song?.mediaId ?: JSONObject.NULL).put("at", held?.seconds ?: ((c?.currentPosition ?: 0L) / 1000.0))
-            .put("of", of)
+            .put("of", of).put("ended", held == null && c?.playbackState == Player.STATE_ENDED)
     }
     /** What the page asks of the screen: on while something is read, and while a disc that sounds is to be seen. */
     private var reads = false
@@ -436,7 +436,7 @@ class MainActivity : ComponentActivity() {
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
                     .put("now", now()).put("volume", volume()).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
-                "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
+                "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else files.firstPlace())
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> { lineVersion++; playVersion++; play(data, id, proxy) }
@@ -505,14 +505,14 @@ class MainActivity : ComponentActivity() {
         }
         // To all the songs of the disc that are held: the page may be asleep when the next one starts. In a file, since a
         // hundred copies do not fit in what Android passes from one side to the other.
-        val folder = java.io.File(cacheDir, "artwork").apply { mkdirs() }
+        val folder = covers(this).apply { mkdirs() }
         val cover = bytes?.let { java.io.File(folder, "${android.os.SystemClock.elapsedRealtimeNanos()}.jpg").apply { writeBytes(it) } }
         for (i in disc) {
             val song = c.getMediaItemAt(i)
-            c.replaceMediaItem(i, song.buildUpon().setMediaMetadata(song.mediaMetadata.buildUpon().setArtworkUri(cover?.let(Uri::fromFile)).build()).build())
+            c.replaceMediaItem(i, song.buildUpon().setMediaMetadata(song.mediaMetadata.buildUpon().setArtworkUri(cover?.let { Uri.fromParts(COVER, it.name, null) }).build()).build())
         }
-        val used = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaMetadata.artworkUri?.path }.toSet()
-        folder.listFiles()?.filter { it.path !in used && it != cover }?.forEach { it.delete() }
+        val used = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaMetadata.artworkUri?.schemeSpecificPart }.toSet()
+        folder.listFiles()?.filter { it.name !in used && it != cover }?.forEach { it.delete() }
     }
     private fun volume(): Double { val a = getSystemService(AUDIO_SERVICE) as AudioManager; return a.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
     /** The songs as the player takes them. One that does not say its disc is of `album`. */

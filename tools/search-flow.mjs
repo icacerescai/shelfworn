@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { openPage } from './browser.mjs'
+import { readInEveryState } from './pill-states.mjs'
 import { cover, pretendCollection } from './pretend.mjs'
+import { plugPad } from './pad.mjs'
 
 const collection = pretendCollection(12)
 const shelf = [
@@ -199,6 +201,7 @@ for (const phone of [false, true]) {
         if (text) await page.type('#search-panel input', text)
         await settle()
         const name = `${phone ? 'telefono' : 'pc'}-${theme}${state}.png`
+        await readInEveryState(page, `the search, ${name}`, 8)
         await page.screenshot({ path: `stages/buscar/${name}` })
         await copyFile(`stages/buscar/${name}`, `shots/buscar/${name}`)
       }
@@ -240,14 +243,7 @@ for (const phone of [false, true]) {
     console.log(`${phone ? 'phone' : 'PC'}: a song, a book and a comic found and chosen`)
 
     // A controller cannot reach what is at the corner of the screen: the menu has the search, and from there to a comic in hand.
-    await page.evaluate(() => {
-      const w = /** @type {any} */ (window)
-      w.fakePad = { id: 'Vendor: 054c', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
-      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [w.fakePad] })
-      const event = new Event('gamepadconnected')
-      Object.defineProperty(event, 'gamepad', { value: w.fakePad })
-      window.dispatchEvent(event)
-    })
+    await plugPad(page, 'Vendor: 054c')
     const press = async (/** @type {number} */ i) => {
       await page.evaluate((n) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = true }, i)
       await new Promise((resolve) => setTimeout(resolve, 150))

@@ -16,6 +16,7 @@ export const SCREENS = {
   phone: { width: 393, height: 780, deviceScaleFactor: SOFT ? 1 : 2.75, isMobile: true, hasTouch: true },
   desk: { width: SOFT ? 1280 : 1920, height: SOFT ? 720 : 1080, deviceScaleFactor: 1 },
   /** Isa's telephone, less the bars of its browser: 900x1560 of its own pixels. */
+  tablet: { width: 1280, height: 800, deviceScaleFactor: SOFT ? 1 : 2, isMobile: true, hasTouch: true },
   redmi: { width: 393, height: 681, deviceScaleFactor: 2.29, isMobile: true, hasTouch: true }
 }
 /** The card is shared: whoever is playing a game has it first. */

@@ -2,7 +2,7 @@
 import '../own-folder.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,7 +11,7 @@ import { build } from 'esbuild'
 import { buildPage } from '../../android/web/build.mjs'
 import { createApp } from '../../server/app.mjs'
 import { openEpub } from '../../server/library/comics/epub.mjs'
-import { zipOf } from './zip.mjs'
+import { bookOf } from './zip.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const temp = await mkdtemp(join(tmpdir(), 'shelfworn-book-security-'))
@@ -26,9 +26,7 @@ const entry = (/** @type {string} */ name, /** @type {string | Buffer} */ body) 
 let browser
 try {
   const epub = join(temp, 'hostile.epub')
-  await writeFile(epub, zipOf([
-    entry('mimetype', 'application/epub+zip'),
-    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  await writeFile(epub, bookOf([
     entry('book.opf', '<package><metadata><title>Test</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="next.xhtml" media-type="application/xhtml+xml"/><item id="pic" href="pic.png" media-type="image/png"/></manifest><spine><itemref idref="one"/><itemref idref="two"/></spine></package>'),
     entry('one.xhtml', `<html><body>${hostile}</body></html>`),
     entry('next.xhtml', '<html><body><p id="end">Second chapter</p></body></html>'),
@@ -266,10 +264,10 @@ try {
         await press(2)
         await press(0)
         const cross = reader.state().bar
-        // Closer is a button of the bar, there with a controller: from the letters, where the focus is, one to the right. The music is after it.
+        // Closer is a button of the bar, there with a controller: from the letters, where the focus is, past the music, to the left.
         document.body.classList.add('controller-connected')
         await press(9)
-        await press(15)
+        for (let i = 0; i < 2; i++) await press(14)
         await press(0)
         const zoomed = reader.state().size > 1
         await press(1)
@@ -365,5 +363,4 @@ try {
   } finally { server.close() }
 } finally {
   await browser?.close()
-  await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

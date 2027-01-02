@@ -28,6 +28,7 @@ export const wave = {
   id: 'wave',
   fov: 42.7,
   reach: [6, 9],
+  deep: 4, // its tail goes down and out at the side: seen farther off, more of it is there to leave
   pull: [-0.003, -0.004],
   // Each lies under the one before: only its left side is in sight, which the turn takes to the bottom.
   guide: [spot(-6.9, 6.5), spot(-7.5, -6, { left: 1 }), spot(-7.5, 5.1, { left: 1 }), spot(-8.3, 6, { right: [0, -1, 0], up: [1, 0, 0] })],

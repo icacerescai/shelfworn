@@ -20,6 +20,7 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, some: 
       g.fillRect(0, 0, 8, 8)
       const c = spineLabel(plain, one.album, one.wide)
       const { data, width, height } = /** @type {OffscreenCanvasRenderingContext2D} */ (/** @type {any} */ (c).getContext('2d')).getImageData(0, 0, c.width, c.height)
+      c.width = c.height = 0 // it gives its memory back now
       return { data, width, height }
     } catch (error) {
       console.warn(String(error))

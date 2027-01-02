@@ -1,7 +1,7 @@
 // node tools/comics/shown.mjs: a folder of comics is added to a shelf of music and the person asks to see them. The server
 // tells of them before it has read them all, and the page's own code for them comes late: the shelf goes to them all the same.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -56,6 +56,5 @@ try {
   console.log('ok  the shelf goes to the comics that were asked for, though their code comes late')
 } finally {
   await close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 process.exit()

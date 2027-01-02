@@ -6,14 +6,14 @@
 //   --shots: the pictures, in shots/print; --photo: a photograph of yours on the cover of the second
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { drawBooks, nameOf, BOOKS, pageOf } from '../reader/draw.mjs'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
 import { addFolder } from '../folders.mjs'
 
@@ -59,7 +59,7 @@ async function makeShelf(to, covers) {
     const { title, author } = VOLUMES[name]
     const chapter = text(`<html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body><h2>1</h2>${'<p>Nothing happened that day, and it took until the evening for anybody to notice.</p>'.repeat(60)}</body></html>`)
     const opf = text(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="i"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="i">made-up-${name}</dc:identifier><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>en</dc:language></metadata><manifest><item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`)
-    await writeFile(join(to, 'Novels', `${title}.epub`), zipOf([['mimetype', text('application/epub+zip')], ['META-INF/container.xml', text('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')], ['content.opf', opf], ['cover.png', covers[name]], ['c1.xhtml', chapter]]))
+    await writeFile(join(to, 'Novels', `${title}.epub`), bookOf([['content.opf', opf], ['cover.png', covers[name]], ['c1.xhtml', chapter]]))
   }
 }
 
@@ -237,7 +237,6 @@ try {
   }
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 assert.deepEqual(wrong, [])
 process.exit()

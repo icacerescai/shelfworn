@@ -1,19 +1,21 @@
-// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--fine] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es|ja] [--letters 1.3] [--shots folder] [--fine] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
 // of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing;
 // `--fine` draws on the card and twice as large, for pictures that are to be looked at.
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
+import { WORDS as READER } from '../src/reader/words.js'
 import { openPage } from './browser.mjs'
 import { openApp, settled, wait } from './comics/app.mjs'
 import { addFolder } from './folders.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
-import { makeShelves } from './made-shelves.mjs'
+import { makeIllustrated, makeShelves } from './made-shelves.mjs'
+import { pillStates } from './pill-states.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' }, fine: { type: 'boolean' } } })
 const drawn = values.fine ? { gpu: /** @type {const} */ ('integrated'), scale: 2 } : { gpu: false, scale: 1 }
@@ -26,6 +28,8 @@ const FOUND = { at: 'found', version: '9.9.9', size: 9e7, ask: true, daily: true
 /** What is wrong, once each, with where it was seen. @type {Map<string, Set<string>>} */
 const wrong = new Map()
 let screens = 0
+/** What is pressed, each time it was asked in every state. */
+let asked = 0
 
 /** @param {import('puppeteer-core').Page} page @param {string} way @param {boolean} finger */
 function eyes(page, way, finger) {
@@ -56,6 +60,10 @@ function eyes(page, way, finger) {
         const line = `${rule.padEnd(8)} ${which}: ${is}`
         wrong.set(line, (wrong.get(line) ?? new Set()).add(`${way} ${what} ${theme}`))
       }
+      // And what is pressed is read while it is, and off and on.
+      const states = await pillStates(page)
+      asked += states.asked
+      for (const line of states.wrong) wrong.set(`state    ${line}`, (wrong.get(`state    ${line}`) ?? new Set()).add(`${way} ${what} ${theme}`))
       screens++
       if (values.shots) await page.screenshot({ path: join(values.shots, `${way}-${what}-${theme}.png`) })
       // The keyboard, once: its ring is of the same ink in both.
@@ -116,7 +124,8 @@ function take(title) {
 async function around(way) {
   const [width, height] = SIZES[way]
   const finger = way !== 'pc' && way !== 'tv'
-  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves()], before: behind })
+  const asked = (/** @type {string[]} */ ...names) => !wanted || wanted.some((w) => names.some((name) => name.startsWith(w) || w.startsWith(name)))
+  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves(), ...(asked('pdf', 'pad-pdf', 'illustrated', 'pad-illustrated') ? [await makeIllustrated()] : [])], before: behind })
   const { page } = app
   const look = eyes(page, way, finger)
   const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
@@ -130,7 +139,6 @@ async function around(way) {
     Object.defineProperty(event, 'gamepad', { value: gamepad })
     window.dispatchEvent(event)
   }, on)
-  const asked = (/** @type {string[]} */ ...names) => !wanted || wanted.some((w) => names.some((name) => name.startsWith(w) || w.startsWith(name)))
   try {
     await settled(app)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 12, { timeout: 60000 })
@@ -309,7 +317,7 @@ async function around(way) {
       await collection(page, 'all')
       await wait(500)
     }
-    for (const [what, title] of [['comic', 'Salt Lantern'], ['book', 'Orchard']]) {
+    for (const [what, title] of [['comic', 'Salt Lantern'], ['pdf', 'Hills'], ['illustrated', 'Plates'], ['book', 'Orchard']]) {
       if (!asked(what, `pad-${what}`)) continue
       await page.waitForFunction(() => !(/** @type {any} */ (window).cds.comics.state().holds), { timeout: 40000 }) // the one before is in its place
       await page.evaluate(take, title)
@@ -319,7 +327,7 @@ async function around(way) {
       await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().holds === 'reading', { timeout: 40000 })
       await wait(1500)
-      const bar = what === 'comic' ? '.reader-bar' : '.text-reader-bar'
+      const bar = what === 'comic' || what === 'pdf' ? '.reader-bar' : '.text-reader-bar'
       const shown = async () => {
         for (let i = 0; i < 6 && !(await page.$eval(bar, (e) => e.matches('.shown'))); i++) {
           if (finger) await page.touchscreen.tap(width / 2, height / 2)
@@ -336,7 +344,7 @@ async function around(way) {
         const press = () => (finger ? page.touchscreen.tap(width / 2, height / 2) : page.mouse.click(width / 2, height / 2))
         for (let i = 0; i < 6 && (await page.$eval(bar, (e) => e.matches('.shown'))); i++) await press().then(() => wait(500))
         await shown()
-        if (!(await page.$$eval(`${bar} button`, (all, says) => all.some((b) => b.checkVisibility() && says.includes(b.textContent ?? '')), ['Zoom', 'Acercar']))) throw new Error(`with a controller, the bar of a ${what} has no zoom`)
+        if (!(await page.$$eval(`${bar} button`, (all, says) => all.some((b) => b.checkVisibility() && says.includes(b.textContent ?? '')), Object.values(READER).map((words) => words.zoom)))) throw new Error(`with a controller, the bar of a ${what} has no zoom`)
         await look(`pad-${what}`, shown)
         await pad(false)
       }
@@ -396,7 +404,6 @@ async function first(way) {
     await look('first-nothing')
   } finally {
     await app.close()
-    await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
 }
 
@@ -461,5 +468,5 @@ const LEAST = 60
 for (const [line, where] of values.all ? lines : lines.slice(0, LEAST)) console.log(`BAD ${line}\n      ${[...where].slice(0, 3).join(', ')}${where.size > 3 ? ` and ${where.size - 3} more` : ''}`)
 if (!values.all && lines.length > LEAST) console.log(`… and ${lines.length - LEAST} more: --all says them.`)
 const counts = lines.reduce((/** @type {Record<string, number>} */ all, [line]) => { const rule = line.split(' ')[0]; all[rule] = (all[rule] ?? 0) + 1; return all }, {})
-console.log(lines.length ? `${lines.length} faults in ${screens} screens: ${JSON.stringify(counts)}` : `ok  ${screens} screens as docs/look.md says`)
+console.log(lines.length ? `${lines.length} faults in ${screens} screens: ${JSON.stringify(counts)}` : `ok  ${screens} screens as docs/look.md says, and ${asked} times what is pressed is read in every state it can be in`)
 process.exit(lines.length ? 1 : 0)

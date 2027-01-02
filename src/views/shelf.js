@@ -62,7 +62,7 @@ export function roomFor(rows, tall, aspect, normal = 1, free = FREE, rise = rise
   const half = all / high
   const back = (high * normal) / 2 / Math.tan((LENS / 2) * DEG)
   return {
-    rows, tall, rise, forward: rows === 1 ? FORWARD : LOWER, apart, high, wide: aspect / normal, front, foot: top - front * apart, back, long: high * aspect + EDGE / 2, lift: (over - middle / (high / 2)) / normal,
+    rows, tall, rise, forward: rows === 1 ? FORWARD : LOWER, apart, high, front, foot: top - front * apart, back, long: high * aspect + EDGE / 2, lift: (over - middle / (high / 2)) / normal,
     frame: { across: 1, soft: 2 * free.beside, low: over - half, high: over + half, under: (2 * (air + rise)) / high, over: (2 * air) / high, far: back + 2 * DEEP + 20 }
   }
 }
@@ -101,7 +101,6 @@ export const shelf = {
   spines: true,
   dim: 0.85, // so many tops in a line would be one white band
   rows: 1,
-  get across() { return Math.tan((LENS / 2) * DEG) * room.wide },
   lift: () => room.lift,
   guide: [{ at: [-7.1, 6.6, 0], right: [0, 0, 1], up: [0, 1, 0], left: 0.5 }],
   place,

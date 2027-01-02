@@ -20,7 +20,7 @@ import { parseArgs, promisify } from 'node:util'
 import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
-import { canSee, lookAt, pageAt, pressSurely } from './android-press.mjs'
+import { ADB, adbWithin, canSee, centreOf, doorTo, lookAt, nodesOf, pageAt, pressSurely, until, wait } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
 import { opensWhereLeft, readSome, writeReading } from './update-reading.mjs'
 
@@ -35,18 +35,14 @@ const PERMISSION = values.part === 'folder'
 const APP = values.app
 const FOLDER = 'Music/Shelfworn'
 const SHOTS = fileURLToPath(new URL('../shots/device/', import.meta.url))
-const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
-const PORT = 9333
 const run = promisify(execFile)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const began = performance.now()
 const said = /** @type {string[]} */ ([])
 const ok = (/** @type {string} */ text) => {
   said.push(text)
   console.log(`ok  ${((performance.now() - began) / 1000).toFixed(0)} s  ${text}`)
 }
-const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 240000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
-const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
+const { adb, shell } = adbWithin(240000)
 // The emulator that android/telephone.sh turned on may end by itself. It does not come back, and what was asked of it
 // is never answered: it is looked at from beside every wait.
 const machine = Number(await readFile(new URL('../shots/emulator.pid', import.meta.url), 'utf8').catch(() => 0))
@@ -58,49 +54,12 @@ if (machine) setInterval(() => {
     process.exit(1)
   }
 }, 1000).unref()
-/** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
-async function until(what, name, ms = 30000) {
-  let last
-  for (const end = performance.now() + ms; performance.now() < end; await wait(250)) {
-    const is = await what().catch((error) => void (last = error))
-    if (is) return is
-  }
-  throw new Error(`Waited ${ms / 1000} s for ${name}${last ? `: ${last}` : ''}`)
-}
 /** Films the screen by itself, for as long as Android lets one film be, which is three minutes. @param {string} name @param {number} seconds */
 const film = (name, seconds) => void run(ADB, ['shell', `screenrecord --time-limit ${seconds} --bit-rate 3000000 /sdcard/${name}.mp4`]).catch(() => {})
 const shot = async (/** @type {string} */ name) => writeFile(join(SHOTS, `${name}.png`), await adb('exec-out', 'screencap', '-p'))
 
-// --- The page, through the WebView's own door for developers, which a debug build opens, and so does any on an Android made for tests, as the emulator's ---------------
-let line = /** @type {WebSocket | null} */ (null)
-let last = 0
-/** @type {Map<number, (said: any) => void>} */
-const waiting = new Map()
-async function connect() {
-  line?.close()
-  const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
-  await adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`)
-  const target = await until(async () => /** @type {any[]} */ (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page'), 'its page')
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
-    waiting.get(id)?.(error ? { exceptionDetails: error } : result)
-    waiting.delete(id)
-  }
-  line = socket
-}
-/** Runs something in the page. @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
-async function page(what, ...args) {
-  const id = ++last
-  const expression = typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`
-  const result = await Promise.race([wait(20000).then(() => ({ exceptionDetails: 'no answer' })), new Promise((resolve) => {
-    waiting.set(id, resolve)
-    line?.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
-  })])
-  if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 600))
-  return result.result.value
-}
+// --- The page ----------------------------------------------------------------------------------------------
+const { connect, page, send, close } = doorTo({ adb, shell, app: APP, port: 9333 })
 /** The window that has the screen: that of the notifications is the lock screen's too. */
 const inFront = () => shell('dumpsys window | grep mCurrentFocus')
 // `shown`: and the signature has left, which takes every press while it is over the shelf.
@@ -137,19 +96,61 @@ const front = () => page(() => {
 /** Something of the system's own screens, by what it says. @param {RegExp} text */
 const onScreen = async (text) => {
   await shell('uiautomator dump /sdcard/ui.xml')
-  const xml = await shell('cat /sdcard/ui.xml')
-  for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
-    const [, name, about] = /\btext="([^"]*)".*?content-desc="([^"]*)"/.exec(node) ?? []
-    if (!text.test(name) && !text.test(about)) continue
-    const [a, b, c, d] = (/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node) ?? []).slice(1).map(Number)
-    return { x: (a + c) / 2, y: (b + d) / 2 }
-  }
-  return null
+  return centreOf(nodesOf(await shell('cat /sdcard/ui.xml')), text)
 }
 async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   const { x, y } = await until(() => onScreen(text), `${text} on the screen`, ms)
   await shell(`input tap ${x} ${y}`)
   await wait(900)
+}
+/** With no Music on the telephone, and into Download, which Android refuses: back from there the page says what to do. */
+async function refused() {
+  const says = () => page(() => document.getElementById('music-says')?.textContent)
+  const use = async () => /enabled="true"/.test(nodesOf(await shell('cat /sdcard/ui.xml')).find((node) => /text="use this folder"/i.test(node)) ?? '')
+  const back = async () => {
+    for (let i = 0; i < 6 && !(await inFront()).includes(`${APP}/`); i++) {
+      await shell('input keyevent 4')
+      await wait(1200)
+    }
+  }
+  assert.equal(await says(), '', 'it says something before anything happened')
+  await shell('mkdir -p /sdcard/Download/Inside; mv /sdcard/Music /sdcard/Elsewhere')
+  try {
+    await tap(await middle('#choose'))
+    await wait(2500)
+    await shot('02a-picker-without-music')
+    // Where it opens then is Android's to say: the list of places leads to the telephone's own from any.
+    if (!(await onScreen(/^Download$/))) {
+      await tapOn(/^Show roots$/)
+      await tapOn(/^(sdk_|Android SDK|Pixel)/)
+    }
+    await tapOn(/^Download$/)
+    await until(() => onScreen(/protect your privacy/i), 'Android to refuse Download')
+    await shot('02b-download-refused')
+    assert.equal(await use(), false, 'Download can be used')
+    await tapOn(/^Inside$/)
+    await until(async () => !(await onScreen(/protect your privacy/i)) && use(), 'a folder inside Download to be one that can be used')
+    await back()
+    assert.match(await until(says, 'what to do, back from the picker', 5000), /Download/)
+    await shot('02c-says-what-to-do')
+    // In the other languages the folder has the same name in Android's window as in what the page says.
+    const files = /\S+(?=\/)/.exec(await shell('cmd package resolve-activity --brief -a android.intent.action.OPEN_DOCUMENT_TREE | tail -n 1'))?.[0]
+    const speak = (/** @type {string} */ lang) => page((/** @type {string} */ to) => /** @type {HTMLElement} */ (document.querySelector(`#first-languages [lang=${to}]`)).click(), lang)
+    for (const [lang, line, button] of /** @type {const} */ ([['es', /^Android no permite elegir Download\./, /^Usar esta carpeta$/i], ['ja', /「Download」/, /^このフォルダを使用$/]])) {
+      await speak(lang)
+      assert.match(await says(), line)
+      await shot(`02d-says-it-${lang}`)
+      await shell(`cmd locale set-app-locales ${files} --locales ${lang}`)
+      await tap(await middle('#choose'))
+      await until(() => onScreen(button), `the picker in ${lang}`)
+      await tapOn(/^Download$/)
+      await shot(`02e-download-${lang}`)
+      await back()
+    }
+    await shell(`cmd locale set-app-locales ${files}`)
+    await speak('en')
+  } finally { await shell('mv /sdcard/Elsewhere /sdcard/Music') }
+  ok('with no Music the picker opens all the same; Android refuses Download, and back from there the page says what to do')
 }
 /** Whose the telephone's own files are: it gives the permission of a folder. */
 const PROVIDER = 'com.android.externalstorage'
@@ -195,7 +196,7 @@ async function buttonsCome() {
   const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('close-up'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
   const { x, y } = await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 && b }, 'the buttons to leave')
   await page(() => addEventListener('pointerdown', (e) => { /** @type {any} */ (window).finger = e.pointerType }, { capture: true, once: true }))
-  for (const type of ['touchStart', 'touchEnd']) line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] } }))
+  for (const type of ['touchStart', 'touchEnd']) send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
   await wait(1200)
   const { shown, opacity } = await buttons()
   assert.equal(await page('window.finger'), 'touch', 'what the page got was no touch')
@@ -241,6 +242,19 @@ try {
     await writeFile(join(music, '002 Covered', '01.flac'), soundingFlac(tone, { title: 'Covered', artist: '002 Covered', album: 'Covered', number: 1, year: 2003, picture: paper }))
     await writeReading(join(music, 'Comics'))
   }
+  if (!values.over) {
+    // A telephone's own sounds, and what an app hides: none of it is a disc, so they are not in the count. The older versions take them for discs.
+    for (const dir of ['Ringtones', 'Notifications', 'WhatsApp Voice Notes', 'Hidden/Sounds']) {
+      await mkdir(join(music, dir), { recursive: true })
+      await writeFile(join(music, dir, 'Ping.flac'), soundingFlac(tone, { title: 'Ping', artist: dir, album: dir, number: 1 }))
+    }
+    await writeFile(join(music, 'Hidden', '.nomedia'), '')
+    // And its photos, which are no comics.
+    for (const dir of ['DCIM/Camera', 'WhatsApp Images/Private']) {
+      await mkdir(join(music, dir), { recursive: true })
+      await writeFile(join(music, dir, 'Photo.jpg'), JPEG)
+    }
+  }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
   const songs = discs * 8 + 4 + Math.max(1, made.length) + (UPDATE ? 1 : 0)
@@ -277,10 +291,14 @@ try {
   assert.equal(await page(() => /** @type {any} */ (document.getElementById('online')).checked), false, 'lookups are on')
   ok('it opens, asks for no storage permission, and has lookups off')
 
+  if (SHELF) await refused()
   await tap(await middle('#choose'))
   await wait(1500)
   await shot('02-picker')
-  if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
+  if (SHELF) {
+    await until(() => onScreen(/^Shelfworn$/), 'what is in Music, with nothing touched')
+    ok('the first time the picker opens in Music')
+  } else if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
   await tapOn(/^Shelfworn$/)
   await tapOn(/^use this folder$/i)
   await tapOn(/^allow$/i)
@@ -327,32 +345,37 @@ try {
   await shot('04-shelf')
   if (SHELF) console.log('    milliseconds each, afterwards:', JSON.stringify(await page(times, ...sample(30))))
 
+  /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
+  const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
+    // The answer goes to whoever asked, and to nobody else. As the page does, each question has a name of its own, and it
+    // is said that the answer came: the library keeps it until then, for the same name asked again.
+    const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+    const ask = `check ${Math.random()}`
+    answers.onmessage = ({ data }) => {
+      if (data.answer !== ask) return
+      api.postMessage({ came: ask })
+      api.close()
+      answers.close()
+      done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
+    }
+    api.postMessage({ ask, url, method: body ? 'POST' : 'GET', body })
+  }), url, how ? JSON.stringify(how) : '')
+  const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
+    const { status, text } = await toLibrary(url, how)
+    assert.equal(status, 200, url)
+    return JSON.parse(text)
+  }
+  if (!values.over) {
+    const { volumes } = await until(async () => { const comics = await asked('/api/comics', {}); return comics.phase === 'ready' && comics }, 'the comics to be read', 120000)
+    assert.equal(volumes, 0, 'the photos of the telephone are comics')
+  }
+
   // --- A newer one over it -----------------------------------------------------------------------------------
   if (UPDATE) {
     /** Which one is installed, as Android says. */
     const installed = async () => {
       const is = await shell(`dumpsys package ${APP}`)
       return { code: Number(/versionCode=(\d+)/.exec(is)?.[1]), name: /versionName=(\S+)/.exec(is)?.[1] }
-    }
-    /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
-    const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
-      // The answer goes to whoever asked, and to nobody else. As the page does, each question has a name of its own, and it
-      // is said that the answer came: the library keeps it until then, for the same name asked again.
-      const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
-      const ask = `check ${Math.random()}`
-      answers.onmessage = ({ data }) => {
-        if (data.answer !== ask) return
-        api.postMessage({ came: ask })
-        api.close()
-        answers.close()
-        done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
-      }
-      api.postMessage({ ask, url, method: body ? 'POST' : 'GET', body })
-    }), url, how ? JSON.stringify(how) : '')
-    const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
-      const { status, text } = await toLibrary(url, how)
-      assert.equal(status, 200, url)
-      return JSON.parse(text)
     }
     const comicsRead = () => until(async () => {
       const { phase, folders, shelf = [] } = await asked('/api/comics', {})
@@ -492,7 +515,7 @@ try {
       await connect()
     }
     const reboot = async () => {
-      line?.close()
+      close()
       await adb('reboot')
       await adb('wait-for-device')
       await until(async () => (await shell('getprop sys.boot_completed')).trim() === '1', 'Android, on again', 240000)
@@ -674,7 +697,7 @@ try {
     const before = (await state()).goal
     // Through the page's door: `input swipe` this short comes with no moves here, which is a tap.
     const middleOfIt = high / 2 / scale
-    const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) } }))
+    const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) })
     for (let i = 0; i < 16; i++) {
       touch('touchStart', 0.9)
       for (let k = 1; k <= 6; k++) {
@@ -949,7 +972,6 @@ try {
   await wait(2000)
   for (const name of ['film-1-first', 'film-2-disc']) await adb('pull', `/sdcard/${name}.mp4`, join(SHOTS, `${name}.mp4`)).catch(() => {})
   await writeFile(join(SHOTS, 'logcat.txt'), await adb('logcat', '-d').catch(() => ''))
-  line?.close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
+  close()
 }
 process.exit()

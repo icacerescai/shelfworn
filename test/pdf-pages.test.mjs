@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { afterEach, before, test } from 'node:test'
+import { promises as disk } from 'node:fs'
 import { createCanvas } from '@napi-rs/canvas'
 import { createPdfSession, renderSinglePdfPage } from '../src/reader/pdf-pages.js'
 
@@ -74,7 +75,12 @@ const open = () => (session = createPdfSession({ id: 'made-up', pages: PAGES }, 
 /** How many times it was opened: each begins at the start of the file. */
 let openings = 0
 /** What comes of it, or that nothing does. @param {Promise<unknown>} asked @param {number} [ms] */
-const comes = (asked, ms = 5000) => Promise.race([asked.then(() => 'a page', () => 'no page'), new Promise((resolve) => setTimeout(resolve, ms, 'nothing, ever'))])
+const comes = (asked, ms = 5000) => {
+  /** @type {NodeJS.Timeout | undefined} */
+  let late
+  // The timer that is left would keep the process for as long as it still has to run.
+  return Promise.race([asked.then(() => 'a page', () => 'no page'), new Promise((resolve) => { late = setTimeout(resolve, ms, 'nothing, ever') })]).finally(() => clearTimeout(late))
+}
 
 for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['comes cut short', short]])) {
   test(`a page of a PDF fails when a part of it ${what}, and is there when asked for again`, { timeout: 60000 }, async () => {
@@ -108,6 +114,46 @@ for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['com
     assert.equal(await comes(renderSinglePdfPage('made-up', 0)), 'a page')
   })
 }
+
+test('the letters of a Japanese PDF that only names its font are drawn, from what the program carries', { timeout: 60000 }, async () => {
+  const text = (/** @type {string} */ encoding, /** @type {string} */ hex) => {
+    const drawn = `BT /F 24 Tf 20 100 Td <${hex}> Tj ET`
+    return Buffer.from(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>',
+      `<< /Length ${drawn.length} >>\nstream\n${drawn}\nendstream`, `<< /Type /Font /Subtype /Type0 /BaseFont /Made-Up /Encoding /${encoding} /DescendantFonts [6 0 R] >>`,
+      '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Made-Up /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor 7 0 R >>',
+      '<< /Type /FontDescriptor /FontName /Made-Up /Flags 4 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 700 /StemV 80 >>'
+    ].reduce((all, body, i) => `${all}${i + 1} 0 obj\n${body}\nendobj\n`, '%PDF-1.4\n') + 'trailer\n<< /Size 8 /Root 1 0 R >>\n%%EOF', 'latin1')
+  }
+  /** Here pdf.js reads its tables from the disk. Only those the installer carries are there. */
+  const left = new RegExp(`^(${(await disk.readFile('electron-builder.yml', 'utf8')).match(/cmaps\/\{(.+)\}\*/)?.[1].replaceAll(',', '|')})`)
+  const { readFile } = disk
+  const { OffscreenCanvas: canvas } = globalThis
+  let said = ''
+  disk.readFile = /** @type {any} */ (async (/** @type {any} */ path, /** @type {any} */ how) => {
+    const table = String(path).match(/^\/vendor\/pdfjs\/cmaps\/(.+)$/)?.[1]
+    if (table && left.test(table)) throw new Error(`${table} is not carried`)
+    return readFile(table ? `node_modules/pdfjs-dist/cmaps/${table}` : path, how)
+  })
+  globalThis.OffscreenCanvas = /** @type {any} */ (function (/** @type {number} */ width, /** @type {number} */ height) {
+    const made = new canvas(width, height)
+    const g = /** @type {any} */ (made.getContext('2d'))
+    const fill = g.fillText.bind(g)
+    g.fillText = (/** @type {string} */ letter, /** @type {number[]} */ ...at) => { said += letter; fill(letter, ...at) }
+    return Object.assign(made, { getContext: () => g })
+  })
+  try {
+    answer = whole
+    for (const [encoding, hex] of [['90ms-RKSJ-H', '96e982cc918b'], ['90msp-RKSJ-V', '96e982cc918b'], ['UniJIS-UCS2-H', '591c306e7a93'], ['UniJIS-UTF16-V', '591c306e7a93']]) {
+      file = text(encoding, hex)
+      said = ''
+      await renderSinglePdfPage('made-up', 0)
+      assert.equal(said, '夜の窓', encoding)
+    }
+  } finally {
+    disk.readFile = readFile
+    globalThis.OffscreenCanvas = canvas
+  }
+})
 
 test('a page of a PDF comes when nothing on the screen moves, and no picture is asked for after it', { timeout: 60000 }, async () => {
   // As a phone does it: what is on a canvas becomes a file only while pictures of the screen are being made.
@@ -182,7 +228,10 @@ test('a PDF is opened once for its cover, for the page it opens at and for its r
   assert.equal(openings, before + 1)
 })
 
-test('a PDF of more than a thousand pages in one list is read a few parts at a time, and no more of it once it is shut', { timeout: 60000 }, async () => {
+// Its first page takes about 6 s, and has taken more than 40 on a runner where the other tests took up to eight times as
+// long as they do. The wait is there to tell a page that never comes, so it is far above that.
+const LONG = 150000
+test('a PDF of more than a thousand pages in one list is read a few parts at a time, and no more of it once it is shut', { timeout: 2 * LONG + 60000 }, async () => {
   // Each page is in a piece of its own, and pdf.js asks for all of them before it gives any. Android refuses what comes after a thousand.
   file = madeUpPdf(Infinity, 1200, 66000)
   let [now, most, asked] = [0, 0, 0]
@@ -198,22 +247,49 @@ test('a PDF of more than a thousand pages in one list is read a few parts at a t
     return fetch(url)
   }
   answer = whole
+  const waited = (/** @type {unknown} */ came) => `${came}, waiting for its first page: ${asked} parts asked for, of more than 1200, and ${now} of them not yet come`
   try {
     const pdf = open()
-    assert.equal(await comes(pdf.picture(0), 40000), 'a page')
+    const first = await comes(pdf.picture(0), LONG)
+    assert.equal(first, 'a page', waited(first))
     assert.ok(asked > 1200, `${asked} parts`)
     assert.ok(most <= 6, `${most} at once`)
     await pdf.close()
     asked = 0
     const other = open()
-    const page = comes(other.picture(0), 40000)
+    const page = comes(other.picture(0), LONG)
     await some
     const then = asked
     await other.close()
-    assert.equal(await page, 'no page')
+    const shut = await page
+    assert.equal(shut, 'no page', waited(shut))
     await new Promise((resolve) => setTimeout(resolve, 100))
     assert.ok(asked <= then + 6, `${asked - then} parts more once it was to be shut`)
   } finally {
     globalThis.fetch = fetch
   }
+})
+
+test('the chapters of a PDF are those its file lists that lead to a page of it, with those inside each after it', async () => {
+  const body = [
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /Dests << /named [4 0 R /Fit] >> >>', '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>',
+    ...Array(3).fill('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 60 80] >>'),
+    '<< /Type /Outlines /First 7 0 R /Last 11 0 R /Count 4 >>',
+    '<< /Title (One) /Parent 6 0 R /Next 9 0 R /First 8 0 R /Last 8 0 R /Count 1 /Dest [3 0 R /Fit] >>', '<< /Title (  Inside\n one ) /Parent 7 0 R /Dest /named >>',
+    '<< /Title (Nowhere) /Parent 6 0 R /Prev 7 0 R /Next 10 0 R /Dest (lost) >>', '<< /Title (Too far) /Parent 6 0 R /Prev 9 0 R /Next 11 0 R /Dest [70 /Fit] >>', '<< /Title (Last) /Parent 6 0 R /Prev 10 0 R /Dest [2 /Fit] >>'
+  ]
+  const all = async () => {
+    let text = '%PDF-1.4\n'
+    const at = body.map((one, i) => { const from = text.length; text += `${i + 1} 0 obj\n${one}\nendobj\n`; return from })
+    const table = text.length
+    file = Buffer.from(`${text}xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`, 'latin1')
+    answer = whole
+    const session = createPdfSession(/** @type {any} */ ({ id: 'listed' }), false)
+    try { return await session.chapters() } finally { await session.close() }
+  }
+  try {
+    assert.deepEqual(await all(), [{ title: 'One', page: 0 }, { title: 'Inside one', page: 1 }, { title: 'Last', page: 2 }])
+    body[0] = '<< /Type /Catalog /Pages 2 0 R >>'
+    assert.deepEqual(await all(), [], 'one that lists none')
+  } finally { file = SOUND }
 })

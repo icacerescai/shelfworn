@@ -3,7 +3,7 @@
 // card. With a folder, its pictures are left there.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -87,5 +87,4 @@ try {
   console.log('ok  the volume the keys are on is lit, black or white, and with the mouse it is as it was')
 } finally {
   await it.close()
-  await rm(place, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }

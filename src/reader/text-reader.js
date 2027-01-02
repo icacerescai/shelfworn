@@ -6,7 +6,7 @@ import { paperIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { filled, icon } from '../parts.js'
 import { NIGHT, onTheme } from '../theme.js'
-import { besideButtons, optionsButton, panelTitle, sideLine, tasteLines, signButton } from './options.js'
+import { besideButtons, chaptersPanel, optionsButton, panelTitle, sideLine, tasteLines, signButton } from './options.js'
 import { createPaper } from './paper.js'
 import { createPlayButton } from './play-button.js'
 import { bookAnchor, bookHtml } from './book-html.js'
@@ -24,27 +24,31 @@ import { WORDS as READS } from './words.js'
  */
 
 const FONTS = {
-  serif: '"Literata", Georgia, serif',
-  hyper: '"Atkinson Hyperlegible", system-ui, sans-serif',
-  sans: '"Schibsted Grotesk", system-ui, sans-serif'
+  serif: '"Literata", Georgia, "Yu Mincho", "Yu Gothic Medium", serif',
+  hyper: '"Atkinson Hyperlegible", system-ui, "Yu Gothic Medium", sans-serif',
+  sans: '"Schibsted Grotesk", system-ui, "Yu Gothic Medium", sans-serif'
 }
 const MARGINS = { narrow: 22, medium: 46, wide: 82 }
 const BAR_MS = 4500
 
 const READER_WORDS = {
   en: {
-    chapters: 'Chapters',
     loading: 'Opening…', failed: 'Could not open this chapter.', back: '← Back',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
   },
   es: {
-    chapters: 'Capítulos',
     loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.', back: '← Volver',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c} de ${n}`
+  },
+  ja: {
+    loading: '開いています...', failed: 'この章を開けませんでした。', back: '← 戻る',
+    pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `${p}/${n} ページ`,
+    chShort: (/** @type {number} */ c, /** @type {number} */ n) => `${c}/${n} 章`,
+    chLong: (/** @type {number} */ c, /** @type {number} */ n) => `第 ${c} 章 (全 ${n} 章)`
   }
 }
 
@@ -238,22 +242,21 @@ export function openTextReader({
   const barTitle = make('strong', { textContent: volume.title })
   const barPos = make('span')
   const barHead = make('div', { className: 'reader-title text-reader-bar-head' }, barTitle, barPos)
-  const tocList = make('ul', { className: 'text-reader-toc' })
-  const tocPanel = make('div', { className: 'reader-panel text-reader-panel', hidden: true }, tocList)
+  const chapters = chaptersPanel(reads.chapters, (i) => goToChapter(listed()[i]))
+  const tocPanel = chapters.panel
   const typePanel = make('div', { className: 'reader-panel text-reader-panel', hidden: true })
 
   const slider = make('input', { type: 'range', min: '0', max: '0', step: '1', value: '0' })
   const closeBtn = signButton('back', reads.close, () => shut(), 'reader-back')
-  const tocBtn = signButton('chapters', w.chapters, () => {}, 'reader-chapters')
   const others = besideButtons(beside, reads)
-  const typeBtn = optionsButton(true, reads.look)
+  const typeBtn = optionsButton(reads.look)
   /** What the button of the music says: another language changes it in its place. */
   const playWords = { ...reads }
   const song = music ? createPlayButton(music, playWords) : null
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: reads.zoom, hidden: true })
   const menuBtn = menu ? make('button', { type: 'button', className: 'reader-menu', ariaLabel: reads.menu, title: reads.menu }, icon('menu')) : null
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, ...others.after, slider, tocBtn, typeBtn, zoomBtn, ...(song ? [song.button] : []), ...(menuBtn ? [menuBtn] : []))
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, ...others.before, ...others.after, slider, zoomBtn, ...(song ? [song.button] : []), typeBtn, ...(menuBtn ? [menuBtn] : []))
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -342,22 +345,17 @@ export function openTextReader({
     turned(to)
   }
 
-  function renderToc() {
-    tocList.replaceChildren()
-    const items = toc.length ? toc : Array.from({ length: chaptersCount }, (_, i) => ({ id: String(i), title: `${i + 1}`, chapter: i, hash: '' }))
-    for (const item of items) {
-      const btn = make('button', { type: 'button', textContent: item.title, className: item.chapter === chapterIdx ? 'current' : '' })
-      if (item.chapter === chapterIdx) btn.setAttribute('aria-current', 'true')
-      btn.addEventListener('click', () => {
-        showBar(false)
-        if (item.chapter === chapterIdx && item.hash) {
-          jumpToHash(item.hash)
-        } else {
-          void loadChapter(item.chapter, 0, item.hash ?? '')
-        }
-      })
-      tocList.append(make('li', {}, btn))
-    }
+  /** @returns {{ title: string, chapter: number, hash?: string }[]} the chapters as the book lists them, or as many as it has */
+  const listed = () => (toc.length ? toc : Array.from({ length: chaptersCount }, (_, i) => ({ title: `${i + 1}`, chapter: i })))
+  const renderToc = () => {
+    const all = listed()
+    chapters.list(all.map(({ title }) => title), (i) => all[i].chapter === chapterIdx)
+  }
+  /** @param {{ chapter: number, hash?: string }} to */
+  function goToChapter({ chapter, hash }) {
+    showBar(false)
+    if (chapter === chapterIdx && hash) jumpToHash(hash)
+    else void loadChapter(chapter, 0, hash ?? '')
   }
 
   function applyTheme() {
@@ -541,10 +539,10 @@ export function openTextReader({
     colGap = isSpread ? Math.max(64, Math.round(padX * 1.45)) : 32
     const colW = isSpread ? Math.floor((innerW - colGap) / 2) : innerW
 
-    // Hyphenate using the book's language; left-align on narrow columns or unknown language so phones never get wide rivers.
+    // Hyphenate using the book's language; left-align on narrow columns or unknown language so phones never get wide rivers. Japanese has no spaces to widen, and is set in full lines.
     if (bookLang) flow.lang = bookLang
     else flow.removeAttribute('lang')
-    const canJustify = colW >= 340 && Boolean(bookLang)
+    const canJustify = (colW >= 340 && Boolean(bookLang)) || /^ja\b/.test(bookLang)
     flow.style.textAlign = canJustify ? 'justify' : 'left'
     flow.style.hyphens = bookLang ? 'auto' : 'none'
 
@@ -882,12 +880,10 @@ export function openTextReader({
   menuBtn?.addEventListener('click', () => menu?.())
   /** One of the two panels, or none. @param {HTMLElement | null} panel */
   const openPanel = (panel) => {
-    for (const [button, its] of /** @type {const} */ ([[tocBtn, tocPanel], [typeBtn, typePanel]])) {
-      its.hidden = its !== panel
-      button.ariaExpanded = String(its === panel)
-    }
+    for (const its of [tocPanel, typePanel]) its.hidden = its !== panel
+    typeBtn.ariaExpanded = String(panel === typePanel)
   }
-  for (const [button, its] of /** @type {const} */ ([[tocBtn, tocPanel], [typeBtn, typePanel]])) button.addEventListener('click', () => { openPanel(its.hidden ? its : null); stayBar() })
+  typeBtn.addEventListener('click', () => { openPanel(typePanel.hidden ? typePanel : null); stayBar() })
   openPanel(null)
   song?.button.addEventListener('click', stayBar)
   slider.addEventListener('change', () => void loadChapter(Number(slider.value), 0))
@@ -1030,6 +1026,13 @@ export function openTextReader({
     goTo: (/** @type {number} */ p) => void loadChapter(Math.min(chaptersCount - 1, Math.floor((p / Math.max(1, volume.pages)) * chaptersCount)), 0),
     close: shut,
     end,
+    /** Whether there are any to choose from, for the menu, which opens them. */
+    chapters: () => listed().length > 1,
+    openChapters() {
+      showBar(true)
+      openPanel(tocPanel)
+      chapters.look()
+    },
     wake: () => {},
     /** Changed from outside it: in Settings, over the page. @param {'light' | 'sound'} which @param {number} level */
     taste(which, level) {
@@ -1043,12 +1046,13 @@ export function openTextReader({
       buildTypePanel()
       applyStyle()
     },
-    /** @param {'en' | 'es'} to */
+    /** @param {import('../words.js').Language} to */
     speak(to) {
       ;[w, says, reads] = [READER_WORDS[to], TEXT_WORDS[to], READS[to]]
       for (const [e, text] of /** @type {const} */ ([[backBtn, w.back], [zoomBtn, reads.zoom]])) e.textContent = text
-      for (const [e, text] of /** @type {[HTMLButtonElement | undefined, string][]} */ ([[closeBtn, reads.close], [tocBtn, w.chapters], [others.before[0], reads.before], [others.after[0], reads.after]])) if (e) e.ariaLabel = e.title = text
+      for (const [e, text] of /** @type {[HTMLButtonElement | undefined, string][]} */ ([[closeBtn, reads.close], [others.before[0], reads.before], [others.after[0], reads.after]])) if (e) e.ariaLabel = e.title = text
       typeBtn.ariaLabel = typeBtn.title = reads.look
+      chapters.says(reads.chapters)
       if (menuBtn) menuBtn.ariaLabel = menuBtn.title = reads.menu
       Object.assign(playWords, reads)
       song?.sing()

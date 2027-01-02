@@ -82,6 +82,7 @@ export async function keepSmall(url, cover) {
   const c = new OffscreenCanvas(SIDE, Math.max(1, Math.round((cover.height / cover.width) * SIDE)))
   c.getContext('2d')?.drawImage(cover, 0, 0, c.width, c.height)
   const small = await c.convertToBlob({ type: 'image/webp', quality: 0.8 })
+  c.width = c.height = 0
   const keep = (/** @type {IDBDatabase} */ db) => answer(db.transaction(WALL, 'readwrite').objectStore(WALL).put(small, url))
   // They are small enough to wait for a base that is late, and those of a start are made only once.
   await base(WALL).then(keep, () => void bases[WALL].opened.then(keep).catch(() => {})).catch(() => {})

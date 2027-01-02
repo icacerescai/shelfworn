@@ -1,4 +1,4 @@
-// A CBZ made up for the checks: the files as they are, not pressed.
+// A CBZ or an EPUB made up for the checks: the files as they are, not pressed.
 import { Buffer } from 'node:buffer'
 import { crc32, deflateRawSync } from 'node:zlib'
 
@@ -35,4 +35,13 @@ export function zipOf(files, { pressed = false } = {}) {
   end.writeUInt32LE(directory.length, 12)
   end.writeUInt32LE(at, 16)
   return Buffer.concat([...parts, directory, end])
+}
+
+/**
+ * An EPUB: what every one begins with, and then its files.
+ * @param {[string, string | Buffer][]} files the first is its package, which the book says where to find
+ */
+export function bookOf(files) {
+  const container = `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="${files[0][0]}" media-type="application/oebps-package+xml"/></rootfiles></container>`
+  return zipOf([['mimetype', 'application/epub+zip'], ['META-INF/container.xml', container], ...files].map(([name, body]) => [name, Buffer.from(body)]))
 }

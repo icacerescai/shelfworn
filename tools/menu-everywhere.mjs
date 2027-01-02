@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { openApp, wait } from './comics/app.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 import { openPhone } from './made-phone.mjs'
 import { makeShelves } from './made-shelves.mjs'
 import { plugPad } from './pad.mjs'
@@ -31,10 +31,7 @@ async function openMade() {
 /** @param {Page} page @param {boolean} [first] whether its folder is still to be chosen */
 async function shelfOf(page, first = false) {
   if (first) {
-    await page.waitForSelector('#music[open]', { timeout: 60000 })
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
   }
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 12, { timeout: 60000 })
@@ -325,10 +322,25 @@ async function everywhere(where) {
         const spanish = language === 'es'
         const [{ names, ...room }, book] = [got, kind !== 'a comic']
         assert.deepEqual(names.map((name) => name.split('. ')[0]), [
-          spanish ? 'Cerrar' : 'Close', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), ...(book ? [spanish ? 'Capítulos' : 'Chapters'] : []), spanish ? 'Opciones de lectura' : 'Reading options',
-          spanish ? 'Pausar la música' : 'Pause the music', spanish ? 'Menú' : 'Menu'
+          spanish ? 'Cerrar' : 'Close', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), spanish ? 'Pausar la música' : 'Pause the music', spanish ? 'Opciones de lectura' : 'Reading options',
+          spanish ? 'Menú' : 'Menu'
         ], `${where}, ${kind}: what the bar has in ${language}`)
         assert.deepEqual(room, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
+      }
+      // All a bar can have at once: this book has none beside it, so their buttons are put in.
+      if (kind === 'a book') for (const across of [393, 375, 360, 320]) {
+        await page.setViewport({ width: across, height, isMobile: true, hasTouch: true })
+        await wait(500)
+        const full = await page.evaluate(() => {
+          const line = /** @type {HTMLElement} */ (document.querySelector('.text-reader-bar .reader-line'))
+          const back = /** @type {HTMLElement} */ (line.querySelector('.reader-back'))
+          const beside = ['reader-before', 'reader-after'].map((name) => Object.assign(/** @type {HTMLElement} */ (back.cloneNode(true)), { className: name }))
+          back.after(...beside)
+          const all = [...line.querySelectorAll('button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect())
+          for (const e of beside) e.remove()
+          return { buttons: all.length, rows: new Set(all.map((r) => Math.round(r.y + r.height / 2))).size, over: all.slice(1).filter((r, i) => r.left < all[i].right - 0.5).length }
+        })
+        assert.deepEqual(full, { buttons: 6, rows: 1, over: 0 }, `${where}: the fullest bar of a book at ${across} px`)
       }
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.speak('en'); cds.comics.speak() })
       await page.setViewport({ width, height, isMobile: true, hasTouch: true })
@@ -352,16 +364,29 @@ async function everywhere(where) {
         const starts = [...panel.querySelectorAll('h2, label > span')].map((e) => Math.round(e.getBoundingClientRect().left - bar.left))
         return {
           margins: [...new Set([...starts, ...ends])],
-          at: [...(button.parentElement?.children ?? [])].indexOf(button), hint: button.title, sign: button.textContent || button.querySelector('svg')?.tagName, title: panel.querySelector('h2')?.textContent,
+          next: button.nextElementSibling?.className, hint: button.title, sign: button.textContent, title: panel.querySelector('h2')?.textContent,
           lines: [...panel.querySelectorAll('label > span')].map((e) => e.textContent), inside: top >= 0 && bottom <= innerHeight
         }
       })
       await wait(300)
+      // On a telephone held upright all of a page of a comic is seen over them, and under what the telephone has at the top; on a PC it fills the height.
+      const over = () => page.evaluate(() => {
+        const { bounds, seat } = /** @type {any} */ (window).cds.comics.reader().state()
+        const dots = Math.min(3, devicePixelRatio), middle = innerHeight / 2
+        const [top, bottom] = [bounds.top, bounds.bottom].map((y) => (y / dots - middle) * seat.size + middle + seat.y / dots)
+        return { moved: seat.size !== 1 || seat.y !== 0, whole: top > 0 && bottom < /** @type {HTMLElement} */ (document.querySelector('.reader-bar')).getBoundingClientRect().top }
+      })
+      if (kind === 'a comic') assert.deepEqual(await over(), { moved: phone, whole: phone }, `${where}: the page and its options`)
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
-      assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      assert.deepEqual(got, { margins: [24], next: 'reader-menu', hint: 'Reading options', sign: '', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
       if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
+      if (kind === 'a comic') {
+        // It goes back in a movement: how long that takes is the machine's.
+        for (const end = performance.now() + 5000; (await over()).moved && performance.now() < end;) await wait(100)
+        assert.equal((await over()).moved, false, `${where}: the page does not come back once the options are shut`)
+      }
       ok(`${where}, ${kind}: the reading options are one button and one panel`)
     }
     /** From the page to Settings and back, a step for each Back, with what is changed there seen on the page. @param {string} kind */

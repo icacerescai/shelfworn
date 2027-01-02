@@ -40,8 +40,10 @@ async function makeMany(to) {
  * Without a card, which is told as little free: megabytes of textures at most once all was gone over and under the reader, and volumes made. Before they were
  * kept by what the device has it was 428, 483 and 80 on the PC, and 141, 187 and 26 on the telephone. The prints of the discs are told apart and are not in the
  * ceilings: on the PC they were 22 to 68 of those megabytes, by how fast it was, with the same 171 and 126 of the volumes.
+ * The telephone's volumes made were at most 25: held upright it frames the shelf farther off now, with more of it in reach,
+ * and 26 stay.
  */
-const CEILINGS = { pc: { over: 200, read: 150, made: 36 }, phone: { over: 103, read: 118, made: 25 } }
+const CEILINGS = { pc: { over: 200, read: 150, made: 36 }, phone: { over: 103, read: 118, made: 28 } }
 /** @type {string[]} */
 const bad = []
 

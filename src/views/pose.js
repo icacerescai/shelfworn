@@ -8,8 +8,8 @@ import { TURNED } from '../tray.js'
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
  * and which row it is in when that does not come from the offset. `wider`: how many times more than at normal size is
  * seen, 1 if nothing is said: what ends out of the picture ends that much farther. `rtl`: a volume read from right to left.
- * `line`: where it stands in a view whose things touch: how far along its row, in centimetres from the one in front, which row and how thick it is.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, line?: { x: number, row: number, thick: number } }} Which
+ * `tall`: the window is much taller than wide. `line`: where it stands in a view whose things touch: how far along its row, in centimetres from the one in front, which row and how thick it is.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, tall?: boolean, line?: { x: number, row: number, thick: number } }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
@@ -34,7 +34,7 @@ import { TURNED } from '../tray.js'
  *   rows?: number,
  *   guide?: Spot[],
  *   whole?: boolean,
- *   across?: number,
+ *   alone?: boolean,
  *   deep?: number,
  *   lift?: () => number,
  * }} View
@@ -45,8 +45,8 @@ import { TURNED } from '../tray.js'
  *   the cases' top walls hold back their light; `rows`: they lie in rows of this
  *   many, and are gone over both ways
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
- *   case in focus is seen from side to side on a phone too, from further back; `across`: its rows end, this far to each
- *   side of the middle for each centimetre of distance: a window is not made to see past it; `deep`: its row goes away from the eye: more cases
+ *   case in focus is seen from side to side in a tall window too, from further back; `alone`: it shows one thing at a
+ *   time, which fills what is free of the window; `deep`: its row goes away from the eye: more cases
  *   each side, beyond the share of what more is seen, for each time more; `lift`: how far up the whole picture goes, in half pictures at size 1: the eye is over what it looks at, and nothing leans
  */
 

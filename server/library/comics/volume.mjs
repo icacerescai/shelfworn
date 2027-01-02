@@ -11,9 +11,24 @@ const [AT_END, BEFORE_TITLE, MARKED] = [
   new RegExp(`^(?:(?:${MARK})\\s*|(.+?)[\\s-]+(?:(?:${MARK})\\s*)?)((?!(?:19|20)\\d\\d)\\d+(?:\\.\\d+)?)\\s+-\\s+\\D.*$`, 'i'),
   new RegExp(`(?<![\\p{L}\\p{N}])(?:${MARK})\\s*(\\d+(?:\\.\\d+)?)`, 'giu')
 ]
+const KANJI = '〇一二三四五六七八九'
+/** 12, １２ and 十二. @param {string} text */
+const figures = (text) => Number(text.normalize('NFKC').replace(/^([〇一二三四五六七八九])?十([〇一二三四五六七八九])?$/, (_, tens, ones) => `${tens ? KANJI.indexOf(tens) : 1}${ones ? KANJI.indexOf(ones) : 0}`).replace(/[〇一二三四五六七八九]/g, (c) => String(KANJI.indexOf(c))))
+// 第1巻, 1巻, （1） and a name of Japanese letters with 01 behind it. Not 第1-3巻 nor 全3巻, which are several, nor the year behind a name.
+const IN_JAPAN = new RegExp([
+  '第\\s*([\\d０-９]+|[〇一二三四五六七八九十]{1,3})\\s*[巻話集号冊部章](?:\\s.*|[(（].*)?$',
+  '(?<![\\d０-９第全~〜～-])([\\d０-９]+)\\s*[巻話集号冊](?:\\s.*|[(（].*)?$',
+  '（([\\d０-９]+)）$',
+  '(?<=[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー])([\\d０-９]{2,3})$'
+].join('|'), 'u')
+/** @param {string} name @returns {{ series: string, number: number } | null} */
+function inJapan(name) {
+  const found = IN_JAPAN.exec(name)
+  return found && { series: name.slice(0, found.index).replace(/[\s,-]+$/, ''), number: figures(found.slice(1).find((n) => n !== undefined) ?? '') }
+}
 /** The name of a file without what is not of the volume. @param {string} path */
 function bareName(path) {
-  const file = basename(path), ext = extname(file)
+  const file = basename(path).normalize('NFC'), ext = extname(file)
   const whole = isStrippableExtension(ext) ? file.slice(0, -ext.length) : file
   // What follows in brackets says who scanned it and when.
   const name = whole.replaceAll('_', ' ').replace(/(?:\s*[([][^()[\]]*[)\]])+\s*$/, '').trim() || whole
@@ -27,6 +42,8 @@ function bareName(path) {
  */
 export function namesOf(path, titled = true) {
   const name = bareName(path)
+  const there = inJapan(name)
+  if (there) return { ...there, series: there.series || basename(dirname(path)).normalize('NFC') }
   const found = AT_END.exec(name) ?? (titled ? BEFORE_TITLE.exec(name) : null)
   if (!found) return { series: name, number: null }
   return { series: (found[1] ?? '').replace(/[\s,-]+$/, '') || basename(dirname(path)), number: Number(found[2]) }
@@ -35,19 +52,21 @@ export function namesOf(path, titled = true) {
 /** The number in the name of a file that does say its series: the last that is said to be one, or else the first that is no year. @param {string} path @returns {number | null} */
 function numberIn(path) {
   const name = bareName(path)
+  const there = inJapan(name)
+  if (there) return there.number
   const found = [...name.matchAll(MARKED)].at(-1)?.[1] ?? /(?<!\d)(?!(?:19|20)\d\d(?!\d))\d+(?:\.\d+)?/.exec(name)?.[0]
   return found === undefined ? null : Number(found)
 }
 
 /**
- * Which way a volume is read by the folder it is in, the nearest one that says: Manga, right to left; Comics or Cómics, left to right.
+ * Which way a volume is read by the folder it is in, the nearest one that says: Manga, マンガ or コミック, right to left; Comics or Cómics, left to right.
  * One that names both, such as "Comic Manga", holds both: neither it nor any above it says anything.
  * @param {string} path @returns {boolean | null} null when none of them says
  */
 export function folderSays(path) {
   for (let at = dirname(path); ; at = dirname(at)) {
     const name = basename(at).normalize('NFC').trim()
-    if (/^mangas?$/i.test(name)) return true
+    if (/^(?:mangas?|マンガ|まんが|漫画|コミックス?)$/i.test(name)) return true
     if (/^c[oó]mics?$/iu.test(name)) return false
     if ((/\bmangas?\b/i.test(name) && /(?<!\p{L})c[oó]mics?(?!\p{L})/iu.test(name)) || dirname(at) === at) return null
   }

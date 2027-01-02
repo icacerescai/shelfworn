@@ -8,34 +8,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
-import { openApp, settled } from './comics/app.mjs'
+import { openApp, settled, wait } from './comics/app.mjs'
 import { pretendCollection } from './pretend.mjs'
 import { addFolder } from './folders.mjs'
+import { wavFile } from './made.mjs'
+import { plugPad } from './pad.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, integrated: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = values.integrated ? /** @type {const} */ ('integrated') : Boolean(values.gpu)
 const only = values.only?.split(',')
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
 
 const SECONDS = 6
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-shuffle-'))
-const silence = Buffer.alloc(44 + 8000 * SECONDS * 2)
-silence.write('RIFF', 0)
-silence.writeUInt32LE(silence.length - 8, 4)
-silence.write('WAVEfmt ', 8)
-for (const [at, value] of [[16, 16], [24, 8000], [28, 16000], [40, silence.length - 44]]) silence.writeUInt32LE(value, at)
-for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) silence.writeUInt16LE(value, at)
-silence.write('data', 36)
+const silence = wavFile(SECONDS, 0)
 const file = join(root, 'silence.wav')
 await writeFile(file, silence)
 // Building a thousand-disc line takes longer than a two-second track. Keep the
 // current song playing through that measurement, as a normal album would.
-const longSilence = Buffer.alloc(44 + 8000 * 180 * 2)
-silence.copy(longSilence, 0, 0, 44)
-longSilence.writeUInt32LE(longSilence.length - 8, 4)
-longSilence.writeUInt32LE(longSilence.length - 44, 40)
+const longSilence = wavFile(180, 0)
 const longFile = join(root, 'long-silence.wav')
 await writeFile(longFile, longSilence)
 
@@ -252,12 +244,8 @@ try {
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
         w.cds.freeze(false)
-        w.fakePad = { id: 'Wireless Controller (Vendor: 054c)', connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-        Object.defineProperty(navigator, 'getGamepads', { value: () => [w.fakePad] })
-        const e = new Event('gamepadconnected')
-        Object.defineProperty(e, 'gamepad', { value: w.fakePad })
-        window.dispatchEvent(e)
       })
+      await plugPad(page, 'Wireless Controller (Vendor: 054c)')
       const press = async (/** @type {number} */ n) => {
         await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = true }, n)
         await wait(100)

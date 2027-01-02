@@ -1,6 +1,7 @@
 // Whether everything on the controls is read over covers made to be hard: pale, of strong colours, half white
 // and half black, striped, and one alone in the dark. Each letter is compared with what is right round it on the page; and over
 // the glass also with the worst of what is behind the whole word, as if it had no shade of its own.
+// What is full or has a line is asked too in each state it can be in, off and on, under the pointer, with the keyboard and pressed (pill-states.mjs).
 // It fails under 4.5 to 1, or 3 to 1 for a drawing; and if the controls change anything of the picture outside
 // their own shape, as the light of a disc. The covers are invented.
 //
@@ -13,6 +14,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openPage } from './browser.mjs'
+import { pillStates } from './pill-states.mjs'
 
 const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves,stripes' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'plain' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
 const [WIDTH, HEIGHT] = values.size.split('x').map(Number)
@@ -63,8 +65,8 @@ async function collection(over) {
 const linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4))
 
 const STILL = '*, *::before, *::after { transition: none !important; animation: none !important }'
-const READ = '#views button, #more, #close-up, #note, #menu, #settings'
-const CONTROLS = '#views, #media, #close-up, #fresh, #more, #surprise, #note, dialog'
+const READ = '#views button, #more, #search-button, #help-button, #close-up, #note, #menu, #settings'
+const CONTROLS = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #note, dialog'
 /** Only the picture and the glass on it, and only the picture. */
 const GLASS_ONLY = `${STILL} #guides, :is(${CONTROLS}) * { opacity: 0 !important } :is(${CONTROLS}) { outline: none !important; box-shadow: none !important; -webkit-text-fill-color: transparent !important }`
 const PICTURE = `${STILL} body > :not(#stage), dialog { opacity: 0 !important }`
@@ -128,7 +130,7 @@ async function outside(page) {
 async function contrast(page) {
   const light = (/** @type {ArrayLike<number>} */ d, /** @type {number} */ i) => 0.2126 * linear[d[i]] + 0.7152 * linear[d[i + 1]] + 0.0722 * linear[d[i + 2]]
   await set(page, STILL) // the same moment in both, also when the discs are on their way
-  const boxes = await page.evaluate(() => [...document.querySelectorAll('#views button, #media button, #more, #surprise, #close-up :is(button, #bar-name, #bar-quality, #bar-time), #note.on, #menu .sounds, #menu .time, #menu button, #menu input, #settings :is(h2, dt, dd, button)')].flatMap((e) => {
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('#views button, #media button, #more, #search-button, #help-button, #surprise, #close-up :is(button, #bar-name, #bar-quality, #bar-time), #note.on, #menu .sounds, #menu .time, #menu button, #menu input, #settings :is(h2, dt, dd, button)')].flatMap((e) => {
     if (e.closest('[disabled]') || !e.checkVisibility({ opacityProperty: true })) return []
     /** @type {{ says: string, kind: 'text' | 'icon', glass: boolean, x: number, y: number, width: number, height: number }[]} */
     const all = []
@@ -192,6 +194,11 @@ async function contrast(page) {
 const unread = []
 /** @param {import('puppeteer-core').Page} page @param {string} where */
 async function look(page, where) {
+  // And what has a ground of its own, off and on, with a hand on it: that is asked of its colours, as the picture is only of how it is now.
+  for (const line of (await pillStates(page)).wrong) {
+    console.log(`BAD ${where}: ${line}`)
+    unread.push(`${where}: ${line}`)
+  }
   const all = await contrast(page)
   assert.ok(all.length, `nothing to read: ${where}`)
   const least = (/** @type {'text' | 'icon'} */ kind) => all.filter((b) => b.kind === kind).sort((a, b) => a.least - b.least)[0]
@@ -229,8 +236,12 @@ const settle = (page) => page.evaluate(async (times) => {
   }
 }, values.gpu === 'none' ? 12 : 40) // drawn by the processor each is long, and they count by time
 
+// The letters alone have to have the edges that they have on the page. There Chrome draws them in grey, and with no ground under them in
+// colours, a third of a point each: half a stroke was taken for the body of its letter, and read as fainter than its ink.
+const SAME_EDGES = '--disable-lcd-text'
+
 for (const over of values.over.split(',')) {
-  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over), open: true, before: (page) => page.evaluateOnNewDocument(() => {
+  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over), open: true, more: [SAME_EDGES], before: (page) => page.evaluateOnNewDocument(() => {
     // A controller that is plugged in here would move the shelf.
     navigator.getGamepads = () => []
   }) })
