@@ -2,6 +2,8 @@
 
 How the Japanese of the app is written, and why. It is written from the English with the screen in sight, and where a sentence sounds translated, the sentence changes and not the reader.
 
+No one from Japan has read it yet, and a correction is welcome as an [issue](https://github.com/icacerescai/shelfworn/issues).
+
 ## Who it speaks to
 
 Somebody with their own CDs, manga and books on the disk, who wants to see them on a shelf. They need not know about tags or codecs.
