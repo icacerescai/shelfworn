@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        android: [30, 36]
+        android: [30, 36, 37]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:

@@ -1,7 +1,9 @@
 package dev.shelfworn.android
 
 import android.content.ComponentName
+import android.app.NotificationManager
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.MediaItem
@@ -11,6 +13,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
+import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertEquals
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -22,8 +26,23 @@ class StillDeviceTest {
     private val context = instrumentation.targetContext
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
+    @Test fun aPersonsExistingDoNotDisturbIsLeftOn() {
+        assumeTrue(Build.VERSION.SDK_INT >= 29)
+        fun shell(command: String) { instrumentation.uiAutomation.executeShellCommand(command).close() }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        shell("cmd notification allow_dnd ${context.packageName}")
+        shell("cmd notification set_dnd priority")
+        try {
+            main { Still.music(true); Still.choose(true); Still.choose(false); Still.music(false) }
+            assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, manager.currentInterruptionFilter)
+        } finally {
+            shell("cmd notification set_dnd off")
+        }
+    }
+
     @Test fun holdsUntilTheSystemEndsIt() {
-        val mode = InstrumentationRegistry.getArguments().getString("mode") ?: error("mode")
+        val mode = InstrumentationRegistry.getArguments().getString("mode")
+        assumeTrue("This exercise is driven by the external device runner", mode != null)
         ActivityScenario.launch(MainActivity::class.java).use {
             main { Still.choose(true); Still.seen(true) }
             if (mode == "playing") {

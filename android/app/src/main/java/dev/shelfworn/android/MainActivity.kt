@@ -313,9 +313,10 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == (if (ok) 1 else 0)) emit(JSONObject().put("event", "menu"))
         return true
     }
-    override fun onResume() { super.onResume(); if (askedStill) { askedStill = false; Still.choose(true); emit(JSONObject().put("event", "still").put("on", Still.chosen)) }; emitNow() }
-    override fun onStart() { super.onStart(); Still.seen(true); deck()?.away(false); awake() }
-    override fun onStop() { Still.seen(false); window.decorView.removeCallbacks(letSleep); letSleep.run(); deck()?.away(true); super.onStop() }
+    override fun onResume() { super.onResume(); Still.seen(true); if (askedStill) { askedStill = false; Still.choose(true); emit(JSONObject().put("event", "still").put("on", Still.chosen)) }; emitNow() }
+    override fun onPause() { Still.seen(false); super.onPause() }
+    override fun onStart() { super.onStart(); deck()?.away(false); awake() }
+    override fun onStop() { window.decorView.removeCallbacks(letSleep); letSleep.run(); deck()?.away(true); super.onStop() }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); dress(); emit(JSONObject().put("event", "night").put("on", night())); ViewCompat.requestApplyInsets(frame) }
     override fun onDestroy() { Still.clear(); letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
 

@@ -51,12 +51,23 @@ echo 'Swipe from recents while reading'
 begin reading
 "$adb" shell input keyevent KEYCODE_APP_SWITCH
 sleep 2
+"$adb" exec-out screencap -p > shots/recents-before.png
+"$adb" shell uiautomator dump /sdcard/still-recents.xml > /dev/null || true
+"$adb" shell cat /sdcard/still-recents.xml > shots/recents.xml || true
 "$adb" shell input swipe 360 1050 360 250 300
+"$adb" exec-out screencap -p > shots/recents-after.png
+"$adb" shell dumpsys activity activities > shots/recents-activities.txt
 wait_for 0 60
 echo 'Force-stop while reading'
 begin reading
 "$adb" shell am force-stop "$app"
 echo "After force-stop zen=$(zen)"
 "$adb" shell dumpsys notification zen > shots/force-stop-rule.txt
+"$adb" shell input keyevent KEYCODE_WAKEUP
+"$adb" shell am start -a android.settings.ZEN_MODE_AUTOMATION_SETTINGS > /dev/null || true
+sleep 3
+"$adb" shell uiautomator dump /sdcard/still-rule.xml > /dev/null || true
+"$adb" shell cat /sdcard/still-rule.xml > shots/force-stop-settings.xml || true
+"$adb" exec-out screencap -p > shots/force-stop-settings.png || true
 "$adb" shell am start -n "$app/dev.shelfworn.android.MainActivity" > /dev/null
 wait_for 0 30

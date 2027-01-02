@@ -1,5 +1,5 @@
 <resources>
-    <string name="still_name">No molestar</string>
+    <string name="still_rule_name">Shelfworn · No molestar</string>
     <string name="still_why">Permite el acceso a No molestar para silenciar las notificaciones mientras escuchas o lees.</string>
     <string name="webview_update">Shelfworn necesita Android System WebView versión 111 o posterior.</string>
     <string name="update">Actualizar</string>

@@ -76,7 +76,7 @@ internal object Still {
             .allowEvents(false).allowReminders(false).showPeeking(false)
         if (Build.VERSION.SDK_INT >= 30) builder.allowConversations(ZenPolicy.CONVERSATION_SENDERS_NONE)
         val policy = builder.build()
-        val rule = AutomaticZenRule(context.getString(R.string.still_name), null, ComponentName(context, MainActivity::class.java), condition, policy, NotificationManager.INTERRUPTION_FILTER_PRIORITY, true)
+        val rule = AutomaticZenRule(context.getString(R.string.still_rule_name), null, ComponentName(context, MainActivity::class.java), condition, policy, NotificationManager.INTERRUPTION_FILTER_PRIORITY, true)
         return manager.addAutomaticZenRule(rule).also { prefs.edit().putString("rule", it).apply() }
     }
     fun clear() {
