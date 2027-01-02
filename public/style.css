@@ -104,7 +104,7 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
    it, then the song, the second it was left at, and play. */
 #close-up.bar.of-left:not([hidden]) { display: flex; bottom: calc(var(--bar-low) + var(--over-views)); width: max-content; max-width: var(--foot-wide, var(--bar-wide)); min-height: 0; padding: 4px; column-gap: 8px; border-radius: var(--pill); }
 .bar.of-left #bar-head { flex: 0 1 auto; }
-body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + 2 * var(--over-views) + 16px); }
+body:not(.reading):is(.offers:has(#close-up[hidden]), :has(#close-up.of-left:not([hidden]))) > :is(#note, #waits) { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + 2 * var(--over-views) + 16px); }
 /* How loud it is, after how far the song is. With a finger the telephone has its own buttons for it, and a narrow
    window has it in the menu. */
 #loud { grid-area: loud; display: none; align-items: center; gap: var(--apart); }

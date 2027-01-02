@@ -1,6 +1,6 @@
 // node tools/comics/name.mjs [pc|phone]: on the Shelf the one in front has its name under it, in two lines, and the name never touches the bar
 // of the views: with one and two rows, on a PC and on telephones, with a long title and with nobody's name. All of it stands in the
-// middle of what the controls leave free, and nothing is under them: in a window of any shape, from a telephone to a screen of 4K. In the other views there is none, and it goes
+// middle of what the controls leave free, and nothing is under them, nor under the bar that offers to go on with what was left: in a window of any shape, from a telephone to a screen of 4K. In the other views there is none, and it goes
 // as the controls do. One hidden Chrome at a time, without the graphics card, and nothing is drawn.
 import process from 'node:process'
 import { openApp, settled, wait } from './app.mjs'
@@ -94,6 +94,29 @@ for (const { place, sizes } of PLACES.filter(({ place }) => !process.argv[2] || 
         check([at.title, at.by].every((line) => line.high < line.font * 1.6) && at.title.box.left >= 0 && at.title.box.right <= at.wide, `${where}: a line each, inside the page`)
         if (what === 'no author') check(at.by.high === 0, `${where}: and nothing where the author would be`)
       }
+      // The bar that offers to go on with what was left stands over the views: the rows and the name make it room, and take it back.
+      const stood = []
+      for (const offers of [false, true, false]) {
+        await page.evaluate((offers) => {
+          const { cds } = /** @type {any} */ (window)
+          cds.offers(offers ? { item: cds.comics.items.find((/** @type {any} */ i) => i.volume.mode !== 'text'), at: 4 } : null)
+          cds.hud.come(60000)
+        }, offers)
+        await stands(page, 'shelf')
+        stood.push(await page.evaluate(() => {
+          const { cds } = /** @type {any} */ (window), { frame } = cds.shelfRoom(), at = (/** @type {number} */ y) => ((1 - y) / 2) * innerHeight
+          const box = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect()
+          const [name, bar, more] = ['front-name', 'close-up', 'more'].map(box)
+          let covered = false
+          for (let x = bar.left; x <= bar.right; x += 12) for (let y = bar.top; y <= bar.bottom; y += 6) if (bar.height && cds.stage.pick(cds.placed(), x, y) >= 0) covered = true
+          const much = Number(document.getElementById('front-name')?.style.getPropertyValue('--much'))
+          return { bar: bar.height, covered, much, gap: bar.top - name.bottom, name: name.top - at(frame.low), over: at(frame.high) - more.bottom, margin: innerWidth - more.right, high: at(frame.high), low: at(frame.low) }
+        }))
+      }
+      const [without, offered, again] = stood, here = `${place} ${w}x${h}, ${rows} rows, with something to go on with`
+      check(offered.bar > 0 && !offered.covered && offered.much > 0.99, `${here}: its bar is over no spine, and the name is there (${offered.much})`)
+      check(offered.name > 0 && offered.gap >= offered.margin / (h <= 480 ? 2 : 1) - 1 && offered.over >= offered.margin - 1, `${here}: ${offered.name.toFixed(0)} from the feet to the name, ${offered.gap.toFixed(0)} from there to the bar, ${offered.over.toFixed(0)} under those at the top`)
+      check(!again.bar && Math.abs(again.high - without.high) < 0.5 && Math.abs(again.low - without.low) < 0.5, `${here}: once it is put away all is where it was`)
     }
     // Only the window changes, as when a telephone's browser brings its bar: it is seen at the size that it was.
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.show('shelf'); cds.askShelfRows(1) })

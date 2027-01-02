@@ -149,6 +149,7 @@ One rule frames every view, from the shape and size of the window and the button
 - It has one row, and two for whoever asks for them in Settings, on any device. Never more: from so far the spines are not read.
 - It is seen as near as its rows let it. One row is as near as the other views, and two take all the height that the controls leave free.
 - A row goes from one edge of the window to the other, and comes out of the page only inside the margin that the controls keep.
+- The bar that offers to go on with what was left covers neither a spine nor the name. While there is something to offer the rows end higher, and without it they are where they always are.
 
 ## Everything else
 

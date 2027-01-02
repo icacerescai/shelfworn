@@ -11,8 +11,8 @@ import { clock, filled, icon, mark, musicSign, pct, say, setDisabled, turnedOver
  * `part`: how much of it is read, from 0 to 1, and `said`, in words; `before` and `after`: whether its series has another at that side;
  * `music`: what is on meanwhile, null when nothing is.
  * @typedef {{ of: 'volume', title: string, said: string, part: number, before: boolean, after: boolean, music: { playing: boolean, title: string } | null }} Held
- * `left`: a song that was left halfway, and `at`, the second it was left at.
- * @typedef {{ of: 'left', title: string, at: number }} Left
+ * `left`: a song, a comic or a book that was left halfway; `said`, the second or the page it was left at; `reads`, whether it is read.
+ * @typedef {{ of: 'left', title: string, said: string, reads: boolean }} Left
  * @typedef {{ now: () => Heard | Held | Left | null, before: () => void, after: () => void, lyrics: () => void, play: () => void, seek: (at: number) => void, move: (seconds: number) => void, volume: (by: -1 | 1) => void, mute: () => void, loud: (level: number) => void }} Page `now`: null where there is nothing to say
  */
 
@@ -135,10 +135,10 @@ export function createBar(root, page) {
   }
 
   /** @param {Left} now */
-  function drawLeft({ at }) {
+  function drawLeft({ said, reads }) {
     quality.hidden = true
-    drawPlay('play', words.resume)
-    say(time, clock(at))
+    drawPlay('play', reads ? words.resume_reading : words.resume)
+    say(time, said)
   }
 
   function draw() {
@@ -153,7 +153,7 @@ export function createBar(root, page) {
     const sign = now.of === 'left' ? cross : arrow
     if (!sign.isConnected) (sign === cross ? arrow : cross).replaceWith(sign)
     if (!words) return
-    mark(back, 'aria-label', now.of === 'left' ? words.resume_forget : words.back)
+    mark(back, 'aria-label', now.of !== 'left' ? words.back : now.reads ? words.resume_forget_reading : words.resume_forget)
     say(name, now.title)
     if (now.of === 'volume') return drawVolume(now)
     if (now.of === 'left') return drawLeft(now)

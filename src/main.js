@@ -10,7 +10,7 @@ import { bringing, FARTHEST, farthestIn, heavier, seenBy, settled, slack } from 
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { askForget, createForget } from './forget.js'
-import { createResume } from './resume.js'
+import { createResume, volumeToGoOn } from './resume.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
@@ -204,10 +204,14 @@ const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')
 /** When each disc and volume was last used, and how much: src/uses.js. */
 let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
-/** Where the music was left, to go on from there the next time: src/resume.js. */
+/** What was used last, to go on with it the next time: src/resume.js. */
 const resume = createResume({ read: () => remember('resume'), write: (record) => void remember('resume', record) })
-/** What the bar offers to go on with. @type {{ album: Album, track: string, title: string, at: number } | null} */
+// The bar may come to offer it: what is said meanwhile is already over its place, and does not move as it comes.
+document.body.classList.toggle('offers', resume.left() !== null)
+/** What the bar offers to go on with: a disc, or a comic or a book. @type {{ album: Album, track: string, title: string, at: number } | { item: import('./comics.js').Item, at: number } | null} */
 let offer = null
+/** It is still being looked for. */
+let mayOffer = resume.left() !== null
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
 const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
@@ -1439,6 +1443,7 @@ function step(/** @type {number} */ dt) {
   if (stepSnake(dt)) moving = true
   if (travel(dt)) moving = true
   if (stepGlow(dt)) moving = true
+  if (stepBetween(dt)) moving = true
   if (stepName(dt)) moving = true
   if (stepZoom(dt)) moving = true
   letters = false
@@ -1586,13 +1591,31 @@ function keepClear(c) {
 /** A window of little height, in pixels, as in the style sheet. */
 const LOW = 480
 /** What the controls leave free for the Shelf, and the window it was measured in. It is measured again as they or the window change, and not for each picture. */
-const between = { of: '', /** From the feet to the name, and from there to the bar, in pixels. */ name: 0, now: /** @type {import('./views/shelf.js').Free | undefined} */ (undefined) }
+const between = {
+  of: '', /** From the feet to the name, and from there to the bar, in pixels. */ name: 0, now: /** @type {import('./views/shelf.js').Free | undefined} */ (undefined),
+  /** What the bar that offers to go on takes over the views, of the height of the page, and how much of that it has now, from 0 to 1. */
+  takes: 0, much: mayOffer ? 1 : 0, speed: 0
+}
 /**
  * The controls keep a margin to the edge of the page. The Shelf keeps the same one to them, and its name the same one to the bar and to what it is the name of:
  * half of it where there is little height, as on a telephone that lies down.
  * It counts on them also while they are out of sight: it does not move as they come and go.
  */
 function betweenControls() {
+  const now = measuredBetween()
+  return now && between.much ? { ...now, under: now.under + between.takes * between.much } : now
+}
+/**
+ * What the bar offers over the views has its place under the Shelf too, from before it comes, and while one is out. Once there is nothing to offer the Shelf comes down to where it is without it.
+ * @param {number} dt @returns {boolean} whether it is on its way
+ */
+function stepBetween(dt) {
+  const goal = offer || mayOffer ? 1 : 0
+  if (between.much === goal) return false
+  ;[between.much, between.speed] = restful.matches || !spinesSeen() ? [goal, 0] : come(between.much, between.speed, goal, dt, PACE.step)
+  return between.much !== goal
+}
+function measuredBetween() {
   const [wide, high] = [canvas.clientWidth, canvas.clientHeight]
   const of = `${wide} ${high}`
   if (between.of === of) return between.now
@@ -1602,6 +1625,9 @@ function betweenControls() {
   between.of = of
   const margin = wide - top.right
   between.name = high <= LOW ? margin / 2 : margin
+  // Before it is there, and while the bar is that of what is out, it is as high as the views, and 8 pixels over them.
+  const offers = offered() ? $('close-up').getBoundingClientRect() : null
+  between.takes = (offers?.height ? foot.top - offers.top : foot.height + 8) / high
   // The window's own bar takes them down for as long as it is out.
   const from = parseFloat(document.documentElement.style.getPropertyValue('--bar')) ? margin : top.top
   return (between.now = { over: (from + top.height + margin) / high, under: (high - foot.top + 2 * between.name + (name?.height ?? 0)) / high, beside: margin / wide })
@@ -4073,11 +4099,15 @@ function songsOf(id) {
   }, () => { if (mine === songsHeld) songsHeld = { id: '', tracks: [] } })
   return mine.tracks
 }
-/** The volumes of its series that come before and after it, of those on the shelf. @param {import('./comics.js').Item} item */
-function besideOf(item) {
+/** The volumes of its series, in their order, of those on the shelf or of those that are asked for. @param {import('./comics.js').Item} item @param {(other: import('./comics.js').Item) => boolean} [among] */
+function seriesOf(item, among = (i) => rows.placeOf(i.id) >= 0) {
   const { series } = item.volume
   const order = (/** @type {import('./comics.js').Item} */ { volume: { number } }) => (number === null || Number.isNaN(Number(number)) ? Infinity : Number(number))
-  const all = !series ? [item] : (comics?.items ?? []).filter((i) => i.volume.series === series && rows.placeOf(i.id) >= 0).sort((a, b) => (order(a) === order(b) ? 0 : order(a) - order(b)))
+  return !series ? [item] : (comics?.items ?? []).filter((i) => i.volume.series === series && among(i)).sort((a, b) => (order(a) === order(b) ? 0 : order(a) - order(b)))
+}
+/** Those that come before and after it. @param {import('./comics.js').Item} item */
+function besideOf(item) {
+  const all = seriesOf(item)
   const at = all.findIndex((i) => i.id === item.id)
   return { before: all[at - 1] ?? null, after: (at < 0 ? null : all[at + 1]) ?? null }
 }
@@ -4097,13 +4127,16 @@ function musicOn() {
   const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
   return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
 }
+/** How far a volume is read, from 0 to 1, and in words. @param {{ at: number, of: number, text: boolean }} progress */
+function readSaid({ at, of, text }) {
+  const part = of > 1 ? Math.min(1, at / (of - 1)) : 0
+  return { part, said: !of ? '' : text ? pct(part, language) : `${at + 1} / ${of}` }
+}
 /** @param {import('./comics.js').Item} item @returns {import('./bar.js').Held} */
 function volumeSaid(item) {
-  const { at, of, text } = comics?.progress() ?? { at: 0, of: 0, text: false }
-  const part = of > 1 ? Math.min(1, at / (of - 1)) : 0
   const { before, after } = besideOf(item)
   const music = musicOn()
-  return { of: 'volume', music: music && { playing: music.playing(), title: music.title() }, title: item.title, said: !of ? '' : text ? pct(part, language) : `${at + 1} / ${of}`, part, before: before !== null, after: after !== null }
+  return { of: 'volume', music: music && { playing: music.playing(), title: music.title() }, title: item.title, ...readSaid(comics?.progress() ?? { at: 0, of: 0, text: false }), before: before !== null, after: after !== null }
 }
 bar = createBar($('close-up'), {
   now() {
@@ -4112,7 +4145,10 @@ bar = createBar($('close-up'), {
     if (volume) return volumeSaid(volume)
     if (!album) {
       const left = offered()
-      return left && { of: 'left', title: `${left.title} · ${left.album.artist}`, at: left.at }
+      if (!left) return null
+      if ('album' in left) return { of: 'left', title: `${left.title} · ${left.album.artist}`, said: lasting(left.at), reads: false }
+      const { title, volume: { pages, mode } } = left.item
+      return { of: 'left', title, said: readSaid({ at: left.at, of: pages, text: mode === 'text' }).said, reads: true }
     }
     const mine = album.id === now.albumId
     const tracks = songsOf(album.id)
@@ -4688,6 +4724,10 @@ async function bringComics(shelf) {
       music: musicOn,
       menu: () => menu.open(),
       known: () => bar?.draw(),
+      leftAt(id) {
+        resume.read(id)
+        withdrawOffer()
+      },
       beside(item) {
         const { before, after } = besideOf(item)
         return { before: before && (() => goToVolume(before.id, true)), after: after && (() => goToVolume(after.id, true)) }
@@ -5000,33 +5040,58 @@ function noteLeft(atOnce = false) {
   const ends = place && place.of > 0 && place.of - place.at < 3
   if (playing && ends && line && player.shuffle() !== 'all' && !line.songs.slice(line.index + 1).some((song) => song.albumId === album)) usage.note('finished', 'disc')
   // The song the disc began with has none of its disc before it in the line.
-  resume.hear(album && track && place ? { album, track, at: place.at, of: place.of, playing, first: !line?.songs.slice(0, line.index).some((song) => song.albumId === album) } : null, atOnce)
+  resume.hear(album && track && place ? { album, track, at: place.at, of: place.of, playing, behind: comics?.holds() === 'reading', first: !line?.songs.slice(0, line.index).some((song) => song.albumId === album) } : null, atOnce)
   if (playing) noting ||= window.setInterval(noteLeft, 1000)
   else {
     clearInterval(noting)
     noting = 0
   }
 }
-/** The disc that was left halfway, offered in the bar: only with its song known to be there, and nothing loaded. */
+/** What was used last, offered in the bar: only if it is known to be there, and nothing is loaded. */
 async function offerResume() {
   await forgotten // what was deleted just before the app was closed may still be there until this
   const left = resume.left()
-  const album = left && albums.find((a) => a.id === left.album)
-  if (!left || !album || !player.songs) return
+  const found = left && await ('volume' in left ? volumeLeft(left.volume) : discLeft(left)).finally(() => {
+    mayOffer = false
+    wake()
+  })
+  // Meanwhile something was asked for, or the record was deleted.
+  if (!found || now.albumId || player.coming?.() || resume.left()?.when !== left.when) return
+  offer = found
+  controls()
+}
+/** @param {import('./resume.js').LeftDisc} left */
+async function discLeft(left) {
+  const album = albums.find((a) => a.id === left.album)
+  if (!album || !player.songs) return
   const song = (await player.songs(left.album).catch(() => null))?.find((s) => s.id === left.track)
   if (!song || song.trouble) return
   // A telephone's list has looked at each file. A server's says what was read of them: the first byte says whether this one is still there.
   if (output !== 'android' && !(await fetch(`/api/audio/${left.track}`, { headers: { range: 'bytes=0-0' } }).then((res) => res.ok, () => false))) return
-  // Meanwhile something was asked for, or the record was deleted.
-  if (now.albumId || player.coming?.() || resume.left()?.when !== left.when) return
-  offer = { album, track: song.id, title: song.title, at: left.at }
-  controls()
+  return { album, track: song.id, title: song.title, at: left.at }
+}
+/** The comic or the book, or the next of its series once it was finished. @param {string} id */
+async function volumeLeft(id) {
+  const find = () => comics?.items.find(({ volume }) => volume.id === id)
+  // A shelf of discs starts without them, and their folders may still be being looked at.
+  while (config.comics && !find()) {
+    const told = await comicsNow(comicsVersion).catch(() => null)
+    if (told) await takeComics(told).catch(() => {})
+    await onTheWay.catch(() => {})
+    if (!told || told.phase === 'ready' || told.phase === 'new') break
+    await waitVisible(1500)
+  }
+  const item = find()
+  const found = item && await volumeToGoOn(seriesOf(item, (i) => shelfOf(i.volume) === shelfOf(item.volume)), id, (each) => readerKeep.get(`place:${each}`)).catch(() => null)
+  // The list is of what was read of the files: the first byte says whether this one is still there.
+  return found && await fetch(`/api/comic-range/${found.item.volume.id}?from=0&length=1`).then((res) => res.ok, () => false) ? found : null
 }
 /** What the bar offers now: it is of the shelf, with nothing in the hand. */
 function offered() {
   return offer && !isOut() ? offer : null
 }
 function withdrawOffer() {
+  mayOffer = false
   if (!offer) return
   offer = null
   controls()
@@ -5035,8 +5100,16 @@ function goOn() {
   const left = offered()
   if (!left) return
   withdrawOffer()
+  if ('item' in left) return void openLeft(left.item)
   touches.did('play')
   void player.play(left.album.id, left.track, undefined, left.at)
+}
+/** It is opened where it was left, on its own shelf if it is not on this one. @param {import('./comics.js').Item} item */
+async function openLeft({ id, volume }) {
+  while (state.then) await waitVisible(60)
+  if (rows.placeOf(id) < 0) showCollection(shelfOf(volume), id)
+  while (state.then) await waitVisible(60)
+  goToVolume(id, true)
 }
 /** Stepping back takes it out of sight, and the record is kept. @returns {boolean} whether it was in sight */
 function putAway() {
@@ -5140,6 +5213,8 @@ Object.assign(window, {
       return { cases: cases.length, own: cases.filter((p) => skins.get(p.album)?.skin).length }
     },
     /** The shelf's rows, what is seen under them, and how many of what is on them have not their own look yet. */
+    /** What the bar offers, for the tools. */
+    offers: (/** @type {typeof offer} */ what) => { mayOffer = false; offer = what; controls(); wake() },
     askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing, lettered: (/** @type {string} */ id) => Boolean(titles.of(id)?.there),
     missing: () => wanted.filter((a) => !skins.get(a.id)?.skin).length + (comics && collection !== 'music' && !comics.state().ready ? 1 : 0),
     /** The small ones: how many there are, and whether there is nothing left to do. */

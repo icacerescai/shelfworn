@@ -5,12 +5,15 @@ import { createForget } from '../src/forget.js'
 import { directPlayer } from '../src/players/direct.js'
 import { shuffledPlayer } from '../src/players/shuffled.js'
 import { WORDS } from '../src/words.js'
-import { createResume, PUTTING_ON } from '../src/resume.js'
+import { createResume, PUTTING_ON, volumeToGoOn } from '../src/resume.js'
 
 /** A device that keeps one record, with a clock moved by hand, and the app on it: `open` is a new start of it. */
 function device() {
   const at = { record: /** @type {string | null} */ (null), now: 1000 }
-  const open = () => createResume({ read: () => at.record, write: (record) => void (at.record = record), now: () => at.now })
+  const open = () => {
+    const it = createResume({ read: () => at.record, write: (record) => void (at.record = record), now: () => at.now })
+    return { ...it, left: () => /** @type {import('../src/resume.js').LeftDisc | null} */ (it.left()), last: it.left }
+  }
   return { at, open }
 }
 /** The third song of a disc, a minute in. @param {Partial<import('../src/resume.js').Place>} [other] */
@@ -223,4 +226,76 @@ test('what is said of deleting the history names the place where the music was l
     assert.match(words.forget_uses_hint, names)
     assert.match(words.forget_uses_says, names)
   }
+})
+
+test('what is offered is what was used last: a page that is left takes the place of the disc, and a disc that of the page', () => {
+  const { at, open } = device()
+  const it = open()
+  it.hear(place())
+  it.hear(place({ playing: false }))
+  at.now += 1000
+  it.read('v1')
+  assert.deepEqual(open().last(), { volume: 'v1', when: 2000 })
+  it.hear(place({ playing: false }), true)
+  it.hear(null)
+  assert.deepEqual(it.last(), { volume: 'v1', when: 2000 }, 'a disc that is only loaded, or goes, was not used')
+  const later = open()
+  later.hear(place({ at: 70 }))
+  assert.equal(later.left()?.at, 70, 'put on again, it is the last')
+})
+
+test('music that goes on behind what is read does not take its place, until a song begins with nothing open', () => {
+  const { at, open } = device()
+  const it = open()
+  it.hear(place())
+  it.read('v1')
+  for (const [now, song] of /** @type {const} */ ([[10000, 't3'], [20000, 't4'], [30000, 't5']])) {
+    at.now = now
+    it.hear(place({ track: song, behind: true }))
+    assert.deepEqual(it.last(), { volume: 'v1', when: 1000 }, `${song}, with the volume open`)
+  }
+  at.now = 40000
+  it.hear(place({ track: 't5', at: 90 }), true)
+  assert.deepEqual(it.last(), { volume: 'v1', when: 1000 }, 'the volume is shut and the app closed over the same song')
+  it.hear(place({ track: 't6', at: 0 }))
+  assert.equal(it.left()?.track, 't6', 'they stayed listening')
+})
+
+test('a disc put on for a moment, or that runs out behind a book, leaves the book', () => {
+  const { open } = device()
+  const it = open()
+  it.read('v1')
+  it.hear(place({ track: 't1', at: 3, first: true }))
+  it.hear(place({ track: 't1', at: 4, first: true, playing: false }))
+  assert.equal(it.last() && 'volume' in /** @type {object} */ (it.last()), true)
+  it.read('v1')
+  it.hear(place({ at: 199, behind: true }))
+  it.hear(null)
+  assert.equal(it.last() && 'volume' in /** @type {object} */ (it.last()), true)
+})
+
+test('what was read is forgotten as the music is, and the next page is kept again', () => {
+  const { at, open } = device()
+  const it = open()
+  it.read('v1')
+  assert.equal(it.forget(500), 0, 'it is newer than that')
+  assert.equal(it.forget(), 1)
+  assert.equal(at.record, null)
+  it.read('v2')
+  assert.deepEqual(it.last(), { volume: 'v2', when: 1000 })
+})
+
+test('the volume to go on with is the one read last, where it was left, or the next that was not finished', async () => {
+  const series = ['a', 'b', 'c'].map((id) => ({ volume: { id, pages: 10 } }))
+  /** @param {string} id @param {Record<string, number>} places */
+  const found = async (id, places) => {
+    const it = await volumeToGoOn(series, id, async (each) => places[each])
+    return it && [it.item.volume.id, it.at]
+  }
+  assert.deepEqual(await found('b', { a: 9, b: 4, c: 7 }), ['b', 4])
+  assert.deepEqual(await found('a', { a: 9 }), ['b', 0], 'the next, at its cover')
+  assert.deepEqual(await found('a', { a: 9, b: 3 }), ['b', 3], 'the next, where it was left')
+  assert.deepEqual(await found('a', { a: 9, b: 9 }), ['c', 0], 'one that was finished is not offered')
+  assert.equal(await found('c', { a: 2, c: 9 }), null, 'there is no next one, and none before is offered')
+  assert.equal(await found('gone', { gone: 3 }), null)
 })

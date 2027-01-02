@@ -99,6 +99,9 @@ export const PARTS = {
     'node tools/returns.mjs',
     // Started again, the disc that was left halfway is offered in the bar, and goes on with one tap.
     'node tools/resume.mjs',
+    // And the comic or the book that was being read, or the next of its series.
+    'node tools/comics/go-on.mjs pc',
+    'node tools/comics/go-on.mjs phone',
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
