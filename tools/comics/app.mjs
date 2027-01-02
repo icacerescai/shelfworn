@@ -7,7 +7,7 @@ import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
 import { ofTheMachine, openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
-import { flacFile } from '../made.mjs'
+import { flacFile, wavFile } from '../made.mjs'
 import { makeComics } from './made.mjs'
 
 const DRAWN = fileURLToPath(new URL('../../web/discs/covers/', import.meta.url))
@@ -18,11 +18,7 @@ export async function makeMusic(to, discs, playable = false) {
   const covers = await readdir(DRAWN)
   // A real, silent PCM track for journeys that check playback; the compact
   // FLAC headers used by the other checks contain no audio frames.
-  const wav = Buffer.alloc(44 + 8000 * 180, 128)
-  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34)
-  wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40)
+  const wav = wavFile(180, 0)
   await Promise.all(Array.from({ length: discs }, async (_, i) => {
     const dir = join(to, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + i} - Album ${i}`)
     await mkdir(dir, { recursive: true })
@@ -145,4 +141,26 @@ export async function settled({ page }, most = 40000) {
     const w = /** @type {any} */ (window)
     return w.cds?.begun && !w.cds.state.then && w.cds.shown()
   }, { timeout: most })
+}
+
+/** Checks that are each told by itself, so that one that fails does not hide the next; `done` says how they went and ends the run. */
+export function checks() {
+  let bad = 0
+  return {
+    /** @param {string} what @param {() => Promise<unknown>} act */
+    async check(what, act) {
+      const began = performance.now()
+      try {
+        await act()
+        console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
+      } catch (error) {
+        bad++
+        console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
+      }
+    },
+    done() {
+      console.log(bad ? `${bad} bad` : 'all well')
+      process.exit(bad ? 1 : 0)
+    }
+  }
 }

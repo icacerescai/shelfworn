@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { zipOf } from './reader/zip.mjs'
+import { bookOf, zipOf } from './reader/zip.mjs'
 
 /** @typedef {(what: Function, ...args: unknown[]) => Promise<any>} Run something of the page, run in it */
 /** @typedef {'comics' | 'books'} Shelf */
@@ -18,9 +18,7 @@ export async function writeReading(to) {
     ...Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${String(i + 1).padStart(3, '0')}.jpg`, paper])),
     entry('ComicInfo.xml', '<?xml version="1.0"?><ComicInfo><Series>Made Up</Series><Number>1</Number><Manga>No</Manga></ComicInfo>') // or it asks which way it is read
   ]))
-  await writeFile(join(to, 'Written.epub'), zipOf([
-    entry('mimetype', 'application/epub+zip'),
-    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  await writeFile(join(to, 'Written.epub'), bookOf([
     entry('book.opf', '<package><metadata><title>Written</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="ltr"><itemref idref="one"/></spine></package>'),
     entry('one.xhtml', `<html><body>${'<p>Written for this, and long enough to go on for some pages.</p>'.repeat(400)}</body></html>`)
   ]))

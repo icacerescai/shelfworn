@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { NIGHT } from '../../src/theme.js'
 import { addFolder } from '../folders.mjs'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, settled, wait } from './app.mjs'
 
 const { values: { only }, positionals: [shots] } = parseArgs({ options: { only: { type: 'string' } }, allowPositionals: true })
@@ -27,9 +27,7 @@ await mkdir(join(place, 'Comics')) // its name says the side it is read from, wh
 await writeFile(join(place, 'Comics', 'Harbour 1.cbz'), zipOf(Array.from({ length: 24 }, (_, i) => entry(`${100 + i}.jpg`, picture))))
 const ash = await sharp({ create: { width: 600, height: 900, channels: 3, background: NIGHT } }).jpeg({ quality: 100 }).toBuffer()
 await writeFile(join(place, 'Comics', 'Ash 1.cbz'), zipOf(Array.from({ length: 24 }, (_, i) => entry(`${100 + i}.jpg`, ash))))
-await writeFile(join(place, 'Lamps.epub'), zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+await writeFile(join(place, 'Lamps.epub'), bookOf([
   entry('book.opf', '<package><metadata><title>Lamps</title><language>en</language></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>'),
   entry('c.xhtml', `<html><body>${'<p>The harbour was quiet that morning, and nobody had yet counted the boats, though everyone on the pier had an opinion.</p>'.repeat(60)}</body></html>`)
 ]))

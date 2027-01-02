@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 import { addFolder } from '../folders.mjs'
@@ -19,9 +19,7 @@ const root = await mkdtemp(join(tmpdir(), 'shelfworn-rest-'))
 await cp(await makeComics(), root, { recursive: true })
 const cover = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#486' } }).jpeg().toBuffer()
 const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
-for (let i = 1; i <= 8; i++) await writeFile(join(root, `Book ${i}.epub`), zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+for (let i = 1; i <= 8; i++) await writeFile(join(root, `Book ${i}.epub`), bookOf([
   entry('book.opf', `<package><metadata><title>Book ${i}</title></metadata><manifest><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>`),
   ['cover.jpg', cover],
   entry('one.xhtml', '<html><body><p>Written for this.</p></body></html>')

@@ -3,15 +3,14 @@
 // The same button is under the cover in the hand, where there is music. And on a PC the mouse brings the bar of what is read: moved
 // it comes, still it goes, a shaken table does not bring it, and a page that is turned does not take it away.
 import assert from 'node:assert/strict'
-import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
 import { addFolder } from '../folders.mjs'
-import { zipOf } from '../reader/zip.mjs'
-import { comicsCome, openApp, settled, wait } from './app.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
+import { checks, comicsCome, openApp, settled, wait } from './app.mjs'
 
 const asked = process.argv.slice(2)
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-play-'))
@@ -19,24 +18,13 @@ const [comics, shots] = [join(root, 'Comics'), join(process.cwd(), 'shots', 'pla
 await Promise.all([mkdir(comics, { recursive: true }), mkdir(shots, { recursive: true })])
 const picture = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#d9c9a4' } }).jpeg().toBuffer()
 for (const n of [1, 2, 3]) await writeFile(join(comics, `Lamp ${n}.cbz`), zipOf(Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${10 + i}.jpg`, picture]))))
-await writeFile(join(comics, 'Harbour.epub'), zipOf(/** @type {[string, string][]} */ ([
-  ['mimetype', 'application/epub+zip'],
-  ['META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'],
+await writeFile(join(comics, 'Harbour.epub'), bookOf([
   ['book.opf', '<package><metadata><title>Harbour</title><language>en</language></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/><item id="p" href="p.jpg" media-type="image/jpeg" properties="cover-image"/></manifest><spine><itemref idref="c"/></spine></package>'],
-  ['c.xhtml', `<html><body>${'<p>The harbour was quiet that morning, and nobody had yet counted the boats.</p>'.repeat(60)}</body></html>`]
-]).map(([name, body]) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])).concat([['p.jpg', picture]])))
+  ['c.xhtml', `<html><body>${'<p>The harbour was quiet that morning, and nobody had yet counted the boats.</p>'.repeat(60)}</body></html>`],
+  ['p.jpg', picture]
+]))
 
-let bad = 0
-/** @param {string} what @param {() => Promise<unknown>} act */
-async function check(what, act) {
-  try {
-    await act()
-    console.log(`  ok  ${what}`)
-  } catch (error) {
-    bad++
-    console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
-  }
-}
+const { check, done } = checks()
 
 const VOLUMES = [['comic', 'Lamp 2', '.reader-bar'], ['book', 'Harbour', '.text-reader-bar']].filter(([what]) => !asked.length || asked.includes(what))
 /** @param {import('puppeteer-core').Page} page @param {string} title */
@@ -292,7 +280,5 @@ try {
   assert.deepEqual(pc.wrong, [])
 } finally {
   await pc.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
-console.log(bad ? `${bad} bad` : 'all well')
-process.exit(bad ? 1 : 0)
+done()

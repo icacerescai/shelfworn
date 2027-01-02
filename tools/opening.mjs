@@ -5,17 +5,16 @@
 //
 //   node tools/opening.mjs [--page folder]     with another build of the page
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { COMICS, openPhone } from './made-phone.mjs'
+import { COMICS, openPhone, wait } from './made-phone.mjs'
 import { zipOf } from './reader/zip.mjs'
-import { addFolder, SEE } from './folders.mjs'
+import { addFolder, tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * In the page: writes down each error of the graphics and each texture asked for its smaller sizes.
@@ -72,10 +71,7 @@ async function open(fall) {
   try {
     await page.evaluateOnNewDocument(watch, fall)
     await page.goto(`http://127.0.0.1:${port}/`)
-    await page.waitForSelector('#music[open]')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     const came = await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 }).then(() => true, () => false)
     await wait(500) // a last picture, and what it says
     const card = await page.evaluate(() => /** @type {{ errors: string[], smaller: string[], back: number }} */ (/** @type {any} */ (window).card))
@@ -109,10 +105,7 @@ async function openComics() {
   try {
     await page.evaluateOnNewDocument(watch, null)
     await page.goto(`http://127.0.0.1:${port}/`)
-    await page.waitForSelector('#music[open]')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
     phone.picks = COMICS
     await addFolder(page, { before: () => page.evaluate(() => /** @type {any} */ (window).card.smaller.splice(0)) })
@@ -122,7 +115,6 @@ async function openComics() {
     return { errors, smaller, wrong }
   } finally {
     await close()
-    await rm(folder, { recursive: true, force: true })
   }
 }
 

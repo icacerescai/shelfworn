@@ -5,21 +5,17 @@
 //   node tools/sliders.mjs [--page folder]
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
-import { openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { openPhone, wait } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const { page, port, wrong, close } = await openPhone({ discs: 6, given: values.page })
 /** @type {string[]} */
 const bad = []
 try {
   await page.setViewport({ width: 393, height: 560, deviceScaleFactor: 1, isMobile: true, hasTouch: true }) // little room: every section scrolls
   await page.goto(`http://127.0.0.1:${port}/`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 20000 })
   await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)

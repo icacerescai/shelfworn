@@ -78,8 +78,6 @@ three.js was not needed: there is one mesh and one shader.
 ```
 node --test "test/reader-*.test.mjs"
 node tools/reader/check.mjs [phone|desk|fresh|kept|own]   # real touch events, in a hidden Chrome
-node tools/reader/measure.mjs [manga|comic]
-node tools/reader/strips.mjs [phone|desk|video] [manga|comic]  # dist/reader-strips
 ```
 
 ## What it is given

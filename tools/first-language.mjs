@@ -2,7 +2,7 @@
 //
 //   node tools/first-language.mjs
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openLibrary } from '../server/library/library.mjs'
@@ -50,5 +50,4 @@ try {
   console.log('ok  it begins light, and can be dark or as the system from its first screen')
 } finally {
   await close()
-  await rm(dir, { recursive: true, force: true })
 }

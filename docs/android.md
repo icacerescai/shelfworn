@@ -154,7 +154,7 @@ One finger goes along the discs, and two zoom and move a closed case or volume t
 
 The lyrics are the one exception, because they are words on the page and not part of the picture: `src/verses.js` moves them under a finger, or with a mouse and its wheel, and a quick throw glides on. Meanwhile they stop following the song. Four seconds after the last touch they go back to the line being sung, and two taps take them there at once. One tap on a line still moves the song there. Words with no times stay where they were left. `node tools/lyrics-finger.mjs` tries all of it, and `node tools/lyrics.mjs` the same with a mouse.
 
-On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The five views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Crate and Floor stand back a little, so that case is whole. That is `windowOn`; `node tools/views-beside.mjs --gpu` draws both side by side.
+On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The five views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Crate and Floor stand back a little, so that case is whole. That is `windowOn`.
 
 The controls hide by themselves, where `docs/look.md` says. Any touch brings them and does what it does besides. One on the bottom edge is only for them, with a case under it or not.
 
@@ -177,9 +177,9 @@ A telephone draws in tiles, and each copy made in the middle of a picture sends 
 - The plastic is most of what a picture costs, so its light is worked out with half as many digits (`HALF` in `src/shaders.js`). Nobody can see the difference.
 - A card that cannot keep up at the level before the last goes to the last one. There, what moves has 0.7 of the pixels each way, in a corner of the same buffers, and is whole again three pictures after it stops. The rings in the corners of the cases have 1,904 triangles instead of 8,720. The phone remembers it for the next day, and tries the level above again every four minutes.
 
-`node tools/fling.mjs` throws the shelf five times, and fails if a case is ever plain. `node tools/phone-smooth.mjs --integrated` measures it with a slowed processor: the time between pictures, what each one asks of the graphics and what is sent to them. `--page` measures another build of the page beside it.
+`node tools/fling.mjs` throws the shelf five times, and fails if a case is ever plain.
 
-`node tools/android-smooth.mjs` drags the shelf of a real phone, in a debug or trial app that is open there, and fails if the discs take more than 20 ms a picture. `--page` tries another build of the page in that app, with no APK. On a Redmi Note 8 (Adreno 610) with 57 discs in Cascade, a picture took 25 to 26 ms before the last two points above, and takes 17.
+On a Redmi Note 8 (Adreno 610) with 57 discs in Cascade, a picture took 25 to 26 ms before the last two points above, and takes 17.
 
 `node tools/first-covers.mjs` counts the cases that are still waiting for their covers as the app opens, the first time and the second; with `--stages` it says how long each part took. An APK built with `STAGES=1` in the environment says the same to Android's own log: `adb logcat -s chromium | grep stages`.
 

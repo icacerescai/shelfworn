@@ -3,7 +3,7 @@
 //
 //   node tools/first-focus.mjs
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openLibrary } from '../server/library/library.mjs'
@@ -49,7 +49,6 @@ for (const [screen, width, height, mobile] of SCREENS) {
       console.log(`ok ${screen} ${language}: heading focus, safe Enter, keyboard navigation`)
     } finally {
       await app.close()
-      await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     }
   }
 }
@@ -77,7 +76,6 @@ for (const [screen, width, height, mobile] of SCREENS) {
       console.log(`ok ${screen} ${language}: a folder with music, one ${by} press shows it`)
     } finally {
       await app.close()
-      await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     }
   }
 }

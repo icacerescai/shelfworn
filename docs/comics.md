@@ -73,7 +73,6 @@ node tools/one-screen.mjs [phone|pc] [--shots folder]      # the one screen of t
 node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
 node tools/comics/rest.mjs [pc|phone]                     # covers that come after the person has gone on to the music, or to a disc: the shelf rests all the same
 node tools/comics/apart.mjs [pc|phone]                    # what would hold back the picture: volumes drawn by the page and not away from it, and programs made as one is taken out
-node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
 node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|hard]  # covers that bend beside those that do not, on a clock of its own
 node tools/comics/print.mjs [--phone] [--only …] [--shots]  # how far the colours of a cover are from its file, on the shelf and in the hand, its back and its spine, and its grain
@@ -83,7 +82,6 @@ node tools/comics/big.mjs                               # 43 volumes of 500 MB: 
 node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
 node tools/comics/kept.mjs [pc|phone]                   # 90 volumes gone over and one read: how many stay on the card, with a ceiling, and whether any is seen without its cover
 node tools/limited.mjs phone --comics <folder>            # the whole app as on a small machine: memory, card and processor in each thing a person does
-node tools/android-memory.mjs                           # the memory of the app on a real phone, with the comics it has
 ```
 
 ## The trial app for Android

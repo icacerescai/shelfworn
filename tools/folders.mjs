@@ -27,6 +27,17 @@ export async function addFolder(page, { go = true, before } = {}) {
 }
 
 /**
+ * The same by a finger, in the first screen of a telephone's page, and on to the shelf.
+ * @param {import('puppeteer-core').Page} page
+ */
+export async function tapFolder(page) {
+  await page.waitForSelector('#music[open] #choose:enabled', { timeout: 60000 })
+  await page.tap('#choose')
+  await page.waitForSelector(SEE, { timeout: 90000 })
+  await page.tap('#done')
+}
+
+/**
  * Writes where a folder is, in the first screen, and waits until there is something of it to see. It serves for the versions
  * before 0.5.3 too, where the place to write it is not under "one by one".
  * @param {import('puppeteer-core').Page} page @param {string} path

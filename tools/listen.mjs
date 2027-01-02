@@ -5,7 +5,7 @@
 //   node tools/listen.mjs      (needs ffmpeg)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
@@ -235,6 +235,5 @@ try {
   step('a real pointer after skip crosses a sample-rate change, keeps its angle and releases on the previous song')
 } finally {
   await close()
-  await rm(dir, { recursive: true, force: true })
 }
 process.exit()

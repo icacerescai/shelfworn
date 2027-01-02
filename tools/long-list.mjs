@@ -14,12 +14,11 @@ import sharp from 'sharp'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
-import { openPhone } from './made-phone.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 import { plugPad, pulsePad } from './pad.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, shots: { type: 'string' }, card: { type: 'string' }, gpu: { type: 'boolean' }, theme: { type: 'string', default: 'dark' } } })
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const shots = values.shots ? resolve(values.shots) : null
 if (shots) await mkdir(shots, { recursive: true })
 

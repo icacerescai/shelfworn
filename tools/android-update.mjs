@@ -7,15 +7,14 @@
 // The two are debug builds, which only look where this says. .github/workflows/android.yml says how they are made.
 import './own-folder.mjs'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { createPrivateKey, generateKeyPairSync } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseArgs, promisify } from 'node:util'
+import { parseArgs } from 'node:util'
 import { NAMES } from '../desktop/update-list.mjs'
-import { canSee, pageAt } from './android-press.mjs'
+import { adbWithin, canSee, centreOf, doorTo, nodesOf, pageAt, until, wait } from './android-press.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
 import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
@@ -38,54 +37,12 @@ if (!folder) throw new Error('which folder?')
 
 const APP = 'dev.shelfworn.app.debug'
 const SHOTS = 'shots/update'
-const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
-const run = promisify(execFile)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const began = performance.now()
 const ok = (/** @type {string} */ text) => console.log(`ok  ${((performance.now() - began) / 1000).toFixed(0)} s  ${text}`)
-const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 120000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
-const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
+const { adb, shell } = adbWithin(120000)
 const shot = async (/** @type {string} */ name) => writeFile(join(SHOTS, `${name}.png`), await adb('exec-out', 'screencap', '-p'))
-/** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
-async function until(what, name, ms = 30000) {
-  let last
-  for (const end = performance.now() + ms; performance.now() < end; await wait(250)) {
-    const is = await what().catch((error) => void (last = error))
-    if (is) return is
-  }
-  throw new Error(`Waited ${ms / 1000} s for ${name}${last ? `: ${last}` : ''}`)
-}
-
 // --- The page, through the WebView's own door for developers ----------------------------------------------------------------
-let line = /** @type {WebSocket | null} */ (null)
-let last = 0
-/** @type {Map<number, (said: any) => void>} */
-const waiting = new Map()
-async function connect() {
-  line?.close()
-  const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
-  await adb('forward', `tcp:${DOOR}`, `localabstract:webview_devtools_remote_${pid}`)
-  const target = await until(async () => /** @type {any[]} */ (await (await fetch(`http://127.0.0.1:${DOOR}/json`)).json()).find((t) => t.type === 'page'), 'its page')
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
-    waiting.get(id)?.(error ? { exceptionDetails: error } : result)
-    waiting.delete(id)
-  }
-  line = socket
-}
-/** Runs something in the page. @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
-async function page(what, ...args) {
-  const id = ++last
-  const expression = typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`
-  const result = await Promise.race([wait(20000).then(() => ({ exceptionDetails: 'no answer' })), new Promise((resolve) => {
-    waiting.set(id, resolve)
-    line?.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
-  })])
-  if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 600))
-  return result.result.value
-}
+const { connect, page, close } = doorTo({ adb, shell, app: APP, port: DOOR })
 /**
  * A finger on something of the page, and again if it was not a click. Android lifts it once the page took that it is down, and
  * here a picture can take over half a second: then it is a long press, and only marks the word.
@@ -114,18 +71,10 @@ const press = (/** @type {string} */ selector) => page((/** @type {string} */ s)
 /** All that is on the screen, as Android tells it. */
 const nodes = async () => {
   await shell('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml') // or, where it cannot, the last one would be read again
-  return [...(await shell('cat /sdcard/ui.xml')).matchAll(/<node [^>]*>/g)].map(([node]) => node)
+  return nodesOf(await shell('cat /sdcard/ui.xml'))
 }
 /** Something of Android's own screens, by what it says. @param {RegExp} text */
-const onScreen = async (text) => {
-  for (const node of await nodes()) {
-    const [, name, about] = /\btext="([^"]*)".*?content-desc="([^"]*)"/.exec(node) ?? []
-    if (!text.test(name) && !text.test(about)) continue
-    const [a, b, c, d] = (/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node) ?? []).slice(1).map(Number)
-    return { x: (a + c) / 2, y: (b + d) / 2 }
-  }
-  return null
-}
+const onScreen = async (text) => centreOf(await nodes(), text)
 /**
  * A tap on something of Android's, and again if it was lost, as happens now and then to one on a window that has just come.
  * @param {RegExp} text @param {number} [ms] to wait for it @param {() => Promise<boolean>} [taken] what shows that it was: it is gone, unless said
@@ -385,9 +334,8 @@ try {
   await writeFile(join(SHOTS, 'logcat.txt'), await adb('logcat', '-d', '-t', '3000')).catch(() => {})
   throw error
 } finally {
-  line?.close()
+  close()
   server.closeAllConnections()
   server.close()
-  await rm(root, { recursive: true, force: true })
 }
 process.exit(0)

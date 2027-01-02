@@ -2,7 +2,7 @@
 // back and never leaves it. The keys are Windows' own: Chromium does not leave for one that the debugger sends. It fills the screen it runs on, so it is only for GitHub's.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -142,5 +142,4 @@ try {
   } finally { await app.close() }
 } finally {
   keys.kill()
-  await rm(dir, { recursive: true, force: true })
 }

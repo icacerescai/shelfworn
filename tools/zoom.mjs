@@ -9,12 +9,11 @@ import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { FARTHEST } from '../src/zoom.js'
 import { openPage } from './browser.mjs'
-import { openPhone } from './made-phone.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 import { pretendCollection } from './pretend.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 
 /** @param {import('puppeteer-core').Page} page */
@@ -79,10 +78,7 @@ async function telephone() {
     page.setViewport({ width: sideways ? 851 : 393, height: sideways ? 393 : 851, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
   try {
     await page.goto(`http://127.0.0.1:${port}/?sharp=0.3`) // where things are does not need every pixel
-    await page.waitForSelector('#music[open]')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     await shown()
     const normal = await rests('the shelf rests')
     const usual = normal.toZ
