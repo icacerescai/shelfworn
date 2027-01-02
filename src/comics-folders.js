@@ -70,5 +70,5 @@ export function placeSays(words, place, { music, comics }) {
   const more = [left, ...links].filter(Boolean).join(' ')
   // For one of them alone, it says which: there may be others in it.
   const none = !reads ? words.folder_empty : !place.music ? words.comics_empty : words.nothing_there
-  return { says: [all || (more ? '' : none), more].filter(Boolean).join('. '), wrong: Boolean(more), lost: false }
+  return { says: [all || (more ? '' : none), more].filter(Boolean).join(words.stop), wrong: Boolean(more), lost: false }
 }

@@ -6,7 +6,7 @@ import { WORDS } from '../src/words.js'
 /** @type {any} */
 const any = new Proxy(function () {}, { get: (_, key) => (key === Symbol.iterator ? [][Symbol.iterator].bind([]) : key === Symbol.toPrimitive ? () => '' : any), set: () => true, apply: () => any })
 Object.assign(globalThis, { document: any, window: any, requestAnimationFrame: () => 0 })
-const { folderSays, leftOut } = await import('../src/comics-folders.js')
+const { folderSays, leftOut, placeSays } = await import('../src/comics-folders.js')
 const { itemOf, kindOf } = await import('../src/comics.js')
 
 const volume = { id: 'a', series: 'Night Tram', number: /** @type {number | null} */ (3), title: 'Last Car', pages: 180, rtl: /** @type {boolean | null} */ (true), at: 0, mark: '1', kind: /** @type {'comic' | 'book'} */ ('comic') }
@@ -63,4 +63,11 @@ test('what was left out of a folder is said in a line, in every language, and no
   assert.equal(folderSays(WORDS.es, { ...folder, broken: 1, others: 1, left }), '1 archivo de un formato no compatible (Two.djvu). No se pudieron leer: 1 (Books/One.pdf).')
   const many = Array.from({ length: 8 }, (_, i) => ({ name: `${i}.pdf`, why: /** @type {const} */ ('broken') }))
   assert.equal(folderSays(WORDS.en, { ...folder, broken: 40, left: many }), 'Could not be read: 40 (0.pdf, 1.pdf, 2.pdf, 3.pdf, 4.pdf, 5.pdf, 6.pdf, 7.pdf and 32 more).')
+})
+
+test('what a folder has and what was left out are two sentences, each ended as its language ends them', () => {
+  const comics = /** @type {any} */ ({ phase: 'ready', folders: [{ path: 'C:/x', trouble: null, volumes: 3, books: 0, others: 0, broken: 2, cloud: 0 }] })
+  const says = (/** @type {'en' | 'ja'} */ language) => placeSays(WORDS[language], /** @type {any} */ ({ path: 'C:/x', comics: true }), { music: /** @type {any} */ ({ phase: 'ready', folders: [] }), comics }).says
+  assert.equal(says('ja'), 'コミック 3 冊。読み取れなかったファイル: 2 個。')
+  assert.match(says('en'), /^3 comics\. Could not be read: 2/)
 })

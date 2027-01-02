@@ -260,7 +260,6 @@
   box-sizing: border-box;
   column-fill: auto;
   overflow-wrap: break-word;
-  word-break: normal; /* in Japanese the page is for phrases, and the text of a book fills its line */
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   text-rendering: optimizeLegibility;
 }

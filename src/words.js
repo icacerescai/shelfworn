@@ -422,7 +422,8 @@ const en = {
   unknown_artist: 'Unknown artist',
   loose: 'Loose tracks',
   from_pc: 'Open Shelfworn on the PC and choose your folders.',
-  comma: ', '
+  comma: ', ',
+  stop: '. '
 }
 
 /** @type {Record<keyof typeof en, string>} */
@@ -844,7 +845,8 @@ const es = {
   unknown_artist: 'Artista desconocido',
   loose: 'Temas sueltos',
   from_pc: 'Abre Shelfworn en la PC y elige tus carpetas.',
-  comma: ', '
+  comma: ', ',
+  stop: '. '
 }
 
 // How it is written, and why each word: docs/japanese.md.
@@ -1265,7 +1267,8 @@ const ja = {
   unknown_artist: '不明なアーティスト',
   loose: 'アルバムのない曲',
   from_pc: 'PC で Shelfworn を開いて、フォルダーを選んでください。',
-  comma: '、'
+  comma: '、',
+  stop: '。'
 }
 
 /** @type {Record<Language, typeof en>} */
