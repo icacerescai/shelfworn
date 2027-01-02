@@ -1,0 +1,10 @@
+<!-- The logo by itself, which is the one-colour layer too. Of the 108 of a layer a launcher can cut all that is over 33 from the middle: test/android-icon.test.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="28.016" android:translateY="27.885" android:scaleX="0.203" android:scaleY="0.203">
+        <path android:fillColor="#E0568F" android:fillType="evenOdd" android:pathData="M47.39,83.04 L41.78,37.38 C41.44,34.6 43.36,32.15 46.14,31.81 L226.78,9.63 C229.56,9.29 232.01,11.2 232.35,13.98 L237.96,59.64 C238.3,62.42 236.39,64.87 233.61,65.21 L52.96,87.39 C50.18,87.73 47.73,85.82 47.39,83.04 Z" />
+        <path android:fillColor="#1C1722" android:pathData="M16,131 L16,101 C16,98.2 18.2,96 21,96 L99,96 C101.8,96 104,98.2 104,101 L104,131 C104,133.8 101.8,136 99,136 L21,136 C18.2,136 16,133.8 16,131 Z" />
+        <path android:fillColor="#1C1722" android:pathData="M24,171 L24,149 C24,146.2 26.2,144 29,144 L227,144 C229.8,144 232,146.2 232,149 L232,171 C232,173.8 229.8,176 227,176 L29,176 C26.2,176 24,173.8 24,171 Z" />
+        <path android:fillColor="#1C1722" android:pathData="M152,219 L152,189 C152,186.2 154.2,184 157,184 L235,184 C237.8,184 240,186.2 240,189 L240,219 C240,221.8 237.8,224 235,224 L157,224 C154.2,224 152,221.8 152,219 Z" />
+        <path android:fillColor="#1C1722" android:pathData="M16,244 L16,236 C16,233.76 17.76,232 20,232 L204,232 C206.24,232 208,233.76 208,236 L208,244 C208,246.24 206.24,248 204,248 L20,248 C17.76,248 16,246.24 16,244 Z" />
+    </group>
+</vector>
