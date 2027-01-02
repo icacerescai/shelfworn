@@ -7,12 +7,11 @@
 //   node tools/swipe.mjs --page folder                  either of them, with another build of the page
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
-import { openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { openPhone, wait } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { slow: { type: 'string' }, gpu: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, discs: { type: 'string', default: '200' }, shots: { type: 'boolean' } } })
 const slow = Number(values.slow ?? 0)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Below this much of what is seen at rest, the picture is black. */
 const BLACK = 0.1
 const FLICKS = 12
@@ -20,10 +19,7 @@ const FLICKS = 12
 const { page, port, wrong, close } = await openPhone({ gpu: values.gpu, discs: Number(values.discs), scale: 1, given: values.page, cover: 1400 })
 try {
   await page.goto(`http://127.0.0.1:${port}/`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
   await wait(2500) // its entrance
 

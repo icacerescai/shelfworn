@@ -13,7 +13,7 @@ import sharp from 'sharp'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { askComics, wait } from './app.mjs'
-import { SEE } from '../folders.mjs'
+import { SEE, tapFolder } from '../folders.mjs'
 
 const EACH = 14 // comics, and as many books: four are read at a time, and slowly, so they come in several parts
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-parts-'))
@@ -55,10 +55,7 @@ try {
     }
   })
   await page.goto(`http://127.0.0.1:${port}/`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 })
 

@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
-import { comicsCome, openApp } from './comics/app.mjs'
+import { comicsCome, openApp, wait } from './comics/app.mjs'
 import { photoPdf } from './comics/pdf.mjs'
 import { again as copied, makeShelves } from './made-shelves.mjs'
 import { pretendCollection } from './pretend.mjs'
@@ -25,7 +25,6 @@ const only = process.argv[2] === '--only' ? process.argv[3] : null
 const shots = 'shots/covers-come'
 await mkdir(shots, { recursive: true })
 const ok = (/** @type {string} */ text) => console.log(`ok: ${text}`)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Runs in the page: what the shelf is built of waits for `letGo`, while its list and its covers come. */
 function world() {

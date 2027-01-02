@@ -15,14 +15,13 @@ import sharp from 'sharp'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
-import { openPhone } from './made-phone.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 
 const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, theme: { type: 'string', default: 'dark' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, check: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
 // A colour takes no fine pixels to be measured.
 const [width, height, scale] = (values.size ?? (phone ? values.check ? '393x873x1' : '393x873x2.29' : '1440x810x1')).split('x').map(Number)
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** @type {Record<string, { title: string, artist: string, songs: number, twin?: boolean }>} */
 const DISCS = {

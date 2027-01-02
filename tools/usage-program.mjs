@@ -11,12 +11,11 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openLibrary } from '../server/library/library.mjs'
 import { clean } from '../src/usage-list.js'
-import { openProgram } from './app.mjs'
+import { openProgram, wait } from './app.mjs'
 import { flacFile } from './made.mjs'
 
 const { values } = parseArgs({ options: { program: { type: 'string' }, times: { type: 'string', default: '3' } } })
 const WORDS = ['Zarzamora', 'Quetzalcoatl', 'Murcielago', 'Xilofonista']
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const step = (/** @type {string} */ text) => console.log(`ok  ${text} (${(performance.now() / 1000).toFixed(0)} s)`)
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-usage-'))

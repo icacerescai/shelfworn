@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { openApp, wait } from './comics/app.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 import { openPhone } from './made-phone.mjs'
 import { makeShelves } from './made-shelves.mjs'
 import { plugPad } from './pad.mjs'
@@ -31,10 +31,7 @@ async function openMade() {
 /** @param {Page} page @param {boolean} [first] whether its folder is still to be chosen */
 async function shelfOf(page, first = false) {
   if (first) {
-    await page.waitForSelector('#music[open]', { timeout: 60000 })
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
   }
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 12, { timeout: 60000 })

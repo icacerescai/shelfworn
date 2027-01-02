@@ -12,10 +12,10 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { COMICS, openPhone } from '../made-phone.mjs'
+import { COMICS, openPhone, wait } from '../made-phone.mjs'
 import { countCard, watchProcesses } from '../processes.mjs'
 import { addStrange, makeHeavy, unmake } from './heavy.mjs'
-import { addFolder, SEE } from '../folders.mjs'
+import { addFolder, tapFolder } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { folder: { type: 'string' }, page: { type: 'string' } } })
 const VOLUMES = 25
@@ -29,7 +29,6 @@ const APP = 120
 
 const own = values.folder ? null : await mkdtemp(join(tmpdir(), 'shelfworn-heavy-'))
 const comics = values.folder ?? String(own)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 try {
   if (own) await addStrange((await makeHeavy(own, { volumes: VOLUMES })).folder)
   const it = await openPhone({ discs: 60, scale: 2, comics, given: values.page })
@@ -57,11 +56,7 @@ try {
   const inSight = (/** @type {any} */ s) => s.collection === 'comics' && s.shown && s.objects > 0 && s.ready && s.coming === 0
   try {
     await page.goto(`http://127.0.0.1:${it.port}/`)
-    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
-    await page.waitForSelector('#choose:enabled')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     it.phone.picks = COMICS
     await begun()
     await wait(4000)

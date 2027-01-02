@@ -8,14 +8,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
-import { openApp, settled } from './comics/app.mjs'
+import { openApp, settled, wait } from './comics/app.mjs'
 import { pretendCollection } from './pretend.mjs'
 import { addFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, integrated: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = values.integrated ? /** @type {const} */ ('integrated') : Boolean(values.gpu)
 const only = values.only?.split(',')
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
 

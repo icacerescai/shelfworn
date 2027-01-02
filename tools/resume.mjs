@@ -11,15 +11,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
-import { SEE } from './folders.mjs'
-import { openPhone } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 import { plugPad, pulsePad, unplugPad } from './pad.mjs'
 import { readInEveryState } from './pill-states.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, only: { type: 'string' } } })
 const only = values.only?.split(',')
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 
 /** The page's side of what a person does and sees. @param {import('puppeteer-core').Page} page */
@@ -309,10 +308,7 @@ async function telephone() {
   const half = /** @type {any} */ (phone)
   try {
     await page.goto(`http://127.0.0.1:${port}/?sharp=0.3`)
-    await page.waitForSelector('#music[open]')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     await it.ready()
     await it.until('cds.albums.length > 1')
     await it.run('cds.tutorial?.skip?.()')
