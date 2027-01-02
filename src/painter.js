@@ -41,9 +41,10 @@ async function discArt(album, number, size, reduced) {
 }
 
 /** A picture as plain numbers, with its alpha apart from its colour: it goes to the card as it is, and in parts. @typedef {{ data: Uint8ClampedArray<ArrayBuffer>, width: number, height: number }} Pixels */
-/** @param {OffscreenCanvas} c @returns {Pixels} */
+/** The canvas is done with, and gives its memory back now: a worker at rest does not for a long while. @param {OffscreenCanvas} c @returns {Pixels} */
 function still(c) {
   const { data, width, height } = /** @type {OffscreenCanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, c.width, c.height)
+  c.width = c.height = 0
   return { data, width, height }
 }
 

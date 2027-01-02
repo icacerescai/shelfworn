@@ -41,6 +41,18 @@ async function opened({ data, one, double, cover }) {
   return { whole, width: whole.width, height: whole.height }
 }
 
+/**
+ * A picture as a file to keep. It is drawn by the processor, and its canvas is given back at once: the card would have three copies of each
+ * until this worker is done with, and it is only for a moment. @param {ImageBitmap} picture @param {number} quality
+ */
+async function packed(picture, quality) {
+  const paper = new OffscreenCanvas(picture.width, picture.height)
+  paper.getContext('2d', { willReadFrequently: true })?.drawImage(picture, 0, 0)
+  const file = await paper.convertToBlob({ type: 'image/webp', quality })
+  paper.width = paper.height = 0
+  return file
+}
+
 /** @param {Job} what @returns {Promise<Done>} */
 async function open(what) {
   const { job, one, double, small, keep, cover } = what
@@ -50,19 +62,13 @@ async function open(what) {
   if (cover) {
     // Of a jacket that is drawn whole, the front is about half.
     const part = Math.min(1, cover / (width > height ? width / 2 : width))
-    const paper = new OffscreenCanvas(Math.max(1, Math.round(width * part)), Math.max(1, Math.round(height * part)))
-    const at = await createImageBitmap(whole, { resizeWidth: paper.width, resizeHeight: paper.height, resizeQuality: 'high' })
-    paper.getContext('2d')?.drawImage(at, 0, 0)
+    const at = await createImageBitmap(whole, { resizeWidth: Math.max(1, Math.round(width * part)), resizeHeight: Math.max(1, Math.round(height * part)), resizeQuality: 'high' })
     whole.close()
-    return { ...done, small: at, file: await paper.convertToBlob({ type: 'image/webp', quality: 0.85 }) }
+    return { ...done, small: at, file: await packed(at, 0.85) }
   }
   if (small) {
     done.small = await createImageBitmap(whole, { resizeWidth: small[0], resizeHeight: small[1], resizeQuality: 'medium' })
-    if (keep) {
-      const paper = new OffscreenCanvas(small[0], small[1])
-      paper.getContext('2d')?.drawImage(done.small, 0, 0)
-      done.file = await paper.convertToBlob({ type: 'image/webp', quality: 0.7 })
-    }
+    if (keep) done.file = await packed(done.small, 0.7)
   }
   const room = width > height ? double : one
   if (!room) whole.close()

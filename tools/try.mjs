@@ -335,6 +335,7 @@ try {
   await rest()
   await page.mouse.move(centre.x + 8, centre.y) // the arrow goes away from a still hand
   await page.mouse.move(centre.x, centre.y)
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(10000)) // they go 2.6 s after the mouse, and the arrow with them: a slow machine takes longer than that to get here
   const start = await both()
   assert.ok(start.z > 2 && start.open === 0)
   assert.equal(start.cursor, 'grab')
