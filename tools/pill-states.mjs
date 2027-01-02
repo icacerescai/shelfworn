@@ -63,13 +63,16 @@ function unread(least) {
       const own = sheen ? over(read(sheen[0]), read(s.backgroundColor)) : read(s.backgroundColor)
       ;[ink, ground] = [ink, ground].map((c) => over(c, own)).map(([r, g, b, a]) => [r * dim, g * dim, b * dim, a * Number(s.opacity)])
     }
-    if (ground[3] < 0.999) return Infinity // over the picture: tools/legible.mjs measures it there
-    const [a, b] = [light(ink), light(ground)].sort((a, b) => b - a)
-    return (a + 0.05) / (b + 0.05)
+    const against = (/** @type {Colour} */ under) => {
+      const [a, b] = [light(over(ink, under)), light(over(ground, under))].sort((a, b) => b - a)
+      return (a + 0.05) / (b + 0.05)
+    }
+    // Over the picture tools/legible.mjs measures it. Here, on the best that could be under it: what is faint is not read even there.
+    return Math.max(against([0, 0, 0, 1]), against([1, 1, 1, 1]))
   }
   const all = [...document.querySelectorAll('[data-asked]')]
-  // What cannot be pressed for now is faint, and need not be read; but it will be, as the lyrics once a song has them, and it is asked as it is then.
-  const resting = all.filter((e) => e.matches('[aria-disabled="true"]'))
+  // What takes no press while it works is faint meanwhile, as Look again while it reads, and is asked as it is once it does. In the bar nothing rests: all of it answers.
+  const resting = all.filter((e) => e.matches('[aria-disabled="true"]') && !e.closest('#close-up'))
   for (const e of resting) e.setAttribute('aria-disabled', 'false')
   /** @param {boolean} other */
   const ask = (other) => all.flatMap((e) => {

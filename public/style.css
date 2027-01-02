@@ -120,7 +120,7 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 @media (min-width: 601px) { .bar.of-volume #bar-volumes:not(:has(:not([hidden]))) ~ #place { margin-left: calc(-1 * var(--apart)); width: calc(100% + var(--apart)); } }
 .bar svg { width: 1.5em; width: round(1.5em, 4px); height: auto; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .bar .solid-icon { fill: currentColor; }
-.bar :disabled, .bar [aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.bar :disabled { opacity: 0.45; cursor: default; }
 #back { grid-area: back; }
 #row-menu { grid-area: menu; }
 #bar-head { grid-area: head; display: flex; align-items: center; gap: 0.75em; min-width: 0; margin: 0; line-height: 1.5; }
@@ -136,7 +136,7 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 .bar.of-volume #place::-webkit-slider-thumb { opacity: 0; }
 .bar :is(#words, #read) { grid-area: words; padding: 0 1em; }
 #close-up #words { box-shadow: var(--outline); text-shadow: none; }
-@media (hover: hover) { #close-up.bar :is(#before, #play, #after, #mute, #volume-before, #volume-after, #volume-play):not([aria-disabled="true"]):hover { background: var(--tone); } }
+@media (hover: hover) { #close-up.bar :is(#before, #play, #after, #mute, #volume-before, #volume-after, #volume-play):not(:disabled):hover { background: var(--tone); } }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.5em 1em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
 /* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */

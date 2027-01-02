@@ -9,7 +9,7 @@ import { controllerLabels, sayButtons } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
 import { setTheme, themeChosen, themeFrom, THEMES } from './theme.js'
-import { usage, usageKnown } from './usage-here.js'
+import { leftAsItIs, usage, usageKnown } from './usage-here.js'
 import { saysWhile } from './waits.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -483,9 +483,9 @@ function goOn() {
     try {
       if (told.comics?.volumes && (!told.music.discs || !localStorage.getItem('collection'))) localStorage.setItem('collection', told.music.discs ? 'all' : 'comics')
     } catch { /* then it starts with the music */ }
-    const again = () => location.reload()
-    // Left as it is, the box is a no: it is written down before the page goes, and never holds it for long.
-    return countSeen && dialog.open && usage.asks() ? void Promise.race([usage.turn(false), wait(500)]).then(again) : again()
+    // Left as it is, the box is a no.
+    if (countSeen && dialog.open && usage.asks()) leftAsItIs()
+    return location.reload()
   }
   // Read while the shelf is seen, it says by itself when there are new ones.
   if (told.music.version !== onScreen && !mustEnd()) return location.reload()
