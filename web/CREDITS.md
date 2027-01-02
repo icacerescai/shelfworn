@@ -60,12 +60,17 @@ Recordings from Freesound, all of them CC0 1.0.
 | Stratocube | https://freesound.org/s/456281/ |
 | exterminat | https://freesound.org/s/164806/ |
 | qubodup | https://freesound.org/s/822563/ |
+| Vrymaa | https://freesound.org/s/734547/ |
+| IENBA | https://freesound.org/s/755251/ |
 
 ## The rest
 
-- Schibsted Grotesk, the typeface: SIL Open Font License 1.1. Its text is at /static/font/OFL.txt. What is served is a part of it, with fewer characters.
-- three.js draws the cases: MIT, its text is below in the copy the site serves.
-- On large screens the picture is enlarged in the way of AMD FidelityFX Super Resolution 1, written again for Shelfworn: MIT, its text is below in the copy the site serves.
+- Schibsted Grotesk is the typeface. Some discs have Atkinson Hyperlegible, Literata or Inter. All are under the SIL Open Font License 1.1, and what is served is a part of each, with fewer characters.
+- three.js draws the cases: MIT.
+- On large screens the picture is enlarged in the way of AMD FidelityFX Super Resolution 1, written again for Shelfworn: MIT.
+- PDF.js, by Mozilla, draws the pages of a PDF: Apache 2.0. With it come core-js, OpenJPEG, the JBIG2 reader and the Foxit fonts of PDFium, QCMS, Liberation Sans and the CMaps of Adobe.
+- The page that opens your own folder (/mine/) also carries libarchive, liblzma, zlib and bzip2, compiled with Emscripten and its C library musl, to unpack comics; the tag reader of B-Side; buffer, base64-js and ieee754; and a reader of Apple Lossless written after what Apple published.
+- The licence of each of these is below, in the copy the site serves (/credits.txt).
 - The idea and composition follow a video by yi.xiang: https://x.com/yixiang6688/status/2127591909258584370.
 - Optional online lookups in the desktop app use MusicBrainz (https://musicbrainz.org/), Cover Art Archive (https://coverartarchive.org/), and LRCLIB (https://lrclib.net/).
 - Shelfworn is GPL-3.0-or-later.
