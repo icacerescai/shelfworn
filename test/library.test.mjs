@@ -425,6 +425,16 @@ test('the folders found say how many discs each has', async () => {
   assert.deepEqual((await findFolders(async () => [join(dir, 'two'), join(dir, 'one'), join(dir, 'one')])).map((f) => f.discs), [2, 0])
 })
 
+test('a copy of a telephone on the PC has its music and not its sounds, and no disc goes for the .nomedia beside it', async () => {
+  const dir = await folder({
+    'Music/Ana/One/1.flac': '', 'Music/Ana/One/.nomedia': '', 'Music/Ana/Alarms/1.flac': '', 'DCIM/1.jpg': '', 'Ringtones/1.flac': '', 'Notifications/1.flac': '', 'Recordings/1.flac': '',
+    'Band/Recordings/1.flac': '', 'Band/Podcasts/1.flac': ''
+  })
+  const { files } = await scanFolder(dir)
+  assert.deepEqual(files.filter((f) => f.kind === 'audio').map((f) => f.path.slice(dir.length + 1).replaceAll('\\', '/')), ['Band/Podcasts/1.flac', 'Band/Recordings/1.flac', 'Music/Ana/Alarms/1.flac', 'Music/Ana/One/1.flac'])
+  assert.equal((await countDiscs(dir)).discs, 4)
+})
+
 test('no track goes missing without a word: damaged, empty, oddly named or in a format not played', async () => {
   const odd = 'Café – ¿qué？ 東京 [$&] #1 100%'
   const music = await folder({
