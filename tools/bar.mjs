@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
+import { readInEveryState } from './pill-states.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, only: { type: 'string' } } })
@@ -114,7 +115,11 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     for (const id of ['before', 'after', 'play']) await page.evaluate((id) => document.getElementById(id)?.click(), id)
     assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).did.slice(1)), [['skip', -1], ['skip', 1], ['pause']])
     const line = await page.$eval('#place', (e) => { const r = e.getBoundingClientRect(); const knob = matchMedia('(pointer: coarse)').matches ? 24 : 16; return { left: r.left + knob / 2, width: r.width - knob, y: r.top + r.height / 2 } }) // the middle of the knob goes from here to here
+    // By itself the bar leaves after a while, and then it takes no press: a mouse that comes to it brings it, and it is there to be pressed.
+    await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
+    await page.mouse.move(line.left + line.width * 0.32, line.y - 60)
     await page.mouse.move(line.left + line.width * 0.32, line.y)
+    assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.hud.shown()), 'the mouse came to the bar, and it is not there')
     await page.mouse.down()
     await page.mouse.move(line.left + line.width * 0.75, line.y, { steps: 6 })
     await page.mouse.up()
@@ -125,8 +130,10 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     // How loud it is: on a PC in the bar. On a telephone that is for its own buttons, and a controller is told over the picture.
     const loud = () => page.evaluate(() => ({ level: Math.round(/** @type {any} */ (window).cds.sound.level * 100), muted: /** @type {any} */ (window).cds.sound.muted, bar: Math.round(Number(/** @type {HTMLInputElement} */ (document.getElementById('level')).value) * 100), sign: document.getElementById('mute')?.getAttribute('aria-label'), told: document.querySelector('#loudness.on .time')?.textContent ?? '' }))
     if (name === 'pc') {
-      await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(9000))
+      // The mouse is over the bar for as long as it is asked, however slow the machine: with the bar away the same is said over the picture.
+      await page.mouse.move(640, 300)
       const at = await page.$eval('#level', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + 8, width: r.width - 16, y: r.top + r.height / 2 } })
+      await page.mouse.move(at.x, at.y)
       await page.mouse.click(at.x + at.width * 0.4, at.y)
       let now = await loud()
       assert.ok(Math.abs(now.level - 40) < 4 && now.bar === now.level, `a click on it: ${JSON.stringify(now)}`)
@@ -140,12 +147,14 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       for (const deltaY of [100, 500, -300]) await page.mouse.wheel({ deltaY })
       await wait(200)
       assert.equal((await loud()).level, level + 5, 'over the disc the wheel is not the volume')
+      await page.mouse.move(at.x, at.y)
       await page.evaluate(() => document.getElementById('mute')?.click())
       now = await loud()
       assert.deepEqual([now.muted, now.bar, now.sign], [true, 0, 'Sound on'])
       await page.evaluate(() => document.getElementById('mute')?.click())
       assert.deepEqual(await loud(), { ...now, muted: false, bar: level + 5, sign: 'Mute' })
       // With the bar away, a controller changes it and it is said over the picture; a key brings the bar.
+      await page.mouse.move(640, 300)
       await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
       await is('document.body.classList.contains("quiet")')
       await page.keyboard.press('ArrowDown')
@@ -245,7 +254,14 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     assert.equal((await ends())[1], time, 'a long name moves the time')
     assert.ok(await page.$eval('#bar-name', (e) => e.scrollWidth > e.clientWidth && e.clientWidth > 40), 'a long name is cut, and still read')
     await shot('long')
-    assert.equal(await page.$eval('#words', (e) => e.getAttribute('aria-disabled')), 'true')
+    // A song with no lyrics: the button is as any other, and says so when it is pressed.
+    for (const [lang, says] of Object.entries({ en: 'This song has no lyrics.', es: 'Esta canción no tiene letra.' })) {
+      await page.evaluate((lang) => { const { cds } = /** @type {any} */ (window); cds.speak(lang); cds.hud.come(9000) }, lang)
+      await readInEveryState(page, `${name}, ${lang}, a song with no lyrics`)
+      await page.evaluate(() => document.getElementById('words')?.click())
+      await is(`document.getElementById("note").classList.contains("on") && document.getElementById("note").textContent === ${JSON.stringify(says)}`)
+    }
+    await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))
     step(`${name}: the lyrics come and go from the bar, and a long name does not push anything out`)
     if (name === 'phone') {
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))

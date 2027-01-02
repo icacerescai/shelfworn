@@ -1,0 +1,6 @@
+<!-- Each launcher gives it its own shape, and Android 13 and later, if they are asked to, the colours of the telephone. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ground_light" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

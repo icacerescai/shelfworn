@@ -289,11 +289,17 @@ function createDesk(smooth) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, FIBRE, FIBRE, 0, gl.RED, gl.UNSIGNED_BYTE, fibres())
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
     gl.generateMipmap(gl.TEXTURE_2D)
+    // What a side with no picture of its own is given, as the back of a page where they go one by one: a card warns of each drawing that has nothing there.
+    const blank = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, blank)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    soft(gl.TEXTURE_2D)
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-    return { programs, byDay: isLight(), mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
+    return { programs, byDay: isLight(), blank, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
   }
   let kit = make()
   /** The table goes with the theme, and this one can be from before it changed. */
@@ -399,7 +405,7 @@ export function createPainter({ smooth = false, layers, lost, back }) {
     draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
       if (away) return
       if (kit.byDay !== isLight()) Object.assign(kit, { table: desk.table(), byDay: isLight() })
-      const { bent, edges, table, mesh, square, corners } = kit
+      const { bent, edges, table, blank, mesh, square, corners } = kit
       const room = roomOf()
       // A canvas of many samples takes no stretched picture: those are of screens that have pixels to spare.
       const less = part < 1 && !smooth
@@ -465,9 +471,8 @@ export function createPainter({ smooth = false, layers, lost, back }) {
         gl.uniform4f(bent.at.backBox, ...(behind?.box ?? /** @type {const} */ ([0, 0, 1, 1])))
         gl.uniform4f(bent.at.parts, ...(front?.part ?? /** @type {const} */ ([0, 1])), ...(behind?.part ?? /** @type {const} */ ([0, 1])))
         ;[front, behind].forEach((side, i) => {
-          if (!side?.print.tex) return
           gl.activeTexture(i ? gl.TEXTURE1 : gl.TEXTURE0)
-          gl.bindTexture(gl.TEXTURE_2D, side.print.tex)
+          gl.bindTexture(gl.TEXTURE_2D, side?.print.tex || blank)
         })
         // The shadow on what lies flat, of the nearest page above it.
         const over = edge >= 1 ? inAir[inAir.length - 1] : edge <= -1 ? inAir[0] : null
