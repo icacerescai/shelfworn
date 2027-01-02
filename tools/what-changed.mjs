@@ -118,7 +118,7 @@ export const AREAS = [
   ['keys and controller', /^src\/(controller-input|feedback|keys)\.js$/, [...MENUS, 'working-keys']],
   ['controls', /^src\/(bar|bars|clear|hud|menu|parts|settings|settings-list|standing|strip|tutorial|waits)\.js$/, CONTROLS],
   ['reading', /^src\/(book-cover|book-open|comics-folders|reading-side|reopen)\.js$|^src\/(reader|volume)\/[^/]+\.(js|css)$/, [...ENGINE, 'working-reading', 'working-reader']],
-  ['sound', /^src\/(browse-sounds|dj-feel|effects|loudness|lyrics|scratch|touches|tracklist)\.js$|^src\/(players|sounds)\/[^/]+\.(js|d\.ts)$/, [...MENUS, 'working-sound']],
+  ['sound', /^src\/(browse-sounds|dj-feel|effects|loudness|lyrics|scratch|touches|vibration|tracklist)\.js$|^src\/(players|sounds)\/[^/]+\.(js|d\.ts)$/, [...MENUS, 'working-sound']],
   ['shuffle', /^src\/shuffle\.js$/, [...MENUS, 'working-shuffle']],
   ['shelf', /^src\/(discs|frame|gestures|layers|media|order|places|pull|rows|serpent|slide|spring|stir|touch-gestures|tray|turning|zoom)\.js$|^src\/views\/[^/]+\.js$/, [...ENGINE, 'working-framing-pc', 'working-framing-phone']],
   ['appearance', /^src\/(art|backdrop|beams|bevels|case-display|glass|inks|lettering|painter|painters|room-lights|shaders|skin|theme|video|wall|worn)\.js$/, LOOK],
