@@ -5,8 +5,8 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
-import { build } from 'esbuild'
 import sharp from 'sharp'
+import { build, named as allNamed, OTHERS, textsOf } from '../android/web/notices.mjs'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { writeBook } from './books.mjs'
@@ -243,7 +243,7 @@ await Promise.all([
     await writeFile(join(DIST, 'discord/index.html'), readdress(page).replaceAll('{{here}}', SITE))
   }),
   cp(join(WEB, 'data/support.json'), join(DIST, 'support.json')),
-  Promise.all(['web/CREDITS.md', 'node_modules/three/LICENSE', 'licenses/fsr1.txt'].map((file) => readFile(join(ROOT, file), 'utf8'))).then(([ours, three, stretch]) => writeFile(join(DIST, 'credits.txt'), `${ours}\n\nthree.js\n\n${three}\n\nFidelityFX Super Resolution 1\n\n${stretch}`))
+  Promise.all([readFile(join(WEB, 'CREDITS.md'), 'utf8'), textsOf(OTHERS)]).then(([ours, others]) => writeFile(join(DIST, 'credits.txt'), `${ours.trim()}\n\n${others}\n`))
 ])
 
 const made = Object.entries(/** @type {NonNullable<typeof app.metafile>} */ (app.metafile).outputs)
@@ -289,6 +289,7 @@ for (const { path, text } of html) {
 
 // A person's own folder on the shelf, at /mine/, /es/mine/ and /ja/mine/.
 await buildMine(DIST, support.links)
+await allNamed(DIST)
 
 // Made small here, once, so the home server only hands them over. Not support.json: it can be changed where it is served.
 const SMALLER = new Set(['.js', '.mjs', '.glb', '.wasm', '.css', '.html', '.svg', '.bin', '.json', '.txt'])
