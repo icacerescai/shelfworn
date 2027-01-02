@@ -154,7 +154,7 @@ async function look(where) {
         for (const e of /** @type {any[]} */ (list.getEntries())) w.moves.push({ at: e.startTime, what: e.sources.map((/** @type {any} */ s) => s.node?.id || s.node?.parentElement?.id || String(s.node?.nodeName)) })
       }).observe({ type: 'layout-shift', buffered: true })
       // Where all that is over the shelf is, in the last picture before the bar and in the first ones with it.
-      const all = () => Object.fromEntries(['views', 'media', 'more', 'surprise', 'search-button'].flatMap((id) => {
+      const all = () => Object.fromEntries(['views', 'media', 'more', 'surprise', 'search-button', 'note'].flatMap((id) => {
         const r = document.getElementById(id)?.getBoundingClientRect()
         return r?.width ? [[id, [r.x, r.y, r.width, r.height].map(Math.round).join()]] : []
       }))
@@ -174,15 +174,23 @@ async function look(where) {
     await anew()
     await wait(1500)
     assert.equal(await isOffered(), false, 'it is offered before its file is known to be there')
+    // Something is being said as it comes.
+    await page.evaluate(() => {
+      const says = document.getElementById('note-says')
+      if (says) says.textContent = 'A line made up to see where it goes'
+      document.getElementById('note')?.classList.add('on')
+    })
+    await wait(600)
     answers()
     await page.evaluate(() => /** @type {any} */ (window).answers())
     await page.waitForSelector('#close-up.of-left:not([hidden]) #play', { visible: true, timeout: 30000 })
     assert.deepEqual((await says()).slice(0, 2), ['Harbour 1', `${at + 1} / ${PAGES}`])
     await wait(1700)
     const { before, after, moves } = await page.evaluate(() => { const w = /** @type {any} */ (window); return { before: w.before, after: w.after, moves: w.moves.filter((/** @type {any} */ m) => m.at >= w.came - 50) } })
-    assert.ok(before?.views, 'the views were there before the bar')
+    assert.ok(before?.views && before.note, 'the views and the notice were there before the bar')
     assert.deepEqual(after, before, 'something moves as the bar comes')
     assert.deepEqual(moves, [], 'the browser says that something moved')
+    await page.evaluate(() => document.getElementById('note')?.classList.remove('on'))
     await page.removeScriptToEvaluateOnNewDocument(watching.identifier)
     if (app.phone) app.phone.files = null
     ok('a comic is offered at the page it was left at, and not at the furthest; as the bar comes nothing else moves')

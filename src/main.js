@@ -201,6 +201,8 @@ let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
 /** What was used last, to go on with it the next time: src/resume.js. */
 const resume = createResume({ read: () => remember('resume'), write: (record) => void remember('resume', record) })
+// The bar may come to offer it: what is said meanwhile is already over its place, and does not move as it comes.
+document.body.classList.toggle('offers', resume.left() !== null)
 /** What the bar offers to go on with: a disc, or a comic or a book. @type {{ album: Album, track: string, title: string, at: number } | { item: import('./comics.js').Item, at: number } | null} */
 let offer = null
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
