@@ -58,9 +58,10 @@ async function fall(waitForNavigation = true) {
 }
 const begun = () => page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length > 0 && !document.querySelector('#signature'), { timeout: 90000 })
 const state = () => page.evaluate(() => {
-  // Everything that is kept, but not what was used when, which goes on.
+  // Everything that is kept, but not what was used when nor what was used last, which go on.
   const kept = { ...localStorage }
   delete kept.uses
+  delete kept.resume
   return { language: document.documentElement.lang, collection: /** @type {any} */ (window).cds.collection, kept }
 })
 /** How much there is to be seen: nothing but black is 0. */

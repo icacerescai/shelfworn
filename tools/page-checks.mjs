@@ -99,9 +99,6 @@ export const PARTS = {
     'node tools/returns.mjs',
     // Started again, the disc that was left halfway is offered in the bar, and goes on with one tap.
     'node tools/resume.mjs',
-    // And the comic or the book that was being read, or the next of its series.
-    'node tools/comics/go-on.mjs pc',
-    'node tools/comics/go-on.mjs phone',
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
@@ -127,7 +124,12 @@ export const PARTS = {
   shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
   // On the Shelf nothing goes into anything else: standing, going along, and as one is taken out and put back.
   // And the one in front has its name under it, clear of the bar; and one that is taken out keeps its edges.
-  touching: ['node tools/comics/touching.mjs pc', 'node tools/comics/touching.mjs phone', 'node tools/comics/name.mjs', 'node tools/comics/whole.mjs'],
+  touching: [
+    'node tools/comics/touching.mjs pc', 'node tools/comics/touching.mjs phone', 'node tools/comics/name.mjs', 'node tools/comics/whole.mjs',
+    // Started again, the comic or the book that was being read is offered in the bar, or the next of its series: it is here because this part is short.
+    'node tools/comics/go-on.mjs pc',
+    'node tools/comics/go-on.mjs phone'
+  ],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
   folders: [
     'node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs',
