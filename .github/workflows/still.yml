@@ -16,7 +16,7 @@ jobs:
     env:
       ANDROID: '${{ matrix.android }}'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - name: Start a telephone without a screen or sound
         run: bash android/telephone.sh start
@@ -29,7 +29,7 @@ jobs:
       - run: bash android/telephone.sh ready
       - name: Kill, swipe, force-stop and post notifications
         run: bash tools/still-device.sh | tee shots/still.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: still-android-${{ matrix.android }}

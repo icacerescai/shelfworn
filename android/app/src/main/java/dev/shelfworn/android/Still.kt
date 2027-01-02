@@ -60,7 +60,7 @@ internal object Still {
         if (playing || reading && visible) reconcile() else handler.postDelayed(again, 3000)
     }
     private fun reconcile() {
-        if (!stillWanted(chosen, available && manager.isNotificationPolicyAccessGranted, playing, reading, visible)) { clear(); return }
+        if (Build.VERSION.SDK_INT < 29 || !stillWanted(chosen, manager.isNotificationPolicyAccessGranted, playing, reading, visible)) { clear(); return }
         try {
             val id = rule() ?: return
             manager.setAutomaticZenRuleState(id, Condition(condition, "Shelfworn", Condition.STATE_TRUE))
@@ -82,9 +82,10 @@ internal object Still {
     fun clear() {
         if (!::context.isInitialized) return
         active = false
+        handler.removeCallbacks(again)
         handler.removeCallbacks(watch)
         val id = prefs.getString("rule", null)
-        if (available && id != null && manager.isNotificationPolicyAccessGranted) try {
+        if (Build.VERSION.SDK_INT >= 29 && id != null && manager.isNotificationPolicyAccessGranted) try {
             manager.setAutomaticZenRuleState(id, Condition(condition, "Shelfworn", Condition.STATE_FALSE))
         } catch (_: RuntimeException) { }
         context.getSystemService(AlarmManager::class.java).cancel(pending())

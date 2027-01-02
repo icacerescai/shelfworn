@@ -3,6 +3,8 @@ set -euo pipefail
 adb="$ANDROID_HOME/platform-tools/adb"
 app=dev.shelfworn.app.debug
 runner="$app.test/androidx.test.runner.AndroidJUnitRunner"
+"$adb" root
+"$adb" wait-for-device
 "$adb" install -r android/app/build/outputs/apk/debug/app-debug.apk
 "$adb" install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 "$adb" shell cmd notification allow_dnd "$app"
@@ -30,11 +32,13 @@ begin() {
 echo 'Notification while off'
 "$adb" shell cmd notification post -t 'Still off' still-off 'A test notification'
 "$adb" shell dumpsys notification --noredact > shots/notification-off.txt
+grep -q 'Still off' shots/notification-off.txt
 for mode in playing reading; do
   echo "Plain kill while $mode"
   begin "$mode"
   "$adb" shell cmd notification post -t 'Still on' still-on 'A test notification'
   "$adb" shell dumpsys notification --noredact > "shots/notification-$mode.txt"
+  grep -q 'Still on' "shots/notification-$mode.txt"
   pid=$("$adb" shell pidof "$app" | tr -d '\r')
   "$adb" shell kill -9 "$pid"
   wait_for 0 60
