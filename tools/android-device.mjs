@@ -20,7 +20,7 @@ import { parseArgs, promisify } from 'node:util'
 import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
-import { canSee, lookAt, pageAt, pressSurely } from './android-press.mjs'
+import { ADB, adbWithin, canSee, centreOf, doorTo, lookAt, nodesOf, pageAt, pressSurely, until, wait } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
 import { opensWhereLeft, readSome, writeReading } from './update-reading.mjs'
 
@@ -35,18 +35,14 @@ const PERMISSION = values.part === 'folder'
 const APP = values.app
 const FOLDER = 'Music/Shelfworn'
 const SHOTS = fileURLToPath(new URL('../shots/device/', import.meta.url))
-const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
-const PORT = 9333
 const run = promisify(execFile)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const began = performance.now()
 const said = /** @type {string[]} */ ([])
 const ok = (/** @type {string} */ text) => {
   said.push(text)
   console.log(`ok  ${((performance.now() - began) / 1000).toFixed(0)} s  ${text}`)
 }
-const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 240000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
-const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
+const { adb, shell } = adbWithin(240000)
 // The emulator that android/telephone.sh turned on may end by itself. It does not come back, and what was asked of it
 // is never answered: it is looked at from beside every wait.
 const machine = Number(await readFile(new URL('../shots/emulator.pid', import.meta.url), 'utf8').catch(() => 0))
@@ -58,49 +54,12 @@ if (machine) setInterval(() => {
     process.exit(1)
   }
 }, 1000).unref()
-/** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
-async function until(what, name, ms = 30000) {
-  let last
-  for (const end = performance.now() + ms; performance.now() < end; await wait(250)) {
-    const is = await what().catch((error) => void (last = error))
-    if (is) return is
-  }
-  throw new Error(`Waited ${ms / 1000} s for ${name}${last ? `: ${last}` : ''}`)
-}
 /** Films the screen by itself, for as long as Android lets one film be, which is three minutes. @param {string} name @param {number} seconds */
 const film = (name, seconds) => void run(ADB, ['shell', `screenrecord --time-limit ${seconds} --bit-rate 3000000 /sdcard/${name}.mp4`]).catch(() => {})
 const shot = async (/** @type {string} */ name) => writeFile(join(SHOTS, `${name}.png`), await adb('exec-out', 'screencap', '-p'))
 
-// --- The page, through the WebView's own door for developers, which a debug build opens, and so does any on an Android made for tests, as the emulator's ---------------
-let line = /** @type {WebSocket | null} */ (null)
-let last = 0
-/** @type {Map<number, (said: any) => void>} */
-const waiting = new Map()
-async function connect() {
-  line?.close()
-  const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
-  await adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`)
-  const target = await until(async () => /** @type {any[]} */ (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page'), 'its page')
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
-    waiting.get(id)?.(error ? { exceptionDetails: error } : result)
-    waiting.delete(id)
-  }
-  line = socket
-}
-/** Runs something in the page. @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
-async function page(what, ...args) {
-  const id = ++last
-  const expression = typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`
-  const result = await Promise.race([wait(20000).then(() => ({ exceptionDetails: 'no answer' })), new Promise((resolve) => {
-    waiting.set(id, resolve)
-    line?.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
-  })])
-  if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 600))
-  return result.result.value
-}
+// --- The page ----------------------------------------------------------------------------------------------
+const { connect, page, send, close } = doorTo({ adb, shell, app: APP, port: 9333 })
 /** The window that has the screen: that of the notifications is the lock screen's too. */
 const inFront = () => shell('dumpsys window | grep mCurrentFocus')
 // `shown`: and the signature has left, which takes every press while it is over the shelf.
@@ -137,14 +96,7 @@ const front = () => page(() => {
 /** Something of the system's own screens, by what it says. @param {RegExp} text */
 const onScreen = async (text) => {
   await shell('uiautomator dump /sdcard/ui.xml')
-  const xml = await shell('cat /sdcard/ui.xml')
-  for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
-    const [, name, about] = /\btext="([^"]*)".*?content-desc="([^"]*)"/.exec(node) ?? []
-    if (!text.test(name) && !text.test(about)) continue
-    const [a, b, c, d] = (/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node) ?? []).slice(1).map(Number)
-    return { x: (a + c) / 2, y: (b + d) / 2 }
-  }
-  return null
+  return centreOf(nodesOf(await shell('cat /sdcard/ui.xml')), text)
 }
 async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   const { x, y } = await until(() => onScreen(text), `${text} on the screen`, ms)
@@ -195,7 +147,7 @@ async function buttonsCome() {
   const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('close-up'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
   const { x, y } = await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 && b }, 'the buttons to leave')
   await page(() => addEventListener('pointerdown', (e) => { /** @type {any} */ (window).finger = e.pointerType }, { capture: true, once: true }))
-  for (const type of ['touchStart', 'touchEnd']) line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] } }))
+  for (const type of ['touchStart', 'touchEnd']) send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
   await wait(1200)
   const { shown, opacity } = await buttons()
   assert.equal(await page('window.finger'), 'touch', 'what the page got was no touch')
@@ -492,7 +444,7 @@ try {
       await connect()
     }
     const reboot = async () => {
-      line?.close()
+      close()
       await adb('reboot')
       await adb('wait-for-device')
       await until(async () => (await shell('getprop sys.boot_completed')).trim() === '1', 'Android, on again', 240000)
@@ -674,7 +626,7 @@ try {
     const before = (await state()).goal
     // Through the page's door: `input swipe` this short comes with no moves here, which is a tap.
     const middleOfIt = high / 2 / scale
-    const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) } }))
+    const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) })
     for (let i = 0; i < 16; i++) {
       touch('touchStart', 0.9)
       for (let k = 1; k <= 6; k++) {
@@ -944,7 +896,7 @@ try {
   await wait(2000)
   for (const name of ['film-1-first', 'film-2-disc']) await adb('pull', `/sdcard/${name}.mp4`, join(SHOTS, `${name}.mp4`)).catch(() => {})
   await writeFile(join(SHOTS, 'logcat.txt'), await adb('logcat', '-d').catch(() => ''))
-  line?.close()
+  close()
   await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 process.exit()
