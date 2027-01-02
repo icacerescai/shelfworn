@@ -12,7 +12,7 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { openProgram } from './app.mjs'
+import { openProgram, wait } from './app.mjs'
 import { flacFile, JPEG } from './made.mjs'
 import { writeFolder } from './folders.mjs'
 
@@ -24,7 +24,6 @@ const dir = await mkdtemp(join(tmpdir(), 'shelfworn-program-'))
 const [data, music] = [here ? join(process.env.LOCALAPPDATA ?? '', 'Shelfworn') : join(dir, 'data'), join(dir, 'music')]
 assert.ok(!existsSync(data), `${data} is somebody's`)
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 await mkdir(join(music, 'Nobody', '2001 - Heard'), { recursive: true })
 // Nobody is asked about discs that do not exist.

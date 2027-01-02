@@ -1,11 +1,11 @@
 /* theme */
 /* The colours of the page (public/style.css), and those it has by night where there is no such page: the trial on the site. */
 .reader, .text-reader {
-  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cbc1b7); --lit: var(--ink, 245 235 221); --board: var(--flat, #211c28); --on: var(--night, #15111a); --room: var(--page, #15111a);
-  --float: var(--edge, inset 0 0 0 1px rgb(245 235 221 / 0.14)), 0 12px 32px rgb(var(--shade, 0 0 0) / calc(0.32 * var(--deep, 1)));
+  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cfc6bc); --lit: var(--ink, 245 235 221); --board: var(--flat, #4a4242); --on: var(--night, #3b3435); --room: var(--page, #3b3435); --line-of: var(--outline, inset 0 0 0 1px rgb(245 235 221 / 0.24));
+  --round: var(--edge, inset 0 0 0 1px #7e7272); --float: var(--round), 0 12px 32px rgb(var(--shade, 0 0 0) / calc(0.32 * var(--deep, 1)));
 }
 /* end of theme */
-.reader { position: fixed; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; color: var(--read); background-color: var(--room); font: 540 15px/1.3 'Schibsted Grotesk', system-ui, sans-serif; opacity: 0; z-index: 10; }
+.reader { position: fixed; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; color: var(--read); background-color: var(--room); font: 540 15px/1.3 var(--letters); opacity: 0; z-index: 10; }
 /* What the telephone takes at each edge for its own buttons, its line of gestures and its camera. The app is told by Android,
    because in its page the browser's own answer can be nothing; the trial on the site has only that one. */
 .reader {
@@ -24,48 +24,97 @@
 .reader-table { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 /* What is said and asked over a volume: solid, as every panel. */
 .reader-number, .reader-note, .reader-ask, .reader-bar, .text-reader-bar { box-sizing: border-box; border-radius: var(--sheet, 28px); color: var(--read); background: var(--board); box-shadow: var(--float); }
-.reader-number { position: absolute; left: 50%; top: max(20px, var(--clear-top)); translate: -50% 0; min-width: 3ch; padding: 8px 16px; text-align: center; font-size: 20px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.reader-number { position: absolute; left: 50%; top: max(var(--low, 20px), var(--clear-top) + 16px); translate: -50% 0; min-width: 3ch; padding: 8px 16px; text-align: center; font-size: 20px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .reader-note { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 12px 24px; text-align: center; pointer-events: none; }
-.reader-ask { position: absolute; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: max(18px, var(--clear-bottom) + 8px); translate: -50% 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(40%, 8em), 1fr)); gap: 8px; width: min(440px, calc(100% - 24px - var(--clear-left) - var(--clear-right))); padding: 16px; }
+.reader-ask { position: absolute; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--low, 18px); translate: -50% 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(40%, 8em), 1fr)); gap: 8px; width: min(440px, calc(100% - 24px - var(--clear-left) - var(--clear-right))); padding: 16px; }
 .reader-ask p { grid-column: 1 / -1; margin: 0 0 4px; text-align: center; }
-.reader-ask button { min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--pill, 99px); box-shadow: inset 0 0 0 1px rgb(var(--lit) / 0.24); background: none; color: inherit; font: inherit; cursor: pointer; }
+.reader-ask button { min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--pill, 99px); box-shadow: var(--line-of); background: none; color: inherit; font: inherit; cursor: pointer; }
 .reader-ask button:focus-visible { outline: 2px solid var(--read); outline-offset: 2px; }
 
-/* The bar of a comic and that of a book are one: a line of pills, and what they open over it. */
-.reader-bar { position: absolute; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: max(18px, var(--clear-bottom) + 8px); translate: -50% 12px; width: min(700px, calc(100% - 24px - var(--clear-left) - var(--clear-right))); opacity: 0; visibility: hidden; transition: opacity 0.16s, translate 0.16s, visibility 0s 0.16s; touch-action: manipulation; }
-.reader-bar.shown { opacity: 1; visibility: visible; translate: -50% 0; transition: opacity 0.12s, translate 0.12s; }
-:is(.reader-bar, .text-reader-bar) { display: grid; grid-template-columns: auto minmax(0, auto) minmax(80px, 1fr) repeat(6, auto); align-items: center; column-gap: 4px; padding: 4px 8px; font: 540 14px/1.3 "Schibsted Grotesk", system-ui, sans-serif; }
-.reader-title, .reader-line { display: contents; }
-.reader-title > :first-child { order: 1; max-width: 13em; margin: 0 8px 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640; }
-.reader-title > :last-child { order: 3; margin: 0 8px 0 8px; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
+/* The bar of a comic and that of a book are one, and it is the one under what is in the hand (.bar, in public/style.css): the same place, the same
+   size and the same order, back, what is its own, and the menu. Here it is solid. The trial on the site has no such page: what is after each comma is for it. */
+:is(.reader-bar, .text-reader-bar) { position: fixed; z-index: 45; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--bar-low, max(18px, var(--clear-bottom) + 8px)); translate: -50% 0; width: var(--bar-wide, min(700px, 100% - 24px - var(--clear-left) - var(--clear-right))); min-height: var(--tall, 80px); display: grid; grid-template-columns: auto auto auto minmax(80px, 1fr) repeat(5, auto) auto; align-items: center; align-content: center; padding: 0.5em 12px; font: 540 var(--ui, 14px)/1 var(--letters); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.16s, visibility 0s 0.16s; touch-action: manipulation; }
+:is(.reader-bar, .text-reader-bar).shown { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.12s; }
+.reader-line { display: contents; }
+.reader-title { grid-area: 2 / 1 / auto / -1; display: flex; align-items: center; gap: 0.75em; min-width: 0; margin: 0 12px; line-height: 1.5; }
+.reader-title > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 540; }
+.reader-title > :last-child { flex: none; white-space: nowrap; font-size: 0.875em; font-variant-numeric: tabular-nums; }
 /* In a book it says "Ch.", and a point as wide as a figure stands apart from its word. */
 .text-reader-bar .reader-title > :last-child { font-variant-numeric: normal; }
-.reader-line > button { order: 4; }
-.reader-line > button:first-child { order: 0; }
-.reader-line > input { order: 2; }
-:is(.reader-bar, .text-reader-bar) button { min-width: 44px; min-height: max(44px, var(--hit, 0px)); padding: 0 16px; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; font-weight: 540; cursor: pointer; }
-:is(.reader-bar, .text-reader-bar) button[aria-expanded="true"] { background: rgb(var(--lit) / 0.12); }
-@media (hover: hover) { :is(.reader-bar, .text-reader-bar) button:hover { background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
+/* A place with nobody in it takes nothing: each has before it how far it is from the one before. */
+.reader-line > * { grid-row: 3; }
+.reader-line > :not(.reader-back) { margin-left: var(--apart, 12px); }
+.reader-line > .reader-back { grid-column: 1; }
+.reader-line > .reader-menu { grid-column: -2; }
+/* The volumes beside it are with back, where they are under its cover. */
+.reader-line > .reader-before { grid-column: 2; }
+.reader-line > .reader-after { grid-column: 3; }
+.reader-line > input[type="range"] { grid-column: 4; width: calc(100% - var(--apart, 12px)); margin: 0 0 0 var(--apart, 12px); }
+/* What follows the line stays after it, in its order: left to itself, one of them would take the empty place before it. */
+.reader-line { --after: 5; }
+.reader-line > input + button { grid-column: var(--after); }
+.reader-line > input + button + button { grid-column: calc(var(--after) + 1); }
+.reader-line > input + button + button + button { grid-column: calc(var(--after) + 2); }
+.reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
+:is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (hover: hover) { .reader-panel .group button:hover, .reader-panel button:hover { color: var(--read); background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
+/* As in the other: what leaves or opens something is a circle of glass, what acts on what is read is loose, and a word is a pill with a line. */
+.reader-line > button { position: relative; min-width: var(--ring, 44px); height: var(--ring, 44px); min-height: 0; box-shadow: var(--line-of); font-weight: 640; }
+.reader-line > :is(.reader-before, .reader-after, .reader-music) { box-shadow: none; }
+.reader-line > :is(.reader-back, .reader-menu, [aria-expanded]) { background: var(--room); box-shadow: var(--round); }
+.reader-line > button:has(> svg) { width: var(--ring, 44px); padding: 0; }
+/* Full, as all that is on: the ground and what is on it are said together, and no state says one of them without the other (public/style.css). */
+:is(.reader-line > button[aria-expanded="true"], .reader-line > button:not(:has(> svg)):active, .reader-opt .group button:is([aria-pressed="true"], :active), .reader-ask button:active) { color: var(--on) !important; background: var(--read) !important; }
+@media (hover: hover) { .reader-line > button:not([aria-expanded="true"]):hover { background-image: linear-gradient(rgb(var(--lit) / 0.12) 0 0); } }
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
-:is(.reader-bar, .text-reader-bar) button:has(svg) { padding: 12px; }
-/* A sign made of letters: as big as those that are drawn. */
-:is(.reader-bar, .text-reader-bar) .reader-letters { padding: 0 12px; font-size: 16px; font-weight: 640; }
-:is(.reader-bar, .text-reader-bar) svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-:is(.reader-bar, .text-reader-bar) input { width: 100%; min-width: 0; height: max(44px, var(--hit, 0px)); margin: 0; border-radius: var(--pill, 99px); accent-color: var(--read); cursor: pointer; touch-action: none; }
-.reader-panel { grid-column: 1 / -1; order: -1; display: grid; gap: 0; padding: 12px 16px 8px; } /* its words, its choices and the bar's own signs keep 24 px from both edges */
-.reader-panel h2 { margin: 0 0 4px; font: 640 16px/1.3 "Schibsted Grotesk", system-ui, sans-serif; }
-.reader-taste { display: grid; grid-template-columns: 9.5em 1fr 4.5ch; align-items: center; gap: 8px; }
+.reader-line > button[aria-expanded="true"]:focus-visible { outline-offset: 2px; }
+:is(.reader-bar, .text-reader-bar) button:has(> svg) { display: grid; place-items: center; }
+:is(.reader-bar, .text-reader-bar) svg { display: block; width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+:is(.reader-bar, .text-reader-bar) input { width: calc(100% - 1.5em); min-width: 0; height: max(2.75em, var(--hit, 0px)); margin: 0 0.75em; border-radius: var(--pill, 99px); accent-color: var(--read); cursor: pointer; touch-action: none; }
+.reader-panel { --row: max(44px, calc(var(--hit, 0px) + 4px)); grid-area: 1 / 1 / auto / -1; display: grid; gap: 4px; padding: 12px 12px 16px; font-size: 14px; line-height: 1.3; }
+/* The title and the name of what is read are as far from the rows, and each row from the next. */
+.reader-panel h2 { margin: 0 0 12px; font: 640 16px/1.3 "Schibsted Grotesk", system-ui, sans-serif; }
+.reader-taste { display: grid; grid-template-columns: 9.5em 1fr 4.5ch; align-items: center; gap: 8px; min-height: var(--row); }
 .reader-taste output { text-align: right; font-variant-numeric: tabular-nums; }
-/* Held upright there is no room for one line: what is read, the place, and under them the words. */
-@media (max-width: 680px) {
-  :is(.reader-bar, .text-reader-bar) { display: flex; flex-direction: column; align-items: stretch; padding: 12px 12px 8px; }
-  .reader-title { display: flex; justify-content: space-between; margin: 0 12px; }
-  .reader-title > * { max-width: none !important; margin: 0 !important; }
+:is(.reader-bar, .text-reader-bar) .solid-icon { fill: currentColor; }
+/* What is chosen among a few: its name, and the choices together. */
+.reader-opt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: var(--row); }
+.reader-opt .group { display: flex; flex-wrap: wrap; align-items: center; padding: 4px; border-radius: var(--sheet, 28px); box-shadow: inset 0 0 0 1px rgb(var(--lit) / 0.16); }
+.reader-opt .group span { padding-inline: 8px; font-variant-numeric: tabular-nums; }
+/* Two that go one under the other are as wide as each other. */
+.reader-opt .group button { flex: 1 0 auto; min-height: max(36px, calc(var(--hit, 0px) - 4px)); color: var(--faint); font-weight: 540; }
+.reader-opt .group button[aria-pressed="true"] { font-weight: 640; }
+.reader-opt .group button:focus-visible { outline-offset: 2px; }
+/* The chapters, which the menu opens over the bar: they roll, as many as they are. */
+.text-reader-panel { max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 100px); overflow-y: auto; --bar-ink: var(--lit); }
+.text-reader-panel[hidden] { display: none; }
+@media (max-width: 680px) { .text-reader-panel { max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 176px); } }
+.text-reader-toc { max-height: 44vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; --bar-ink: var(--lit); }
+.text-reader-toc button { width: 100%; padding: 12px 16px; text-align: left; }
+.text-reader-toc button.current { font-weight: 640; }
+/* Three choices beside their name, in Spanish too, down to 360 px. */
+@media (max-width: 680px) { .reader-opt .group button { padding: 0 8px; } }
+@media (pointer: coarse) {
+  :is(.reader-bar, .text-reader-bar) { padding: 8px 12px; font-size: 14px; }
+  .reader-panel button { min-width: 48px; }
+  .reader-line > button::after { content: ""; position: absolute; inset: calc((var(--ring, 44px) - 48px) / 2); }
+}
+/* Held upright: what is read, how far, and under them what is pressed. */
+@media (max-width: 600px) and (orientation: portrait) {
+  :is(.reader-bar, .text-reader-bar) { display: flex; flex-direction: column; align-items: stretch; justify-content: center; padding: 12px 8px; }
+  .reader-title { margin: 0 16px; }
+  .reader-panel { order: -1; padding: 4px 16px 16px; }
   .reader-line { display: flex; flex-wrap: wrap; align-items: center; }
-  .reader-line > input { order: -1; flex: 1 0 calc(100% - 24px); margin: 0 12px -8px; }
-  .reader-line > button:last-child { margin-right: -4px; } /* its three lines end where the words do */
-  .reader-line > button:not(:has(svg), .reader-letters) { padding: 0 clamp(8px, 5vw - 8px, 16px); } /* all of them in one line, down to 360 px */
-  .reader-line > button:first-child { margin-right: auto; padding-left: 12px; }
-  .reader-panel { padding: 0 12px 12px; }
+  /* What leaves and the volumes beside it at one end, and the rest at the other. */
+  .reader-line > :is(.reader-back, .reader-before, .reader-after):not(:has(+ :is(.reader-before, .reader-after))) { margin-right: auto; }
+  .reader-line > input[type="range"] { order: -1; flex: 1 0 calc(100% - 32px); margin: -8px 16px -4px; }
+}
+/* On its side there is width and no height: one line, as the bar under what is in the hand. */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  :is(.reader-bar, .text-reader-bar) { grid-template-columns: auto auto auto minmax(0, 1fr) minmax(80px, 1fr) repeat(5, auto) auto; padding: 4px 8px; }
+  .reader-title { grid-area: 2 / 4; margin: 0 0 0 8px; }
+  .reader-line > * { grid-row: 2; }
+  .reader-line > input[type="range"] { grid-column: 5; }
+  .reader-line { --after: 6; }
 }
 @media (prefers-reduced-motion: reduce) { .reader, .reader-bar { transition: none !important; } }

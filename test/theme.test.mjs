@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
 import { FAINT, INK, CREAM, isLight, lit, NIGHT, onTheme, PANEL, setTheme, systemSays, themed, themeFrom } from '../src/theme.js'
 
@@ -49,7 +49,7 @@ test('the ground of each theme comes out of the last pass as it is written', asy
   assert.match(shaders, /0\.75 \+ 0\.25 \*/)
   const page = (/** @type {number} */ v) => 1.055 * (v > 0.75 ? 0.75 + 0.25 * (1 - Math.exp(-(v - 0.75) * 2.2)) : v) ** (1 / 2.4) - 0.055
   const out = (/** @type {string} */ css) => lit(css).map((v) => Math.round(page(v) * 255))
-  assert.deepEqual([out(CREAM), out(NIGHT)], [[230, 214, 171], [21, 17, 26]])
+  assert.deepEqual([out(CREAM), out(NIGHT)], [[230, 214, 171], [59, 52, 53]])
 })
 
 test('whoever paints the ground of the page paints the same one', async () => {
@@ -143,4 +143,60 @@ test('each name has its value in dark, and what is read turns over in light', as
   for (const name of names(light)) assert.ok(names(dark).has(name), `${name} has no dark`)
   const same = [...names(dark)].filter((name) => !names(light).has(name))
   assert.deepEqual(same, ['--pink'], 'the brand is the same in both')
+})
+
+/** The rules of a style, each with what it is inside of. @param {string} css @returns {{ of: string, says: string, inside: string }[]} */
+const rulesIn = (css) => {
+  /** @type {{ of: string, says: string, inside: string }[]} */
+  const all = []
+  /** @type {string[]} */
+  const open = []
+  let buffer = ''
+  for (const c of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
+    if (c === '{') open.push(buffer.trim().replace(/\s+/g, ' ')), (buffer = '')
+    else if (c === '}') {
+      const of = open.pop() ?? ''
+      if (!of.startsWith('@')) all.push({ of, says: buffer.trim(), inside: open.join(' ') })
+      buffer = ''
+    } else if (c === ';' && !open.length) buffer = ''
+    else buffer += c
+  }
+  return all
+}
+const PRESSED = [...STYLES, 'web/app/site.css', 'web/find/find.css']
+
+test('what is full has its ground and its letters said together, and no state says one of them alone', async () => {
+  for (const file of PRESSED) {
+    // What is not pressed has no states: what is marked with the mouse, and how many could not be opened.
+    const alone = rulesIn(await styleOf(file)).filter(({ of, says }) => /(^|[;\s])color: var\(--(night|on)\)/.test(says) && !/::selection|\.count$|^\.page \.main b/.test(of))
+      .filter(({ says }) => !/(^|[;\s])color: var\(--(night|on)\) !important/.test(says) || !/background: var\(--(cream|read)\) !important/.test(says))
+    assert.deepEqual(alone.map(({ of, says }) => `${of} { ${says} }`), [], file)
+  }
+})
+
+test('a pointer over something is only for who has one: a telephone takes a finger that has gone for it', async () => {
+  for (const file of PRESSED) {
+    // The bar that rolls a panel is not seen with a finger.
+    const loose = rulesIn(await styleOf(file)).filter(({ of, inside }) => of.includes(':hover') && !of.includes('-webkit-scrollbar') && !/hover: hover/.test(inside))
+    assert.deepEqual(loose.map(({ of }) => of), [], file)
+  }
+})
+
+test('no panel shows the bar of the system: one thin one of the palette, faint until it is used', async () => {
+  const root = new URL('../', import.meta.url)
+  const sheets = []
+  for (const folder of ['public/', 'src/', 'android/web/']) {
+    for (const file of await readdir(new URL(folder, root), { recursive: true })) if (file.endsWith('.css')) sheets.push(folder + file.replaceAll('\\', '/'))
+  }
+  assert.ok(sheets.includes('public/style.css') && sheets.includes('src/reader/text-reader.css'), String(sheets))
+  const read = async (/** @type {string} */ file) => (await readFile(new URL(file, root), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+  // Either of these two takes a box out of the rules below, and gives it the bar of the system, arrows and all.
+  // To hide a bar (`scrollbar-width: none`) shows none.
+  for (const sheet of sheets) assert.ok(!/scrollbar-color|scrollbar-width:\s*(thin|auto)/.test(await read(sheet)), `${sheet} gives a box the bar of the system`)
+  const css = await read('public/style.css')
+  assert.match(css, /\n::-webkit-scrollbar \{ width: 8px; height: 8px; \}/)
+  assert.match(css, /\n::-webkit-scrollbar-track, ::-webkit-scrollbar-corner \{ background: none; \}/)
+  const alpha = (/** @type {string} */ selector) => Number(new RegExp(`\\n${selector} \\{[^}]*rgb\\(var\\(--bar-ink, var\\(--ink\\)\\) / ([0-9.]+)\\)`).exec(css)?.[1])
+  const [rest, over] = [alpha('::-webkit-scrollbar-thumb'), alpha(':hover::-webkit-scrollbar-thumb')]
+  assert.ok(rest > 0 && rest <= 0.2 && over > rest, `at rest ${rest}, under the pointer ${over}`)
 })

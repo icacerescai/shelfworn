@@ -12,6 +12,12 @@ const FOOT = 6.2
 const TALLEST = {
   skewed: { tall: 14.6, stands: 0 }, wave: { tall: 14.6, stands: 0 }, shelf: { tall: 15.2, stands: 1 }, crate: { tall: 15.4, stands: 1 }, floor: { tall: 13, stands: 0 }
 }
+/** From how far under the middle of a case's place to how far over it the tallest volume reaches in a view, in centimetres. @param {string} view @returns {[number, number]} */
+export function tallestIn(view) {
+  const { tall, stands } = TALLEST[view]
+  const up = (tall / 2 - FOOT) * stands
+  return [up - tall / 2, up + tall / 2]
+}
 /** A manga is not as much smaller than a comic as it really is, or its cover would not be seen. */
 const SMALLER = 0.88
 /** Maximum turn toward the viewer in the Shelf view (radians) for thin volumes whose spines carry no name. */
@@ -40,9 +46,6 @@ export function standing(m, mix) {
   const turn = (m.spineSide * shelfTurn(m) * share(mix, (v) => (v.spines ? 1 : 0))) || 0
   return { scale: [k, k, k], up: (tall / 2 - FOOT) * share(mix, (v) => TALLEST[v.id]?.stands ?? 0), turn }
 }
-
-/** True physical thickness in centimetres (kept for callers expecting the shelf spine thickness). @param {VolumeMetrics} m */
-export const thickInRow = (m) => m.thickness
 
 /**
  * Smoothly settles a volume's displayed thickness (cm) toward its real target thickness without a jump

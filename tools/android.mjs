@@ -5,14 +5,12 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { UPRIGHT } from '../src/layouts.js'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
-import { FOLDER, INSETS, openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { FOLDER, openPhone, wait } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, discs: { type: 'string', default: '40' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { page, phone, port, lookups, wrong, tellPage, close } = await openPhone({ gpu: values.gpu, discs: Number(values.discs) })
 
@@ -79,40 +77,29 @@ try {
   assert.equal(phone.heard.at(-1), 'leave')
   ok('the first time it asks for a folder, with lookups off, and Back leaves')
 
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await shown()
   assert.deepEqual(phone.kept, [FOLDER])
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length), Number(values.discs))
   await wait(1200)
   await shot('shelf')
-  const inWay = await page.evaluate(({ top, bottom }) => ['#views', '#more', '#help-button'].filter((id) => {
+  // The app's page has nothing of Android's over it: what is pressed has only to be in it.
+  const inWay = await page.evaluate(() => ['#views', '#surprise', '#more'].filter((id) => {
     const r = /** @type {Element} */ (document.querySelector(id)).getBoundingClientRect()
-    return r.top < top || r.bottom > innerHeight - bottom || r.left < 0 || r.right > innerWidth
-  }), INSETS)
-  assert.deepEqual(inWay, [], 'under the bars')
-  const helpBox = await page.$eval('#help-button', (e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height } })
-  assert.ok(helpBox.width >= 48 && helpBox.height >= 48, `help trigger is at least 48dp on phone (${JSON.stringify(helpBox)})`)
+    return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth
+  }))
+  assert.deepEqual(inWay, [], 'out of the screen')
+  const menuBox = await page.$eval('#more', (e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height } })
+  assert.ok(menuBox.width >= 48 && menuBox.height >= 48, `the button of the menu is at least 48dp on phone (${JSON.stringify(menuBox)})`)
   assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), false, 'first-run tutorial appears once discs load')
   await page.tap('#tutorial .tut-skip')
   await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden)
-  ok(`${values.discs} discs of a chosen folder are on the shelf, tutorial skips cleanly, and the controls keep clear of the bars`)
+  ok(`${values.discs} discs of a chosen folder are on the shelf, tutorial skips cleanly, and the controls are all on the screen`)
 
-  /** What says how to bring the controls, and whether they are there. */
-  const hint = () => page.evaluate(() => {
-    const e = /** @type {HTMLElement} */ (document.getElementById('hint'))
-    const r = e.getBoundingClientRect()
-    return { says: e.hidden || Number(getComputedStyle(e).opacity) < 0.5 ? '' : e.textContent, low: innerHeight - r.bottom, inside: r.left >= 0 && r.right <= innerWidth, bar: !document.body.matches('.quiet') }
-  })
+  const bar = () => page.evaluate(() => !document.body.matches('.quiet'))
   await page.waitForFunction(() => document.body.matches('.quiet'), { timeout: 20000 })
   await wait(700)
-  // It comes little by little, and a machine that stops for a moment is late with it.
-  for (let i = 0; i < 25 && !(await hint()).says; i++) await wait(200)
-  const told = await hint()
-  assert.match(told.says ?? '', /bottom edge/, 'the first time nothing says how to bring the controls')
-  assert.ok(told.inside && told.low >= INSETS.bottom, 'the line is under the bars')
-  await shot('hint')
+  assert.equal(await page.$('#hint'), null, 'a line says how to bring the controls, and any touch does')
   // A case under the finger, as there may be.
   const low = await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
@@ -122,12 +109,11 @@ try {
   assert.ok(low.x >= 0, 'no case comes down to the bottom edge')
   await page.touchscreen.tap(low.x, low.y)
   await wait(500)
-  assert.deepEqual(await hint().then(({ says, bar }) => ({ says, bar })), { says: '', bar: true })
+  assert.equal(await bar(), true, 'a tap on the bottom edge did not bring the controls')
   assert.equal((await state()).out, false, 'a tap on the bottom edge took a disc out')
   await page.waitForFunction(() => document.body.matches('.quiet'), { timeout: 20000 })
   await wait(700)
-  assert.equal((await hint()).says, '', 'the line comes back')
-  ok('the first time a line says how to bring the controls, a tap on the bottom edge does, and the line is gone')
+  ok('no line says how to bring the controls, and a tap on the bottom edge is only for them')
 
   const from = await until((s) => Number.isInteger(s.goal), 'the shelf rests')
   const finger = await page.touchscreen.touchStart(360, 420)
@@ -149,6 +135,7 @@ try {
   // Drawn by the processor there are six pictures a second, too few to tell a throw from a push.
   assert.ok(flown.goal >= slow.goal + (values.gpu ? 3 : 1), `thrown from ${slow.goal}, it stopped at ${flown.goal}`)
   await wait(900)
+  const framed = (await state()).zoom
   const [a, b] = [await page.touchscreen.touchStart(170, 420), await page.touchscreen.touchStart(220, 420)]
   for (let i = 1; i <= 12; i++) {
     await a.move(170 - i * 6, 420)
@@ -157,47 +144,54 @@ try {
   }
   await a.end()
   await b.end()
-  const close = await until((s) => s.zoom > 1.3, 'two fingers bring it closer')
-  assert.ok(close.zoom <= 3.5, 'the phone pinch went past its stop')
-  assert.equal(close.out, false, 'two fingers took a disc out')
-  await pressBack()
-  await until((s) => s.zoom === UPRIGHT, 'Back leaves the zoom')
   await wait(900)
-  ok('one finger goes along the shelf and throws it, two bring it closer, and Back undoes it')
+  const pinched = await state()
+  assert.equal(pinched.zoom, framed, 'two fingers changed the size of the shelf')
+  assert.equal(pinched.out, false, 'two fingers took a disc out')
+  ok('one finger goes along the shelf and throws it, and two leave its size as it is')
 
   const at = await front()
   await page.touchscreen.tap(at.x, at.y)
   await until((s) => s.out && s.list === 9, 'a tap takes a disc out')
   await wait(1300)
   await shot('out')
-  await page.touchscreen.tap(196, 400)
-  await until((s) => s.open === 1, 'another opens it')
   // The buttons themselves animate while they fade. Count only the case.
-  await page.waitForFunction(() => {
+  const buttonsGone = () => page.waitForFunction(() => {
     const { cds } = /** @type {any} */ (window)
     return !cds.hud.shown() && !cds.glass.changing()
   })
-  // Across the lid, below the hinge. On a tall phone the lower edge used to reach
-  // the hidden controls after a few degrees, rejecting every move after that.
   const drawn = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  const turnLid = async (/** @type {number} */ left, /** @type {number} */ y) => {
-    await page.evaluate(startTurn)
-    const swipe = await page.touchscreen.touchStart(left, y)
+  const swipe = async (/** @type {number} */ left, /** @type {number} */ y) => {
+    const finger = await page.touchscreen.touchStart(left, y)
     for (let x = left + 20; x <= left + 160; x += 20) {
-      await swipe.move(x, y)
+      await finger.move(x, y)
       await drawn()
     }
-    await swipe.end()
+    await finger.end()
+  }
+  // Shut, it goes round with the finger.
+  const turnCase = async (left = 118, y = 400) => {
+    await page.evaluate(startTurn)
+    await swipe(left, y)
     const turn = await page.evaluate(() => /** @type {any} */ (window).finishTurn())
-    assert.ok(turn.rotation > 1 && turn.poses >= 7, `the open case stopped following the finger: ${JSON.stringify(turn)}`)
+    assert.ok(turn.rotation > 1 && turn.poses >= 7, `the case stopped following the finger: ${JSON.stringify(turn)}`)
     await drawn()
     return turn
   }
-  let turn = await turnLid(118, 511)
+  await buttonsGone()
+  let turn = await turnCase()
   // The page looks for new discs now and then, and its buttons draw for a moment: a turn that was all under that says nothing.
-  for (let n = 0; turn.own < 4 && n < 4; n++) turn = await turnLid(118, 511)
+  for (let n = 0; turn.own < 4 && n < 4; n++) turn = await turnCase()
   assert.ok(turn.own >= 4 && turn.again <= 2, `the held case kept drawing: ${JSON.stringify(turn)}`)
-  assert.ok(turn.printed, `the tracks remain printed during the turn: ${JSON.stringify(turn)}`)
+  await page.touchscreen.tap(196, 400)
+  await until((s) => s.open === 1, 'another opens it')
+  // With it open they stay, and are still once they have come.
+  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.hud.shown() && !cds.glass.changing() })
+  // Open, a finger across its lid moves nothing, and does nothing else.
+  const lies = () => page.evaluate(() => { const { yaw, pitch, opening } = /** @type {any} */ (window).cds.state.chosen; return { yaw, pitch, opening } })
+  await swipe(118, 511)
+  await wait(300)
+  assert.deepEqual([await lies(), phone.playing], [{ yaw: 0, pitch: 0, opening: true }, false], 'a finger across the open case moved it, shut it or played')
   await pressPlay()
   await until(() => phone.playing && phone.artwork?.length > 100, 'it plays')
   if (phone.songs.length !== 9) {
@@ -208,7 +202,7 @@ try {
   assert.equal(phone.songs[0].path.startsWith(FOLDER), true)
   await wait(1200)
   await shot('playing')
-  assert.ok(await page.evaluate(() => document.querySelector('#play span')?.textContent === 'Pause'))
+  assert.ok(await page.evaluate(() => document.querySelector('#play')?.getAttribute('aria-label') === 'Pause'))
   ok('a tap takes a disc out, another opens it, and it plays its nine songs with its cover')
 
   await pressPlay()
@@ -247,7 +241,7 @@ try {
   const turned = await discNow(page)
   assert.ok(turned.scratching && turned.yaw === before.yaw, JSON.stringify(turned))
   assert.ok(Math.cos(turned.spin - before.spin) < -0.9 || Math.abs(turned.at - before.at) > 0.5, 'the picture does not follow')
-  // Another finger comes: nobody holds the disc any more, and the two bring it all closer.
+  // Another finger comes: nobody holds the disc any more, and the open case stays its size.
   const other = await page.touchscreen.touchStart(beside.x, beside.y)
   await until(() => !phone.held, 'two fingers let the disc go')
   const grabs = phone.heard.filter((o) => o === 'grab').length
@@ -257,10 +251,9 @@ try {
   }
   await other.end()
   await dj.end()
-  await until((s) => s.zoom !== 1, 'two fingers zoom over the disc')
+  await wait(600)
+  assert.equal((await state()).zoom, 1, 'two fingers brought an open case closer')
   assert.ok(phone.playing)
-  await pressBack()
-  await until((s) => s.zoom === 1 && s.opening, 'Back leaves the zoom')
   await wait(900)
   const rests = await discNow(page)
   const aside2 = await page.touchscreen.touchStart(beside.x, beside.y)
@@ -268,7 +261,7 @@ try {
     await aside2.move(beside.x + i * 8, beside.y)
     await drawn()
   }
-  assert.ok(Math.abs((await discNow(page)).yaw - rests.yaw) > 0.05, 'beside the disc the case does not turn')
+  assert.equal((await discNow(page)).yaw, rests.yaw, 'a finger beside the disc turned the open case')
   await aside2.end()
   assert.equal(phone.heard.filter((o) => o === 'grab').length, grabs, 'the case took the disc with it')
   // It is close to the start of the song, and is turned back over it: the one before, under the same finger.
@@ -294,7 +287,7 @@ try {
   phone.move({ index: song, at: 0 })
   await wait(900)
   await shot('turned')
-  ok('a finger turns the disc that plays, 1.8 seconds each turn, over to the song before it, and feels it turn back; beside it the case turns, and two fingers zoom')
+  ok('a finger turns the disc that plays, 1.8 seconds each turn, over to the song before it, and feels it turn back; two fingers let it go and leave the open case as it is')
 
   // A tap as a thumb gives it: it rolls a little, and takes its time.
   const cdp = await page.createCDPSession()
@@ -308,32 +301,22 @@ try {
     await until(() => phone.playing === plays, `a tap on the disc ${plays ? 'plays it again' : 'pauses it'}`)
     await page.waitForFunction((p) => /** @type {any} */ (window).cds.now.playing === p, {}, plays)
   }
-  ok('a tap on the disc pauses it, and another one plays it')
+  await wait(900)
+  assert.equal(await page.$eval('#waits', (e) => e.classList.contains('on')), false, 'it sounds, and the page says that it is opening')
+  ok('a tap on the disc pauses it, and another one plays it, and nothing says that it is on its way')
 
-  // The ring round the disc: found as a finger would, by trying.
+  // The place in the song is in the bar, and a finger takes it there.
   await page.touchscreen.tap(8, 700)
-  const ring = await page.evaluate(() => {
-    const { cds } = /** @type {any} */ (window)
-    /** @type {{ x: number, y: number } | undefined} */
-    let from
-    /** @type {{ x: number, y: number } | undefined} */
-    let to
-    for (let y = 60; y < innerHeight - 60; y += 4) for (let x = 4; x < innerWidth; x += 4) {
-      const r = cds.stage.roundDisc(cds.placed()[0], x, y, 0)
-      if (!r?.near || Math.abs(r.radius - 0.96) > 0.02) continue // from its inner side, over the rim of the disc
-      if (r.turn > 0.38 && r.turn < 0.42) from ??= { x, y }
-      if (r.turn > 0.52 && r.turn < 0.56) to ??= { x, y }
-    }
-    return from && to ? { from, to } : null
-  })
-  assert.ok(ring, 'there is no ring to take')
-  // At the first touch: nothing has to be woken up before.
-  const thumb = await page.touchscreen.touchStart(ring.from.x, ring.from.y)
-  for (let i = 1; i <= 8; i++) await thumb.move(ring.from.x + ((ring.to.x - ring.from.x) * i) / 8, ring.from.y + ((ring.to.y - ring.from.y) * i) / 8)
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(20000))
+  await wait(400)
+  const line = await page.$eval('#place', (e) => { const r = e.getBoundingClientRect(); return { left: r.left + 12, width: r.width - 24, y: r.top + r.height / 2 } })
+  const thumb = await page.touchscreen.touchStart(line.left + line.width * 0.2, line.y)
+  for (let i = 1; i <= 8; i++) await thumb.move(line.left + line.width * (0.2 + (0.3 * i) / 8), line.y)
   await thumb.end()
-  await until(() => phone.heard.includes('seek'), 'the ring takes the song')
-  assert.ok(phone.place() > 60 && phone.place() < 125, `it went to ${phone.place()}`)
-  ok(`the ring takes the song to ${Math.round(phone.place())} of 180 seconds`)
+  await until(() => phone.heard.includes('seek'), 'the bar takes the song')
+  assert.ok(phone.place() > 75 && phone.place() < 105, `it went to ${phone.place()}`)
+  assert.equal(await page.$eval('#loud', (e) => e.getClientRects().length), 0, 'the volume is for the buttons of the telephone, and not in the bar')
+  ok(`the bar takes the song to ${Math.round(phone.place())} of 180 seconds`)
 
   phone.move({ index: 0, at: 9 })
   await pressBack()
@@ -433,15 +416,14 @@ try {
   await until((s) => s.out && s.list > 0, 'out, on its side')
   await wait(1200)
   await shot('landscape-out')
+  // On its side the controls can overlap the case even at rest. It is turned while they are visible.
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(10000))
+  await wait(600)
+  await turnCase(345, 170)
   await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
   await until((s) => s.open > 0.98, 'open, on its side')
   await wait(600)
   await shot('landscape-open')
-  // On its side the controls can overlap the lid even at rest. Turn it while
-  // they are visible, keeping the finger to the left of the playing disc.
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(10000))
-  await wait(600)
-  await turnLid(203, 196)
   await pressWords()
   await wait(1600)
   await shot('landscape-words')

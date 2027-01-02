@@ -3,18 +3,25 @@ import { focusNext } from './controller-input.js'
 
 /** @param {string} id */
 export function controllerLabels(id) {
-  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', menu: 'Options' }
+  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', top: '△', menu: 'Options' }
   // Windows says of an Xbox pad that it is one, or how it speaks, and not who made it.
-  if (/045e|xbox|xinput/i.test(id)) return { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', menu: '≡' }
-  return { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', menu: 'Menu' }
+  if (/045e|xbox|xinput/i.test(id)) return { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', top: 'Y', menu: '≡' }
+  return { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', top: '4', menu: 'Menu' }
 }
 
 /** Drawn here, in a square of 24. @type {Record<string, string>} */
 const ICONS = {
+  // What stands where a cover is not: a disc, a comic of panels, and the book below.
+  note: 'M9.25 17.5a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0zM9.25 17.5V4c.6 3 4.6 3.3 4.6 7',
+  disc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  comic: 'M5 4h14v16H5zM5 11h14M12 11v9',
   menu: 'M4 7h16M4 12h16M4 17h16',
   help: 'M9.1 9a3.1 3.1 0 0 1 5.9 1.2c0 2.1-3 2.5-3 4.3M12 18.2h.01',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.2 15.2 20 20',
   close: 'M6 6l12 12M18 6L6 18',
   before: 'M18 6v12l-9-6zM6 6v12', after: 'M6 6v12l9-6zM18 6v12', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8.5 5.5v13M15.5 5.5v13',
+  // Another volume: a book with its spine, and the side it is at. A song has the sign of a player.
+  volumeBefore: 'M10.5 4.5h9v15h-9zM13.5 4.5v15M6.5 8.5L3 12l3.5 3.5', volumeAfter: 'M4.5 4.5h9v15h-9zM7.5 4.5v15M17.5 8.5L21 12l-3.5 3.5',
   locate: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM12 2v3M12 19v3M2 12h3M19 12h3',
   loud: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11', mute: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4',
@@ -29,6 +36,11 @@ const ICONS = {
   // Two ways: from one shelf to the other.
   move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
+  // The buttons of a controller, each in the middle of its square. The triangle by its weight: its corners are on a circle about
+  // the middle, so that its middle of mass is there. By its box it would look as if it had dropped.
+  padCross: 'M8 8l8 8M16 8l-8 8', padRing: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z', padSquare: 'M7.5 7.5h9v9h-9z', padTriangle: 'M12 5.75l5.41 9.375H6.59z',
+  padA: 'M8 17l4-10 4 10M9.6 13.5h4.8', padB: 'M8.75 7v10M8.75 7h3.5a2.5 2.5 0 0 1 0 5h-3.5M8.75 12h4a2.5 2.5 0 0 1 0 5h-4', padX: 'M8.5 7l7 10M15.5 7l-7 10', padY: 'M8 7l4 5.5L16 7M12 12.5V17',
+  pad1: 'M10.75 9.5L13.25 7v10', pad2: 'M8.5 9.5a3.5 2.5 0 0 1 7 0c0 2.5-7 4.5-7 7.5h7', pad3: 'M8.5 7h7L12 11a3.5 3 0 1 1-3.5 4', pad4: 'M14 17V7l-6 7h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0',
   still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
   lyrics: 'M4 6h16M4 10.7h11M4 15.4h14M4 20h7',
@@ -41,11 +53,15 @@ const ICONS = {
   update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
   support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  chapters: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   chevL: 'M15 6l-6 6 6 6',
   // A die, its five dots as rings small enough to be seen as dots.
   surprise: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M12.5 12a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M9 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0'
 }
 const SOLID = ['play', 'before', 'after']
+/** The music while something else is in the hand: a note, and small at its foot what a press does. A play alone would be that of a voice that reads. */
+const MUSIC = { play: 'M15.5 14v6.5l5.25-3.25z', pause: 'M16.5 14.25v6M20.25 14.25v6' }
 /** @param {string} name */
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -55,6 +71,16 @@ export function icon(name) {
   path.setAttribute('d', ICONS[name])
   svg.classList.toggle('solid-icon', SOLID.includes(name))
   return svg
+}
+/** That sign, and `does`, which changes what it says a press does. The drawing itself stays: a finger may be on it, and one taken away under it is no press. */
+export function musicSign() {
+  const svg = icon('note')
+  const small = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  svg.append(small)
+  return { svg, does(/** @type {'play' | 'pause'} */ to) {
+    small.setAttribute('d', MUSIC[to])
+    small.setAttribute('fill', to === 'play' ? 'currentColor' : 'none')
+  } }
 }
 /** Minutes and seconds, and hours from one on: 3:45, 1:02:33. @param {number} s in seconds */
 export const clock = (s) => {
@@ -113,6 +139,34 @@ export function underFinger(e) {
   return e
 }
 
+/** What a wheel changes with each pixel: a notch of 100 is 5 in 100, as a key. */
+const TURNED = 0.0005
+/** Milliseconds without the wheel after which it is another turn of it. */
+const APART = 250
+/** Pixels the pointer goes when it is taken somewhere: a hand that rolls the wheel shakes it by less. */
+const TAKEN = 8
+/**
+ * The wheel over the control of the volume, and over nothing else, moves it, and only where the pointer was taken to it. A panel
+ * that rolls brings the control under a pointer that is still, and however slow its notches come, they go on being for the panel.
+ * @param {HTMLElement} e @param {(by: number) => void} act @param {EventTarget} [all] where the wheel is heard
+ */
+export function turnedOver(e, act, all = globalThis) {
+  let last = -Infinity
+  let mine = false
+  /** @type {{ x: number, y: number } | null} where the wheel last was for something else */
+  let other = null
+  all.addEventListener('wheel', (event) => {
+    const { target, deltaX, deltaY, deltaMode, ctrlKey, timeStamp, clientX: x, clientY: y } = /** @type {WheelEvent} */ (event)
+    const inside = e.contains(/** @type {Node | null} */ (target))
+    if (timeStamp - last > APART) mine = inside && (!other || Math.hypot(x - other.x, y - other.y) > TAKEN)
+    last = timeStamp
+    if (!inside || !mine) other = { x, y }
+    if (!inside || !mine || ctrlKey) return
+    event.preventDefault()
+    act(-(Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : -deltaX) * (deltaMode ? 30 : 1) * TURNED)
+  }, { passive: false, capture: true })
+}
+
 /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {string} [cls] @param {...Node} inside */
 export const make = (tag, cls = '', ...inside) => {
   const e = document.createElement(tag)
@@ -146,6 +200,25 @@ export const choice = (keys, act) => {
 export const say = (e, text) => {
   const target = e.matches('.choice button') ? e.firstElementChild ?? e : e
   if (target.textContent !== text) target.textContent = text
+}
+/** The buttons that have a drawing of their own; the others are said with their letters. @type {Record<string, string>} */
+const GLYPHS = { '✕': 'padCross', '○': 'padRing', '□': 'padSquare', '△': 'padTriangle', A: 'padA', B: 'padB', X: 'padX', Y: 'padY', 1: 'pad1', 2: 'pad2', 3: 'pad3', 4: 'pad4' }
+/** A button of a controller, drawn in its circle. Its name stays as its words. @param {string} name @returns {Node | string} */
+export function padGlyph(name) {
+  if (!GLYPHS[name]) return name
+  const said = make('span')
+  said.textContent = name
+  return make('span', 'pad-glyph', icon(GLYPHS[name]), said)
+}
+/**
+ * Says a line with the controller's buttons in it, `{accept}` and the like, each of those that have one with its drawing.
+ * @param {Element} e @param {string} line @param {Record<string, string>} buttons
+ */
+export function sayButtons(e, line, buttons) {
+  const named = (/** @type {string} */ part) => part.replace(/\{(\w+)\}/g, (all, key) => buttons[key] ?? all)
+  const parts = line.split(/\{(accept|back|play|top)\}/)
+  if (e.textContent === named(line) && (parts.length === 1 || e.firstElementChild)) return
+  e.replaceChildren(...parts.map((part, i) => (i % 2 ? padGlyph(buttons[part]) : named(part))))
 }
 /** @param {Element} e @param {string} name @param {string} value */
 export const mark = (e, name, value) => {

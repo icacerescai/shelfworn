@@ -1,5 +1,6 @@
 // What the views are made of. Pure: no WebGL here, so node --test can check it.
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
+import { TURNED } from '../tray.js'
 
 /** @typedef {{ position: import('three').Vector3, quaternion: Quaternion }} Pose */
 /**
@@ -7,7 +8,8 @@ import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
  * and which row it is in when that does not come from the offset. `wider`: how many times more than at normal size is
  * seen, 1 if nothing is said: what ends out of the picture ends that much farther. `rtl`: a volume read from right to left.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean }} Which
+ * `tall`: the window is much taller than wide.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, tall?: boolean }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
@@ -32,7 +34,7 @@ import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
  *   rows?: number,
  *   guide?: Spot[],
  *   whole?: boolean,
- *   across?: number,
+ *   alone?: boolean,
  *   deep?: number,
  * }} View
  *   `fov`: the lens, its vertical angle; `reach`: cases drawn before and after the one in focus, past
@@ -42,8 +44,8 @@ import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
  *   the cases' top walls hold back their light; `rows`: they lie in rows of this
  *   many, and are gone over both ways
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
- *   case in focus is seen from side to side on a phone too, from further back; `across`: its rows end, this far to each
- *   side of the middle for each centimetre of distance: a window is not made to see past it; `deep`: its row goes away from the eye: more cases
+ *   case in focus is seen from side to side in a tall window too, from further back; `alone`: it shows one thing at a
+ *   time, which fills what is free of the window; `deep`: its row goes away from the eye: more cases
  *   each side, beyond the share of what more is seen, for each time more
  */
 
@@ -105,30 +107,36 @@ export function along(values, first, o) {
  */
 /** An open pair, the case and its lid, in the case's own centimetres. */
 const PAIR = { left: -19.8, right: 7.1, high: 6.25, back: -0.63, front: 0.63 }
-/** The rim of the disc on the tray that hangs from the spine of a case of two, where that tray stands with one disc sounding or the other: nearer the eye, and so seen larger. */
-const HUNG = [0.33, 0.5].flatMap((swing) => Array.from({ length: 16 }, (_, i) => {
-  const [hinge, disc, radius] = [-6.35, 0.73, 5.65]
-  const [turn, away] = [(i / 8) * Math.PI, disc - hinge + radius * Math.cos((i / 8) * Math.PI)]
-  return new Vector3(hinge + away * Math.cos(swing * Math.PI), radius * Math.sin(turn), away * Math.sin(swing * Math.PI))
+/** The same shut: the case alone. */
+export const CASE = { ...PAIR, left: -7.1 }
+/** A point of the first tray of a case of two, turned so far about the spine. @param {number} away from the spine @param {number} y @param {number} swing in half turns */
+const onTray = (away, y, swing) => new Vector3(-6.35 + away * Math.cos(swing * Math.PI), y, away * Math.sin(swing * Math.PI))
+/** The rim of the disc on that tray, where it stands with the first CD in view and upright on its way to the lid: nearer the eye, and so seen larger. */
+const HUNG = [TURNED[0], 0.5].flatMap((swing) => Array.from({ length: 16 }, (_, i) => {
+  const [turn, radius] = [(i / 8) * Math.PI, 5.65]
+  return onTray(7.08 + radius * Math.cos(turn), radius * Math.sin(turn), swing)
 }))
+/** The far edge of the tray itself where it stands: clear plastic, which may come nearer to the sides of the window than what is read. */
+const PLATE = [-6.04, 6.04].map((y) => onTray(13.3, y, TURNED[0]))
 
 /**
  * How much a lens has to see, and how high the open pair has to be, for it to be as large as what is free of the window lets it.
  * @param {Free} free @param {number} aspect the window's width over its height
  * @param {{ position: [number, number, number], quaternion: Quaternion, pivot: number }} pose where it is and how it is turned, its height apart
- * @param {boolean} [two] whether it is a case of two discs
+ * @param {{ two?: boolean, box?: typeof PAIR, least?: number }} [what] `two`: whether it is a case of two discs; `box`: what has to be seen, the open pair if not said; `least`: how much the lens sees at the least
  * @returns {{ half: number, y: number }} `half`: what the lens sees above its middle, a centimetre away; `y`: in centimetres
  */
-export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , z], quaternion, pivot }, two = false) {
+export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , z], quaternion, pivot }, { two = false, box = PAIR, least = 0 } = {}) {
   const [high, low] = [1 - 2 * (top + air), 1 - 2 * (bottom - air)]
-  const corners = [PAIR.left, PAIR.right].flatMap((a) => [-PAIR.high, PAIR.high].flatMap((b) => [PAIR.back, PAIR.front].map((c) => new Vector3(a + pivot, b, c).applyQuaternion(quaternion))))
-  const hung = two ? HUNG.map((p) => p.clone().setX(p.x + pivot).applyQuaternion(quaternion)) : []
+  const corners = [box.left, box.right].flatMap((a) => [-box.high, box.high].flatMap((b) => [box.back, box.front].map((c) => new Vector3(a + pivot, b, c).applyQuaternion(quaternion))))
+  const [hung, plate] = [HUNG, PLATE].map((points) => (two ? points.map((p) => p.clone().setX(p.x + pivot).applyQuaternion(quaternion)) : []))
   let [half, y] = [1, 0]
   // Higher or lower its near and far ends are seen otherwise, by little: it settles at once.
   for (let i = 0; i < 6; i++) {
-    const [ups, asides] = [corners.map((c) => (c.y + y) / -(c.z + z)), [...corners, ...hung].map((c) => Math.abs(c.x + x) / -(c.z + z))]
+    const aside = (/** @type {Vector3} */ c) => Math.abs(c.x + x) / -(c.z + z)
+    const [ups, asides] = [[...corners, ...plate].map((c) => (c.y + y) / -(c.z + z)), [...corners, ...hung].map(aside)]
     const [up, down] = [Math.max(...ups), Math.min(...ups)]
-    half = Math.max((up - down) / (high - low), Math.max(...asides) / (aspect * across))
+    half = Math.max(least, (up - down) / (high - low), Math.max(...asides) / (aspect * across), Math.max(0, ...plate.map(aside)) / (aspect - 2 * air))
     y += (((high + low) / 2) * half - (up + down) / 2) * -z
   }
   return { half, y }

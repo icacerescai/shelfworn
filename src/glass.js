@@ -4,17 +4,20 @@
 // there is nothing to see. What is read on it is the page's, with a fine shadow of its own (style.css), so
 // that the glass can stay light. Nothing outside its shape changes: the discs are what is looked at.
 import { ROOM } from './shaders.js'
-import { isLight, LINE, onTheme, PANEL, parts } from './theme.js'
+import { BOARD, CREAM, isLight, LINE, NIGHT, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #pages, .web-round'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #pages, #search-panel .search-field, #search-panel .key, #loudness:not([popover]), #close-up :is(#back, #row-menu), .web-round'
+/** What is solid under those that are set in it: nothing is seen through. */
+const SOLID = '#close-up:not(.of-left)'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
 
 /** How wide the edge is, in the page's pixels; how far it takes what is behind, in edges; how much of the room it gives back. */
 const [DEEP, BEND, SHINE] = [5, 1.5, 1.2]
-/** How much of what is behind the middle takes away, by day and by night: with it a word is read over a white cover without its shade too (tools/legible.mjs). */
-const SMOKE = { light: 0.8, dark: 0.6 }
+/** How much of the middle is of the panels' own colour, by day and by night: with it a word is read over any cover without its shade too (tools/legible.mjs). */
+const SMOKE = 0.8
+const CLEARER = 0.3 // of what is set in a solid one: as smoked as that one is, nothing would tell it
 /** A colour of the page as the card writes it. @param {string} css */
 const flat = (css) => `vec3(${parts(css).map((v) => v.toFixed(4)).join(', ')})`
 
@@ -29,6 +32,7 @@ ${ROOM.fragmentShader.split('void main')[0].replace('varying vec3 vWay;', '')}
 uniform sampler2D uNear;
 uniform vec2 uSize;    // of the picture, in pixels
 uniform vec4 uBox;     // middle and half size
+uniform float uSet;    // whether it is set in a solid one: then what is behind both is seen through all of it
 uniform vec4 uShape;   // radius, how wide the edge is, how much there is of the piece, how smoked it is
 uniform vec2 uLean;
 out vec4 colour;
@@ -42,15 +46,19 @@ void main() {
   vec3 c = vec3(0);
   float there = 0.0;
 #ifndef CLEAR
-  if (t > 0.0) {
+  if (t > 0.0 || uSet > 0.0) {
     // The edge is round, as a drop's: the nearer its end, the further inside it looks.
     vec2 off = way * uShape.y * ${BEND.toFixed(2)} * (1.0 - sqrt(1.0 - 0.98 * t * t));
-    there = smoothstep(0.0, 0.3, t);
+    there = max(smoothstep(0.0, 0.3, t), uSet);
     c = texture(uNear, (gl_FragCoord.xy - off) / uSize).rgb * there;
   }
+#else
+  c = ${flat(byDay ? CREAM : NIGHT)} * uSet;
+  there = uSet;
 #endif
   c *= 1.0 - uShape.w;
-${byDay ? `  c += ${flat(PANEL)} * (there + (1.0 - there)) * uShape.w;\n` : ''}  there += (1.0 - there) * uShape.w;
+  c += ${flat(byDay ? PANEL : BOARD)} * (there + (1.0 - there)) * uShape.w;
+  there += (1.0 - there) * uShape.w;
   if (t > 0.0) {
     vec3 eye = normalize(vec3((gl_FragCoord.xy / uSize - 0.5) * vec2(0.5, 0.3), -1.0));
     float s = min(0.985, t * t * t);
@@ -65,7 +73,9 @@ ${byDay ? `  c += ${flat(PANEL)} * (there + (1.0 - there)) * uShape.w;\n` : ''} 
 #endif
     c += min(part * lit * ${SHINE.toFixed(2)}, 0.85) * smoothstep(0.0, 0.15, t);
   }
-${byDay ? `  float rim = smoothstep(-2.2, -0.8, d);\n  c = mix(c, ${flat(LINE)}, rim); there = mix(there, 1.0, rim);\n` : ''}  colour = vec4(c, there) * clamp(0.5 - d, 0.0, 1.0) * uShape.z;
+  float rim = smoothstep(-2.2, -0.8, d);
+  c = mix(c, ${flat(byDay ? LINE : SEAM)}, rim); there = mix(there, 1.0, rim);
+  colour = vec4(c, there) * clamp(0.5 - d, 0.0, 1.0) * uShape.z;
 }`
 
 /**
@@ -120,7 +130,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     }
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'glass')
-    return { program, at: Object.fromEntries(['uNear', 'uSize', 'uBox', 'uShape', 'uLean'].map((name) => [name, gl.getUniformLocation(program, name)])), none: gl.createVertexArray(), ...copies() }
+    return { program, at: Object.fromEntries(['uNear', 'uSize', 'uBox', 'uShape', 'uSet', 'uLean'].map((name) => [name, gl.getUniformLocation(program, name)])), none: gl.createVertexArray(), ...copies() }
   }
   // The card was taken away: with it, all that was made.
   renderer.domElement.addEventListener('webglcontextlost', () => {
@@ -140,7 +150,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     stir()
   })
 
-  const hidden = () => document.body.classList.contains('quiet') && performance.now() > until && !document.querySelector('dialog[open], #note.on')
+  const hidden = () => document.body.classList.contains('quiet') && performance.now() > until && !document.querySelector('dialog[open], #note.on, #loudness.on')
   /** Something of it comes, goes or changes: the picture has to follow for a moment. */
   function stir() {
     until = performance.now() + SETTLES
@@ -156,7 +166,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     })
   ]
   // What opens over the controls, or needs their room, changes their opacity (style.css): some of it comes to the page later.
-  const watched = `${PIECES}, #close-up, #menu, #help, #lyrics, #settings, #music, #stuck`
+  const watched = `${PIECES}, #close-up, #menu, #search-panel, #help, #lyrics, #settings, #music, #stuck`
   const watch = (/** @type {Element} */ e) => {
     states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)
@@ -181,14 +191,15 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       const r = e.classList.contains('word') ? null : e.getBoundingClientRect()
       if (!r?.width) return []
       const { opacity, visibility, borderTopLeftRadius } = getComputedStyle(e)
-      const within = e.parentElement?.id === 'close-up' ? e.parentElement : null
-      const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (within ? Number(getComputedStyle(within).opacity) : 1)
+      // What is set in another comes and goes with it.
+      const bed = e.parentElement?.closest(PIECES)
+      const there = visibility === 'hidden' ? 0 : Number(opacity) * (bed ? Number(getComputedStyle(bed).opacity) : 1)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
-      return { e, settled: !fading(e) && !(within && fading(within)), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'] }
+      return { e, settled: !fading(e) && !(bed && fading(bed)), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: e.matches(SOLID) ? 1 : bed ? CLEARER : SMOKE, set: bed ? 1 : 0 }
     })
     // So slow that the first picture comes after all that time, they have not begun to go: it is they who say when they are done.
-    const going = [...document.querySelectorAll(`${PIECES}, #close-up`)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
+    const going = [...document.querySelectorAll(PIECES)].some((e) => e.getAnimations().some((a) => ('transitionProperty' in a || a.id === 'stretch') && a.playState === 'running'))
     return { pieces, going, at: performance.now() }
   }
 
@@ -244,10 +255,11 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     const swing = still.matches ? 0 : Math.max(-1, Math.min(1, travel / 4)) * 0.12
     gl.uniform2f(at.uLean, lean.x + swing, lean.y)
     gl.enable(gl.SCISSOR_TEST)
-    for (const { x, y, w, h, round, there, deep, smoke } of pieces) {
+    for (const { x, y, w, h, round, there, deep, smoke, set } of pieces) {
       gl.scissor(Math.floor(x - w), Math.floor(y - h), Math.ceil(2 * w) + 1, Math.ceil(2 * h) + 1)
       gl.uniform4f(at.uBox, x, y, w, h)
       gl.uniform4f(at.uShape, round, deep, there, smoke)
+      gl.uniform1f(at.uSet, set)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
     gl.disable(gl.SCISSOR_TEST)

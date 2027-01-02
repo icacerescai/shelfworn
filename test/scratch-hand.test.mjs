@@ -19,8 +19,7 @@ function hand() {
   })
   const scratch = bindScratch(canvas, player, /** @type {any} */ ({ playing: true, albumId: 'a' }), /** @type {any} */ ({
     open: () => ({ album: 'a' }), wake() {}, stop() {}, restful: () => true, tap: () => player.pause(),
-    // The ring lies just outside the disc: see roundDisc in src/stage.js.
-    project: (/** @type {any} */ _, /** @type {number} */ x, /** @type {number} */ y) => ({ turn: (Math.atan2(x, -y) / TURN + 1) % 1, radius: Math.hypot(x, y) / RADIUS, near: Math.abs(Math.hypot(x, y) / RADIUS * 5.65 - 5.745) < 0.6 }),
+    project: (/** @type {any} */ _, /** @type {number} */ x, /** @type {number} */ y) => ({ turn: (Math.atan2(x, -y) / TURN + 1) % 1, radius: Math.hypot(x, y) / RADIUS }),
     fingers: { active: () => false, down: (/** @type {{ id: number }} */ { id }) => void heard.fingers.push(id) }
   }))
   canvas.addEventListener('pointerdown', () => void heard.others++)
@@ -46,8 +45,8 @@ test('a tap on the disc that plays pauses it, though a finger is never quite sti
   }
 })
 
-test('a finger takes the ring from its inner side too, and a mouse has the whole disc', () => {
-  for (const [pointer, radius, takes] of /** @type {const} */ ([['touch', 0.96, false], ['touch', 0.88, true], ['mouse', 0.96, true], ['mouse', 1.02, false], ['touch', 1.02, false], ['touch', 0.1, false]])) {
+test('a finger has the whole disc up to its rim, as a mouse has, but not the hole in its middle nor what is round it', () => {
+  for (const [pointer, radius, takes] of /** @type {const} */ ([['touch', 0.96, true], ['touch', 0.88, true], ['mouse', 0.96, true], ['mouse', 1.02, false], ['touch', 1.02, false], ['touch', 0.1, false]])) {
     const { heard, send } = hand()
     send('pointerdown', 0, -RADIUS * radius, 1000, pointer)
     assert.deepEqual([heard.grabs, heard.others], takes ? [1, 0] : [0, 1], `${pointer} at ${radius}`)

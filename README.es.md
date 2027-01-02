@@ -26,9 +26,9 @@ Recorre tu colección, toma una caja y gírala en la mano.
 
 ### Reproduce
 
-Abre la caja y elige un tema, o arrastra alrededor del disco para moverte por la canción.
+Abre la caja y elige un tema. La barra tiene la canción, por dónde va y el volumen.
 
-<img src="docs/readme/open-es.svg" width="100%" alt="La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero toma la cuenta del anillo que rodea al disco y adelanta la canción.">
+<img src="docs/readme/open-es.svg" width="100%" alt="La caja se abre como un libro: sus seis temas a la izquierda, el disco a la derecha. Un clic en el segundo tema lo enciende y el disco gira. El puntero baja a la barra y adelanta la canción por su línea.">
 
 ### Lee la letra
 
@@ -80,7 +80,7 @@ Elige claro u oscuro en los ajustes, o sigue a tu sistema.
 
 Elige una carpeta, y Shelfworn encuentra lo que hay en ella. Lee tus archivos sin modificarlos. Los archivos con DRM o contraseña no se abren, y los de Kindle tampoco. [Más sobre los formatos](docs/guide.es.md#qué-reproduce).
 
-Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. [Privacidad](docs/privacy.md) (en inglés).
+Buscar en internet las portadas, los nombres y las letras que faltan está apagado hasta que lo actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, y puedes apagarlo. Envía telemetría anónima, salvo que la apagues en *Ajustes*, en *Acerca de*. En [algunos lugares](docs/privacy.md#telemetry) viene apagada. [Privacidad](docs/privacy.md) (en inglés).
 
 ## Enlaces
 

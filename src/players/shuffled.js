@@ -106,24 +106,27 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
     return lineUp(songs, heard, next, done, random)
   }
 
+  /** @type {Player['play']} */
+  function play(albumId, trackId, _order, at) {
+    const mine = ++turn
+    short = false
+    player.queueAll?.(mode === 'all')
+    const inOrder = !shuffles || mode === 'off'
+    const playing = Promise.resolve(inOrder && at === undefined ? player.play(albumId, trackId) : player.play(albumId, trackId, inOrder ? undefined : order, at))
+    pending = playing
+    const over = () => {
+      if (pending === playing) pending = null
+      if (short && mine === turn) void widen()
+    }
+    void playing.then(over, over)
+    return playing
+  }
+
   return {
     ...player,
     shuffles,
     shuffle: () => (shuffles ? mode : 'off'),
-    /** @param {string} albumId @param {string} [trackId] */
-    play(albumId, trackId) {
-      const mine = ++turn
-      short = false
-      player.queueAll?.(mode === 'all')
-      const playing = Promise.resolve(!shuffles || mode === 'off' ? player.play(albumId, trackId) : player.play(albumId, trackId, order))
-      pending = playing
-      const over = () => {
-        if (pending === playing) pending = null
-        if (short && mine === turn) void widen()
-      }
-      void playing.then(over, over)
-      return playing
-    },
+    play,
     /** The choice. What sounds goes on, and what comes after it follows the new one. @param {import('../shuffle.js').Mode} to */
     async setShuffle(to) {
       if (to === mode) return
@@ -147,7 +150,13 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
       }
       const line = player.line?.()
       const now = line?.songs[line.index]
-      if (mine !== turn || !now) return
+      if (mine !== turn) return
+      // The line ran out while the songs were gathered: no song is left to go on around, so what the choice has next begins.
+      if (!now) {
+        const next = to !== 'off' && firstOf(base.filter((s) => s.id !== was.id), new Set(done), random)
+        if (next) await play(next.albumId, next.id)
+        return
+      }
       if (to === 'off') {
         const disc = now.albumId === was.albumId ? base : await playable(now.albumId)
         const index = disc.findIndex((s) => s.id === now.id)

@@ -1,12 +1,21 @@
-// When the controls show. At rest there is nothing on screen but the discs: they come with the mouse,
-// a tap on nothing or a key, and leave by themselves. Pure but for its clock: node --test checks it.
+// When the controls show. At rest there is nothing on screen but the discs: they come with the mouse, a tap on
+// nothing, a key or a controller, and leave by themselves where LEAVES says so. Pure but for its clock: node --test checks it.
+import { createStir } from './stir.js'
 
 const STAY = 2600 // milliseconds after the last thing that brought them
 export const TOUCH_STAY = 4500 // longer on a touchscreen, which cannot hover to keep them open
 export const LONGER = 4500 // after a click on nothing, which asks for them
 export const FIRST = 9000 // the first time somebody opens it, to find out they are there
-const MOVED = 8 // pixels from where the mouse rested: less is a table that shakes
-const RESTS = 700 // milliseconds without moving that make a new place to rest
+
+/**
+ * Where they leave once nothing is touched, and where they stay: the one place that says it. With the case open they are
+ * what a player is for, and the case leaves their room at the foot, which would be a hole without them.
+ * What is read has a bar of its own, in src/reader, which leaves too.
+ */
+export const LEAVES = Object.freeze({ explore: true, inspect: true, play: false, read: true, lyrics: true })
+
+/** @param {{ out: boolean, open: boolean, reads: boolean, lyrics: boolean }} is `out`: something is in the hand; `open`: and it is a case with its lid open @returns {keyof typeof LEAVES} */
+export const placeOf = ({ out, open, reads, lyrics }) => (reads ? 'read' : open ? 'play' : lyrics ? 'lyrics' : out ? 'inspect' : 'explore')
 
 /**
  * @param {{
@@ -14,7 +23,7 @@ const RESTS = 700 // milliseconds without moving that make a new place to rest
  *   later?: (act: () => void, ms: number) => unknown, forget?: (timer: any) => void,
  *   doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null
  * }} how
- *   `held`: whether they have to stay: the pointer is on them, something is being dragged, a panel is open
+ *   `held`: whether they have to stay: the place is one they do not leave, the pointer is on them, something is being dragged, a panel is open
  */
 export function createHud({ changed, held, now = () => performance.now(), later = setTimeout, forget = clearTimeout, doc = typeof document === 'undefined' ? null : document }) {
   let shown = false
@@ -23,16 +32,13 @@ export function createHud({ changed, held, now = () => performance.now(), later 
   let timer = null
   /** Paused while the page is hidden or something holds the controls, until an event ends it. */
   let paused = false
-  /** Where the mouse rests. @type {{ x: number, y: number, at: number } | null} */
-  let rest = null
-  /** And where it was last. @type {{ x: number, y: number } | null} */
-  let last = null
+  const stir = createStir(now)
 
   /** @param {boolean} to */
   function set(to) {
     if (!to) {
       paused = false
-      rest = last && { ...last, at: now() }
+      stir.settle()
     }
     if (shown === to) return
     shown = to
@@ -100,7 +106,6 @@ export function createHud({ changed, held, now = () => performance.now(), later 
     stopTimer()
     if (held()) return come()
     set(false)
-    if (!last) rest = null
   }
 
   return {
@@ -108,18 +113,11 @@ export function createHud({ changed, held, now = () => performance.now(), later 
     come,
     /** The mouse is here. @param {number} x @param {number} y */
     moved(x, y) {
-      const t = now()
-      if (!rest || t - rest.at > RESTS) rest = { ...(last ?? { x, y }), at: t }
-      last = { x, y }
-      const far = Math.hypot(x - rest.x, y - rest.y)
-      if (far > 0) rest.at = t
-      if (far < MOVED) return
-      rest = { x, y, at: t }
-      come()
+      if (stir.moved(x, y)) come()
     },
     /** The mouse left the window. */
     left() {
-      last = null
+      stir.left()
       go()
     },
     /** A finger on nothing. @param {number} [ms] */

@@ -26,7 +26,7 @@ const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(r
 const look = () => page.evaluate(() => {
   const { state, now, discOf } = /** @type {any} */ (window).cds
   const c = state.chosen
-  return { view: state.view, goal: state.goal, scroll: state.scroll, now: { ...now }, chosen: c && { id: c.album.id, open: c.open, yaw: c.yaw, ...discOf(c.album.id) } }
+  return { view: state.view, goal: state.goal, scroll: state.scroll, now: { ...now }, chosen: c && { id: c.album.id, open: c.open, yaw: c.yaw, pitch: c.pitch, ...discOf(c.album.id) } }
 })
 const picture = async (/** @type {string} */ name) => void (values.shots && await page.screenshot({ path: `shots/try-${name}.png` }))
 /** Asks until it is so, and gives the last answer. @template T @param {() => Promise<T>} what @param {(now: T) => unknown} good @param {string} name @returns {Promise<T>} */
@@ -127,7 +127,7 @@ try {
   }, 'it does not come to its speed')).chosen
   assert.deepEqual(calls, [{ tool: 'play', albumId: going.id }])
   assert.ok(starting > 0 && starting < 0.9 * going.whirl, `it starts gently: ${starting} then ${going.whirl}`)
-  assert.equal(await page.$eval('#play span', (e) => e.textContent), 'Pause')
+  assert.equal(await page.$eval('#play', (e) => e.getAttribute('aria-label')), 'Pause')
   await picture('playing')
   step('playing asks B-Side for that album and the disc gathers speed')
 
@@ -155,10 +155,17 @@ try {
   await page.mouse.wheel({ deltaY: -100 })
   await page.mouse.wheel({ deltaY: -100 })
   await wait(300)
-  await picture('volume')
-  assert.equal(calls.at(-1)?.tool, 'set_volume')
+  assert.ok(!calls.some((c) => c.tool === 'set_volume'), 'the wheel changes the volume by itself')
   assert.equal((await look()).chosen.yaw, going.yaw)
-  step('with the lid open the wheel is the volume, and the case stays still')
+  const loud = await page.$eval('#level', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+  await page.mouse.move(loud.x, loud.y)
+  await until(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, loud), (id) => id === 'level', 'the volume of the bar is not under the mouse')
+  await wait(300) // another turn of the wheel, and not the one over the disc
+  await page.mouse.wheel({ deltaY: -100 })
+  await until(async () => calls.at(-1)?.tool, (tool) => tool === 'set_volume', 'the wheel over the volume does not move it')
+  await picture('volume')
+  await page.mouse.move(width * 0.665, height * 0.42)
+  step('with the lid open the wheel does nothing, and over the volume of the bar it moves it')
 
   player.state = 'paused' // paused from AIMP or B-Side, not from here
   const slowing = (await until(look, (s) => s.chosen.whirl < going.whirl, 'it does not brake')).chosen.whirl
@@ -171,18 +178,34 @@ try {
   step('a pause made elsewhere brakes the disc, and a still picture is not redrawn')
 
   const buttons = () => page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.getElementById('close-up'))).opacity)
-  await until(buttons, (o) => o === '0', 'the buttons stay')
+  await wait(4500)
+  assert.equal(await buttons(), '1', 'the buttons go with the lid open')
   await page.mouse.move(700, 400)
-  await until(buttons, (o) => o === '1', 'the buttons do not come')
-  step('the buttons hide from a still hand and come back with it')
+  step('with the lid open the buttons stay by a still hand')
   await page.mouse.down()
   await page.mouse.move(1000, 420, { steps: 12 })
   await page.mouse.up()
   await rest()
+  const dragged = (await look()).chosen
+  assert.deepEqual([dragged.yaw, dragged.pitch, dragged.open], [0, 0, 1])
+  await page.keyboard.press('Escape')
+  await rest()
+  await page.mouse.down()
+  await page.mouse.move(700, 400, { steps: 12 })
+  await page.mouse.up()
+  await rest()
   const turned = (await look()).chosen
-  assert.ok(turned.yaw > 1, `a drag turns the case: ${turned.yaw}`)
-  assert.equal(turned.open, 1)
-  step('a drag turns the case without closing it')
+  assert.ok(turned.yaw < -1, `a drag turns the case: ${turned.yaw}`)
+  assert.equal(turned.open, 0)
+  await until(buttons, (o) => o === '0', 'the buttons stay')
+  await page.mouse.move(760, 420, { steps: 3 })
+  await until(buttons, (o) => o === '1', 'the buttons do not come')
+  step('with it shut they hide from a still hand and come back with it')
+  await page.keyboard.press('Enter')
+  await rest()
+  const opened = (await look()).chosen
+  assert.deepEqual([opened.yaw, opened.pitch, opened.open], [0, 0, 1])
+  step('a drag leaves an open case as it is, turns a closed one without opening it, and opened from there it comes to its front')
 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
@@ -226,25 +249,21 @@ try {
     return [((x / innerWidth) * 2 - 1 - mx) / z, (1 - (y / innerHeight) * 2 - my) / z]
   }, at)
   const same = (/** @type {number[]} */ a, /** @type {number[]} */ b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.002, `${a} and ${b}`)
+  const ctrlWheel = async (/** @type {number} */ by, times = 4) => {
+    await page.keyboard.down('Control')
+    for (let i = 0; i < times; i++) await page.mouse.wheel({ deltaY: by })
+    await page.keyboard.up('Control')
+  }
+  const sized = async () => { const { z, toZ, x, y } = await zoomed(); return [z, toZ, x, y] }
+  const shelf = await sized()
   await page.mouse.move(spot.x, spot.y)
-  const held = await inCase(spot)
-  await page.keyboard.down('Control')
-  for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: -100 })
-  await page.keyboard.up('Control')
-  await wait(120)
-  same(await inCase(spot), held) // on the way too, not only at the end
+  await ctrlWheel(-100)
+  await ctrlWheel(100, 8)
+  for (const key of /** @type {const} */ (['+', '+', '-', '0'])) await page.keyboard.press(key)
   await rest()
-  const closer = await until(zoomed, (z) => z.near > 0, 'no finer picture comes')
-  assert.ok(closer.z > 1.5 && closer.near > 0 && closer.ratio === 1, JSON.stringify(closer))
-  same(await inCase(spot), held)
+  assert.deepEqual(await sized(), shelf)
   assert.equal((await look()).scroll, 0)
-  await picture('zoom')
-  step('Ctrl and the wheel zoom about the pointer, and bring finer pictures')
-  await page.keyboard.press('Escape')
-  await rest()
-  const normal = await zoomed()
-  assert.deepEqual([normal.z, normal.x, normal.y, normal.near], [1, 0, 0, 0])
-  step('Escape goes back to the normal size, and the finer pictures are let go')
+  step('neither Ctrl and the wheel nor + and − change the size of the shelf')
   await until(disc, (d) => d.whirl > 1, 'it does not turn')
   await page.evaluate((id) => {
     const { cds } = /** @type {any} */ (window)
@@ -257,7 +276,7 @@ try {
   assert.ok(await page.evaluate(() => /** @type {any} */ (window).slowest) > 1, 'coming close does not start the disc again')
   step('the disc goes on turning as the case comes close')
 
-  // Closer, with the case open: what carries the picture does not turn the case, and the other way round.
+  // Open, a case stays in its place: nothing brings it closer, and no drag moves it.
   await page.keyboard.press('Enter')
   await rest()
   const both = () => page.evaluate(() => {
@@ -266,6 +285,44 @@ try {
     return { x: zoom.x, y: zoom.y, toX: zoom.toX, toY: zoom.toY, z: zoom.z, case: [yaw, pitch, dyaw, dpitch], open, opening, level: sound.level, extent: stage.extent(placed()), cursor: getComputedStyle(/** @type {Element} */ (document.getElementById('stage'))).cursor }
   })
   const centre = { x: width / 2, y: height / 2 }
+  const lid = async () => { await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid()); await rest() }
+  const still = [1, 0, 0, 0, 0, 0, 0, 1]
+  const isStill = async (/** @type {string} */ what) => { const b = await both(); assert.deepEqual([b.z, b.x, b.y, ...b.case, b.open], still, what) }
+  await page.mouse.move(centre.x, centre.y)
+  await ctrlWheel(-100)
+  await page.keyboard.press('+')
+  await rest()
+  await isStill('the wheel or + brought an open case closer')
+  await page.keyboard.down('Control')
+  await page.mouse.down()
+  await page.mouse.move(centre.x + 90, centre.y, { steps: 4 })
+  await page.mouse.up()
+  await page.keyboard.up('Control')
+  for (let i = 0; i < 5; i++) await page.mouse.wheel({ deltaX: 3, deltaY: -14 })
+  await rest()
+  await isStill('a hand moved an open case')
+  step('open, a case stays put: neither the wheel, the keys nor a drag moves it')
+
+  // Shut, in the hand, it is looked at: closer, moved and turned.
+  await lid()
+  await page.mouse.move(spot.x, spot.y)
+  const held = await inCase(spot)
+  await page.keyboard.down('Control')
+  for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: -100 })
+  await page.keyboard.up('Control')
+  await wait(120)
+  same(await inCase(spot), held) // on the way too, not only at the end
+  await rest()
+  const closer = await until(zoomed, (z) => z.near > 0, 'no finer picture comes')
+  assert.ok(closer.z > 1.5 && closer.near > 0 && closer.ratio === 1, JSON.stringify(closer))
+  same(await inCase(spot), held)
+  await picture('zoom')
+  step('shut, Ctrl and the wheel zoom about the pointer, and bring finer pictures')
+  await page.keyboard.press('0')
+  await rest()
+  const normal = await zoomed()
+  assert.deepEqual([normal.z, normal.x, normal.y], [1, 0, 0])
+  step('0 goes back to the normal size')
   await page.mouse.move(centre.x, centre.y)
   await page.keyboard.down('Control')
   await page.mouse.down()
@@ -278,8 +335,9 @@ try {
   await rest()
   await page.mouse.move(centre.x + 8, centre.y) // the arrow goes away from a still hand
   await page.mouse.move(centre.x, centre.y)
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(10000)) // they go 2.6 s after the mouse, and the arrow with them: a slow machine takes longer than that to get here
   const start = await both()
-  assert.ok(start.z > 2 && start.open === 1)
+  assert.ok(start.z > 2 && start.open === 0)
   assert.equal(start.cursor, 'grab')
   await page.mouse.down()
   await page.mouse.move(centre.x + 100, centre.y + 40, { steps: 5 })
@@ -295,14 +353,14 @@ try {
   await page.mouse.up()
   await wait(300)
   const after2 = await both()
-  assert.deepEqual([...after2.case, after2.opening], [0, 0, 0, 0, true], 'the case has not turned')
+  assert.deepEqual([...after2.case, after2.opening], [0, 0, 0, 0, false], 'the case has not turned')
   nearTo(after2.x, b.x, 'and the picture stays')
   await page.keyboard.down('Control')
   await page.mouse.click(centre.x, centre.y)
   await page.keyboard.up('Control')
   await wait(200)
-  assert.deepEqual([(await both()).opening, (await look()).now.playing], [true, true], 'Ctrl and a click do nothing')
-  step('closer, Ctrl and drag move the picture under the hand, and the case neither turns nor shuts')
+  assert.deepEqual([(await both()).opening, (await look()).now.playing], [false, true], 'Ctrl and a click do nothing')
+  step('closer, Ctrl and drag move the picture under the hand, and the case neither turns nor opens')
 
   await page.mouse.move(centre.x, centre.y)
   await page.mouse.down({ button: 'middle' })
@@ -332,26 +390,21 @@ try {
   assert.ok(b.y < rested.y - 0.1, 'up, where the fingers go')
   assert.equal(b.level, rested.level)
   step('two fingers move it, and the volume stays')
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('0')
   await rest()
   const onDisc = { x: width * 0.72, y: height * 0.38 }
   await page.mouse.move(onDisc.x, onDisc.y)
-  await page.keyboard.down('Control')
-  for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: -100 })
-  await page.mouse.down()
-  await page.mouse.move(onDisc.x - 120, onDisc.y + 40, { steps: 4 })
-  await page.mouse.up()
-  await page.keyboard.up('Control')
+  await ctrlWheel(-100)
   await rest()
   const looked = () => page.evaluate(() => /** @type {any} */ (window).cds.stage.lookedAt(/** @type {any} */ (window).cds.placed()[0]))
   const was = await looked()
-  // By the case: on the disc, a hand turns the disc.
+  // By the case, away from the middle.
   const grip = await page.evaluate(() => {
     const { stage, placed } = /** @type {any} */ (window).cds
     for (let y = innerHeight * 0.4; y < innerHeight * 0.95; y += 10) for (let x = innerWidth * 0.1; x < innerWidth * 0.6; x += 10) {
-      if (stage.pick(placed(), x, y) === 0 && !stage.onDisc(placed()[0], x, y)) return { x, y }
+      if (stage.pick(placed(), x, y) === 0) return { x, y }
     }
-    throw new Error('there is only disc')
+    throw new Error('there is no case there')
   })
   await page.mouse.move(grip.x, grip.y)
   await page.mouse.down()
@@ -362,12 +415,9 @@ try {
   b = await both()
   assert.ok(Math.abs(b.case[0]) > 0.3, 'it turned')
   assert.ok(Math.hypot(is[0] - was[0], is[1] - was[1]) < 0.4, `what was in the middle still is: ${was} and ${is}`)
-  step('closer, a drag turns the case about what is being looked at')
-  await page.keyboard.press('Escape')
-  await rest()
-  b = await both()
-  assert.deepEqual([b.z, b.x, b.y, b.open], [1, 0, 0, 1])
-  step('Escape goes back to the middle, with the case still open')
+  await lid()
+  await isStill('opened closer, it comes to its front, at normal size')
+  step('closer, a drag turns a shut case about what is being looked at, and opening it goes back to normal size')
 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')

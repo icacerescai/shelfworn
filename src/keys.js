@@ -1,18 +1,20 @@
 // The keys screen: the same keys as a plain list, in groups that are read at a glance. What few need goes last.
 
+import { padGlyph } from './parts.js'
+
 /** @typedef {typeof import('./words.js').KEYS[number]} Line its keys, and what they do: a name of words.js */
 /** @typedef {keyof typeof import('./words.js').WORDS.en} Word */
 
 /** @type {{ name: Word, of: Word[] }[]} */
 export const GROUPS = [
-  { name: 'keys_music', of: ['help_space', 'help_skip', 'help_volume', 'help_mute', 'help_shuffle', 'help_lyrics', 'help_lines', 'help_locate', 'help_seek', 'help_tracks'] },
+  { name: 'keys_music', of: ['help_space', 'help_skip', 'help_volume', 'help_mute', 'help_shuffle', 'help_lyrics', 'help_lines', 'help_locate', 'help_seek', 'help_tracks', 'help_discs'] },
   { name: 'keys_discs', of: ['help_browse', 'help_surprise', 'help_enter', 'help_escape', 'help_turn', 'help_ends', 'help_read_zoom'] },
   { name: 'keys_views', of: ['help_views', 'help_order', 'help_guides', 'help_groups'] },
   { name: 'keys_window', of: ['help_full', 'help_menu', 'help_help'] },
   { name: 'keys_size', of: ['help_zoom', 'help_reset', 'help_move'] }
 ]
 
-/** @param {Word} name @param {Line[]} rows @param {Record<Word, string>} words */
+/** @param {Word} name @param {[keys: (Node | string)[], what: Word][]} rows @param {Record<Word, string>} words */
 function group(name, rows, words) {
   const make = (/** @type {string} */ tag, /** @type {(Node | string)[]} */ ...inside) => {
     const e = document.createElement(tag)
@@ -43,9 +45,9 @@ export const keyGroups = (lines, words) => GROUPS.map(({ name, of }) => told(wor
 /** @typedef {ReturnType<typeof import('./parts.js').controllerLabels>} Buttons what a controller calls its own */
 /** The same list, of the controller that is connected. @param {Buttons} of @param {Record<Word, string>} words */
 export const padGroup = (of, words) => group('keys_pad', [
-  [[of.accept], 'pad_accept'],
-  [[of.back], 'pad_back'],
-  [[of.play], 'pad_play'],
+  [[padGlyph(of.accept)], 'pad_accept'],
+  [[padGlyph(of.back)], 'pad_back'],
+  [[padGlyph(of.play)], 'pad_play'],
   [[words.pad_dpad, words.pad_left], 'pad_browse'],
   [[`${words.pad_right} ↑↓`], 'pad_volume'],
   [[words.pad_right], 'pad_look'],

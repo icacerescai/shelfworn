@@ -9,12 +9,15 @@ export const ROOM = { left: -27.6, top: 9.1, width: 18.4, height: 17.4, letters:
 const MIDDLE = 0.44 // of its height, where the line that is sung goes
 const START = 0.14 // and where the first one is, when the person moves them
 const EDGE = 0.2 // of its height, where they fade above and below
-const faintNow = () => (isLight() ? 0.68 : 0.4)
+/** How much of a line that is not sung: well under the one that is, and still 4.5 to 1 on the page (test/verses.test.mjs). */
+export const FAINT = { dark: 0.6, light: 0.68 }
+const faintNow = () => (isLight() ? FAINT.light : FAINT.dark)
 /** And the ones not sung while the person looks for one: they are being read. */
 const BROWSED = 0.75
 /** Seconds without a finger before timed words go back to the line that is sung. */
 export const WAIT = 4
 const DOUBLE_TAP = 300 // milliseconds between the two taps that go back at once
+const LATE = 100 // milliseconds after its time that a wait ends when the page was busy: a tap given meanwhile is still on its way
 const SLOP = 10 // pixels a finger may stray and still be a tap
 const ROLLED = 120 // milliseconds without the wheel, or two fingers on a touchpad, before it has stopped
 const NOTCH = 40 // pixels from which it is a wheel that turns by notches, and the words go smoothly from one to the next
@@ -25,13 +28,6 @@ const between = (/** @type {number} */ from, /** @type {number} */ to, /** @type
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)))
   return t * t * (3 - 2 * t)
 }
-
-/**
- * How much of the words is seen when their plane is turned: whole while they read well, and nothing well before
- * they would be edge on, so that they are never seen from behind.
- * @param {import('three').Vector3} middle of the words, from the eye @param {import('three').Vector3} facing the way their plane looks
- */
-export const seenAt = (middle, facing) => between(0.26, 0.5, -facing.dot(middle) / (middle.length() * facing.length()))
 
 /** Where each line is, from top to bottom. @typedef {{ top: number, tall: number }[]} Rows */
 /**
@@ -294,9 +290,16 @@ export function createVerses(beside, seek, canSeek) {
             }
             if (hand === null || !e.detail) return go()
             // While they are looked through, two taps go back to the sung line, and one goes to the tapped one.
-            if (tap) return follow()
+            // One of two by when they were given: a busy page can hear a later tap while the first still waits, and that is
+            // a tap of its own, on the line it was given on.
+            if (tap) return e.timeStamp - tapped < DOUBLE_TAP ? follow() : go()
             tapped = e.timeStamp
-            tap = window.setTimeout(() => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }, DOUBLE_TAP)
+            const due = performance.now() + DOUBLE_TAP
+            const last = () => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }
+            tap = window.setTimeout(() => {
+              if (performance.now() - due > LATE) tap = window.setTimeout(last, DOUBLE_TAP)
+              else last()
+            }, DOUBLE_TAP)
           })
         }
         return line

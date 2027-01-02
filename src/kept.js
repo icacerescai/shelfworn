@@ -82,10 +82,16 @@ export async function keepSmall(url, cover) {
   const c = new OffscreenCanvas(SIDE, Math.max(1, Math.round((cover.height / cover.width) * SIDE)))
   c.getContext('2d')?.drawImage(cover, 0, 0, c.width, c.height)
   const small = await c.convertToBlob({ type: 'image/webp', quality: 0.8 })
+  c.width = c.height = 0
   const keep = (/** @type {IDBDatabase} */ db) => answer(db.transaction(WALL, 'readwrite').objectStore(WALL).put(small, url))
   // They are small enough to wait for a base that is late, and those of a start are made only once.
   await base(WALL).then(keep, () => void bases[WALL].opened.then(keep).catch(() => {})).catch(() => {})
   return small
+}
+/** A whole cover made small, and kept so. @param {string} url @param {Blob} whole */
+export async function makeSmall(url, whole) {
+  const image = await createImageBitmap(whole, { resizeWidth: SIDE, resizeQuality: 'medium' })
+  return keepSmall(url, image).finally(() => image.close())
 }
 /** @param {string} url @returns {Promise<Blob | undefined>} */
 export const readSmall = async (url) => answer((await shelf('readonly', WALL)).get(url))
@@ -99,5 +105,12 @@ export async function smallOf(urls, renamed = new Map()) {
   for (const [was, url] of renamed) if (all.has(was) && !all.has(url)) await answer(into.put(await answer(into.get(was)), url))
   return among(WALL, urls)
 }
+/**
+ * Whether no music is left in the collection, so that nothing kept of its discs is wanted. What cannot be reached for now is
+ * still in it: each folder of music still chosen was looked through and had none, or none is chosen. Damaged settings are
+ * not a choice of none.
+ * @param {{ phase: string, discs: number, recovering?: boolean, folders: { trouble: string | null }[] }} status what the library says of the music
+ */
+export const noMusic = ({ phase, discs, recovering, folders }) => !discs && !recovering && (phase === 'ready' || phase === 'new') && folders.every(({ trouble }) => trouble === 'empty')
 /** With no discs there is nothing to keep. */
 export const keepNone = () => void [NAME, SMALL, WALL].forEach((name) => indexedDB.deleteDatabase(name))

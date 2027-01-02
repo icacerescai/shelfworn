@@ -26,9 +26,9 @@ Go along your collection, pick a case and turn it in your hand.
 
 ### Play
 
-Open the case and choose a track, or drag round the disc to move through the song.
+Open the case and choose a track. The bar has the song, how far it is, and the volume.
 
-<img src="docs/readme/open-en.svg" width="100%" alt="The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer takes the bead on the ring round the disc and moves the song along.">
+<img src="docs/readme/open-en.svg" width="100%" alt="The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer goes down to the bar and moves the song along its line.">
 
 ### Read the lyrics
 
@@ -80,7 +80,7 @@ Choose light or dark in the settings, or follow your system.
 
 Choose one folder, and Shelfworn finds what is in it. It reads your files without changing them. Files with DRM or a password do not open, and neither do Kindle files. [More about formats](docs/guide.md#what-it-plays).
 
-Looking up missing covers, names and lyrics on the internet is off until you turn it on. Once a day at most, Shelfworn asks GitHub whether there is a new version, and you can turn that off. [Privacy](docs/privacy.md).
+Looking up missing covers, names and lyrics on the internet is off until you turn it on. Once a day at most, Shelfworn asks GitHub whether there is a new version, and you can turn that off. It sends anonymous telemetry unless you turn it off in *Settings*, in *About*. In [some places](docs/privacy.md#telemetry) it starts off. [Privacy](docs/privacy.md).
 
 ## Links
 

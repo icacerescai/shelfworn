@@ -4,6 +4,7 @@
 // Nor may they be made after the picture, or the screen is given an empty one: a black blink each time the quality changes.
 //
 // And a shelf that has stood still for a moment is drawn as such, and never while it moves: at a low level its edges are steps.
+// After a change of view it is still as soon as all is in its place to the eye, not when the last spring has stopped.
 //
 //   node tools/still.mjs
 import assert from 'node:assert/strict'
@@ -94,6 +95,33 @@ try {
   assert.ok(asks.every(({ rests, scroll }) => !rests || scroll === asks.at(-1)?.scroll), 'it was drawn as still while it moved')
   console.log('ok  once it has stood still, the shelf is drawn one more time, as what stands still')
   console.log(`ok  with more pixels at the very end of a movement, ${changed.length} times, the shelf is drawn again, and no picture is empty`)
+
+  // By the page's own clock, so that it does not matter how fast this machine is.
+  const changes = await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    cds.freeze(true)
+    return ['wave', 'crate', 'floor', 'skewed'].map((view) => {
+      cds.show(view)
+      let pictures = 0
+      let last = 0
+      /** @type {Map<string, number[]>} */
+      let were = new Map()
+      for (let moving = true; moving && pictures < 600; pictures++) {
+        moving = cds.step(1 / 60)
+        cds.arrange()
+        const slots = cds.slots()
+        const are = new Map(cds.placed().map((/** @type {any} */ p, /** @type {number} */ i) => [`${slots[i]}`, [p.position.x, p.position.y, p.position.z]]))
+        // The step of the last picture that moved, in centimetres, of those near the one in front: farther ones are out of the picture.
+        if (moving) last = Math.max(0, ...[...are].map(([slot, to]) => { const from = were.get(slot); return from && Math.abs(Number(slot) - cds.state.goal) < 7 ? Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) : 0 }))
+        were = are
+      }
+      return { view, seconds: +(pictures / 60).toFixed(2), last: +last.toFixed(3) }
+    })
+  })
+  for (const { seconds } of changes) assert.ok(seconds < 2.1, `a change of view is called still only late: ${JSON.stringify(changes)}`)
+  // A tenth of a centimetre of a case is some two pixels of a phone.
+  for (const { last } of changes) assert.ok(last < 0.1, `something jumps into its place: ${JSON.stringify(changes)}`)
+  console.log(`ok  a change of view is still after ${Math.max(...changes.map((c) => c.seconds))} s at the most, and nothing jumps into its place`)
 } finally {
   await close()
 }

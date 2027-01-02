@@ -11,12 +11,12 @@ import { buildPage, version } from '../android/web/build.mjs'
 import { CHROME, FAST_CARD, ofTheMachine, onlyHere, waitFromOutside, wasThere, withoutPads } from './browser.mjs'
 import { flacFile, wordsFile } from './made.mjs'
 
+export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 export const FOLDER = '/Internal storage/Music'
 /** Where its comics are, when it has them. */
 export const COMICS = '/Internal storage/Books'
 /** And a third one, when its books are apart. */
 export const NOVELS = '/Internal storage/Novels'
-export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
 /** What Chrome itself writes when its sound fails. It has come with no device in use, and this telephone's music does not go through the page. */
 const SOUND_FAILED = 'The AudioContext encountered an error from the audio device or the WebAudio renderer.'
@@ -109,6 +109,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   /** @typedef {import('../android/web/bridge.js').Song} Song */
   const phone = {
+    /** The way out of the numbers of its use, with what was sent through it; null is an app that has none, as today's. @type {{ country: string, sent: unknown[][], stopped: number } | null} */
+    usage: null,
     /** Every order, in turn. @type {string[]} */
     heard: [],
     /** Whether the next page is there because Android ended the last one. */
@@ -134,17 +136,24 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
     place: () => phone.held ? phone.at : phone.at + (phone.playing ? (performance.now() - phone.since) / 1000 : 0),
     now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.songs[phone.index]?.albumId ?? phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
-    move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
+    /** @param {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} to @param {boolean} [answers] whether it answers an order first, as Android does with a press */
+    move(to, answers = false) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
       const says = { event: 'now', ...phone.now() }
-      if (phone.late) setTimeout(() => void tellPage(says), phone.late)
+      if (phone.late || answers) setTimeout(() => void tellPage(says), phone.late)
       else void tellPage(says)
     }
   }
   /** @param {any} how @returns {unknown} */
   function obey(how) {
     phone.heard.push(how.do)
-    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, full: phone.full, returned: phone.returned }
+    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, full: phone.full, returned: phone.returned }
+    if (how.do === 'usage' && phone.usage) {
+      if (how.what === 'hello') return { country: phone.usage.country, fell: false }
+      if (how.what === 'stop') phone.usage.stopped++
+      else phone.usage.sent.push(how.notices)
+      return how.what === 'send' ? { how: 'sent' } : {}
+    }
     if (how.do === 'full') phone.full = how.on
     if (how.do === 'awake') phone.awake = { reading: how.reading, disc: how.disc }
     if (how.do === 'choose') return new Promise((resolve) => setTimeout(resolve, phone.choosing, phone.picker ? { path: phone.picks } : { path: null, picker: false }))
@@ -165,8 +174,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     // A new order around the song that sounds, which goes on.
     if (how.do === 'line' && phone.songs[phone.index]?.id === how.tracks[how.index]?.id) Object.assign(phone, { songs: how.tracks, index: how.index })
     if (how.do === 'artwork') phone.artwork = how.jpeg
-    if (how.do === 'pause') phone.move({ playing: false, loading: false })
-    if (how.do === 'resume') phone.move({ playing: true, loading: false })
+    if (how.do === 'pause') phone.move({ playing: false, loading: false }, true)
+    if (how.do === 'resume') phone.move({ playing: true, loading: false }, true)
     if (how.do === 'skip') phone.move({ index: Math.max(0, Math.min(phone.songs.length - 1, phone.index + how.by)), at: 0 })
     if (how.do === 'seek') phone.move({ at: how.at })
     if (how.do === 'ready') phone.reached = how.on

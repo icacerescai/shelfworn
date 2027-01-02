@@ -25,8 +25,8 @@ export type Song = {
   to?: number
 }
 /** The truth and not the wish: `playing` is sound coming out. `at` and `of` are seconds of the track, when it was sent */
-export type Now = { playing: boolean, loading: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
-export type Insets = { top: number, right: number, bottom: number, left: number }
+/** `ended`: the queue ran out, and its last song is still the one named */
+export type Now = { playing: boolean, loading: boolean, ended?: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
 export type Hello = {
   version: string
   /** As a report of a problem says it: "15 (API 35)" */
@@ -36,7 +36,6 @@ export type Hello = {
   now: Now
   /** Of the phone's own music volume, from 0 to 1 */
   volume: number
-  insets: Insets
   /** Whether the phone is dark now */
   night: boolean
   /** Whether it takes the whole screen, as it was left the last time; null on a television, which has no bars to take away */
@@ -50,8 +49,8 @@ export type Hello = {
 /** What the page asks for, by name: what goes with it, and what comes back */
 export type Orders = {
   hello: [{}, Hello]
-  /** `at`: the folder it opens at, by its path, to choose it again */
-  choose: [{ at?: string }, { path: string | null, picker?: false }]
+  /** `at`: the folder it opens at, by its path, to choose it again. `refuses`: this Android gives nobody the whole of Download, nor of a storage */
+  choose: [{ at?: string }, { path: string | null, picker?: false, refuses?: boolean }]
   roots: [{}, { paths: string[] }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
@@ -85,6 +84,8 @@ export type Orders = {
   leave: [{}, {}]
   /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
   update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
+  /** The numbers of how it is used. `bad` where they have nowhere to go. `country`: of the phone's settings, looked at and not sent; `fell`: the page before this one did, by itself; `away`: it did not leave */
+  usage: [{ what: 'hello' | 'stop' } | { what: 'send', notices: import('../../src/usage-list.js').Notice[] }, { country: string, fell: boolean } | { how: 'sent' | 'away' } | {}]
 }
 export type Order = keyof Orders
 export type Answer = { id: number, ok: unknown } | { id: number, error: 'bad' | 'failed' }
@@ -96,7 +97,6 @@ export type Told =
   | { event: 'volume', level: number }
   /** The disc while a hand has it and until the music is as before: `at` seconds of the track, `rate` seconds of music per second, signed. `on: false` is the last, whoever ended it */
   | { event: 'scratch', trackId: string, at: number, tape: number | null, rate: number, held: boolean, on: boolean }
-  | ({ event: 'insets' } & Insets)
   | { event: 'back' }
   /** The phone went dark, or light */
   | { event: 'night', on: boolean }

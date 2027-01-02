@@ -4,7 +4,7 @@
 //   node tools/card-formats.mjs
 import assert from 'node:assert/strict'
 import { openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 
 const CARD = 'ANGLE (Imagination Technologies, PowerVR Rogue GE8320, OpenGL ES 3.2)'
 const { page, port, wrong: said, close } = await openPhone({ discs: 6 })
@@ -36,10 +36,7 @@ try {
     for (const name of ['drawElements', 'drawArrays', 'blitFramebuffer']) before(name, note)
   }, CARD)
   await page.goto(`http://127.0.0.1:${port}/`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
   for (const preset of ['low', 'medium', 'high']) {
     const [rest, moves] = await page.evaluate(async (preset) => {

@@ -1,6 +1,7 @@
 // What is over the shelf goes and comes back as one: the media, the views, the menu, the help and the die, with the same wait
 // and the same fade, as something is taken out and put back, as the menu and Settings open and close, and at rest. On the PC's
-// page and on the telephone's. It looks at every picture: in none of them is one of them ahead of the others.
+// page and on the telephone's. It looks at every picture: in none of them is one of them ahead of the others. And each fade begins
+// in the same picture as the rest: one told a picture later is only seen on a slow machine, where it is whole as the others go.
 //
 //   node tools/together.mjs [--only pc|phone]
 import assert from 'node:assert/strict'
@@ -26,8 +27,11 @@ for (const where of ['pc', 'phone'].filter((way) => !only || way === only)) {
     await until("cds.collection === 'all' && !cds.state.then && cds.shown()")
     await page.evaluate(() => {
       const w = /** @type {any} */ (window)
-      const all = ['media', 'views', 'more', 'help-button', 'surprise'].map((id) => document.getElementById(id)).filter((e) => e !== null)
+      const all = ['media', 'views', 'more', 'surprise'].map((id) => document.getElementById(id)).filter((e) => e !== null)
       w.seen = []
+      /** In which picture each began to go or to come. @type {Record<string, number>} */
+      w.began = {}
+      for (const e of all) e.addEventListener('transitionrun', (event) => { if (event.target === e && event.propertyName === 'opacity') w.began[e.id] ??= w.seen.length })
       requestAnimationFrame(function look() {
         // As much as each is seen. What is not laid out, or is away with the page, is not seen at all.
         w.seen.push(all.map((e) => (e.checkVisibility({ visibilityProperty: true }) ? Number(getComputedStyle(e).opacity) : 0)))
@@ -37,14 +41,15 @@ for (const where of ['pc', 'phone'].filter((way) => !only || way === only)) {
     })
     /** Does it, and looks at them until they are as they have to be. @param {string} name @param {boolean} there @param {string} act @param {string} [then] */
     const turn = async (name, there, act, then = 'true') => {
-      await run('window.seen.length = 0; cds.hud.come(60000)')
+      await run('window.seen.length = 0; window.began = {}; cds.hud.come(60000)')
       await run(act)
       await until(then)
       await until(`window.seen.at(-1)?.every((much) => ${there ? 'much > 0.99' : 'much < 0.01'})`)
       await new Promise((resolve) => setTimeout(resolve, 400))
-      const { seen, names } = await page.evaluate(() => { const { seen, names } = /** @type {any} */ (window); return { seen, names } })
+      const { seen, names, began } = await page.evaluate(() => { const { seen, names, began } = /** @type {any} */ (window); return { seen, names, began } })
       const worst = seen.reduce((/** @type {number[]} */ a, /** @type {number[]} */ b) => (Math.max(...b) - Math.min(...b) > Math.max(...a) - Math.min(...a) ? b : a), [0, 0])
       if (!(Math.max(...worst) - Math.min(...worst) <= APART)) bad.push(`${where}, ${name}: not all at once: ${names.map((/** @type {string} */ id, /** @type {number} */ i) => `${id} ${worst[i].toFixed(2)}`).join(', ')}`)
+      else if (new Set(Object.values(began)).size > 1) bad.push(`${where}, ${name}: one begins after another: ${Object.entries(began).map(([id, picture]) => `${id} in picture ${picture}`).join(', ')}`)
       else console.log(`ok: ${where}, ${name}`)
     }
     const take = (/** @type {string} */ find) => `const at = cds.rows.row().findIndex((a) => (a.title + ' ' + a.artist).includes('${find}')); cds.state.goal = cds.state.scroll = at; cds.choose(at)`

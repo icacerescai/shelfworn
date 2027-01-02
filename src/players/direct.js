@@ -232,7 +232,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     },
     release,
     songs,
-    async play(albumId, trackId, order) {
+    async play(albumId, trackId, order, at) {
       const mine = ++turn
       const all = await songs(albumId)
       if (!all) return trouble('no_tracks')
@@ -243,7 +243,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       if (!all.length) return trouble('no_tracks')
       const index = tracks.findIndex((t) => t.id === trackId)
       const line = order ? await order(tracks, tracks[index] ?? null) : { songs: tracks, index: Math.max(0, index) }
-      if (mine === turn) void run(line.songs, line.index)
+      if (mine === turn) void run(line.songs, line.index, line.songs[line.index]?.id === trackId ? at : 0)
     },
     line: () => tape && { songs: tape.tracks, index: current(tape).index },
     follow(line, index) {

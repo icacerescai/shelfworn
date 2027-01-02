@@ -1,23 +1,24 @@
 name: checks
 
-# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, for a version's tag,
-# where installer.yml asks for it, and once on the branch of a version, when somebody asks for it:
+# A pull request runs what its files can break, which tools/what-changed.mjs says; one into a version's branch
+# (icacerescai/shelfworn-054, -055 and so on) runs only short cases of it. All of it runs once after each merge into one, for every request into main, on main, for a version's tag, where
+# installer.yml asks for it, and when somebody asks for it:
 #
 #   gh workflow run check.yml --ref icacerescai/shelfworn-053
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'icacerescai/shelfworn-[0-9][0-9][0-9]']
   workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-# Only the last state counts, but on main every one.
+# Only the last state counts, also of the version's branch, but on main every one.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  cancel-in-progress: ${{ github.event_name != 'push' || (github.ref_type == 'branch' && github.ref != 'refs/heads/main') }}
 
 jobs:
   plan:
@@ -30,16 +31,26 @@ jobs:
       upgrade: ${{ steps.plan.outputs.upgrade }}
       android: ${{ steps.plan.outputs.android }}
       parts: ${{ steps.plan.outputs.parts }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
       # A pull request is checked as it would be once merged: the commit before that one is what it goes on top of.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false, fetch-depth: 2 }
+        with: { persist-credentials: false, fetch-depth: "${{ github.event_name == 'push' && '0' || '2' }}" }
       # With a shell named, a failure before the pipe counts too.
       - id: plan
         shell: bash
-        env: { BASE: '${{ github.base_ref }}', HEAD: '${{ github.head_ref }}' }
+        env: { BASE: '${{ github.base_ref }}', HEAD: '${{ github.head_ref }}', GH_TOKEN: '${{ github.token }}' }
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          # A merge into a version has one whole run. While the request into main is open and has no conflict, that is the
+          # request's, over what main would have. With a conflict GitHub runs nothing for a request, and it is this one.
+          # The only branches a push runs this on are main and those of the versions, above.
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_REF_NAME" != main ] &&
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq length)" = 1 ] &&
+            git fetch -q origin main && git merge-tree --write-tree HEAD FETCH_HEAD > /dev/null; then
+            printf '%s=false\n' page program site upgrade android >> "$GITHUB_OUTPUT"
+            echo 'parts=[]' >> "$GITHUB_OUTPUT"
+            echo 'The whole run of this merge is that of the request into main.'
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$BASE" != main ]; then
             git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
             node tools/what-changed.mjs < "$RUNNER_TEMP/changed"
           else
@@ -103,7 +114,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/drawn
-        if: contains(fromJSON('["away", "rule", "rule-phone", "settings", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
+        if: startsWith(matrix.part, 'working-') || startsWith(matrix.part, 'one-') || contains(fromJSON('["away", "rule", "rule-phone", "settings", "bar", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
@@ -202,10 +213,10 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
-  # To try 0.5.3 before it is one: only once its complete run is right.
+  # To try a version before it is one, run on its branch: only once its complete run is right.
   trial-windows:
-    needs: all
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
+    needs: [plan, all]
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.version != ''
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -213,26 +224,28 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
         with: { electron: true }
+      # The program says which it is. It is offered no update: only a plain x.y.z is compared.
+      - run: npm version ${{ needs.plan.outputs.version }}-trial --no-git-tag-version
       - run: npm run installer
       - run: npm run portable
       - name: Mark the files as trials
         shell: pwsh
         run: |
-          Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-0.5.3-trial-Setup.exe
-          Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-0.5.3-trial-Portable.exe
+          Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-${{ needs.plan.outputs.version }}-trial-Setup.exe
+          Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-${{ needs.plan.outputs.version }}-trial-Portable.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Shelfworn-0.5.3-trial-Windows
+          name: Shelfworn-${{ needs.plan.outputs.version }}-trial-Windows
           path: |
-            dist/Shelfworn-0.5.3-trial-Setup.exe
-            dist/Shelfworn-0.5.3-trial-Portable.exe
+            dist/Shelfworn-${{ needs.plan.outputs.version }}-trial-Setup.exe
+            dist/Shelfworn-${{ needs.plan.outputs.version }}-trial-Portable.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
 
   trial-android:
-    needs: all
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
+    needs: [plan, all]
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.version != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -242,13 +255,15 @@ jobs:
       - uses: ./.github/actions/gradle
       - name: Android tools
         run: (yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' > /dev/null
+      # A trial says the version of package.json: see android/app/build.gradle.
+      - run: npm version ${{ needs.plan.outputs.version }}-trial --no-git-tag-version
       # Android refuses a lower code, and keeps what a trial knows only under one that is not lower: above that of the last.
       - name: Unsigned trial package
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=12
+        run: ./gradlew --console=plain :app:assembleTrial -PtrialCode=14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Shelfworn-0.5.3-trial-Android-unsigned
+          name: Shelfworn-${{ needs.plan.outputs.version }}-trial-Android-unsigned
           path: android/app/build/outputs/apk/trial/*-unsigned.apk
           if-no-files-found: error
           retention-days: 14

@@ -8,6 +8,7 @@ import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
 import { pct } from './parts.js'
 import { sideFrom, SIDES } from './reading-side.js'
+import { languageFor, LANGUAGES } from './words.js'
 
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
@@ -33,7 +34,7 @@ import { sideFrom, SIDES } from './reading-side.js'
 
 /** Named by one of the page's words. @param {string} key @returns {Says} */
 const word = (key) => ({ words }) => /** @type {Record<string, string>} */ (words)[key]
-const tongue = (/** @type {At} */ { now }) => (now.language === 'es' ? 'es' : 'en')
+const tongue = (/** @type {At} */ { now }) => languageFor(now.language)
 /** Whether there are any on the shelf; before that is known, it is taken for granted. @param {...string} media @returns {(at: At) => boolean} */
 const has = (...media) => ({ now }) => !now.media?.length || media.some((m) => now.media?.includes(m))
 const worn = (/** @type {At} */ { now }) => now.worn ?? { on: true, level: 0.5 }
@@ -74,7 +75,7 @@ const theme = {
 /** @type {Section[]} */
 export const SECTIONS = [
   { id: 'general', icon: 'sliders', groups: [
-    { rows: [{ kind: 'choice', id: 'language', name: word('language'), options: ['en', 'es'], says: (_, to) => (to === 'en' ? 'English' : 'Español'), value: ({ now }) => now.language, set: ({ page }, to) => page.speak(to), shown: ({ now }) => now.speaks !== false }] },
+    { rows: [{ kind: 'choice', id: 'language', name: word('language'), options: Object.keys(LANGUAGES), says: (_, to) => LANGUAGES[languageFor(to)], value: ({ now }) => now.language, set: ({ page }, to) => page.speak(to), shown: ({ now }) => now.speaks !== false }] },
     { rows: [
       { kind: 'page', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), title: word('unopened_title'), rows: [{ kind: 'own', id: 'left' }], shown: ({ now }) => Boolean(now.unopened) },
       { kind: 'held', id: 'folders', name: word('where_collection'), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders }
@@ -89,12 +90,6 @@ export const SECTIONS = [
       { kind: 'slider', id: 'wornLevel', step: 0.5, name: word('menu_worn_level'), value: (at) => worn(at).level, set: (at, level) => at.page.wear?.({ ...worn(at), level }), says: (at) => word(`worn_${worn(at).level * 2}`)(at), off: (at) => !worn(at).on }
     ] },
     { rows: [
-      {
-        kind: 'steps', id: 'size', name: word('menu_size'), says: ({ now }) => pct(now.zoom ?? 1, now.language),
-        less: ({ page }) => page.act.farther(), more: ({ page }) => page.act.closer(), reset: ({ page }) => page.act.normal(),
-        canLess: ({ now }) => now.canZoomOut !== false, canMore: ({ now }) => now.canZoomIn !== false, canReset: ({ now }) => now.zoomed,
-        lessSays: word('menu_farther'), moreSays: word('menu_closer'), resetSays: word('menu_normal')
-      },
       { kind: 'switch', id: 'full', name: word('menu_full'), value: ({ now }) => now.full, set: ({ page }) => page.act.full(), shown: ({ now }) => now.canFill },
       { kind: 'switch', id: 'awake', name: word('set_awake'), value: ({ now }) => Boolean(now.awake), set: ({ page }, on) => page.awake?.(on), shown: ({ page }) => Boolean(page.awake) },
       { kind: 'switch', id: 'guides', name: word('menu_guides'), value: ({ now }) => now.guides, set: ({ page }) => page.act.guides() }
@@ -151,6 +146,13 @@ export const SECTIONS = [
         }
       },
       { kind: 'link', id: 'credit', name: word('menu_credit'), href: () => CREDIT }
+    ] },
+    { rows: [
+      { kind: 'switch', id: 'usage', name: word('usage_switch'), hint: word('usage_says'), value: ({ page }) => Boolean(page.usage?.on()), set: ({ page }, on) => void page.usage?.turn(on), shown: ({ page }) => Boolean(page.usage) },
+      { kind: 'page', id: 'usageSent', name: word('usage_see'), rows: [
+        .../** @type {const} */ (['usage_what', 'usage_once', 'usage_with', 'usage_never']).map(/** @returns {Text} */ (key) => ({ kind: 'text', id: key, name: word(key) })),
+        { kind: 'own', id: 'sent' }
+      ], shown: ({ page }) => Boolean(page.usage) }
     ] },
     { rows: [
       { kind: 'link', id: 'discord', name: () => 'Discord', href: () => DISCORD },

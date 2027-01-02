@@ -2,7 +2,7 @@
 //
 //   node tools/first-language.mjs
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openLibrary } from '../server/library/library.mjs'
@@ -22,11 +22,11 @@ try {
   await addFolder(page, { go: false })
   await page.click('#folders li:nth-child(2) input')
   const lines = () => page.$$eval('#folders label', (all) => all.map((l) => [l.querySelector('input')?.checked, l.querySelector('small')?.textContent]))
-  assert.deepEqual(await lines(), [[true, '1 disc'], [false, 'No music in it']])
+  assert.deepEqual(await lines(), [[true, '1 disc'], [false, 'No music in it.']])
   await page.click('#first-languages button[lang=es]')
-  assert.deepEqual(await lines(), [[true, '1 disco'], [false, 'No tiene música']])
+  assert.deepEqual(await lines(), [[true, '1 disco'], [false, 'No tiene música.']])
   await page.click('#first-languages button[lang=en]')
-  assert.deepEqual(await lines(), [[true, '1 disc'], [false, 'No music in it']])
+  assert.deepEqual(await lines(), [[true, '1 disc'], [false, 'No music in it.']])
   console.log('ok  the folders change language and keep their ticks')
 
   const looks = () => page.evaluate(() => {
@@ -37,7 +37,7 @@ try {
   assert.deepEqual(await looks(), { ground: CREAM, pressed: ['Light'], kept: 'light' })
   await page.click('#first-themes button[value=dark]')
   assert.deepEqual(await looks(), { ground: NIGHT, pressed: ['Dark'], kept: 'dark' })
-  assert.deepEqual(await lines(), [[true, '1 disc'], [false, 'No music in it']])
+  assert.deepEqual(await lines(), [[true, '1 disc'], [false, 'No music in it.']])
   await page.click('#first-themes button[value=system]')
   assert.deepEqual(await looks(), { ground: NIGHT, pressed: ['Follow the system'], kept: 'system' })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
@@ -50,5 +50,4 @@ try {
   console.log('ok  it begins light, and can be dark or as the system from its first screen')
 } finally {
   await close()
-  await rm(dir, { recursive: true, force: true })
 }

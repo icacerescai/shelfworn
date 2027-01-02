@@ -2,20 +2,18 @@
 // twice: it does not open over what they do then, and the shelf is still theirs. One hidden Chrome, without the graphics card.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { zipOf } from '../reader/zip.mjs'
-import { openApp, wait } from './app.mjs'
+import { bookOf } from '../reader/zip.mjs'
+import { begins, countCardWaits, openApp, wait } from './app.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-late-'))
 // No two pages are alike, so that one is not taken for another.
 const LINES = ['Written for this', 'a river at night', 'four', 'the long way home', 'rain', 'nobody else was awake', 'and then']
 const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
-await writeFile(join(root, 'Made Up.epub'), zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+await writeFile(join(root, 'Made Up.epub'), bookOf([
   entry('book.opf', '<package><metadata><title>Made Up</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="ltr"><itemref idref="one"/></spine></package>'),
   entry('one.xhtml', `<html><body>${Array.from({ length: 200 }, (_, i) => `<p>${LINES[i % 7]} ${LINES[(i * 3 + 1) % 5]} ${i}.</p>`).join('')}</body></html>`)
 ]))
@@ -23,8 +21,9 @@ const app = await openApp({ discs: 6, folders: [root] })
 try {
   const { page } = app
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then a volume is open at once
-  const until = (/** @type {string} */ what, ms = 15000) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout: ms, polling: 50 }).catch(async () => {
-    throw new Error(`never: ${what}, but ${JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).cds?.comics?.state()))}`)
+  await page.evaluateOnNewDocument(countCardWaits)
+  const until = (/** @type {string} */ what, ms = 15000) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout: ms, polling: 50 }).catch(async (error) => {
+    throw new Error(`never: ${what}, but ${JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).cds?.comics?.state()))}`, { cause: error })
   })
   const act = (/** @type {'back' | 'open'} */ what) => page.evaluate((what) => void /** @type {any} */ (window).cds.comics[what](), what)
   const cdp = await page.createCDPSession()
@@ -35,8 +34,12 @@ try {
   /** From the shelf to a book that is open, with no reader yet. */
   async function openBook() {
     script = ''
+    const from = performance.now()
     await page.reload()
-    await until('window.cds?.begun')
+    await begins(page, app.wrong)
+    // It starts in 3 s on a runner, and once took more than 15: one that is slow does not pass unseen.
+    const took = (performance.now() - from) / 1000
+    if (took > 15) console.log(`  slow: the page took ${took.toFixed(0)} s to start again, ${JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).cardWaits))}`)
     await page.evaluate(() => {
       const { cds } = /** @type {any} */ (window)
       cds.freeze(false)
@@ -194,6 +197,5 @@ try {
   console.log('  ok  the reader does not come at all: the book is in the hand again')
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
 }
 process.exit()

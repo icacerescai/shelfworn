@@ -49,6 +49,11 @@
   },
   "author": "Shelfworn",
   "homepage": "https://shelfworn.dev",
+  "shelfwornUsage": {
+    "address": "https://shelfworn.dev/pulse/app",
+    "site": "3c630329-792c-439c-b04c-9dc66f0d2903",
+    "trial": "1d62e523-0e67-4816-81c8-825d7340277e"
+  },
   "shelfwornUpdates": {
     "list": "https://raw.githubusercontent.com/icacerescai/shelfworn/main/updates/latest.json",
     "files": "https://github.com/icacerescai/shelfworn/releases/download/v{version}/{name}",
@@ -58,10 +63,10 @@
     ]
   },
   "overrides": {
-    "tar": "^8.1.10",
+    "tar": "^8.2.2",
     "semver@~7.7.3": "^7.8.6",
-    "minimatch@^9.0.3": "11.0.10",
-    "minimatch@^10.2.5": "11.0.10",
-    "@isaacs/nonrecursive-glob-match": "1.1.0"
+    "minimatch@^9.0.3": "11.0.25",
+    "minimatch@^10.2.5": "11.0.25",
+    "@isaacs/nonrecursive-glob-match": "1.1.13"
   }
 }

@@ -6,11 +6,10 @@ Open the case of the disc that plays, hold the disc and turn it: the music goes 
 
 | | |
 | --- | --- |
-| On the disc | It is held and turned. A tap pauses: up to 5 pixels and 160 ms with a mouse, 12 and 300 with a finger |
-| In the hole in the middle | The case turns, as beside the disc: there half a turn would be a hair's breadth |
-| Just outside it, on the ring | Another moment of the song. A finger takes the ring from the rim of the disc too, its outermost tenth |
-| On the case | The case turns |
-| A second finger | The disc is let go, and the two zoom |
+| On the disc, up to its rim | It is held and turned. A tap pauses: up to 5 pixels and 160 ms with a mouse, 12 and 300 with a finger |
+| In the hole in the middle | Nothing, as beside the disc: there half a turn would be a hair's breadth |
+| Round the disc, and on the case | Nothing: an open case stays in its place. How far the song is has its line in the bar |
+| A second finger | The disc is let go |
 
 One turn is 1.8 seconds, as on a record at 33⅓. Clockwise is forward. On a telephone the finger feels a short tick where it turns back, unless the system asks for less motion.
 
@@ -41,7 +40,7 @@ On the PC, [`src/players/reel.js`](../src/players/reel.js) does it on the audio 
 ## To check it
 
 - `node --test test/reel.test.mjs test/scratch-sample.test.mjs test/dj-feel.test.mjs`: pitch, order, silence, jumps and the numbers above, with no browser.
-- `node tools/scratch.mjs`: the page of the PC in a hidden browser, with the mouse. A turn is 1.8 seconds, it comes back to where it was, it goes on by itself, and beside it the case turns.
+- `node tools/scratch.mjs`: the page of the PC in a hidden browser, with the mouse. A turn is 1.8 seconds, it comes back to where it was, it goes on by itself, and beside it nothing moves.
 - `node tools/listen.mjs`: made-up songs against what is heard of them, also backwards past a pause and to another song. It needs ffmpeg.
 - `node tools/rewind.mjs`: a whole disc pulled back through four songs, in mp3 and flac, up to eight times as fast; `--quick` does only the fastest. It needs ffmpeg.
 - `node tools/android.mjs`: the page of the telephone, with fingers.

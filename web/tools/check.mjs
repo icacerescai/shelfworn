@@ -268,7 +268,7 @@ const VISITS = {
     const { data, info } = await sharp(await v.page.screenshot()).resize(39, 78, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true })
     const above = data.subarray(info.width * 6, info.width * 40)
     assert.ok(above.reduce((sum, one) => sum + one, 0) / above.length > 20, 'the case is not drawn once all is still')
-    assert.deepEqual(await v.page.$$eval('#get a.act', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [new URL('/discord/', v.page.url()).href, 'https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md'])
+    assert.deepEqual(await v.page.$$eval('#get a.pill, #get a.act', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [new URL('/discord/', v.page.url()).href, 'https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md'])
     assert.deepEqual(await v.page.$$eval('#ways a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.source, support.links.releases])
     const en = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(en, /empty|Coming soon/i)

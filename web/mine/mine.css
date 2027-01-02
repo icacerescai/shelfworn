@@ -15,18 +15,21 @@ h1 { margin: 0.5rem 0 0; font-size: clamp(1.4rem, 5vw, 1.75rem); font-weight: 64
 #says:empty, #drop:empty { display: none; }
 #drop { color: var(--ash-flat); }
 button { min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1.5rem; border: 0; border-radius: var(--pill); font: inherit; cursor: pointer; }
-#main, #sample { --lean: 0deg; color: var(--night); background: var(--cream); font-size: clamp(1.0625rem, 4.8vw, 1.25rem); font-weight: 640; }
+/* Full, as in the app (public/style.css): the ground and what is on it are said together. */
+:is(#main, #sample):not(.plain) { color: var(--night) !important; background: var(--cream) !important; }
+#main, #sample { --lean: 0deg; font-size: clamp(1.0625rem, 4.8vw, 1.25rem); font-weight: 640; }
 #main:disabled { opacity: 0.5; cursor: progress; }
 #sample { display: inline-flex; align-items: center; min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1rem; border-radius: var(--pill); text-decoration: none; }
 #main.plain, #sample.plain { padding-inline: 1.5rem; color: var(--cream); background: none; font-size: 1rem; font-weight: 540; }
 main p:has(> [hidden]:is(#main, #sample, #second)) { margin: 0; }
 button:not(:disabled):active { scale: 0.97; }
 .plain { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); font-weight: 540; }
-.plain:hover { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); }
+@media (hover: hover) { .plain:hover { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); } }
 :focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-radius: var(--pill); }
-#ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; margin-top: 1rem; font-size: 0.875em; }
-#ways a { display: inline-flex; align-items: center; min-height: max(2.75rem, var(--hit)); color: var(--ash-flat); text-underline-offset: 0.2em; }
-#ways a:hover { color: var(--cream); }
+#ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.875em; }
+#ways a { display: inline-flex; align-items: center; justify-content: center; min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1rem; border-radius: var(--pill); color: var(--cream); text-decoration: none; }
+/* Where the four do not fit on a line they are two and two: none is left alone. */
+@media (max-width: 32rem) { #ways { display: grid; grid-template-columns: 1fr 1fr; } }
 #cannot, noscript p { font-weight: 640; }
 progress { appearance: none; width: min(20rem, 80%); height: 4px; border: 0; border-radius: var(--pill); overflow: hidden; background: rgb(var(--ink) / 0.24); accent-color: var(--cream); }
 progress::-webkit-progress-bar { background: none; }

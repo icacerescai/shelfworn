@@ -7,11 +7,10 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { openPhone, wait } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { discs: { type: 'string', default: '45' }, page: { type: 'string' }, skin: { type: 'string', default: 'translucent' }, measure: { type: 'boolean' }, shots: { type: 'boolean' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** What a print takes at least, in milliseconds, in each of the painters: about what it does on a mid-range telephone. */
 const PRINT = 400
 /** Discs that have to go by: more than the prints there are. */
@@ -25,10 +24,7 @@ try {
     localStorage.setItem('tutorial', 'done')
   }, values.skin)
   await page.goto(`http://127.0.0.1:${port}/`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   // Five hundred covers take a runner from thirty seconds to more than a minute: how long is not what is looked at here.
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 180000 })
   // A build that makes nothing ready has nothing to wait for.

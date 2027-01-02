@@ -10,9 +10,11 @@
  * @typedef {'music' | 'book' | 'other' | null} Busy what the person is at, that is not to be cut short
  */
 
+import { languageFor } from './words.js'
+
 export const WORDS = {
   en: {
-    ask: 'Shelfworn {version} is ready. Update now?',
+    ask: 'Shelfworn {version} is ready.\nUpdate now?',
     ask_sub: 'It is {size} MB. Shelfworn closes and opens again.',
     ask_sub_phone: 'It is {size} MB.',
     ask_sub_here: 'It is already downloaded.',
@@ -43,7 +45,7 @@ export const WORDS = {
     unfinished: 'The last update did not finish. Try again.'
   },
   es: {
-    ask: 'Shelfworn {version} está lista. ¿Actualizar ahora?',
+    ask: 'Shelfworn {version} está lista.\n¿Actualizar ahora?',
     ask_sub: 'Son {size} MB. Shelfworn se cierra y se abre de nuevo.',
     ask_sub_phone: 'Son {size} MB.',
     ask_sub_here: 'Ya está descargada.',
@@ -72,6 +74,37 @@ export const WORDS = {
     launcher: 'Abre Shelfworn desde Shelfworn-Portable.exe y prueba de nuevo.',
     failed: 'No se pudo actualizar. Prueba de nuevo.',
     unfinished: 'La última actualización no terminó. Prueba de nuevo.'
+  },
+  ja: {
+    ask: 'Shelfworn {version} の準備ができました。\n今すぐアップデートしますか?',
+    ask_sub: 'サイズは {size} MB です。Shelfworn が再起動します。',
+    ask_sub_phone: 'サイズは {size} MB です。',
+    ask_sub_here: 'ダウンロードは済んでいます。',
+    yes: 'アップデート',
+    no: '後で',
+    allow: 'Android で Shelfworn からのインストールを許可してください',
+    allow_sub: '次の画面でスイッチをオンにして、この画面に戻ってください。',
+    go_on: '続ける',
+    hide: '非表示',
+    close: '閉じる',
+    look: '新しいバージョンを確認',
+    looking: '新しいバージョンを確認しています...',
+    current: '最新のバージョンです',
+    found: 'Shelfworn {version} にアップデート',
+    downloading: 'Shelfworn {version} をダウンロードしています: {percent}%',
+    ready: 'Shelfworn {version} をダウンロードしました',
+    waits: '音楽の再生と読書が終わると、自動的にアップデートします。',
+    installing: 'アップデートしています...',
+    daily: '新しいバージョンを 1 日に 1 回確認する',
+    away: '応答がありません。接続を確認して、もう一度お試しください。',
+    refused: 'Shelfworn の発行元の署名がありません。何もダウンロードしませんでした。',
+    older: 'バージョン情報が古いため、確認できませんでした。時間をおいてもう一度お試しください。',
+    broken: '公開されたファイルと一致しなかったため、削除しました。',
+    certificate: 'ファイルに Shelfworn の発行元の署名がないため、削除しました。',
+    room: '空き容量が足りないため、ダウンロードできません。',
+    launcher: 'Shelfworn-Portable.exe から Shelfworn を開いて、もう一度お試しください。',
+    failed: 'アップデートできませんでした。もう一度お試しください。',
+    unfinished: '前回のアップデートが完了しませんでした。もう一度お試しください。'
   }
 }
 const filled = (/** @type {string} */ text, /** @type {Record<string, unknown>} */ of) => text.replace(/\{(\w+)\}/g, (_, key) => String(of[key]))
@@ -154,7 +187,7 @@ export function createUpdates({ busy, bridge = /** @type {{ shelfworn?: { update
   let calm = 0
   let clock = 0
   /** @returns {keyof typeof WORDS} */
-  const spoken = () => (document.documentElement.lang === 'es' ? 'es' : 'en')
+  const spoken = () => languageFor(document.documentElement.lang)
   const say = (/** @type {Element} */ e, /** @type {string} */ text) => { if (e.textContent !== text) e.textContent = text }
 
   function show() {

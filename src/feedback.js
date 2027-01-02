@@ -96,9 +96,3 @@ export function soundIn(context, files, loudness) {
     return true
   }
 }
-/**
- * The same, never over the music, nor when the page is silent.
- * @param {AudioContext} context @param {Parameters<typeof soundIn>[1]} files
- * @param {{ playing: boolean }} music @param {{ muted: boolean, level: number }} volume
- */
-export const playIn = (context, files, music, volume) => soundIn(context, files, ({ loud }) => (music.playing || volume.muted ? 0 : loud * volume.level ** 2))

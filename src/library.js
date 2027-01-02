@@ -5,10 +5,11 @@ import { createDirectionRepeater, isShown, watchControllers } from './controller
 import { comicsNow, placeSays } from './comics-folders.js'
 import { PRIVACY } from './links.js'
 import { firstWall, hangVolume } from './meanwhile.js'
-import { controllerLabels } from './parts.js'
+import { controllerLabels, sayButtons } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
 import { setTheme, themeChosen, themeFrom, THEMES } from './theme.js'
+import { leftAsItIs, usage, usageKnown } from './usage-here.js'
 import { saysWhile } from './waits.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -20,6 +21,7 @@ const dialog = /** @type {HTMLDialogElement} */ ($('music'))
 const consent = /** @type {HTMLDialogElement} */ ($('lookup-consent'))
 const path = /** @type {HTMLInputElement} */ ($('path'))
 const online = /** @type {HTMLInputElement} */ ($('online'))
+const count = /** @type {HTMLInputElement} */ ($('count'))
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** @param {string} what @param {object} [body] @param {AbortSignal} [signal] @param {string} [of] */
 async function ask(what, body = {}, signal, of = 'library') {
@@ -73,7 +75,7 @@ export const discs = (words, n) => fill(n === 1 ? words.one_disc : words.discs, 
 export function lookupsSay(words, { online, phase, discs: all, asking, left, lookups }) {
   if (!online || phase !== 'ready' || !all) return ''
   if (!asking) return words.asked_all
-  const what = /** @type {const} */ (['names', 'art', 'lyrics']).flatMap((kind) => (left[kind] ? [fill(words[`asking_${kind}`], { discs: discs(words, left[kind]) })] : [])).join(', ')
+  const what = /** @type {const} */ (['names', 'art', 'lyrics']).flatMap((kind) => (left[kind] ? [fill(words[`asking_${kind}`], { discs: discs(words, left[kind]) })] : [])).join(words.comma)
   return fill({ going: words.asking, waiting: words.asking_waiting, busy: words.asking_busy, later: words.asking_later }[lookups], { what })
 }
 
@@ -184,7 +186,7 @@ function firstController(time) {
   firstHint.hidden = !pad || !words
   if (pad && words) {
     const { accept, back } = controllerLabels(pad.id)
-    firstHint.textContent = words.menu_pad_hint.replace('{accept}', accept).replace('{back}', back)
+    sayButtons(firstHint, words.menu_pad_hint, { accept, back })
   }
   const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)
@@ -414,7 +416,7 @@ async function choose(title, again, at) {
   else if (!got) {
     failed(words.failed_picker, again)
     oneByOne.open = true // where it can be written
-  }
+  } else if (got.refuses && !got.path && !at && onScreen === null && !something() && 'download_refused' in words) say(String(words.download_refused))
   return got?.path ?? null
 }
 /** @param {Partial<Record<What, boolean>>} what @param {HTMLElement} from the button that was pressed @param {string} title */
@@ -466,6 +468,14 @@ async function followLookups() {
   following = false
 }
 
+/** Whether the box of the telemetry was before the eyes: on a small screen the list of folders may have it further down, and then the menu asks. */
+let countSeen = false
+if (usage.there) {
+  new IntersectionObserver((all) => { countSeen ||= all.some((e) => e.isIntersecting) }, { threshold: 0.9 }).observe(count)
+  count.addEventListener('change', () => void usage.turn(count.checked))
+  $('count-privacy').setAttribute('href', PRIVACY)
+}
+
 /** To the shelf. What is new on it is there once the page starts again. */
 function goOn() {
   if (onScreen === null) {
@@ -473,6 +483,8 @@ function goOn() {
     try {
       if (told.comics?.volumes && (!told.music.discs || !localStorage.getItem('collection'))) localStorage.setItem('collection', told.music.discs ? 'all' : 'comics')
     } catch { /* then it starts with the music */ }
+    // Left as it is, the box is a no.
+    if (countSeen && dialog.open && usage.asks()) leftAsItIs()
     return location.reload()
   }
   // Read while the shelf is seen, it says by itself when there are new ones.
@@ -531,6 +543,9 @@ export async function openCollection(to, version, inside) {
   firstLanguages.hidden = firstThemes.hidden = version !== null
   translate()
   online.checked = told.music.online
+  if (version === null && !placesNow().length) usage.fresh()
+  // It stays once it is ticked, for whoever thinks again.
+  if (version === null) void usageKnown.then(() => { if (usage.asks()) $('counting').hidden = false })
   $('asking').textContent = lookupsSay(words, told.music)
   say(told.comics?.settingsUnavailable ? words.comics_unavailable : recovering() ? words.comics_recovered : version === null && placesNow().length ? words.no_music : '')
   draw()
@@ -613,6 +628,7 @@ online.addEventListener('change', async () => {
   retrying()
   try {
     const status = await ask('/online', { on: next })
+    usage.note('changed', 'lookups')
     if (online.checked === next) $('asking').textContent = lookupsSay(words, status)
     void followLookups()
   } catch {

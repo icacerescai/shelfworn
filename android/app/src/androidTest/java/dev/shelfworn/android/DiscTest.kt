@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.webkit.WebView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
@@ -89,7 +90,16 @@ class DiscTest {
     private fun play(uri: Uri, at: Long = 0) = play(listOf(uri), 0, at)
     private fun play(songs: List<Uri>, index: Int, at: Long) {
         main { controller.setMediaItems(songs.mapIndexed { i, uri -> MediaItem.Builder().setUri(uri).setMediaId("song $i").build() }, index, at); controller.prepare(); controller.play() }
-        waitUntil("it plays") { main { controller.isPlaying && controller.currentPosition > at + 300 } }
+        // Android's screen can still be taking the notification of the test before away, and it tells the player to stop as it
+        // does: see leave(). On a slow machine that word comes after this song has begun. It is then asked for again.
+        waitUntil("it plays") { main {
+            if (controller.playbackState == Player.STATE_IDLE) {
+                say("something of Android stopped it as it began: asked again")
+                controller.prepare()
+                controller.play()
+            }
+            controller.isPlaying && controller.currentPosition > at + 300
+        } }
     }
     /** What is around the disc is read little by little, and a hand gets no further than that: a phone that has just started takes a while. */
     private fun read(index: Int, seconds: Double) {
@@ -97,6 +107,12 @@ class DiscTest {
         waitUntil("song $index is read from $seconds s on") { (field.get(deck) as AlbumReader?)?.let { reader -> reader.frame(index, seconds)?.let { reader.ready(it.toLong()) } } == true }
     }
     private fun place() = main { deck.at()?.seconds ?: (controller.currentPosition / 1000.0) }
+    /** That the player is left where the disc was. This test hears of it a moment after the disc has given it back. */
+    private fun stays(at: Double) {
+        val until = SystemClock.elapsedRealtime() + 15_000
+        while (abs(place() - at) >= 0.05 && SystemClock.elapsedRealtime() < until) Thread.sleep(10)
+        assertEquals("the place", at, place(), 0.05)
+    }
     private fun reader(songs: List<Uri>, index: Int, seconds: Double) = AlbumReader(songs.map { Song(it.toString()) }, index, seconds) { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }.apply { start() }
 
     @Test fun everyFormatSoundsAsTheHandTurnsIt() {
@@ -662,7 +678,7 @@ class DiscTest {
             assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(focus))
             waitUntil("the disc is let go") { !deck.sounds }
             waitUntil("nothing sounds") { main { !controller.isPlaying } && deck.output == null }
-            assertEquals("the place", left, place(), 0.05)
+            stays(left)
             assertEquals(1f, main { controller.volume }, 0f)
             assertFalse("a hand takes nothing that does not play", main { deck.grab() })
             audio.abandonAudioFocusRequest(focus)
@@ -672,7 +688,7 @@ class DiscTest {
         val left = held()
         main { controller.pause() }
         waitUntil("the disc is let go") { !deck.sounds }
-        assertEquals("the place", left, place(), 0.05)
+        stays(left)
         // Another place, asked for from outside: that one counts.
         held()
         main { controller.seekTo(20000) }
@@ -741,7 +757,7 @@ class DiscTest {
         play(song("flac"), 5000)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var web: WebView? = null
-            scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+            scenario.onActivity { web = (it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.view.ViewGroup).getChildAt(0) as WebView }
             fun js(script: String): String {
                 val latch = CountDownLatch(1); var result = ""
                 main { web!!.evaluateJavascript(script) { result = it; latch.countDown() } }

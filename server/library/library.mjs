@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize } from 'node:path'
 import { imageDimensions, imageType } from '../images.mjs'
-import { parseCue, textOf } from './cue.mjs'
+import { parseCue } from './cue.mjs'
 import { completed, findDiscArt, identify, lacks, wants } from './identify.mjs'
 import { askable } from './lrclib.mjs'
 import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
@@ -16,6 +16,7 @@ import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
 import { readLyrics, readPicture, readTags } from './tags.mjs'
 import { lengthOf } from './length.mjs'
 import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
+import { textOf } from './written.mjs'
 
 /**
  * @typedef {import('./model.mjs').FileRecord} FileRecord
@@ -39,6 +40,8 @@ const MEDIUM_VERSION = 4 // older results may have come from an unverified editi
 const AT_ONCE = 6 // files read at the same time
 /** @type {Record<string, string>} */
 const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: 'audio/mp4', Vorbis: 'audio/ogg', Opus: 'audio/ogg', WAV: 'audio/wav', AIFF: 'audio/aiff' }
+/** What a file has over a CD, for the page to say it: more bits, or more samples. @param {Partial<import('./tags.mjs').Tags> | null | undefined} tags */
+const finer = (tags) => (tags?.bits && tags.sampleRate && tags.bits >= 16 && (tags.bits > 16 || tags.sampleRate > 48000) ? { bits: tags.bits, hz: tags.sampleRate } : {})
 
 const LARGEST = 64 << 20 // bytes of a picture
 const CUE = 1 << 18 // and of a sheet
@@ -608,12 +611,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   }
   const songKey = (/** @type {ReturnType<typeof askOf>} */ ask) => JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))
   const songFile = (/** @type {ReturnType<typeof askOf>} */ ask) => join(SUNG, `${createHash('sha1').update(songKey(ask)).digest('hex')}.json`)
-  /** The words kept of a song; null, nobody had them; undefined, they are still to be asked for. @param {string} file @returns {Promise<import('./lyrics.mjs').Lyrics | null | undefined>} */
+  /** The words kept of a song; null, nobody had them; undefined, they are still to be asked for. `owed`: they have no times, and nobody asked whether another copy has. @param {string} file @returns {Promise<{ song: import('./lyrics.mjs').Lyrics | null | undefined, owed: boolean }>} */
   async function keptSong(file) {
     const was = await loadOr(file)
     const kept = was?.found
-    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { lines: kept.lines, times: kept.times }
-    return was && Date.now() - Number(was.asked) < AGAIN ? null : undefined
+    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { song: { lines: kept.lines, times: kept.times }, owed: !kept.times && !was.looked }
+    return { song: was && Date.now() - Number(was.asked) < AGAIN ? null : undefined, owed: false }
   }
   /** The songs being asked for now, by where they will be kept: nobody asks twice. @type {Map<string, Promise<import('./lyrics.mjs').Lyrics | null>>} */
   const singing = new Map()
@@ -624,7 +627,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       if (!online || signal.aborted) throw new Away('cancelled')
       const found = got && bestOf([...(got.synced ? [{ text: got.synced }] : []), ...(got.plain ? [{ text: got.plain }] : [])])
       await mkdir(SUNG, { recursive: true })
-      await save(file, { asked: Date.now(), found })
+      await save(file, { asked: Date.now(), found, looked: !got?.owed })
       return found
     })().finally(() => singing.delete(file))
     singing.set(file, asking)
@@ -641,17 +644,17 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     const ask = askOf(track, [...discs.values()].find((d) => d.tracks.includes(track)))
     if (!source || !askable(ask)) return null
     const file = songFile(ask)
-    const kept = await keptSong(file)
+    const { song: kept, owed } = await keptSong(file)
     if (!online || signal.aborted) return null
-    if (kept !== undefined) return kept
-    if (Date.now() < quiet) return null
+    if (kept !== undefined && !owed) return kept
+    if (Date.now() < quiet) return kept ?? null
     try {
-      return await askSong(ask, file, signal)
+      return await askSong(ask, file, signal) ?? kept ?? null
     } catch (error) {
       if (!online || signal.aborted) return null
       if (!(error instanceof Away)) console.error(error)
       quiet = Date.now() + 30000 // without internet nobody is asked for a while
-      return null
+      return kept ?? null
     }
   }
 
@@ -879,7 +882,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         for (const { track, ask } of songsOf(disc)) {
           halt(signal)
           const file = songFile(ask)
-          const kept = await keptSong(file)
+          const { song: kept } = await keptSong(file)
           if (kept !== undefined) {
             missing ||= !kept
             continue
@@ -1093,7 +1096,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       return type ? { bytes, type } : null
     },
     /** An album's tracks, in the disc's order. @param {string} id @returns {Track[]} */
-    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
+    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...finer(t.file.tags), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
     /** Where a track is, its size and its kind, or why it cannot sound. Only ids of the collection have a place. @param {string} id */
     async audio(id) {
       const track = tracks.get(id)

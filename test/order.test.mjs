@@ -21,7 +21,7 @@ test('each order has its ties settled, whatever the order they come in', () => {
 
 test('the first disc of each group says its letter, its year or its decade', () => {
   const row = ordered([disc('1', '10 Trees'), disc('a', 'Ánima'), disc('b', 'The Ant'), disc('c', 'Cork'), disc('z', '森')], 'artist')
-  assert.deepEqual(groups(row, 'artist'), [null, { letter: 'A' }, null, { letter: 'C' }, { letter: '#' }])
+  assert.deepEqual(groups(row, 'artist'), [{ letter: '#' }, { letter: 'A' }, null, { letter: 'C' }, { letter: '漢' }])
   const years = (/** @type {(number | null)[]} */ list) => groups(list.map((y, i) => disc(String(i), 'x', 'x', y)), 'year').map((g) => g && 'year' in g && g.year)
   assert.deepEqual(years([1990, 1990, 1994, null]), [1990, null, 1994, null])
   assert.deepEqual(years(Array.from({ length: 14 }, (_, i) => 1985 + i)).filter(Boolean), [1980, 1990])
@@ -160,7 +160,7 @@ test('volumes go by series, by author with the unsigned last, and by the year th
   assert.deepEqual(groups(ordered(all, 'year'), 'year').map((g) => g && 'year' in g && g.year), [1990, 1999, 2001, null])
 })
 
-test('each medium has its orders, each of them said in both languages, and an order it has not gives its first', () => {
+test('each medium has its orders, each of them said in every language, and an order it has not gives its first', () => {
   assert.equal(orderFor('author'), 'artist')
   assert.equal(orderFor('author', COMIC_ORDERS), 'author')
   assert.equal(orderFor('album', COMIC_ORDERS), 'artist')

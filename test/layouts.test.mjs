@@ -5,6 +5,7 @@ import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf
 import { VIEWS as ALL } from '../src/views/index.js'
 import { along } from '../src/views/pose.js'
 import { WORDS } from '../src/words.js'
+import { TURNED } from '../src/tray.js'
 
 /** @typedef {import('../src/layouts.js').Pose} Pose */
 const VIEWS = ALL.map((v) => v.id)
@@ -128,10 +129,10 @@ test('lyrics framing stacks vertically in portrait windows and stays side-by-sid
   assert.ok(landscape.pivot > 0)
 })
 
-/** Where a point of the case in focus is seen, in half pictures, as the stage has it. @param {string} id @param {number} aspect @param {boolean} phone @param {number} [o] */
-function seenAt(id, aspect, phone, o = 0) {
+/** Where a point of the case in focus is seen, in half pictures, as the stage has it. @param {string} id @param {number} aspect @param {number} [o] */
+function seenAt(id, aspect, o = 0) {
   const view = viewOf(id)
-  const { wide, x, back } = windowOn(only(id), aspect, phone)
+  const { wide, x, back } = windowOn(only(id), aspect)
   const high = Math.tan((lensFor(view.fov, aspect, wide) * Math.PI) / 360)
   const { position, quaternion } = view.place(o, { chance: [0.5, 0.5, 0.5], slot: o, side: 0 })
   return [-7.1, 7.1].flatMap((cx) => [-6.2, 6.2].map((cy) => {
@@ -147,7 +148,7 @@ test('there are five views, in their order, and who had the one that left opens 
   assert.equal(viewOf('arc').id, 'skewed')
 })
 
-test('the PC sees each view as ever: the same places, lens and window at any width', () => {
+test('a window that is not much taller than wide sees each view as ever: the same places, lens and window', () => {
   const places = {
     skewed: [3.58, -1.18, -156.6, 5.57, 7.36, -166.86],
     wave: [1.6, 1.9, -45.3, 7.4, -6.9, -54],
@@ -157,16 +158,15 @@ test('the PC sees each view as ever: the same places, lens and window at any wid
   }
   for (const [id, seen] of Object.entries(places)) {
     assert.deepEqual([0, 2].flatMap((o) => viewOf(id).place(o, { chance: [0.5, 0.5, 0.5], slot: o, side: 0 }).position.toArray().map((n) => Number(n.toFixed(2)))), seen, id)
-    for (const aspect of [0.45, 0.69, 1, 16 / 9, 21 / 9]) assert.deepEqual(windowOn(only(id), aspect, false), { wide: 0.7, x: 0, back: 0 })
+    for (const aspect of [0.7, 1, 16 / 9, 21 / 9]) assert.deepEqual(windowOn(only(id), aspect), { wide: 0.7, x: 0, back: 0 })
   }
-  assert.deepEqual(windowOn(only('crate'), 20 / 9, true), { wide: 0.7, x: 0, back: 0 }, 'and a phone on its side too')
 })
 
-test('a phone held upright is a tall window on the PC\'s own picture, before the case in focus', () => {
+test('a window as a phone held upright is a tall window on the PC\'s own picture, before the case in focus', () => {
   for (const id of VIEWS) for (const aspect of [360 / 800, 393 / 851, 412 / 915]) {
-    const { back } = windowOn(only(id), aspect, true)
+    const { back } = windowOn(only(id), aspect)
     assert.ok(['crate', 'floor'].includes(id) || back === 0, `${id} goes back`)
-    const xs = seenAt(id, aspect, true).map(([x]) => x)
+    const xs = seenAt(id, aspect).map(([x]) => x)
     const [left, right] = [Math.min(...xs), Math.max(...xs)]
     assert.ok(Math.abs(left + right) < 0.06, `${id} is not in the middle: ${left} to ${right}`)
     if (viewOf(id).whole) assert.ok(right - left > 1.6 && right - left < 1.82, `${id} takes ${(right - left) / 2} of the width`)
@@ -174,7 +174,7 @@ test('a phone held upright is a tall window on the PC\'s own picture, before the
     // As large and as far from each other as in the PC's window of the same height.
     const ofHeight = (/** @type {number[][]} */ all, /** @type {number} */ wide) => all.map(([x, y]) => [x * wide, y])
     for (const o of [0, 1, 2]) {
-      const [phone, pc] = [ofHeight(seenAt(id, aspect, true, o), aspect), ofHeight(seenAt(id, 16 / 9, false, o), 16 / 9)]
+      const [phone, pc] = [ofHeight(seenAt(id, aspect, o), aspect), ofHeight(seenAt(id, 16 / 9, o), 16 / 9)]
       const aside = phone[0][0] - pc[0][0]
       phone.forEach(([x, y], i) => {
         near(y, pc[i][1], 1e-9, `${id}, case ${o}`)
@@ -235,10 +235,11 @@ test('an open case is as large as the buttons let it on a phone held upright, an
 })
 
 test('with little room an open case is never smaller than it was, and in a wide window it keeps a table round it', () => {
-  for (const aspect of [16 / 9, 20 / 9]) assert.deepEqual(restIn(aspect, true, { top: 0.21, bottom: 0.8, across: 0.9, air: 0.02 }), restIn(aspect, true))
+  const open = (/** @type {ReturnType<typeof restIn>} */ { lens, wide, y, roll, tall }) => ({ lens, wide, y, roll, tall })
+  for (const aspect of [16 / 9, 20 / 9]) assert.deepEqual(open(restIn(aspect, true, { top: 0.21, bottom: 0.8, across: 0.9, air: 0.02 })), open(restIn(aspect, true)))
   // Nor larger than a low telephone's buttons, which do not get smaller with it, let it be.
   const low = restIn(20 / 9, true, { top: 0.26, bottom: 0.76, across: 0.9, air: 0.025 }, false, 320)
-  assert.deepEqual(low, restIn(20 / 9, true, undefined, false, 320))
+  assert.deepEqual(open(low), open(restIn(20 / 9, true, undefined, false, 320)))
   assert.ok(low.lens > restIn(20 / 9, true).lens)
   for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
     const [at, was] = [pairIn(aspect, false, { top: 0.1, bottom: 0.9, across: 0.72, air: 0.04 }), pairIn(aspect, false)]
@@ -249,15 +250,45 @@ test('with little room an open case is never smaller than it was, and in a wide 
   }
 })
 
+test('on a PC a shut case rests over the bar, in a small window too, and where it was in a large one', () => {
+  // The bar's top, in pixels: in a small window it is as high as the case reaches.
+  for (const [width, height, bar] of [[640, 360, 264], [480, 360, 262], [800, 450, 354], [1280, 720, 624]]) {
+    const aspect = width / height
+    const free = { top: 42 / height, bottom: bar / height, across: 0.72, air: 0.04 }
+    const { lens, shut, up } = restIn(aspect, false, free, false, height)
+    const half = Math.tan((lensFor(lens, aspect, shut) * Math.PI) / 360)
+    const seen = [-7.1, 7.1].flatMap((a) => [-6.25, 6.25].flatMap((b) => [-0.63, 0.63].map((c) => new Vector3(a, b, c).applyQuaternion(restTurn(0, 0)).add(new Vector3(REST.shut.x, up, REST.shut.z)))))
+    const low = Math.max(...seen.map((p) => (1 - p.y / -p.z / half) / 2)) * height
+    assert.ok(low <= bar - 6, `at ${width}x${height} it ends at ${low}, and the bar begins at ${bar}`)
+    if (height >= 450) assert.equal(up, 0, `at ${width}x${height} it is not moved`)
+  }
+})
+
+test('on a phone on its side a shut case has the air of an open one over the bar, and is in the middle of what is free', () => {
+  for (const [width, height, bar] of [[800, 360, 74], [851, 393, 60], [568, 320, 60], [915, 412, 60]]) {
+    const aspect = width / height
+    const { lens, shut, up } = restIn(aspect, true, { top: 0, bottom: (height - bar) / height, across: 0.9, air: 16 / height }, false, height)
+    const half = Math.tan((lensFor(lens, aspect, shut) * Math.PI) / 360)
+    const ys = [-7.1, 7.1].flatMap((a) => [-6.25, 6.25].flatMap((b) => [-0.63, 0.63].map((c) => new Vector3(a, b, c).applyQuaternion(restTurn(0, 0)).add(new Vector3(REST.shut.x, up, REST.shut.z))))).map((p) => ((1 - p.y / -p.z / half) / 2) * height)
+    const [over, under] = [Math.min(...ys), height - bar - Math.max(...ys)]
+    assert.ok(over > 15.5 && Math.abs(over - under) < 0.5, `${width}x${height}: ${over} over it and ${under} under it`)
+  }
+})
+
 test('the disc on the tray that swings out of a case of two is whole on a phone, whatever is free', () => {
   for (const [width, height] of [[360, 800], [393, 873], [412, 915]]) {
     for (const top of [84, 32]) {
       const { lens, wide, roll, y } = restIn(width / height, true, { top: top / height, bottom: (height - 78) / height, across: 0.9, air: 8 / height }, true)
       const half = Math.tan((lensFor(lens, width / height, wide) * Math.PI) / 360) * (width / height)
-      for (const swing of [0.33, 0.5]) for (let a = 0; a < 6.28; a += 0.1) {
+      for (const swing of [TURNED[0], 0.5]) for (let a = 0; a < 6.28; a += 0.1) {
         const away = 7.08 + 5.65 * Math.cos(a)
         const p = new Vector3(-6.35 + away * Math.cos(swing * Math.PI) + REST.open.x, 5.65 * Math.sin(a), away * Math.sin(swing * Math.PI)).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z))
         assert.ok(Math.abs(p.x / p.z / half) < 0.91, `${width}x${height}: at ${p.x / -p.z / half}`)
+      }
+      for (const across of [-6.04, 6.04]) {
+        const p = new Vector3(-6.35 + 13.3 * Math.cos(TURNED[0] * Math.PI) + REST.open.x, across, 13.3 * Math.sin(TURNED[0] * Math.PI)).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z))
+        const off = ((1 - Math.abs(p.x / p.z / half)) * width) / 2
+        assert.ok(off > 7.9, `${width}x${height}: the corner of the tray is ${off} pixels from the side`)
       }
     }
   }

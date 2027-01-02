@@ -1,4 +1,4 @@
-// Original made-up cover, spine, flap, and interior page artwork for manga volumes, comics, and companion CDs.
+// Original made-up cover, spine, flap, and interior page artwork for manga volumes and comics.
 // Zero published works, zero external images, zero marks of others. Deterministic per volume id.
 import { seeded, spineColours } from '../../src/art.js'
 import { FACES } from '../../src/lettering.js'
@@ -26,14 +26,6 @@ export const SAMPLE_VOLUMES = [
   { id: 'comic-signal-09', series: 'SIGNAL ZERO', number: 9, title: 'Echo Bearing', pages: 36, rtl: false, at: 0, author: 'L. Navarro', kind: 'comic' },
   { id: 'manga-tide-12', series: 'IRON TIDE', number: 12, title: 'Breakwater', pages: 210, rtl: false, at: 90, author: 'Mateo Solis', kind: 'manga' },
   { id: 'manga-kiri-42', series: 'KIRI NO MACHI', number: 42, title: 'Bridge of Bells', pages: 204, rtl: true, at: 63, author: 'Satomi Horiuchi', kind: 'manga' }
-]
-
-/** Companion made-up CD albums for mixed-media view tests. */
-export const SAMPLE_DISCS = [
-  { id: 'cd-late-static', title: 'LATE STATIC', artist: 'NOON WIRE', year: 2024, accent: '#6ec4d8', bg: '#16202a' },
-  { id: 'cd-velvet-rail', title: 'VELVET RAIL', artist: 'SORA & THE BAND', year: 2022, accent: '#e46c8e', bg: '#211521' },
-  { id: 'cd-sundial', title: 'SUNDIAL', artist: 'KILN QUARTET', year: 2025, accent: '#e6b85c', bg: '#221c14' },
-  { id: 'cd-amber-tape', title: 'AMBER TAPE', artist: 'FOUR CORNERS', year: 2021, accent: '#83c987', bg: '#162119' }
 ]
 
 /** Curated palettes keyed by series so volumes of one series share visual identity. */
@@ -941,32 +933,5 @@ function solidCanvas(css) {
   const { c, g } = makeCanvas(16, 16)
   g.fillStyle = css
   g.fillRect(0, 0, 16, 16)
-  return c
-}
-
-/**
- * Draws an original made-up square CD cover for mixed-media shelf views.
- * @param {{ id: string, title: string, artist: string, accent: string, bg: string }} disc
- * @param {number} [size]
- */
-export function drawDiscCover(disc, size = 384) {
-  const { c, g } = makeCanvas(size, size)
-  g.fillStyle = disc.bg
-  g.fillRect(0, 0, size, size)
-  g.fillStyle = disc.accent
-  g.beginPath()
-  g.arc(size * 0.5, size * 0.48, size * 0.3, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = disc.bg
-  g.beginPath()
-  g.arc(size * 0.5, size * 0.48, size * 0.1, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = '#f5eee2'
-  g.textAlign = 'center'
-  g.font = `700 ${Math.round(size * 0.072)}px "Schibsted Grotesk", sans-serif`
-  g.fillText(disc.title, size * 0.5, size * 0.87, size * 0.86)
-  g.fillStyle = 'rgba(245,238,226,0.68)'
-  g.font = `600 ${Math.round(size * 0.044)}px "Atkinson Hyperlegible", sans-serif`
-  g.fillText(disc.artist, size * 0.5, size * 0.94, size * 0.86)
   return c
 }

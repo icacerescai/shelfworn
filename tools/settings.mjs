@@ -1,6 +1,6 @@
 // Settings in a real page, over music, comics and books: everything that can be set is found and does what it says, by mouse,
 // finger, keyboard and controller; what is chosen is there the next time; the shelf rests meanwhile; and on each screen, in
-// both languages, nothing is cut. A hidden browser, on the processor's own drawing.
+// every language, nothing is cut. A hidden browser, on the processor's own drawing.
 //
 //   node tools/settings.mjs [--only pc,pc-keys,pc-sizes,phone,phone-sizes] [--shots folder]
 import assert from 'node:assert/strict'
@@ -90,8 +90,8 @@ function hands(page, finger) {
         const says = e.textContent?.trim() ?? ''
         if (says && !/\s/.test(says) && new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size > 1) wrong.push(`«${says}» is broken in two`)
       }
-      // What is brought into view, as a key or the controller does, is clear of Android's own buttons.
-      const low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')) || 0)
+      // What is brought into view, as a key or the controller does, is clear of what a browser draws over the page.
+      const low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0)
       for (const e of /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('button, a, input'))) {
         if (!e.checkVisibility()) continue
         e.scrollIntoView({ block: 'nearest' })
@@ -101,7 +101,7 @@ function hands(page, finger) {
         const edges = pane && getComputedStyle(pane)
         const room = pane && edges ? pane.clientHeight - (parseFloat(edges.scrollPaddingTop) || 0) - (parseFloat(edges.scrollPaddingBottom) || 0) : low
         // With very large letters a row can be higher than all the room there is: it is read by moving it.
-        if (under > 1 && height <= room) wrong.push(`«${(e.textContent ?? '').slice(0, 30)}» stays ${Math.round(under)} px under Android's bar`)
+        if (under > 1 && height <= room) wrong.push(`«${(e.textContent ?? '').slice(0, 30)}» stays ${Math.round(under)} px under the bar over the page`)
       }
       return [...new Set(wrong)]
     }, finger)
@@ -131,12 +131,6 @@ async function everything(page, at) {
   await press(row('worn'))
   assert.deepEqual(JSON.parse(String(await kept('worn'))), { on: false, level: 1 })
   assert.equal(await page.$eval(`${row('wornLevel')} input`, (e) => /** @type {HTMLInputElement} */ (e).disabled), true, 'without it, how much waits')
-  const zoom = () => page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ)
-  const was = await zoom()
-  await press(`${row('size')} .closer`)
-  assert.ok((await zoom()) > was, 'closer is larger')
-  await press(`${row('size')} .normal`)
-  assert.equal(await zoom(), was)
   await press(row('guides'))
   assert.equal(await kept('guides'), 'on')
   await pick('preset', 'low')
@@ -179,7 +173,7 @@ async function everything(page, at) {
   await pick('language', 'es')
   assert.deepEqual([await kept('language'), await page.evaluate(() => document.documentElement.lang)], ['es', 'es'])
   // `rgb(` and not `rgba(` or `rgb( / `: a colour that lets nothing through.
-  const thin = await page.evaluate(() => [...document.querySelectorAll('body > dialog, #note, #tutorial')].filter((e) => {
+  const thin = await page.evaluate(() => [...document.querySelectorAll('body > dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial')].filter((e) => {
     const { backgroundColor, backgroundImage, backdropFilter } = getComputedStyle(e)
     return !/^rgb\([^/]*\)$/.test(backgroundColor) || backgroundImage !== 'none' || backdropFilter !== 'none'
   }).map((e) => e.id || e.className))
@@ -215,11 +209,11 @@ async function everything(page, at) {
   await pick('language', 'en')
 }
 
-/** Each place, measured in both languages; with `--shots`, seen as well. @param {import('puppeteer-core').Page} page @param {Hands} at @param {string} name */
+/** Each place, measured in every language; with `--shots`, seen as well. @param {import('puppeteer-core').Page} page @param {Hands} at @param {string} name */
 async function seen(page, at, name) {
   /** @type {string[]} */
   const wrong = []
-  for (const language of ['en', 'es']) {
+  for (const language of ['en', 'es', 'ja']) {
     for (const [i, id] of ['list', ...SECTIONS, 'fine', 'unopened'].entries()) {
       await page.evaluate((language, id) => {
         const { cds } = /** @type {any} */ (window)
@@ -275,8 +269,8 @@ async function over(finger, what) {
 }
 /** @param {string} name @param {number[][]} sizes */
 const sizes = (name, sizes) => over(name === 'phone', async (page, at) => {
-  // The three buttons of Android, as the program says them to the page.
-  if (name === 'phone') await page.evaluate(() => document.documentElement.style.setProperty('--android-inset-bottom', '48px'))
+  // A bar over the foot of the page, as a browser says it.
+  if (name === 'phone') await page.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '48px'))
   for (const [width, height] of sizes) {
     await page.setViewport({ width, height, ...(name === 'phone' ? { isMobile: true, hasTouch: true } : {}) })
     await wait(400)
@@ -309,7 +303,7 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   assert.equal(await drawn(page), 0, 'the shelf rests, with music and all')
   step(`${name}: the menu leads to Settings, all its sections are there, and the shelf rests`)
   await seen(page, at, name)
-  step(`${name}: nothing is cut nor too small, in both languages`)
+  step(`${name}: nothing is cut nor too small, in every language`)
   // The files that could not be opened: only which and why, with a way back; where the collection is, is another row.
   await at.section('general')
   await at.press(at.row('unopened'))
@@ -362,6 +356,7 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   await page.evaluate(() => localStorage.setItem('background', 'room')) // as a trial of 0.5.3 left it
   await page.reload()
   await settled(app)
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0) // Reading is there once there is something to read
   await at.openIt()
   await at.section('reading')
   const on = (/** @type {string} */ id) => page.$eval(`${at.row(id)} [aria-pressed="true"]`, (e) => /** @type {HTMLElement} */ (e).dataset.key)

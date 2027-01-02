@@ -142,7 +142,10 @@ async function openPdfTask(id, spoilt = () => {}, mend = false, gone) {
     enableScripting: false,
     isEvalSupported: false,
     wasmUrl: '/vendor/pdfjs/wasm/',
-    standardFontDataUrl: '/vendor/pdfjs/standard_fonts/'
+    standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
+    // Which character each code is, in a Japanese PDF that only names its font: without them nothing of it is drawn.
+    cMapUrl: '/vendor/pdfjs/cmaps/',
+    cMapPacked: true
   })
   try {
     return { task, doc: await whole(task.promise), whole }
@@ -221,6 +224,30 @@ export async function renderSinglePdfPage(id, pageIndex0Based, maxSide = 1280) {
   }
 }
 
+/** @typedef {{ title: string, page: number }} Chapter `page`: from 0 */
+const MOST = 500 // of them that are listed: a file can say that it has any number
+
+/** The chapters of a PDF with those inside each one after it, in the order of its list. @param {any} doc @returns {Promise<Chapter[]>} */
+export async function chaptersOf(doc) {
+  /** @type {Chapter[]} */
+  const out = []
+  const left = [...(await doc.getOutline() ?? [])]
+  for (let seen = 0; left.length && seen < MOST; seen++) {
+    const { title, dest, items } = left.shift()
+    left.unshift(...(items ?? []))
+    const text = String(title ?? '').replace(/\s+/g, ' ').trim()
+    // One that leads nowhere is no reason to be without the rest.
+    const page = text ? await pageOf(doc, dest).catch(() => -1) : -1
+    if (Number.isInteger(page) && page >= 0 && page < doc.numPages) out.push({ title: text, page })
+  }
+  return out
+}
+/** @param {any} doc @param {string | unknown[] | null} dest its name, or itself @returns {Promise<number>} */
+async function pageOf(doc, dest) {
+  const at = (typeof dest === 'string' ? await doc.getDestination(dest) : dest)?.[0]
+  return typeof at === 'number' ? at : at ? doc.getPageIndex(at) : -1
+}
+
 /** Pages whose picture a session keeps, pressed: the ones the volume opens at are asked for again by its reader, and its cover. */
 const KEPT = 3
 
@@ -280,6 +307,15 @@ export function createPdfSession(volume, handheld) {
       kept.set(n, job)
       if (kept.size > KEPT) kept.delete(/** @type {number} */ (kept.keys().next().value))
       return job
+    },
+    /** Its chapters, as the file lists them, those that say which page they begin at. One that lists none, or cannot be asked, has none. @returns {Promise<Chapter[]>} */
+    async chapters() {
+      try {
+        const { doc, whole } = await get()
+        return await whole(chaptersOf(doc))
+      } catch {
+        return []
+      }
     },
     async close() {
       closed.abort()

@@ -7,7 +7,7 @@ import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
 import { ofTheMachine, openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
-import { flacFile } from '../made.mjs'
+import { flacFile, wavFile } from '../made.mjs'
 import { makeComics } from './made.mjs'
 
 const DRAWN = fileURLToPath(new URL('../../web/discs/covers/', import.meta.url))
@@ -18,11 +18,7 @@ export async function makeMusic(to, discs, playable = false) {
   const covers = await readdir(DRAWN)
   // A real, silent PCM track for journeys that check playback; the compact
   // FLAC headers used by the other checks contain no audio frames.
-  const wav = Buffer.alloc(44 + 8000 * 180, 128)
-  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34)
-  wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40)
+  const wav = wavFile(180, 0)
   await Promise.all(Array.from({ length: discs }, async (_, i) => {
     const dir = join(to, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + i} - Album ${i}`)
     await mkdir(dir, { recursive: true })
@@ -33,19 +29,59 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
- * @param {{ phone?: boolean, mobile?: boolean, discs?: number, playable?: boolean, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page before it is asked for
+ * In a page, before it is asked for: counts its waits for the graphics card, and those it gave up, which it does after 2 s
+ * (src/stage.js, `done`). Its start makes dozens of them, one after another.
  */
-export async function openApp({ phone = false, mobile = false, discs = 24, playable = false, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
+export function countCardWaits() {
+  const waits = /** @type {any} */ (window).cardWaits = { asked: 0, givenUp: 0 }
+  /** @type {Map<WebGLSync | null, number>} */
+  const since = new Map()
+  const { fenceSync, deleteSync } = WebGL2RenderingContext.prototype
+  WebGL2RenderingContext.prototype.fenceSync = function (/** @type {number} */ condition, /** @type {number} */ flags) {
+    const sync = fenceSync.call(this, condition, flags)
+    since.set(sync, performance.now())
+    waits.asked++
+    return sync
+  }
+  WebGL2RenderingContext.prototype.deleteSync = function (/** @type {WebGLSync | null} */ sync) {
+    if (performance.now() - Number(since.get(sync)) >= 2000) waits.givenUp++
+    since.delete(sync)
+    deleteSync.call(this, sync)
+  }
+}
+
+/**
+ * Waits for the page to begin. A slow runner has taken over 30 s. If it never comes, what is said tells a page that is stuck
+ * from one that is slow. @param {import('puppeteer-core').Page} page @param {string[]} wrong what it complained of
+ */
+export async function begins(page, wrong, ms = 90000) {
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: ms }).catch(async (error) => {
+    const got = await Promise.race([wait(5000).then(() => 'it does not answer'), page.evaluate(() => JSON.stringify({
+      document: document.readyState,
+      cds: 'cds' in window,
+      files: performance.getEntriesByType('resource').length,
+      seconds: Math.round(performance.now() / 1000),
+      waitsForTheCard: /** @type {any} */ (window).cardWaits
+    })).catch(String)])
+    throw new Error(`The page did not start in ${ms / 1000} s. Where it was: ${got}. Its errors: ${wrong.join('; ') || 'none'}`, { cause: error })
+  })
+}
+
+/**
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, playable?: boolean, width?: number, height?: number, scale?: number, folders?: string[], songs?: string, query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `songs`: on the telephone, a folder that is its music; `before`: done to the page before it is asked for
+ */
+export async function openApp({ phone = false, mobile = false, discs = 24, playable = false, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, songs, query = '', gpu = false, before = async () => {} } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   if (phone) {
-    const it = await openPhone({ discs, scale, gpu, comics: places[0] })
+    const it = await openPhone({ discs, scale, gpu, comics: places[0], songs })
     if (width !== 393 || height !== 851) await it.page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
     await before(it.page)
     await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
     // Its music, chosen as a person does. A telephone starts with no folder.
-    await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 15000 })
+    // As long as the page is given to start, below: it is the same load, on the same slow runner.
+    await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 90000 })
     await it.page.evaluate(async () => {
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
@@ -54,16 +90,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, playa
       get('done').click()
     })
     it.phone.picks = COMICS
-    // A slow runner has taken over 30 s. If it never comes, what is said tells a page that is stuck from one that is slow.
-    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 }).catch(async (error) => {
-      const got = await Promise.race([wait(5000).then(() => 'it does not answer'), it.page.evaluate(() => JSON.stringify({
-        document: document.readyState,
-        cds: 'cds' in window,
-        files: performance.getEntriesByType('resource').length,
-        seconds: Math.round(performance.now() / 1000)
-      })).catch(String)])
-      throw new Error(`The page did not start in 90 s. Where it was: ${got}. Its errors: ${it.wrong.join('; ') || 'none'}`, { cause: error })
-    })
+    await begins(it.page, it.wrong)
     return { ...it, close: () => it.close().then(tidy), comics: null }
   }
   await makeMusic(join(root, 'Music'), discs, playable)
@@ -144,4 +171,26 @@ export async function settled({ page }, most = 40000) {
     const w = /** @type {any} */ (window)
     return w.cds?.begun && !w.cds.state.then && w.cds.shown()
   }, { timeout: most })
+}
+
+/** Checks that are each told by itself, so that one that fails does not hide the next; `done` says how they went and ends the run. */
+export function checks() {
+  let bad = 0
+  return {
+    /** @param {string} what @param {() => Promise<unknown>} act */
+    async check(what, act) {
+      const began = performance.now()
+      try {
+        await act()
+        console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
+      } catch (error) {
+        bad++
+        console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
+      }
+    },
+    done() {
+      console.log(bad ? `${bad} bad` : 'all well')
+      process.exit(bad ? 1 : 0)
+    }
+  }
 }

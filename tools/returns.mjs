@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { makeComics } from './comics/made.mjs'
 import { openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' } } })
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
@@ -23,7 +23,7 @@ await page.evaluateOnNewDocument(() => {
   w.what = 'nothing'
   const look = () => {
     const shelf = w.cds?.comics?.state().warm
-    const over = [...document.querySelectorAll('#more, #views, #media, #help-button')].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    const over = [...document.querySelectorAll('#more, #views, #media')].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
     // What there was the first time, as it cannot be asked afterwards: discs on the shelf are not an empty one.
     if (over && !shelf && !w.early++) {
       const { cds } = w
@@ -61,10 +61,7 @@ async function open(id) {
 
 try {
   await page.goto(`http://127.0.0.1:${port}/?sharp=0.3`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await until('window.cds?.begun && cds.comics?.items.length > 1')
   await run('cds.tutorial?.skip?.(), cds.showCollection("comics")')
   await until('cds.collection === "comics" && cds.shown()')

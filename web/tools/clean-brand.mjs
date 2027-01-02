@@ -19,6 +19,7 @@ const OUT_DIR = join(ROOT, 'dist', 'marca', 'clean')
 const WEB_OUT_DIR = join(ROOT, 'dist', 'marca', 'web')
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const TAGLINE = 'Your collection, back on the shelf'
+const TAGLINE_JA = 'コレクションを、もう一度棚に'
 const TAGLINE_ES = 'Tu colección, de vuelta en el estante'
 
 /** Spanish balloon translations for made-up manga/comic interior pages in Spanish slides. @type {Record<string, string>} */
@@ -183,9 +184,9 @@ function srgbToStageLinear(hex, mul = 1) {
 /**
  * Exact composition of Direction A on a flat, even #e6d6ab aged-plastic cream ground
  * (#1c1722 ink, #e0568f pink), with soft shadows strictly under and beside the three objects.
- * @param {string} file @param {string} hex
+ * @param {string} file @param {string} hex @param {string} [words] the two lines under the logo
  */
-function makeLightStudy(file, hex) {
+function makeLightStudy(file, hex, words = `${TAGLINE}<br>Music · Comics and manga · Books`) {
   const flat = srgbToStageLinear(hex, 1)
   return {
     file,
@@ -221,7 +222,7 @@ function makeLightStudy(file, hex) {
       x: 66,
       y: 222,
       logoWidth: 344,
-      tagline: TAGLINE + '<br>Music · Comics and manga · Books',
+      tagline: words,
       taglineGap: 18,
       taglineSize: 22.5
     }
@@ -428,6 +429,7 @@ const SHOTS = {
 
   // Light brand study: exact composition of Direction A on flat, even #e6d6ab aged-plastic cream.
   'a-light': makeLightStudy('a-light.jpg', '#e6d6ab'),
+  'ja-light': makeLightStudy('ja-light.jpg', '#e6d6ab', `<span lang="ja" style="font-family:'Yu Gothic UI';font-weight:600;letter-spacing:0">${TAGLINE_JA}<br>音楽 · マンガ、コミック · 本</span>`),
 
   // --- Best direction (A) adapted as social covers ---
 
@@ -1077,8 +1079,7 @@ function makeCarouselShots(lang) {
           open: 0.86,
           spin: 0.36,
           playingTrack: 1,
-          tracks: ['Still Life', 'Morning Glass', 'Old Key', 'Last Train'],
-          gauge: { track: 0.44, trackShows: 1, volume: 0.72, volumeShows: 0 }
+          tracks: ['Still Life', 'Morning Glass', 'Old Key', 'Last Train']
         }
       ],
       overlay: head(copy.h4)
@@ -2113,7 +2114,6 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
           wear: item.wear ?? 0,
           wearSeed: wearSeed(disc.id),
           list: skin.list ?? null,
-          gauge: item.gauge ?? undefined,
           fade: item.fade ?? 1,
           focus: 0
         })
@@ -2280,7 +2280,7 @@ const requested = sheetOnly
   : onlyArg
     ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
     : writeShare
-      ? ['a-light', 'discord']
+      ? ['a-light', 'ja-light', 'discord']
       : renderWeb
         ? Object.keys(WEB_SHOTS)
         : [
@@ -2511,6 +2511,7 @@ if (requested.length || renderWeb) {
           await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.jpg'))
           console.log('web/static/share.jpg (1200x630)')
         }
+        if (writeShare && key === 'ja-light') await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.ja.jpg'))
         if (makeThumbs) {
           await sharp(png).resize(400).jpeg({ quality: 88, mozjpeg: true }).toFile(join(thumbDir, shot.file))
         }

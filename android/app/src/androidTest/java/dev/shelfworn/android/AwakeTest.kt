@@ -40,7 +40,7 @@ class AwakeTest {
     /** The app with its page up, which says nothing of the screen by itself: it has nothing to read and no disc. */
     private fun open(test: Open.() -> Unit) = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
         var web: WebView? = null
-        scenario.onActivity { web = it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+        scenario.onActivity { web = (it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup).getChildAt(0) as WebView }
         fun js(script: String): String {
             val latch = CountDownLatch(1); var result = ""
             instrumentation.runOnMainSync { web!!.evaluateJavascript(script) { result = it; latch.countDown() } }

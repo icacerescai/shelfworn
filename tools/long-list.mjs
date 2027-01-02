@@ -14,12 +14,11 @@ import sharp from 'sharp'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
-import { openPhone } from './made-phone.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 import { plugPad, pulsePad } from './pad.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, shots: { type: 'string' }, card: { type: 'string' }, gpu: { type: 'boolean' }, theme: { type: 'string', default: 'dark' } } })
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const shots = values.shots ? resolve(values.shots) : null
 if (shots) await mkdir(shots, { recursive: true })
 
@@ -94,19 +93,31 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
     return {
       out: Boolean(c), opening: Boolean(c?.opening), yaw: c?.yaw ?? 0, pitch: c?.pitch ?? 0, at: c?.list?.slide.at ?? 0, goal: c?.list?.slide.goal ?? 0, most: c?.list?.slide.most ?? 0, over: c?.list?.over ?? -1, rows: c?.list?.layout.rows ?? [], heads: c?.list?.layout.heads.length ?? 0,
       sounds: cds.now.albumId === c?.album.id ? c?.list?.tracks.findIndex((/** @type {any} */ t) => t.id === cds.now.trackId) ?? -1 : -1, playing: cds.now.playing, volume: cds.sound.level,
-      more: seen('more'), help: seen('help-button'), guide: seen('tutorial'), dialog: document.querySelector('dialog[open]')?.id ?? '',
+      more: seen('more'), guide: seen('tutorial'), dialog: document.querySelector('dialog[open]')?.id ?? '',
       wide: ((x1 - x0) / 2) * innerWidth, high: ((y1 - y0) / 2) * innerHeight, top: ((1 - y1) / 2) * innerHeight, left: ((x0 + 1) / 2) * innerWidth
     }
   })
   /** @param {(s: Awaited<ReturnType<typeof now>>) => unknown} is @param {string} what */
   async function until(is, what, ms = 20000) {
-    const from = performance.now()
-    for (;;) {
-      const s = await now()
-      if (is(s)) return s
-      if (performance.now() - from > ms) assert.fail(`${what}: ${JSON.stringify({ ...s, rows: s.rows.length })}`)
-      await wait(60)
+    // As page.waitForFunction of these tools (browser.mjs): a machine that stops takes this process and the page with it,
+    // and that is no time the page had. The pretend phone answers from this process.
+    let [end, beat] = [performance.now() + ms, performance.now()]
+    const left = () => {
+      const at = performance.now()
+      if (at - beat > 1000) end += at - beat
+      beat = at
+      return end - at
     }
+    const beats = setInterval(left, 100)
+    try {
+      for (;;) {
+        const s = await now()
+        if (is(s)) return s
+        // With what the telephone was last asked: it tells a press that was lost from one that was not answered.
+        if (left() <= 0) assert.fail(`${what}: ${JSON.stringify({ ...s, rows: s.rows.length, asked: /** @type {any} */ (app).phone?.heard.slice(-8) })}`)
+        await wait(60)
+      }
+    } finally { clearInterval(beats) }
   }
   /** Where a point of the lid is on the page. @param {number} x @param {number} y in centimetres of the lid */
   const onPage = (x, y) => ev((x, y) => {
@@ -170,13 +181,13 @@ async function touching({ page }) {
 
 /** The list with a finger, on any screen that has one. @param {At} at @param {string} name */
 async function withFinger(at, name) {
-  const { now, until, onPage, take, back, shoot, ev } = at
+  const { now, until, onPage, take, back, shoot } = at
   const finger = await touching(at)
   await take(LONG)
   let s = await now()
   assert.ok(s.most > 20, `${name}: 45 songs slide`)
   assert.ok(s.rows.length === 45 && s.rows.some((/** @type {any} */ r) => r.height > s.rows[1].height + 0.1), `${name}: a long title takes more lines`)
-  assert.ok(!s.more && !s.help, `${name}: the help and the menu leave with the case in the hand`)
+  assert.ok(!s.more, `${name}: the help and the menu leave with the case in the hand`)
   await shoot(`${name}-top`)
   const middle = await onPage(5, 8)
   assert.ok(middle.d < 0.5, `${name}: the list is not where a finger can be: ${JSON.stringify(middle)}`)
@@ -193,12 +204,10 @@ async function withFinger(at, name) {
   s = await until((s) => s.at === s.goal, `${name}: and comes to rest`)
   assert.ok(s.at > before + 6 && !s.playing && s.yaw === 0, `${name}: a throw is longer than the finger's way`)
   await shoot(`${name}-middle`)
-  // Sideways on it, the case turns.
+  // Sideways on it nothing moves: the case is open.
   await finger.drag(middle, 60, 4, { rests: true })
   const turned = await now()
-  assert.ok(Math.abs(turned.yaw) + Math.abs(turned.pitch) > 0.1 && turned.at === s.at, `${name}: sideways the case turns and the list stays`)
-  await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); cds.wake() })
-  await wait(200)
+  assert.deepEqual([turned.yaw, turned.pitch, turned.at, turned.opening, turned.playing], [0, 0, s.at, true, false], `${name}: a drag sideways moved the case or the list, shut it or played`)
   // A tap plays the song under it.
   s = await now()
   const row = s.rows.findIndex((/** @type {any} */ r) => r.y > s.at + 5)
@@ -208,7 +217,7 @@ async function withFinger(at, name) {
   await shoot(`${name}-sounds`)
   // Shut, put away and opened again, the song that sounds is in view.
   await back()
-  s = await until((s) => s.help && s.more, `${name}: the help and the menu come back`)
+  s = await until((s) => s.more, `${name}: the help and the menu come back`)
   await take(LONG)
   s = await now()
   assert.ok(s.goal > 0 && rowIn(s, row), `${name}: the song that sounds is in view as it opens`)
@@ -239,7 +248,7 @@ const seenOn = async (/** @type {At['page']} */ page) => sharp(await page.screen
 const drawnOn = (/** @type {At['ev']} */ ev) => ev(async () => { /** @type {any} */ (window).cds.wake(); await new Promise((then) => setTimeout(then, 600)) })
 /** Whose line each point of the page is. @param {At} at */
 async function linesOn({ ev }) {
-  // Whose each point of the page is: twice its line, and one more for the title than for the number. What fades at the end says that it goes on, and is not to be read yet.
+  // Whose each point of the page is: twice its line, and one more for the title than for the number and the length, which have an ink of their own. What fades at the end says that it goes on, and is not to be read yet.
   const { whose, wide } = await ev(() => {
     const { cds } = /** @type {any} */ (window)
     const [p] = cds.placed()
@@ -248,7 +257,8 @@ async function linesOn({ ev }) {
     for (let y = 0; y < innerHeight; y++) for (let x = 0; x < innerWidth; x++) {
       const on = cds.stage.onList(p, x + 0.5, y + 0.5)
       const row = on ? layout.rows.findIndex((/** @type {any} */ r) => on.y >= r.y && on.y < r.y + r.height && on.x >= r.x && on.x < r.x + r.width && r.y + r.height < 10.4) : -1
-      whose.push(row < 0 ? -1 : row * 2 + (on.x > layout.rows[row].x + (told?.x ?? 0.5) + layout.size * 0.6 ? 1 : 0))
+      const r = layout.rows[row]
+      whose.push(row < 0 ? -1 : row * 2 + (on.x > r.x + (told?.x ?? 0.5) + layout.size * 0.6 && on.x < r.x + r.width - (layout.times?.[row] ?? 0) - layout.size * 0.3 ? 1 : 0))
     }
     return { whose, wide: innerWidth }
   })
@@ -465,8 +475,10 @@ const CHECKS = {
         await play(30)
         let s = await until((s) => s.at > 5 && s.at === s.goal, `${name}: the song that plays comes into view`)
         assert.ok(rowIn(s, 30), `${name}: it is not in view`)
-        await ev(() => { const { cds } = /** @type {any} */ (window); const { list } = cds.state.chosen; list.slid = performance.now(); list.slide.to(0, true) })
+        // As one who has not stopped sliding it: it is theirs for 8 s, and a runner has stood still for longer than that.
+        await ev(() => { const { cds } = /** @type {any} */ (window); const { list } = cds.state.chosen; list.slid = performance.now() + 60_000; list.slide.to(0, true) })
         await play(31)
+        await at.page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen.list.lit[0].row === 31)
         await wait(700)
         s = await now()
         assert.equal(s.at, 0, `${name}: the list was taken from who was sliding it`)
@@ -485,7 +497,7 @@ const CHECKS = {
     try {
       await take(LONG)
       let s = await now()
-      assert.ok(s.most > 10 && !s.more && !s.help, 'with 45 songs it slides, and the buttons are away')
+      assert.ok(s.most > 10 && !s.more, 'with 45 songs it slides, and the buttons are away')
       await shoot('pc-top')
       const over = await onPage(2.4, 6) // where even the shortest title has letters: past them it is bare plastic
       await page.mouse.move(over.x, over.y)
@@ -497,7 +509,10 @@ const CHECKS = {
       const table = await page.evaluate(() => ({ x: 20, y: innerHeight / 2 }))
       await page.mouse.move(table.x, table.y)
       await page.mouse.wheel({ deltaY: 200 })
-      s = await until((s) => s.volume !== volume, 'beside it the wheel is the volume')
+      await wait(300)
+      const { goal, yaw } = s
+      s = await now()
+      assert.deepEqual([s.volume, s.goal, s.yaw], [volume, goal, yaw], 'beside it the wheel does nothing')
       await page.keyboard.press('End')
       s = await until((s) => s.at === s.most, 'End')
       await page.keyboard.press('Home')
@@ -506,7 +521,7 @@ const CHECKS = {
       s = await until((s) => s.at > 8 && s.at === s.goal, 'a page down')
       await page.keyboard.press('Home')
       await until((s) => s.at === 0, 'and to the top')
-      // Dragged with the mouse it goes with it, and sideways the case turns.
+      // Dragged with the mouse it goes with it, and sideways nothing moves.
       const drag = async (/** @type {number} */ dx, /** @type {number} */ dy) => {
         const { x, y } = await onPage(5, 9)
         await page.mouse.move(x, y)
@@ -521,8 +536,7 @@ const CHECKS = {
       const { at: there } = s
       await drag(120, 6)
       s = await now()
-      assert.ok(Math.abs(s.yaw) > 0.1 && s.at === there, 'sideways the case turns and the list stays')
-      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); cds.wake() })
+      assert.deepEqual([s.yaw, s.pitch, s.at, s.opening, s.playing], [0, 0, there, true, false], 'a drag sideways moved the case or the list, shut it or played')
       await page.mouse.move(table.x, table.y)
       await page.keyboard.press('Home')
       await until((s) => s.at === 0, 'and to the top once more')
@@ -606,7 +620,7 @@ const CHECKS = {
         return ink.indexOf(Math.max(...ink))
       }
       assert.deepEqual([await strongest('translucent'), await strongest('classic')], [1, 1], 'green as the cover in both looks, though the disc is violet')
-      await until((s) => s.more && s.help, 'the buttons come back')
+      await until((s) => s.more, 'the buttons come back')
     } finally { await at.close() }
   },
   /** The first-time guide ends with where the menu is. */

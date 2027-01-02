@@ -1,8 +1,10 @@
-// Everything with a mouse and no keys, as from a sofa: the bubble, the menu and each thing in it, on a
-// 4K television at 300%, and with a finger on a telephone. A hidden browser and a pretend player.
+// The menu with a mouse and no keys, as from a sofa, and with a finger on a telephone: each of its own buttons is pressed
+// where it is seen, and does what it says. They are found by what they do and not by their words. A hidden browser and a
+// pretend player. The rest of the menu is in menu-everywhere.mjs and menu-controller.mjs, and its volume in bar.mjs.
 //
 //   node tools/menu.mjs [--gpu | --integrated] [--shots folder]
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
@@ -13,17 +15,43 @@ const gpu = values.integrated ? /** @type {const} */ ('integrated') : Boolean(va
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const collection = pretendCollection(30)
+const ORDER = '#menu .order-choice button'
+// The views are not in the menu: they are the pill at the foot of the shelf.
+const VIEW = '#views button'
+if (values.shots) await mkdir(values.shots, { recursive: true })
 
 /** @param {import('puppeteer-core').Page} page */
-function hands(page) {
+async function hands(page) {
+  await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
+  // The player only writes down what it is asked for.
+  await page.evaluate(() => {
+    const { player, now, albums, hud } = /** @type {any} */ (window).cds
+    /** @type {any[]} */
+    const asked = []
+    Object.assign(window, { asked })
+    for (const what of ['play', 'pause', 'resume', 'skip', 'seek']) player[what] = async (/** @type {any} */ how) => void asked.push([what, how ?? null])
+    player.position = () => ({ at: 61, of: 200 })
+    Object.assign(now, { playing: true, albumId: albums[12].id, trackId: 't' })
+    hud.come(60000)
+  })
+  await wait(500)
   const look = () => page.evaluate(() => {
-    const { state, zoom, sound, rows, guides, now } = /** @type {any} */ (window).cds
-    return { open: document.querySelector('#menu[open]') !== null, goal: state.goal, zoom: zoom.toZ, level: sound.level, muted: sound.muted, order: rows.by(), guides: guides.on, chosen: Boolean(state.chosen), lang: document.documentElement.lang, full: Boolean(document.fullscreenElement), playing: now.playing, asked: /** @type {any} */ (window).asked ?? [], more: Number(getComputedStyle(/** @type {Element} */ (document.getElementById('more'))).opacity) }
+    const { state, sound, rows, now } = /** @type {any} */ (window).cds
+    return { open: document.querySelector('#menu[open]') !== null, view: state.view, goal: state.goal, front: rows.album(Math.round(state.goal))?.id, sounds: now.albumId, order: rows.by(), muted: sound.muted, chosen: Boolean(state.chosen), asked: /** @type {any} */ (window).asked }
   })
-  const middle = (/** @type {string} */ at) => page.$eval(at, (e) => {
-    const r = e.getBoundingClientRect()
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-  })
+  /** The middle of it, once it is in sight and nothing is over it. @param {string} at */
+  const middle = async (at) => {
+    await page.$eval(at, (e) => e.scrollIntoView({ block: 'nearest' }))
+    await wait(120)
+    const got = await page.$eval(at, (e) => {
+      const r = e.getBoundingClientRect()
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+      return { x, y, free: r.width > 0 && e.contains(document.elementFromPoint(x, y)) }
+    })
+    assert.ok(got.free, `${at} cannot be pressed: ${JSON.stringify(got)}`)
+    return got
+  }
   return {
     look, middle,
     until: async (/** @type {(s: Awaited<ReturnType<typeof look>>) => boolean} */ good, /** @type {string} */ what, ms = 8000) => {
@@ -33,265 +61,133 @@ function hands(page) {
         if (Date.now() > end) assert.fail(`${what}: ${JSON.stringify(s)}`)
       }
     },
-    /** A button of the menu by its place in the list. @param {string} says */
-    tile: async (says) => {
-      const at = await page.evaluate((says) => {
-        const e = [...document.querySelectorAll('#menu button')].find((b) => b.textContent === says || b.getAttribute('aria-label') === says)
-        const r = e?.getBoundingClientRect()
-        return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
-      }, says)
-      assert.ok(at, `there is «${says}»`)
-      return at
-    },
-    empty: () => page.evaluate(() => {
+    /** The keys of a choice that are seen. @param {string} all @returns {Promise<string[]>} */
+    keys: (all) => page.$$eval(all, (e) => e.filter((b) => b.getClientRects().length).map((b) => String(/** @type {HTMLElement} */ (b).dataset.key))),
+    /** A place with a disc, or with none, away from the menu. @param {boolean} disc */
+    place: (disc) => page.evaluate((disc) => {
       const { stage, placed } = /** @type {any} */ (window).cds
-      for (let y = 20; y < innerHeight - 140; y += 12) for (let x = 12; x < innerWidth / 2; x += 12) if (stage.pick(placed(), x, y) < 0) return { x, y }
-      throw new Error('nothing is empty')
-    }),
-    /** The player only writes down what it is asked for. */
-    pretend: () => page.evaluate(() => {
-      const { player, now, albums } = /** @type {any} */ (window).cds
-      /** @type {any[]} */
-      const asked = []
-      Object.assign(window, { asked })
-      for (const what of ['play', 'pause', 'resume', 'skip', 'seek']) player[what] = async (/** @type {any} */ with_) => void asked.push([what, with_])
-      player.position = () => ({ at: 61, of: 200 })
-      Object.assign(now, { playing: true, albumId: albums[12].id, trackId: 't' })
-    }),
+      for (let y = 100; y < innerHeight - 140; y += 12) for (let x = 12; x < innerWidth / 2; x += 12) if ((stage.pick(placed(), x, y) >= 0) === disc) return { x, y }
+      throw new Error(disc ? 'no disc' : 'nothing is empty')
+    }, disc),
     picture: async (/** @type {string} */ name) => void (values.shots && (await page.screenshot({ path: join(values.shots, `${name}.png`) })))
   }
 }
 
-const tv = await openPage({ width: 1280, height: 720, scale: values.shots ? 1.5 : 1, gpu, collection, query: 'light' })
+const pc = await openPage({ width: 1280, height: 720, gpu, collection, query: 'light' })
 try {
-  const { page } = tv
-  const { look, until, tile, empty, pretend, picture, middle } = hands(page)
-  await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
-  await pretend()
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
-  await until((s) => s.more === 0, 'at rest there is no bubble')
-  const nothing = await empty()
-  await page.mouse.move(nothing.x, nothing.y)
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
-  await page.mouse.click(nothing.x, nothing.y)
-  await until((s) => s.more === 1, 'a click on nothing shows it')
-  await picture('1-bubble')
-  step('a click on nothing shows the bubble')
-
+  const { page } = pc
+  const { look, until, middle, keys, place, picture } = await hands(page)
+  const press = async (/** @type {string} */ at) => {
+    const { x, y } = await middle(at)
+    await page.mouse.click(x, y)
+    await wait(150)
+    return look()
+  }
   const more = await middle('#more')
   await page.mouse.click(more.x, more.y)
   await until((s) => s.open, 'it opens')
-  await wait(400)
-  await picture('2-menu')
-  const press = async (/** @type {string} */ says) => {
-    const { x, y } = await tile(says)
-    await page.mouse.click(x, y)
-    await wait(120)
-    return look()
-  }
-  let s = await press('Closer')
-  assert.equal(s.zoom, 1.25)
-  s = await press('Closer')
-  assert.ok(s.zoom > 1.5)
-  s = await press('Farther')
-  assert.equal(s.zoom, 1.25)
-  assert.equal((await press('Normal size')).zoom, 1)
-  step('closer, farther and normal size')
+  await wait(500)
+  await picture('pc')
 
-  await press('Previous')
-  await press('Next')
-  await press('Pause')
-  assert.deepEqual((await look()).asked, [['skip', -1], ['skip', 1], ['pause', undefined]].map(([a, b]) => (b === undefined ? [a, null] : [a, b])))
-  const slide = async (/** @type {number} */ nth, /** @type {number} */ part) => {
-    const box = await page.$$eval('#menu input', (all, nth) => {
-      const r = all[nth].getBoundingClientRect()
-      return { x: r.x, y: r.y + r.height / 2, width: r.width }
-    }, nth)
-    await page.mouse.move(box.x + box.width * 0.5, box.y)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width * part, box.y, { steps: 5 })
-    await page.mouse.up()
-    await wait(100)
-  }
-  await slide(0, 0.75)
-  const [what, to] = (await look()).asked.at(-1)
-  assert.equal(what, 'seek')
-  assert.ok(Math.abs(to - 150) < 8, `${to}`)
-  await slide(1, 0.3)
-  assert.ok(Math.abs((await look()).level - 0.3) < 0.05)
-  assert.equal((await press('Mute')).muted, true)
-  assert.equal((await press('Sound on')).muted, false)
-  step('previous, next, pause, the place in the track, the volume and silence')
-
-  // With the lid open the ring round the disc does the same.
-  await page.mouse.click(nothing.x, nothing.y)
-  await until((s) => !s.open, 'the menu closes')
-  await page.evaluate(() => {
-    const { cds } = /** @type {any} */ (window)
-    cds.choose(cds.rows.placeOf(cds.now.albumId))
-  })
-  await until((s) => s.chosen, 'the case that sounds comes close')
-  await wait(900)
-  await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen.open > 0.99, { timeout: 20000 })
-  await wait(400)
-  /** A point of the page on the ring, some way round it from the top. @param {number} turn */
-  const ring = (turn) => page.evaluate((turn) => {
-    const { stage, placed } = /** @type {any} */ (window).cds
-    let [best, off] = [{ x: 0, y: 0 }, Infinity]
-    for (let y = 0; y < innerHeight; y += 4) for (let x = 0; x < innerWidth; x += 4) {
-      const at = stage.roundDisc(placed()[0], x, y)
-      if (at?.near && Math.abs(at.turn - turn) < off) [best, off] = [{ x, y }, Math.abs(at.turn - turn)]
-    }
-    return best
-  }, turn)
-  const told = () => page.evaluate(() => /** @type {any} */ (window).cds.gauge.trackShows)
-  const [from, half, far] = [await ring(0.3), await ring(0.5), await ring(0.8)]
-  await page.mouse.move(from.x + 40, from.y - 40)
-  for (let i = 0; i < 40 && (await told()) < 0.9; i++) {
-    await page.mouse.move(from.x + (i % 2), from.y)
-    await wait(60)
-  }
-  assert.ok((await told()) > 0.9, 'the ring shows when the hand moves')
-  await picture('3-ring')
-  const turned = () => page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.yaw)
-  const yaw = await turned()
+  for (const act of ['before', 'after', 'play']) await press(`#menu .play-block [data-act=${act}]`)
+  assert.deepEqual((await look()).asked, [['skip', -1], ['skip', 1], ['pause', null]])
+  const line = await page.$eval('#menu .seek-line-row input', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, width: r.width } })
+  await page.mouse.move(line.x + line.width * 0.3, line.y)
   await page.mouse.down()
-  await page.mouse.move(half.x, half.y, { steps: 4 })
-  await page.mouse.move(far.x, far.y, { steps: 4 })
+  await page.mouse.move(line.x + line.width * 0.75, line.y, { steps: 5 })
   await page.mouse.up()
-  const [did, where] = (await look()).asked.at(-1)
-  assert.equal(did, 'seek')
-  assert.ok(Math.abs(where - 160) < 4, `${where}`)
-  assert.equal(await turned(), yaw, 'and the case does not turn')
-  const asked = (await look()).asked.length
-  await page.mouse.click(far.x, far.y)
-  assert.equal((await look()).asked.length, asked + 1, 'a click on it goes there')
-  await page.evaluate(() => /** @type {any} */ (window).cds.leave())
-  await until((s) => !s.chosen, 'back to the discs')
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
-  await page.mouse.click(nothing.x, nothing.y)
-  await wait(300)
-  await page.mouse.click(more.x, more.y)
-  await until((s) => s.open, 'the menu again')
-  await wait(400)
-  step('the ring round the open disc shows when the hand moves, and takes the track along')
+  const [what, to] = (await until((s) => s.asked.length > 3, 'the line moves the song')).asked.at(-1)
+  assert.ok(what === 'seek' && Math.abs(to - 150) < 8, `${what} ${to}`)
+  assert.equal((await press('#menu [data-act=mute]')).muted, true)
+  assert.equal((await press('#menu [data-act=mute]')).muted, false)
+  step('previous, next, pause, the place in the song and silence')
 
-  s = await press('Last disc')
-  assert.equal(((s.goal % 30) + 30) % 30, 29)
-  assert.equal((((await press('First disc')).goal % 30) + 30) % 30, 0)
-  await press('Find it')
-  assert.equal(await page.evaluate(() => {
-    const { rows, state, now } = /** @type {any} */ (window).cds
-    return rows.album(Math.round(state.goal)).id === now.albumId
-  }), true)
-  for (const [says, by] of [['Year', 'year'], ['Album', 'album'], ['Artist', 'artist']]) assert.equal((await press(says)).order, by)
-  assert.equal((await press('Letters, years')).guides, true)
-  await press('Letters, years')
-  step('first and last disc, the one that plays, the order, letters and years')
+  const orders = await keys(ORDER)
+  assert.ok(orders.length >= 3, `orders: ${orders}`)
+  for (const by of [...orders.slice(1), orders[0]]) {
+    assert.equal((await press(`${ORDER}[data-key=${by}]`)).order, by)
+    assert.equal(await page.$eval(`${ORDER}[data-key=${by}]`, (e) => e.getAttribute('aria-pressed')), 'true', `${by} is not marked`)
+  }
+  step(`each order: ${orders.join(', ')}`)
 
-  assert.equal((await press('Full screen')).full, true)
-  await page.waitForFunction(() => document.getElementById('menu')?.textContent?.includes('Leave full screen'), { timeout: 10000 }) // it is said when the menu next looks
-  assert.equal((await press('Leave full screen')).full, false)
-  assert.equal((await press('Español')).lang, 'es')
-  await wait(200)
-  await picture('3-es')
-  await tile('Pantalla completa')
-  assert.equal((await press('English')).lang, 'en')
-  step('full screen in and out, and the language')
-
-  const sounds = () => page.evaluate(() => [localStorage.getItem('touches'), [...document.querySelectorAll('#menu button')].find((b) => b.textContent === 'Sounds as you move')?.getAttribute('aria-pressed')])
-  await press('Sounds as you move')
-  assert.deepEqual(await sounds(), ['off', 'false'])
-  await press('Sounds as you move')
-  assert.deepEqual(await sounds(), ['on', 'true'])
-  await page.evaluate(() => void (window.open = (address) => (Object.assign(window, { opened: String(address) }), null)))
-  await press('Report a problem')
-  assert.match(await page.evaluate(() => /** @type {any} */ (window).opened), /^https:\/\/github\.com\/icacerescai\/shelfworn\/issues\/new\?/)
-  step('the sounds of moving off and on, and a report of a problem')
-
-  // The window of a browser on a laptop, and ever smaller ones.
-  for (const [width, height] of [[1536, 730], [1366, 650], [1280, 720], [1024, 600], [800, 500]]) {
+  // The window of a browser on a laptop, and ever smaller ones: what does not fit is scrolled to, and pressed.
+  for (const [width, height] of [[1366, 650], [1024, 600], [800, 500]]) {
     await page.setViewport({ width, height })
     await wait(500)
-    const [all, seen] = await page.$eval('#menu', (e) => [e.scrollHeight, e.clientHeight])
-    console.log(`    in ${width}x${height} ${all > seen ? `${all - seen} of its ${all} pixels are further down` : 'all of it is seen'}`)
-    await picture(`fit-${width}x${height}`)
+    const box = await page.$eval('#menu', (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom } })
+    assert.ok(box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height, `in ${width}x${height} it is out of the window: ${JSON.stringify(box)}`)
+    for (const at of [`${ORDER}[data-key=${orders[0]}]`, '#menu .settings-row', '#menu .play-block [data-act=play]']) await middle(at)
   }
-  await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: values.shots ? 1.5 : 1 })
+  await page.setViewport({ width: 1280, height: 720 })
   await wait(500)
+  step('in smaller windows too all of it can be pressed')
 
-  await wait(5000)
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.hud.shown()), true)
+  await page.mouse.move(12, 400)
+  await wait(4000)
+  assert.ok((await look()).open, 'it goes by itself')
   // Where a disc is: the click that closes the menu is for nothing else.
-  const disc = await page.evaluate(() => {
-    const { stage, placed } = /** @type {any} */ (window).cds
-    for (let y = 200; y < innerHeight - 140; y += 12) for (let x = 12; x < innerWidth / 2; x += 12) if (stage.pick(placed(), x, y) >= 0) return { x, y }
-    throw new Error('no disc')
-  })
+  const disc = await place(true)
   await page.mouse.click(disc.x, disc.y)
-  s = await until((s) => !s.open, 'a click outside closes it')
-  assert.equal(s.chosen, false)
-  await page.mouse.move(disc.x + 30, disc.y + 30)
-  await page.keyboard.press('Space')
-  await wait(100)
-  assert.equal((await look()).open, false, 'the Space is for the music')
+  let s = await until((s) => !s.open, 'a click outside closes it')
+  await wait(300)
+  s = await look()
+  assert.equal(s.chosen, false, 'that click takes a disc out')
   step('it stays while it is open, and a click outside only closes it')
 
-  const { goal } = await look()
-  const start = await empty()
-  await page.mouse.move(start.x, start.y)
-  await page.mouse.down()
-  await page.mouse.move(start.x + 400, start.y, { steps: 12 })
-  await page.mouse.up()
-  await wait(500)
-  assert.notEqual(Math.round((await look()).goal), Math.round(goal))
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
+  await wait(400)
+  const { view: first } = s
+  const views = await page.$$eval(VIEW, (e) => e.filter((b) => b.getClientRects().length).map((b) => String(/** @type {HTMLElement} */ (b).dataset.view)))
+  assert.ok(views.length >= 3 && views.includes(first), `views: ${views}`)
+  for (const view of [...views.filter((v) => v !== first), first]) {
+    await press(`${VIEW}[data-view=${view}]`)
+    s = await until((s) => s.view === view, `the view ${view}`)
+  }
+  step(`each view: ${views.join(', ')}`)
   await wait(800)
-  const again = await empty()
-  await page.mouse.click(again.x, again.y, { count: 2 })
-  await wait(300)
-  assert.equal(await page.evaluate(() => {
-    const { rows, state, now } = /** @type {any} */ (window).cds
-    return rows.album(Math.round(state.goal)).id === now.albumId
-  }), true)
-  step('dragging over nothing still browses, and twice on nothing still goes to the disc that plays')
 
-  await page.mouse.click(more.x, more.y)
-  await until((s) => s.open, 'open')
-  await page.click('#menu .settings-row')
-  await page.click('#settings [data-section=controls]')
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.settings.at()), 'controls')
-  step('the keys have their place there')
+  // Away from the disc that sounds, dragging over nothing, and back to it from the menu.
+  const from = await place(false)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 400, from.y, { steps: 12 })
+  await page.mouse.up()
+  await wait(800)
+  if ((await look()).front === s.sounds) await page.keyboard.press('ArrowRight')
+  await until((s) => s.front !== s.sounds, 'the shelf is somewhere else')
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
+  await wait(400)
+  const again = await middle('#more')
+  await page.mouse.click(again.x, again.y)
+  await until((s) => s.open, 'it opens again')
+  await wait(500)
+  await press('#menu .now-row')
+  await until((s) => s.front === s.sounds, 'the song that sounds leads to its disc')
+  step('the song that sounds leads to its disc')
 } finally {
-  await tv.close()
+  await pc.close()
 }
 
 const phone = await openPage({ width: 393, height: 780, scale: 2, gpu, collection, outside: 'the-pc.example.ts.net' })
 try {
   const { page } = phone
-  const { until, tile, pretend, picture, middle, look } = hands(page)
-  await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
-  await pretend()
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
-  await wait(500)
+  const { until, middle, keys, picture } = await hands(page)
   const more = await middle('#more')
   await page.touchscreen.tap(more.x, more.y)
   await until((s) => s.open, 'a finger opens it')
-  await wait(400)
-  await picture('4-phone')
-  const box = await page.$eval('#menu', (e) => ({ ...e.getBoundingClientRect().toJSON(), all: e.scrollHeight, seen: e.clientHeight }))
-  assert.ok(box.left >= 0 && box.right <= 393 && box.bottom <= 780)
-  const small = await page.$$eval('#menu button', (all) => all.filter((b) => b.getBoundingClientRect().height && Math.min(b.getBoundingClientRect().height, b.getBoundingClientRect().width) < 40).map((b) => b.textContent))
+  await wait(600)
+  await picture('phone')
+  const box = await page.$eval('#menu', (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom } })
+  assert.ok(box.left >= 0 && box.right <= 393 && box.bottom <= 780, JSON.stringify(box))
+  const small = await page.$$eval('#menu button', (all) => all.filter((b) => b.getClientRects().length && Math.min(b.getBoundingClientRect().height, b.getBoundingClientRect().width) < 40).map((b) => b.textContent || b.getAttribute('aria-label')))
   assert.deepEqual(small, [], 'every one is large enough for a finger')
-  const { x, y } = await tile('Closer')
+  const by = (await keys(ORDER))[1]
+  const { x, y } = await middle(`${ORDER}[data-key=${by}]`)
   await page.touchscreen.tap(x, y)
-  await wait(200)
-  assert.equal((await look()).zoom, 1.25)
-  await page.touchscreen.tap(60, 760)
-  await until((s) => !s.open, 'and closes outside')
-  step(`with a finger the same, ${box.all > box.seen ? 'and it scrolls' : 'all of it on the screen'}`)
+  await until((s) => s.order === by, 'a finger chooses an order')
+  await page.touchscreen.tap(196, 12)
+  await until((s) => !s.open, 'and closes it outside')
+  step('with a finger the same, and every button is large enough')
 } finally {
   await phone.close()
 }

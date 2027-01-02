@@ -125,25 +125,31 @@ try {
     Object.assign(cds.state.chosen, { yaw, pitch: 0, dyaw: 0, dpitch: 0, kept: null }) // put there, and not turned by a hand that the buttons would stop
     cds.render()
   }, yaw)
+  const yawNow = () => page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.yaw)
+  /** The words stand where they stood, whole. @param {string} when */
+  const stay = async (when) => {
+    const { stands, much, place } = await read()
+    assert.deepEqual({ stands, much, place }, { stands: first.stands, much: 1, place: first.place }, when)
+  }
   await drag(CASE, -120)
-  const turned = await read()
-  assert.ok(turned.stands !== first.stands && turned.much > 0.95 && turned.place === first.place, JSON.stringify(turned))
+  assert.ok(Math.abs(await yawNow()) > 0.1, 'the case did not turn')
+  await stay('dragged')
   const { disc } = await over()
   assert.equal(disc, false)
-  await page.evaluate(() => {
+  const thrown = await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
     cds.state.chosen.dyaw = 1.5
     cds.wake()
+    return cds.state.chosen.yaw
   })
-  await is(`window.read() && window.read().stands !== ${JSON.stringify((await read()).stands)}`) // they go on with the case when the hand lets go
-  for (const [yaw, seen] of [[-1.2, true], [-0.8, true], [0.5, true], [1.4, false], [2.5, false], [-2.2, false], [Math.PI, false]]) {
-    await turnTo(Number(yaw))
-    const much = await page.evaluate(() => Number(/** @type {HTMLElement} */ (document.querySelector('#lyrics')).style.opacity))
-    assert.equal(much > 0.9, seen, `turned ${yaw}: ${much}`)
-    if (!seen) assert.ok(much < 0.05, `turned ${yaw}: ${much}`)
+  await is(`Math.abs(window.cds.state.chosen.yaw - ${thrown}) > 0.2`)
+  await stay('and as it goes on')
+  for (const yaw of [-1.2, 0.5, 1.4, 2.5, Math.PI]) {
+    await turnTo(yaw)
+    await stay(`turned ${yaw}`)
   }
   await turnTo(0)
-  step('a drag on the case turns it and them together, they go on with it, and from behind they are gone')
+  step('a drag on the case turns it alone: they stay where they are, whole, whichever way it faces')
 
   await page.evaluate(() => {
     const w = /** @type {any} */ (window)
@@ -236,11 +242,17 @@ try {
   await is('window.read()?.lit')
   await page.keyboard.press('g')
   assert.equal((await look()).framed, 1, 'who goes by keys sees which line it is')
-  const line = await page.evaluate(() => {
+  // They slide to their place as the case comes out: the line is pressed once it is still, and is what is under the mouse.
+  await page.waitForFunction(() => {
+    const w = /** @type {any} */ (window)
     const p = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#lyrics p.seek-line'))].filter((p) => p.textContent && Number(p.style.opacity) > 0.3 && Number(p.style.opacity) < 0.95).at(-1)
     const r = /** @type {HTMLElement} */ (p).getBoundingClientRect()
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2, says: p?.textContent }
-  })
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]
+    const was = w.line
+    w.line = { x, y, says: p?.textContent }
+    return JSON.stringify(was) === JSON.stringify(w.line) && p?.contains(document.elementFromPoint(x, y))
+  }, { timeout: 25000, polling: 150 })
+  const line = await page.evaluate(() => /** @type {any} */ (window).line)
   await page.mouse.click(line.x, line.y)
   await is('window.sought.length === 1')
   await is(`window.read()?.lit === ${JSON.stringify(line.says)}`)

@@ -11,7 +11,7 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } fro
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { openProgram } from './app.mjs'
+import { openProgram, wait } from './app.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
 import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
@@ -22,7 +22,6 @@ assert.ok(what === 'portable' || what === 'setup', 'portable or setup?')
 const [OLD, NEW] = ['0.5.2', '9.9.9']
 const PORT = 47890
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const name = what === 'portable' ? 'Shelfworn-Portable.exe' : 'Shelfworn-Setup.exe'
 const installed = join(process.env.LOCALAPPDATA ?? '', 'Programs', 'shelfworn', 'Shelfworn.exe')
 if (what === 'setup') assert.ok(!existsSync(installed) && !existsSync(join(process.env.LOCALAPPDATA ?? '', 'Shelfworn')), 'Shelfworn is or was on this PC: this is for a clean one')
@@ -169,7 +168,7 @@ try {
   step('opened again the same day it does not look')
 
   await again()
-  assert.match(await until(card, /Shelfworn 9\.9\.9 is ready\. Update now\?/), /Update\s+Not now/)
+  assert.match(await until(card, /Shelfworn 9\.9\.9 is ready\.\s+Update now\?/), /Update\s+Not now/)
   assert.deepEqual(asked, ['/updates/latest.json Shelfworn'], 'who asks says only its name, and nothing is downloaded yet')
   await wait(1000) // it comes in slowly
   await it.page.screenshot({ path: join(out, 'question.png') })

@@ -12,11 +12,29 @@ const SHORTEST = 1
 const LONGEST = 3600 // seconds: what it takes
 
 /** What is asked about one track. @typedef {{ artist: string, title: string, album: string, seconds: number }} Track */
-/** What it has: the words with their times ("[01:02.30] a line"), the words alone, or neither. @typedef {{ synced: string | null, plain: string | null }} Words */
+/** What it has: the words with their times ("[01:02.30] a line"), the words alone, or neither. `owed`: whether it has them with times is still to be asked. @typedef {{ synced: string | null, plain: string | null, owed?: true }} Words */
 /** What asks LRCLIB: null, it has nothing for the track; or else {@link Away} is thrown, and it is asked again later. @typedef {(track: Track, signal?: AbortSignal) => Promise<Words | null>} Source */
 
 /** Whether a track can be asked about at all: with a title, an artist and a length it takes. @param {Track} t */
 export const askable = (t) => Boolean(t.title && t.artist && Math.round(t.seconds) >= SHORTEST && Math.round(t.seconds) <= LONGEST)
+
+const text = (/** @type {unknown} */ s) => (typeof s === 'string' && s.trim() ? s : null)
+/** Letters and numbers alone: the same title is written with a dash, brackets or a slash. @param {unknown} s */
+const bare = (s) => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+const wordsOf = (/** @type {string} */ s) => bare(s.replace(/\[[^\]\n]*\]/g, ''))
+const SAME = 2 // seconds of difference between two copies of one recording: as many as LRCLIB lets by itself
+
+/**
+ * The words with times of the same recording, among what a search brought. The whole title has to be the same: a live one that is there
+ * by the name of the song alone can have the times of the record, and so would another that lasts as long and is sung otherwise.
+ * @param {unknown} all @param {Track} t @param {string} plain its words, which are known @returns {string | null}
+ */
+export function timedOf(all, t, plain) {
+  if (!Array.isArray(all)) return null
+  const far = (/** @type {any} */ r) => Math.abs(Number(r?.duration) - t.seconds)
+  const [best] = all.filter((r) => text(r?.syncedLyrics) && far(r) <= SAME && bare(r.trackName) === bare(t.title) && bare(r.artistName) === bare(t.artist) && wordsOf(r.syncedLyrics) === wordsOf(plain)).sort((a, b) => far(a) - far(b))
+  return best?.syncedLyrics ?? null
+}
 
 /**
  * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void>, now?: () => number }} [how]
@@ -26,17 +44,17 @@ export function createLrclib({ get = fetch, wait = (ms) => new Promise((resolve)
   let last = -Infinity
   const line = createLine()
   const rests = createRests(now)
-  /** @param {Track} t @param {AbortSignal} [signal] @returns {Promise<Words | null>} */
-  async function one(t, signal) {
+  /** What it says, null when it has nothing. @param {'get' | 'search'} what @param {Record<string, string>} about @param {AbortSignal} [signal] @returns {Promise<any>} */
+  async function ask(what, about, signal) {
     if (signal?.aborted) return null
-    const query = new URLSearchParams({ track_name: t.title.slice(0, 300), artist_name: t.artist.slice(0, 300), ...(t.album ? { album_name: t.album.slice(0, 300) } : {}), duration: String(Math.round(t.seconds)) })
+    const query = new URLSearchParams(about)
     for (let tries = 1; ; tries++) {
       const left = rests.left(HOST)
       if (left > HELD) throw new Away(`${HOST} is left alone`, { service: 'lrclib', why: 'busy', after: left })
       await waitUnless(wait, Math.max(left, last + PACE - performance.now(), 0), signal)
       rests.end(HOST)
       const combined = signal ? AbortSignal.any([AbortSignal.timeout(PATIENCE), signal]) : AbortSignal.timeout(PATIENCE)
-      const res = await get(`https://${HOST}/api/get?${query}`, { headers: { 'user-agent': AGENT, accept: 'application/json' }, redirect: 'manual', signal: combined }).catch((error) => {
+      const res = await get(`https://${HOST}/api/${what}?${query}`, { headers: { 'user-agent': AGENT, accept: 'application/json' }, redirect: 'manual', signal: combined }).catch((error) => {
         throw lost(error, 'lrclib')
       })
       last = performance.now()
@@ -64,13 +82,22 @@ export function createLrclib({ get = fetch, wait = (ms) => new Promise((resolve)
       }
       const bytes = await upTo(res, MOST)
       if (!bytes) return null
-      /** @type {any} */
-      let said
-      try { said = JSON.parse(String(bytes)) } catch (error) { throw lost(error) }
-      if (!said || said.instrumental === true) return null
-      const text = (/** @type {unknown} */ s) => (typeof s === 'string' && s.trim() ? s : null)
-      const words = { synced: text(said.syncedLyrics), plain: text(said.plainLyrics) }
-      return words.synced || words.plain ? words : null
+      try { return JSON.parse(String(bytes)) } catch (error) { throw lost(error) }
+    }
+  }
+  /** @param {Track} t @param {AbortSignal} [signal] @returns {Promise<Words | null>} */
+  async function one(t, signal) {
+    const names = { track_name: t.title.slice(0, 300), artist_name: t.artist.slice(0, 300) }
+    const said = await ask('get', { ...names, ...(t.album ? { album_name: t.album.slice(0, 300) } : {}), duration: String(Math.round(t.seconds)) }, signal)
+    if (!said || said.instrumental === true) return null
+    const words = { synced: text(said.syncedLyrics), plain: text(said.plainLyrics) }
+    if (words.synced || !words.plain) return words.synced ? words : null
+    // It gives the copy of that album, also when only another copy of the recording has the times.
+    try {
+      return { ...words, synced: timedOf(await ask('search', names, signal), t, words.plain) }
+    } catch (error) {
+      if (!(error instanceof Away)) throw error
+      return { ...words, owed: true }
     }
   }
   return (t, signal) => {

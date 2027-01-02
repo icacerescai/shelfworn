@@ -15,7 +15,7 @@ const smooth = (/** @type {number} */ t) => {
 }
 
 /** @param {number} o @param {import('./pose.js').Which} which */
-const place = (o, { chance, light, wider = 1 }) => {
+const place = (o, { chance, light, wider = 1, tall }) => {
   const past = Math.max(0, -o)
   const behind = Math.max(0, o)
   const fallen = smooth(past)
@@ -26,7 +26,8 @@ const place = (o, { chance, light, wider = 1 }) => {
   const lean = -8 + 71 * fallen
   // Past the last one drawn there is nothing to see: they come down from over the picture, taller where the light drawing is seen: a telephone. Seen farther off, that is higher up, and they are farther back too.
   const high = (light ? 32 : 24) * wider ** 2 * Math.min(4, Math.max(0, behind - reachOf(crate, light, wider)[1]))
-  const foot = new Vector3((chance[0] - 0.5) * 0.9 * loose, high - TALL - 0.7 * fallen - 0.95 * under, 1.3 * fallen + 0.5 * under - APART * behind)
+  // In a window much taller than wide they drop further, or their backs would be much of it.
+  const foot = new Vector3((chance[0] - 0.5) * 0.9 * loose, high - TALL - (tall ? 2.6 : 0.7) * fallen - 0.95 * under, 1.3 * fallen + 0.5 * under - APART * behind)
   const position = foot.add(new Vector3(0, TALL * Math.cos(lean * DEG), TALL * Math.sin(lean * DEG)))
   position.applyQuaternion(LOOK).add(new Vector3(0, -0.1, -32.5))
   return { position, quaternion: turn(lean, (chance[1] - 0.5) * 3 * loose, (chance[2] - 0.5) * 1.6 * loose).premultiply(LOOK) }
@@ -36,6 +37,7 @@ const place = (o, { chance, light, wider = 1 }) => {
 export const crate = {
   id: 'crate',
   whole: true,
+  alone: true,
   fov: 42.7,
   reach: REACH,
   short: SHORT,

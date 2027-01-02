@@ -106,7 +106,8 @@ test('in Europe, and where the place is not told, nothing is counted nor asked f
   const places = [
     ['Europe/Madrid', 'es-ES', false], ['Europe/London', 'en-GB', false], ['UTC', 'en-US', false], [undefined, 'en-US', false],
     ['America/Asuncion', 'es-PY', true], ['America/Asuncion', 'es-419', true], ['America/Asuncion', 'es', true], ['America/Asuncion', 'es-ES', false],
-    ['Atlantic/Canary', 'es', false], ['Asia/Seoul', 'ko', false], ['Asia/Shanghai', 'zh', false], ['Asia/Tokyo', 'zh-Hans-CN', false], ['Asia/Tokyo', 'ja-JP', true]
+    ['Atlantic/Canary', 'es', false], ['Asia/Seoul', 'ko', false], ['Asia/Shanghai', 'zh', false], ['Asia/Tokyo', 'zh-Hans-CN', false], ['Asia/Tokyo', 'ja-JP', true],
+    ['America/Toronto', 'en-US', false], ['Canada/Pacific', 'en-US', false], ['America/New_York', 'fr-CA', false], ['America/New_York', 'en-US', true], ['Atlantic/Jan_Mayen', 'en-US', false], ['Asia/Tokyo', 'es-EA', false]
   ]
   for (const [zone, language, counted] of places) {
     const { w, got, loaded } = windowWith({ language }, undefined, {})
@@ -131,16 +132,25 @@ test('what the person chose wins over the place, both ways', () => {
   assert.equal(counts(inAsuncion.w), true)
 })
 
-// The pages say that the program counts nothing, which holds for the version docs/privacy.md describes. A change there
-// (another version, or a program that sends something) fails here until the pages are changed with it.
+// The pages say what the program sends, which holds for the version docs/privacy.md describes. A change there fails here
+// until the pages are changed with it.
 test('what the privacy pages say of the program is what docs/privacy.md says of it', async () => {
   const read = (/** @type {string} */ file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8')
   const doc = await read('docs/privacy.md')
   const version = /This describes Shelfworn (\d+\.\d+\.\d+)/.exec(doc)?.[1]
   assert.ok(version, 'docs/privacy.md says which version it describes')
-  assert.match(doc, /The program sends nothing to the people who make Shelfworn/)
+  assert.match(doc, /It sends anonymous \[telemetry\]\(#telemetry\) unless you turn it off, and in some places it starts off\./)
   // What is published says that the site counts while the settings say so, and not otherwise.
   assert.equal(doc.includes('## What the site counts'), config.on, 'docs/privacy.md goes with web/data/measure.json')
-  assert.ok((await read('web/privacy.html')).includes(`The program for Windows and Android, in version ${version}, counts nothing.`))
-  assert.ok((await read('web/privacy.es.html')).includes(`El programa para Windows y Android, en su versión ${version}, no cuenta nada.`))
+  assert.ok((await read('web/privacy.html')).includes(`From version ${version}, the program for Windows and Android sends telemetry unless you turn it off, and in some places it starts off.`))
+  assert.ok((await read('web/privacy.es.html')).includes(`Desde la versión ${version}, el programa para Windows y Android envía telemetría salvo que la apagues, y en algunos lugares viene apagada.`))
+})
+
+// The day is written when the version goes out. Until then it is a blank that is seen here, and once package.json has that
+// version nothing passes with it: neither its branch, nor main, nor the tag.
+test('docs/privacy.md says since when it holds', async (t) => {
+  const [doc, { version }] = await Promise.all(['docs/privacy.md', 'package.json'].map((file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8'))).then(([doc, about]) => [doc, JSON.parse(about)])
+  const blank = /\[NEED[^\]]*\]/.exec(doc)?.[0]
+  if (blank && !doc.includes(`This describes Shelfworn ${version} `)) return t.skip(`still to be written in docs/privacy.md, with the version: ${blank}`)
+  assert.equal(blank, undefined, 'docs/privacy.md has a blank, and this is the version it speaks of')
 })

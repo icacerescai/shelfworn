@@ -16,7 +16,7 @@ import sharp from 'sharp'
 import { waitForCard } from '../card.mjs'
 import { countCard } from '../processes.mjs'
 import { BOOKS, drawBooks, nameOf, pageOf } from '../reader/draw.mjs'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
 import { addFolder } from '../folders.mjs'
 
@@ -50,7 +50,7 @@ async function makeShelf() {
   const list = [1, 2, 3, 4, 5, 6]
   const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${VOLUMES.novel.title}</dc:title><dc:creator>Nobody Inparticular</dc:creator><dc:language>en</dc:language></metadata><manifest><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>${list.map((n) => `<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${list.map((n) => `<itemref idref="c${n}"/>`).join('')}</spine></package>`
   await mkdir(join(to, 'Novels'), { recursive: true })
-  await writeFile(join(to, 'Novels', `${VOLUMES.novel.title}.epub`), zipOf([['mimetype', Buffer.from('application/epub+zip')], ['META-INF/container.xml', Buffer.from('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')], ['content.opf', Buffer.from(opf)], ['cover.jpg', cover], ...list.map((n) => /** @type {[string, Buffer]} */ ([`c${n}.xhtml`, Buffer.from(chapter(n))]))]))
+  await writeFile(join(to, 'Novels', `${VOLUMES.novel.title}.epub`), bookOf([['content.opf', Buffer.from(opf)], ['cover.jpg', cover], ...list.map((n) => /** @type {[string, Buffer]} */ ([`c${n}.xhtml`, Buffer.from(chapter(n))]))]))
   await writeFile(join(to, 'made.txt'), 'made up by tools/comics/soft.mjs')
   return to
 }
@@ -197,7 +197,7 @@ async function open(which) {
   }
   const hold = async () => {
     // The controls are not what is looked at, and the glass under them stays for a while once they are gone.
-    if (what !== 'cost') await ev(() => { for (const e of document.querySelectorAll('#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, #hint')) /** @type {HTMLElement} */ (e).style.display = 'none' })
+    if (what !== 'cost') await ev(() => { for (const e of document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise, #note, #hint')) /** @type {HTMLElement} */ (e).style.display = 'none' })
     await ev(holdClock)
     // What the style sheet moves waits as well: one that begins between two moments would go on by itself until the next.
     await rate(0)

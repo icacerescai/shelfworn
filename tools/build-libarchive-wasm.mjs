@@ -1,11 +1,15 @@
 // Reproducible build of Shelfworn's streaming libarchive 3.8.12 + liblzma 5.8.5 + zlib + bzip2 WebAssembly binary.
-// Usage: node tools/build-libarchive-wasm.mjs [--work dist/emsdk-work] [--jobs 2]
-// Uses a portable Emscripten SDK inside the ignored work folder (never touches PATH or registry).
+// Usage: node tools/build-libarchive-wasm.mjs [--work dist/emsdk-work] [--jobs 2] [--to <folder>]
+// Uses a portable Emscripten SDK inside the ignored work folder (never touches PATH or registry): there, `git clone --branch <PINNED.emsdk>
+// https://github.com/emscripten-core/emsdk`, and in it `python emsdk.py install <PINNED.emsdk>` and `python emsdk.py activate <PINNED.emsdk>`.
+// The same bytes come out of any folder: all is compiled from inside the work folder, by relative names. With --to they go elsewhere,
+// to be compared with the ones that are kept (BUILT, which test/comics-unpack.test.mjs holds them to).
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { sameAnywhere } from './ships.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
@@ -24,6 +28,12 @@ export const PINNED = Object.freeze({
   }
 })
 
+/** What comes out. Another version, or another option, changes it: then it is written down again. */
+export const BUILT = Object.freeze({
+  'shelfworn-archive.mjs': 'c135514e762aa9c8f5a02ae91d5b199400eb8a9dd1c0c9912b3eb836c3e392bf',
+  'shelfworn-archive.wasm': 'c93f0276fadeb7d0b20e0b6b0e07c722da6a9d4db9a883e4dfeb680b350a6fe0'
+})
+
 const args = process.argv.slice(2)
 const argVal = (/** @type {string} */ flag, /** @type {string} */ fallback) => {
   const i = args.indexOf(flag)
@@ -31,7 +41,8 @@ const argVal = (/** @type {string} */ flag, /** @type {string} */ fallback) => {
 }
 const WORK = resolve(ROOT, argVal('--work', 'dist/emsdk-work'))
 const JOBS = Math.max(1, Math.min(2, Number(argVal('--jobs', '2')) || 2))
-const OUT_DIR = join(ROOT, 'server/library/comics/vendor')
+const KEPT = join(ROOT, 'server/library/comics/vendor')
+const OUT_DIR = resolve(ROOT, argVal('--to', KEPT))
 
 const EMSDK_DIR = join(WORK, 'emsdk')
 const EM_BIN = join(EMSDK_DIR, 'upstream', 'emscripten')
@@ -61,6 +72,11 @@ function run(cmd, argv, opts = {}) {
   })
 }
 
+/** By the name it has from inside the work folder, the same on every computer. @param {string} path */
+const inWork = (path) => relative(WORK, path).replaceAll('\\', '/')
+/** From there, so that where the folder is changes nothing. @param {string[]} argv */
+const compile = (argv) => run(EMCC, [`-ffile-prefix-map=${WORK}=.`, '-ffile-reproducible', ...argv], { cwd: WORK, env: EM_ENV })
+
 /** Downloads (if missing) and verifies pinned SHA-256 hash. @param {{ version: string, url: string, sha256: string }} spec @param {string} dest */
 async function verifySource(spec, dest) {
   const exists = await stat(dest).then(() => true, () => false)
@@ -81,7 +97,7 @@ async function compileAll(tasks) {
     while (idx < tasks.length) {
       const t = tasks[idx++]
       const need = !(await stat(t.obj).then(() => true, () => false))
-      if (need) await run(EMCC, [...t.flags, '-c', t.src, '-o', t.obj], { env: EM_ENV })
+      if (need) await compile([...t.flags, '-c', inWork(t.src), '-o', inWork(t.obj)])
       done++
       if (done % 15 === 0 || done === tasks.length) console.log(`  compiled ${done}/${tasks.length}`)
     }
@@ -308,8 +324,8 @@ async function main() {
 
   const laSrc = join(srcDir, `libarchive-${PINNED.libarchive.version}`)
   const xzSrc = join(srcDir, `xz-${PINNED.xz.version}`)
-  if (!(await stat(laSrc).then(() => true, () => false))) await run('tar', ['-xf', laTar, '-C', srcDir])
-  if (!(await stat(xzSrc).then(() => true, () => false))) await run('tar', ['-xf', xzTar, '-C', srcDir])
+  if (!(await stat(laSrc).then(() => true, () => false))) await run('tar', ['-xf', inWork(laTar), '-C', inWork(srcDir)], { cwd: WORK })
+  if (!(await stat(xzSrc).then(() => true, () => false))) await run('tar', ['-xf', inWork(xzTar), '-C', inWork(srcDir)], { cwd: WORK })
 
   await writeFile(join(xzObjDir, 'config.h'), XZ_CONFIG_H)
   await writeFile(join(laObjDir, 'config.h'), LA_CONFIG_H)
@@ -317,16 +333,16 @@ async function main() {
   console.log(`2. Compiling liblzma ${PINNED.xz.version} decoders (${XZ_SOURCES.length} files, -j ${JOBS})...`)
   const xzFlags = [
     '-Os', '-DHAVE_CONFIG_H',
-    `-I${xzObjDir}`,
-    `-I${join(xzSrc, 'src/common')}`,
-    `-I${join(xzSrc, 'src/liblzma/api')}`,
-    `-I${join(xzSrc, 'src/liblzma/common')}`,
-    `-I${join(xzSrc, 'src/liblzma/check')}`,
-    `-I${join(xzSrc, 'src/liblzma/lz')}`,
-    `-I${join(xzSrc, 'src/liblzma/rangecoder')}`,
-    `-I${join(xzSrc, 'src/liblzma/lzma')}`,
-    `-I${join(xzSrc, 'src/liblzma/delta')}`,
-    `-I${join(xzSrc, 'src/liblzma/simple')}`
+    `-I${inWork(xzObjDir)}`,
+    `-I${inWork(join(xzSrc, 'src/common'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/api'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/common'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/check'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/lz'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/rangecoder'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/lzma'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/delta'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/simple'))}`
   ]
   const xzTasks = XZ_SOURCES.map((rel) => ({
     src: join(xzSrc, 'src/liblzma', rel),
@@ -335,14 +351,14 @@ async function main() {
   }))
   await compileAll(xzTasks)
   const liblzmaA = join(buildDir, 'liblzma.a')
-  await run(EMAR, ['rcs', liblzmaA, ...xzTasks.map((t) => t.obj)], { env: EM_ENV })
+  await run(EMAR, ['rcsD', inWork(liblzmaA), ...xzTasks.map((t) => inWork(t.obj))], { cwd: WORK, env: EM_ENV })
 
   console.log(`3. Compiling libarchive ${PINNED.libarchive.version} read-only (${LA_SOURCES.length} files, -j ${JOBS})...`)
   const laFlags = [
     '-Os', '-DHAVE_CONFIG_H', '-sUSE_ZLIB=1', '-sUSE_BZIP2=1',
-    `-I${laObjDir}`,
-    `-I${join(laSrc, 'libarchive')}`,
-    `-I${join(xzSrc, 'src/liblzma/api')}`
+    `-I${inWork(laObjDir)}`,
+    `-I${inWork(join(laSrc, 'libarchive'))}`,
+    `-I${inWork(join(xzSrc, 'src/liblzma/api'))}`
   ]
   const laTasks = LA_SOURCES.map((rel) => ({
     src: join(laSrc, 'libarchive', rel),
@@ -351,11 +367,15 @@ async function main() {
   }))
   await compileAll(laTasks)
   const libarchiveA = join(buildDir, 'libarchive.a')
-  await run(EMAR, ['rcs', libarchiveA, ...laTasks.map((t) => t.obj)], { env: EM_ENV })
+  await run(EMAR, ['rcsD', inWork(libarchiveA), ...laTasks.map((t) => inWork(t.obj))], { cwd: WORK, env: EM_ENV })
 
   console.log('4. Linking shelfworn-archive.mjs + shelfworn-archive.wasm...')
-  const outJs = join(OUT_DIR, 'shelfworn-archive.mjs')
-  await run(EMCC, [
+  const madeDir = join(buildDir, 'made')
+  await mkdir(madeDir, { recursive: true })
+  const bridge = join(buildDir, 'bridge.c')
+  await cp(join(HERE, 'libarchive-wasm/bridge.c'), bridge)
+  const outJs = join(madeDir, 'shelfworn-archive.mjs')
+  await compile([
     '-Os',
     '-sUSE_ZLIB=1',
     '-sUSE_BZIP2=1',
@@ -369,27 +389,37 @@ async function main() {
     '-sENVIRONMENT=web,worker,node',
     '-sEXPORTED_FUNCTIONS=["_malloc","_free","_sw_open_stream","_sw_open_memory","_sw_next_entry","_sw_entry_pathname","_sw_entry_size","_sw_entry_filetype","_sw_entry_is_encrypted","_sw_read_data","_sw_skip_data","_sw_has_encrypted","_sw_error_string","_sw_version_details","_sw_close"]',
     '-sEXPORTED_RUNTIME_METHODS=["UTF8ToString","HEAPU8"]',
-    `-I${join(laSrc, 'libarchive')}`,
-    join(HERE, 'libarchive-wasm/bridge.c'),
-    libarchiveA,
-    liblzmaA,
-    '-o', outJs
-  ], { env: EM_ENV })
+    `-I${inWork(join(laSrc, 'libarchive'))}`,
+    inWork(bridge),
+    inWork(libarchiveA),
+    inWork(liblzmaA),
+    '-o', inWork(outJs)
+  ])
 
   const generatedJs = await readFile(outJs, 'utf8')
-  await writeFile(outJs, `// @ts-nocheck\n${generatedJs}`)
+  await writeFile(outJs, `// @ts-nocheck\n${generatedJs.replaceAll('\r\n', '\n')}`)
+  await sameAnywhere([madeDir])
+  let same = true
+  for (const [name, known] of Object.entries(BUILT)) {
+    const bytes = await readFile(join(madeDir, name))
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    same &&= hash === known
+    await writeFile(join(OUT_DIR, name), bytes)
+    console.log(`  ${name} ${bytes.length} B ${hash}${hash === known ? '' : ' which is not the one written down'}`)
+  }
+  if (OUT_DIR !== KEPT) return void console.log(same ? 'The same bytes as the ones that are kept' : 'Not the ones that are kept')
 
   // Keep upstream license files in sync in licenses/
   await cp(join(laSrc, 'COPYING'), join(ROOT, 'licenses/libarchive.txt'))
   await cp(join(xzSrc, 'COPYING'), join(ROOT, 'licenses/xz.txt'))
+  await cp(join(EMSDK_DIR, 'upstream/emscripten/LICENSE'), join(ROOT, 'licenses/emscripten.txt'))
+  await cp(join(EMSDK_DIR, 'upstream/emscripten/system/lib/libc/musl/COPYRIGHT'), join(ROOT, 'licenses/musl.txt'))
   const portsDir = join(WORK, 'em-cache/ports')
   const zlibLic = join(portsDir, 'zlib/zlib-1.4/LICENSE')
   const bz2Lic = join(portsDir, 'bzip2/bzip2-1.0.6/LICENSE')
   if (await stat(zlibLic).then(() => true, () => false)) await cp(zlibLic, join(ROOT, 'licenses/zlib.txt'))
   if (await stat(bz2Lic).then(() => true, () => false)) await cp(bz2Lic, join(ROOT, 'licenses/bzip2.txt'))
 
-  const [jsStat, wasmStat] = await Promise.all([stat(outJs), stat(join(OUT_DIR, 'shelfworn-archive.wasm'))])
-  console.log(`Built shelfworn-archive.mjs (${jsStat.size} B) + shelfworn-archive.wasm (${wasmStat.size} B)`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

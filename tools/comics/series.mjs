@@ -3,33 +3,21 @@
 // volume whose first page is its whole jacket, the front is what is seen, before anybody says which way it is read and after.
 // The volumes are drawn here. Without the graphics card, and one hidden Chrome at a time.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import process from 'node:process'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { VIEWS } from '../../src/views/index.js'
 import { addFolder } from '../folders.mjs'
 import { zipOf } from '../reader/zip.mjs'
-import { comicsCome, openApp, settled, wait } from './app.mjs'
+import { checks, comicsCome, openApp, settled, wait } from './app.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { shots: { type: 'string', default: join('shots', 'series') } } })
 const { shots } = values
 await mkdir(shots, { recursive: true })
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-series-'))
-let bad = 0
-/** Each is told by itself: one that fails does not hide the next. @param {string} what @param {() => Promise<unknown>} act */
-async function check(what, act) {
-  const began = performance.now()
-  try {
-    await act()
-    console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
-  } catch (error) {
-    bad++
-    console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
-  }
-}
+const { check, done } = checks()
 
 // --- The volumes: fronts are red with their name in a band at the top, backs are blue with a pale box of text low down ---
 const [W, H] = [382, 536]
@@ -112,7 +100,8 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
         await wait(900)
         const file = Buffer.from(await shot(name))
         const { width = 0, height = 0 } = await sharp(file).metadata()
-        const { channels: [r, , b] } = await sharp(file).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.42), width: Math.round(width * 0.16), height: Math.round(height * 0.16) }).stats()
+        const middle = await sharp(file).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.42), width: Math.round(width * 0.16), height: Math.round(height * 0.16) }).toBuffer()
+        const { channels: [r, , b] } = await sharp(middle).stats() // of the cut alone: asked of the cutting itself, it answers for the whole picture
         seen = r.mean > b.mean * 1.3 ? 'front' : b.mean > r.mean * 1.3 ? 'back' : `neither: red ${r.mean}, blue ${b.mean}`
       }
       await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
@@ -173,6 +162,4 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
     }
   }
 }
-await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
-console.log(bad ? `${bad} bad` : 'all well')
-process.exit(bad ? 1 : 0)
+done()

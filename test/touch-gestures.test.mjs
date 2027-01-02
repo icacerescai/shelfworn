@@ -14,7 +14,6 @@ function harness(initial = {}) {
     width: 360,
     height: 800,
     pull: /** @type {[number, number]} */ ([-0.0048, 0]),
-    heavy: /** @type {[number, number]} */ ([1, 1]),
     rows: 0,
     goal: 0,
     side: 0,
@@ -26,7 +25,7 @@ function harness(initial = {}) {
     inList: false,
     track: -1,
     disc: -1,
-    inRing: false,
+    plastic: /** @type {'corner' | 'tray' | null} */ (null),
     edge: 720, // from where down the bottom edge begins
     still: false,
     speed: 0, // it was let go of at, in places a second
@@ -38,6 +37,7 @@ function harness(initial = {}) {
     still: () => state.still,
     view: () => ({
       chosen: state.chosen,
+      turns: !state.opening,
       opening: state.opening,
       open: state.open,
       zoom: state.zoom,
@@ -46,14 +46,12 @@ function harness(initial = {}) {
       width: state.width,
       height: state.height,
       pull: state.pull,
-      heavy: state.heavy,
       rows: state.rows
     }),
     pick: () => state.picked,
     onList: () => state.inList,
     trackAt: () => state.track,
     onDisc: () => state.disc,
-    onRing: () => state.inRing,
     snapshot: () => ({ goal: state.goal, side: state.side, yaw: state.yaw, pitch: state.pitch }),
     restore: (s) => {
       const snap = /** @type {{ goal: number, side: number, yaw: number, pitch: number }} */ (s)
@@ -63,6 +61,8 @@ function harness(initial = {}) {
     choose: (i) => void log.push(`choose:${i}`),
     playTrack: (row) => void log.push(`playTrack:${row}`),
     playDisc: (disc) => void log.push(`playDisc:${disc}`),
+    plastic: () => state.plastic,
+    turnTray: () => void log.push('turnTray'),
     toggleLid: () => void log.push('toggleLid'),
     hudTap: () => void log.push('hudTap'),
     onEdge: (y) => y >= state.edge,
@@ -103,9 +103,6 @@ function harness(initial = {}) {
       state.speed = along
       log.push('letGo')
     },
-    ringStart: () => void log.push('ringStart'),
-    ringMove: () => void log.push('ringMove'),
-    ringEnd: (commit) => void log.push(`ringEnd:${commit}`),
     dragging: (on) => void log.push(`dragging:${on}`),
     wake: () => {}
   })
@@ -252,7 +249,7 @@ test('a case that the finger held still does not turn on when the finger slips a
 })
 
 test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fingers, and ignores remaining finger on lift', () => {
-  const { state, log, gestures } = harness({ chosen: true, opening: true, open: 1 })
+  const { state, log, gestures } = harness({ chosen: true })
   // Finger 1 moves slightly, then finger 2 lands within 120 ms -> rolls back tentative orbit.
   gestures.down({ id: 1, x: 140, y: 400, time: 0 })
   gestures.move({ id: 1, x: 155, y: 400, time: 30 })
@@ -277,7 +274,7 @@ test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fing
   assert.ok(!log.includes('toggleLid'))
 })
 
-test('one finger goes along the discs at any size, and lets go of them as fast as they went under it; two move the picture', () => {
+test('one finger goes along the discs, and lets go of them as fast as they went under it; two move a closer picture', () => {
   const swipe = (/** @type {object} */ how) => {
     const { state, gestures } = harness(how)
     gestures.down({ id: 1, x: 300, y: 400, time: 0 })
@@ -286,11 +283,8 @@ test('one finger goes along the discs at any size, and lets go of them as fast a
     return { dragged: state.goal, speed: state.speed, state }
   }
   const normal = swipe({})
-  const closer = swipe({ zoom: 2, heavy: [2, 1] })
-  assert.equal(closer.state.zoomX, 0, 'one finger moved the picture')
-  assert.ok(Math.abs(closer.dragged - normal.dragged / 2) < 1e-9, `the finger took ${closer.dragged} discs, and ${normal.dragged} at normal size`)
-  // Twice as close a disc is twice as wide: at half as many a second it goes as fast on the screen as the finger did.
-  assert.ok(normal.speed > 5 && Math.abs(closer.speed - normal.speed / 2) < 1e-9, `they went on at ${closer.speed} discs a second, and at ${normal.speed} at normal size`)
+  assert.equal(normal.state.zoomX, 0, 'one finger moved the picture')
+  assert.ok(normal.speed > 5, `they went on at ${normal.speed} discs a second`)
 
   const two = harness({ zoom: 2 })
   two.gestures.down({ id: 1, x: 140, y: 400, time: 0 })
@@ -337,22 +331,21 @@ test('near-miss on the open tracklist plays a hit row and NEVER closes the lid o
   assert.ok(bezel.log.includes('toggleLid'))
 })
 
-test('first-touch drag on disc ring scrubs immediately; tap on ring still plays disc', () => {
-  const scrub = harness({ chosen: true, opening: true, open: 1, picked: 0, inRing: true, disc: 0 })
-  scrub.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
-  scrub.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
-  assert.equal(scrub.gestures.ringing(), true)
-  assert.ok(scrub.log.includes('ringStart'))
-  scrub.gestures.up({ id: 1, x: 270, y: 220, time: 50 })
-  assert.ok(scrub.log.includes('ringEnd:true'))
-  assert.ok(!scrub.log.includes('orbit'))
+test('nothing round the disc moves the song or the open case: a drag from its rim does nothing, and a tap there plays the disc', () => {
+  const drag = harness({ chosen: true, opening: true, open: 1, picked: 0, disc: 0 })
+  drag.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
+  drag.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
+  drag.gestures.up({ id: 1, x: 270, y: 220, time: 50 })
+  assert.deepEqual(drag.log.filter((l) => l !== 'dragging:false' && l !== 'stopInertia' && l !== 'wake'), [], 'neither turned, nor shut, nor played')
+  const shut = harness({ chosen: true, picked: 0 })
+  shut.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
+  shut.gestures.move({ id: 1, x: 270, y: 220, time: 25 })
+  assert.ok(shut.log.includes('orbit'), 'shut, it goes round with the finger')
 
-  // Tap without dragging falls through to playDisc.
-  const tap = harness({ chosen: true, opening: true, open: 1, picked: 0, inRing: true, disc: 0 })
+  const tap = harness({ chosen: true, opening: true, open: 1, picked: 0, disc: 0 })
   tap.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
   tap.gestures.up({ id: 1, x: 252, y: 201, time: 30 })
   assert.ok(tap.log.includes('playDisc:0'))
-  assert.ok(!tap.log.includes('ringStart'))
 })
 
 test('cancelled touches and Android edge-back swipes revert cleanly with zero inertia or slot jump', () => {
@@ -373,14 +366,6 @@ test('cancelled touches and Android edge-back swipes revert cleanly with zero in
   assert.ok(edgeLate.state.goal !== 0)
   edgeLate.gestures.cancel({ id: 1 })
   assert.equal(edgeLate.state.goal, 0, 'cancelled edge swipe reverts shelf')
-
-  // Cancelled ring seek does not commit seek.
-  const ringCancel = harness({ chosen: true, opening: true, open: 1, inRing: true })
-  ringCancel.gestures.down({ id: 1, x: 250, y: 200, time: 0 })
-  ringCancel.gestures.move({ id: 1, x: 280, y: 230, time: 25 })
-  ringCancel.gestures.cancel({ id: 1 })
-  assert.ok(ringCancel.log.includes('ringEnd:false'))
-  assert.equal(ringCancel.gestures.active(), false)
 })
 
 test('a double tap on empty space goes back to the normal size there, which need not be 1', () => {
@@ -398,4 +383,20 @@ test('a double tap on empty space goes back to the normal size there, which need
   twice(1000)
   assert.ok(log.includes('zoomNormal'))
   assert.equal(state.zoom, 0.8)
+})
+
+test('in an open case of two a finger on the tray turns it, on a corner of the case closes it, and on a song or a disc plays it', () => {
+  const open = { chosen: true, opening: true, open: 1, picked: 0 }
+  const tap = (/** @type {object} */ what) => {
+    const { log, gestures } = harness({ ...open, ...what })
+    gestures.down({ id: 1, x: 180, y: 300, time: 0 })
+    gestures.up({ id: 1, x: 180, y: 300, time: 60 })
+    return log.filter((did) => /turnTray|toggleLid|play/.test(did))
+  }
+  assert.deepEqual(tap({ plastic: 'tray' }), ['turnTray'])
+  assert.deepEqual(tap({ plastic: 'corner' }), ['toggleLid'])
+  assert.deepEqual(tap({ plastic: 'tray', inList: true }), ['turnTray'], 'the back of the tray, where no song is')
+  assert.deepEqual(tap({ plastic: 'tray', inList: true, track: 12 }), ['playTrack:12'])
+  assert.deepEqual(tap({ plastic: 'corner', inList: true }), ['toggleLid'])
+  assert.deepEqual(tap({ disc: 1 }), ['playDisc:1'])
 })

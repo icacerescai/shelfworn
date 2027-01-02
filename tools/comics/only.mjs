@@ -1,7 +1,7 @@
 // node tools/comics/only.mjs [phone|pc]: someone with comics and no music: from the first panel to a volume open. One hidden
 // Chrome at a time, without the graphics card. Pictures of it, and of the menu, in shots/comics.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -78,6 +78,5 @@ for (const where of ['phone', 'pc'].filter((w) => !asked.length || asked.include
     console.log(where, e, wrong, await page.evaluate(() => JSON.stringify({ state: /** @type {any} */ (window).cds?.comics?.state(), shown: /** @type {any} */ (window).cds?.shown(), begun: /** @type {any} */ (window).cds?.begun, open: document.querySelector('dialog[open]')?.id })).catch(String))
   } finally {
     await it.close()
-    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
 }

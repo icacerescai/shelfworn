@@ -1,27 +1,24 @@
 // CBT, CB7, CBR (RAR4 & RAR5, normal & solid), and image folders: good, damaged, hostile, encrypted, and Android bundle.
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
-import { closeSync, openSync, readSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { after, before, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { copyFile, mkdir, open, readdir, readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
-import { bundleLibrary } from '../android/web/build.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { clearUnpackCache, readUnpacked } from '../server/library/comics/unpack-cache.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
 import { archiveVersion } from '../server/library/comics/wasm-archive.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
+import { phoneBundle, tar, tempRoot, unpacksOn } from './fixtures/comics-kit.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const FIXTURES = join(HERE, 'fixtures', 'archives')
-const WASM_FILE = join(HERE, '../server/library/comics/vendor/shelfworn-archive.wasm')
 
-/** @type {string} */
-let root
+const { root, put } = await tempRoot('archives')
+
 /** @type {Buffer} */
 let jpg1
 /** @type {Buffer} */
@@ -29,72 +26,12 @@ let jpg2
 /** @type {Buffer} */
 let png1
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), 'shelfworn-archives-'))
   jpg1 = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
   jpg2 = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#a8c8e0' } }).jpeg().toBuffer()
   png1 = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#b8d8b0' } }).png().toBuffer()
 })
-after(() => rm(root, { recursive: true, force: true }))
-
-/** @param {string} rel @param {Buffer | string} bytes */
-async function put(rel, bytes) {
-  const p = join(root, rel)
-  await mkdir(dirname(p), { recursive: true })
-  await writeFile(p, bytes)
-  return p
-}
 
 const sha256 = async (/** @type {string} */ p) => createHash('sha256').update(await readFile(p)).digest('hex')
-
-/** Builds a POSIX USTAR tar buffer from `[name, data]` entries. @param {[string, Buffer | string][]} items @param {{ corruptChecksum?: boolean }} [opts] */
-function makeTar(items, { corruptChecksum = false } = {}) {
-  /** @type {Buffer[]} */
-  const parts = []
-  for (const [name, raw] of items) {
-    const data = Buffer.from(raw)
-    const hdr = Buffer.alloc(512)
-    const nameBytes = Buffer.from(name, 'utf8')
-    if (nameBytes.length > 100) {
-      // GNU LongName ('L') block
-      const lHdr = Buffer.alloc(512)
-      lHdr.write('././@LongLink', 0, 'latin1')
-      lHdr.write('0000644\0', 100, 'latin1')
-      lHdr.write(`${(nameBytes.length + 1).toString(8).padStart(11, '0')}\0`, 124, 'latin1')
-      lHdr.write('L', 156, 'latin1')
-      lHdr.write('ustar\0', 257, 'latin1')
-      lHdr.write('00', 263, 'latin1')
-      lHdr.fill(0x20, 148, 156)
-      let lSum = 0
-      for (let i = 0; i < 512; i++) lSum += lHdr[i]
-      lHdr.write(`${lSum.toString(8).padStart(6, '0')}\0 `, 148, 'latin1')
-      const lPad = Math.ceil((nameBytes.length + 1) / 512) * 512
-      const lData = Buffer.alloc(lPad)
-      nameBytes.copy(lData)
-      parts.push(lHdr, lData)
-      nameBytes.subarray(0, 100).copy(hdr, 0)
-    } else {
-      nameBytes.copy(hdr, 0)
-    }
-    hdr.write('0000644\0', 100, 'latin1')
-    hdr.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124, 'latin1')
-    hdr.write('0', 156, 'latin1')
-    hdr.write('ustar\0', 257, 'latin1')
-    hdr.write('00', 263, 'latin1')
-    hdr.fill(0x20, 148, 156)
-    let sum = 0
-    for (let i = 0; i < 512; i++) sum += hdr[i]
-    if (corruptChecksum) sum ^= 0x55
-    hdr.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 'latin1')
-    parts.push(hdr)
-    if (data.length) {
-      const padded = Buffer.alloc(Math.ceil(data.length / 512) * 512)
-      data.copy(padded)
-      parts.push(padded)
-    }
-  }
-  parts.push(Buffer.alloc(1024))
-  return Buffer.concat(parts)
-}
 
 /** Builds a valid RAR4 (store) archive in pure JS, with optional flags to test encrypted/hostile cases. @param {[string, Buffer | string][]} items @param {{ archiveFlags?: number, fileFlags?: number, fakeUnpacked?: number }} [opts] */
 function makeRar4(items, { archiveFlags = 0, fileFlags = 0, fakeUnpacked } = {}) {
@@ -136,7 +73,7 @@ function makeRar4(items, { archiveFlags = 0, fileFlags = 0, fakeUnpacked } = {})
 
 test('CBT (TAR and gzipped TAR) opens pages, metadata, GNU long names, and rejects hostile files', async () => {
   const longName = `${'chapter-long-folder-name/'.repeat(5)}02.jpg`
-  const cbt = await put('Tar Series v1.cbt', makeTar([
+  const cbt = await put('Tar Series v1.cbt', tar([
     ['10.png', png1],
     ['01.jpg', jpg1],
     [longName, jpg2],
@@ -152,17 +89,17 @@ test('CBT (TAR and gzipped TAR) opens pages, metadata, GNU long names, and rejec
   assert.equal(await sha256(cbt), hashBefore, 'original CBT is never modified')
 
   // Compressed CBT (.tar.gz renamed .cbt)
-  const gz = await put('Compressed.cbt', gzipSync(makeTar([['01.jpg', jpg1], ['02.jpg', jpg2]])))
+  const gz = await put('Compressed.cbt', gzipSync(tar([['01.jpg', jpg1], ['02.jpg', jpg2]])))
   const gzBook = await openBook(gz, 'tar2')
   assert.equal(gzBook.volume.pages, 2)
   assert.deepEqual((await gzBook.page(1)).bytes, jpg2)
 
   // Damaged & hostile CBTs
-  const badCsum = await put('bad.cbt', makeTar([['01.jpg', jpg1]], { corruptChecksum: true }))
+  const badCsum = await put('bad.cbt', tar([['01.jpg', jpg1]], { corruptChecksum: true }))
   await assert.rejects(openBook(badCsum, 'x'), { name: 'ComicError', code: 'invalid_tar' })
-  const trav = await put('trav.cbt', makeTar([['../escape.jpg', jpg1]]))
+  const trav = await put('trav.cbt', tar([['../escape.jpg', jpg1]]))
   await assert.rejects(openBook(trav, 'x'), { name: 'ComicError', code: 'unsafe_path' })
-  const trunc = await put('trunc.cbt', makeTar([['01.jpg', jpg1]]).subarray(0, 600))
+  const trunc = await put('trunc.cbt', tar([['01.jpg', jpg1]]).subarray(0, 600))
   await assert.rejects(openBook(trunc, 'x'), { name: 'ComicError', code: 'truncated' })
 })
 
@@ -242,7 +179,7 @@ test('shelf scans CBZ, CBR, CB7, CBT, image folders, skips stray cover.jpg, and 
   await put('shelf-all/SeriesA/cover.jpg', jpg1) // stray cover in parent folder: must NOT become a volume
   await put('shelf-all/Mixed/Book 1.cbz', zipOf([['01.jpg', jpg1]]))
   await put('shelf-all/Mixed/cover.jpg', jpg1) // stray cover beside CBZ: must NOT become a volume
-  await put('shelf-all/Mixed/Book 2.cbt', makeTar([['01.jpg', jpg1], ['02.jpg', jpg2]]))
+  await put('shelf-all/Mixed/Book 2.cbt', tar([['01.jpg', jpg1], ['02.jpg', jpg2]]))
   await mkdir(join(lib, 'Mixed'), { recursive: true })
   await copyFile(join(FIXTURES, 'rar5-comp.cbr'), join(lib, 'Mixed/Book 3.cbr'))
   await copyFile(join(FIXTURES, 'cb7-lzma.cb7'), join(lib, 'Mixed/Book 4.cb7'))
@@ -263,21 +200,8 @@ test('shelf scans CBZ, CBR, CB7, CBT, image folders, skips stray cover.jpg, and 
 
 test('Android bundle opens CBT, RAR4, RAR5 and CB7 using streaming range reads', async () => {
   const outfile = join(root, 'phone-bundle.mjs')
-  await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
-  /** @type {typeof import('./fixtures/comics-library.js')} */
-  const phone = await import(pathToFileURL(outfile).href)
-  const wasmBytes = new Uint8Array(await readFile(WASM_FILE))
-  phone.setWasmBinaryLoader(async () => wasmBytes)
-  phone.setSyncFileReader((at, from, length) => {
-    const fd = openSync(join(root, at), 'r')
-    try {
-      const buf = Buffer.allocUnsafe(length)
-      const got = readSync(fd, buf, 0, length, from)
-      return buf.subarray(0, got)
-    } finally {
-      closeSync(fd)
-    }
-  })
+  const phone = await phoneBundle(outfile)
+  await unpacksOn(phone, root)
   /** @type {Map<string, Map<string, Buffer>>} */
   const opfsMock = new Map()
   phone.setCacheBackend({
@@ -305,7 +229,7 @@ test('Android bundle opens CBT, RAR4, RAR5 and CB7 using streaming range reads',
 
   const big = Buffer.alloc(600 * 1024, 0xaa)
   await put('p/large-rar4.cbr', makeRar4([['01.jpg', jpg1], ['02.bin', big], ['03.jpg', jpg2]]))
-  await put('p/book.cbt', makeTar([['01.jpg', jpg1], ['02.jpg', jpg2]]))
+  await put('p/book.cbt', tar([['01.jpg', jpg1], ['02.jpg', jpg2]]))
   await copyFile(join(FIXTURES, 'rar5-comp.cbr'), join(root, 'p/rar5.cbr'))
   await copyFile(join(FIXTURES, 'rar5-solid.cbr'), join(root, 'p/rar5-solid.cbr'))
   await copyFile(join(FIXTURES, 'cb7-lzma.cb7'), join(root, 'p/cb7.cb7'))
@@ -400,13 +324,13 @@ test('an archive made to take long is refused soon, and nothing else waits for i
   // Much of nothing, in little: 768 MB in a file, before the page and as one of 60 MB after another.
   const none = gzipSync(Buffer.alloc(1 << 20))
   const head = (/** @type {string} */ name, /** @type {number} */ size) => {
-    const block = makeTar([[name, '']]).subarray(0, 512)
+    const block = tar([[name, '']]).subarray(0, 512)
     block.write(`${size.toString(8).padStart(11, '0')}\0`, 124)
     block.fill(0x20, 148, 156)
     block.write(`${block.reduce((sum, b) => sum + b, 0).toString(8).padStart(6, '0')}\0 `, 148)
     return gzipSync(block)
   }
-  const page = gzipSync(makeTar([['01.jpg', jpg1]]))
+  const page = gzipSync(tar([['01.jpg', jpg1]]))
   for (const [name, parts] of /** @type {const} */ ([
     ['one.cbt', [head('a.bin', 768 << 20), ...Array(768).fill(none), page]],
     ['many.cbt', [...Array.from({ length: 12 }, (_, i) => [head(`${i}.bin`, 64 << 20), ...Array(64).fill(none)]).flat(), page]]

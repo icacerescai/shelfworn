@@ -2,18 +2,15 @@
 // so node --test can check it.
 import { Quaternion, Vector3 } from 'three'
 import { VIEWS } from './views/index.js'
-import { DEG, easeOut, ENTER, fitPair, reachOf, turn } from './views/pose.js'
+import { AIR } from './clear.js'
+import { tallestIn } from './volume/stand.js'
+import { DEG, easeOut, ENTER, CASE, fitPair, reachOf, turn } from './views/pose.js'
 
 export { reachOf }
 
 /** @typedef {import('./views/pose.js').View} View */
 /** @typedef {import('./views/pose.js').Pose} Pose */
 /** @typedef {import('./views/pose.js').Which} Which */
-
-/** The size the collection starts at on a phone held upright: at 1 its narrow window has little more than the case in focus. */
-export const UPRIGHT = 0.8
-/** The collection's normal size: where it starts, and where going back to normal goes. @param {number} aspect @param {boolean} phone */
-export const normalIn = (aspect, phone) => (phone && aspect < 1 ? UPRIGHT : 1)
 
 /** The lens for one case close up. */
 export const CLOSE_UP = 42.7
@@ -88,42 +85,96 @@ function windowsFor(/** @type {number} */ aspect) {
   return windows.views
 }
 /**
- * How the views are seen. A phone held upright is a tall window on the PC's own picture: nothing in it is bent nor
- * closer together, what does not fit stays outside, and the window is before the case in focus. Where that case would
- * not fit the viewer goes straight back.
- * @param {Mix} mix @param {number} aspect @param {boolean} phone
+ * How the views are seen. A window much taller than wide, as a phone held upright, is a tall window on the PC's own
+ * picture: nothing in it is bent nor closer together, what does not fit stays outside, and the window is before the case
+ * in focus. Where that case would not fit the viewer goes straight back.
+ * @param {Mix} mix @param {number} aspect
  * @returns {{ wide: number, x: number, back: number }} `wide`: as for the lens; `x`: how far the picture goes, in half windows; `back`: how far the viewer goes, in centimetres
  */
-export function windowOn(mix, aspect, phone) {
-  if (!phone || aspect >= ACROSS) return { wide: ACROSS, x: 0, back: 0 }
+export function windowOn(mix, aspect) {
+  if (aspect >= ACROSS) return { wide: ACROSS, x: 0, back: 0 }
   const of = windowsFor(aspect)
   return { wide: 0, x: -share(mix, (v) => of.get(v.id)?.x ?? 0) / aspect, back: share(mix, (v) => of.get(v.id)?.back ?? 0) }
 }
 
+/** On a window held upright, how much of its width the chosen case takes in each view: as their owner likes them there. @type {Record<string, number>} */
+export const UPRIGHT = { skewed: 0.57, wave: 0.46, floor: 0.75, crate: 0.97 }
+/** So narrow or narrower a window is held upright, and so wide or wider one sees every view as its numbers say: between them, between. */
+const NEAR_SQUARE = [0.8, 1]
+/** What is shown alone sits low all the way in a window shaped so narrow or narrower, as a telephone's, and not at all in one so wide or wider. */
+const SHAPES = [0.5, 1]
+/** From the middle of a case to its sides, to its top and foot, and to its front and back, in centimetres. */
+const CASE_HALF = [7.1, 6.25, 0.63]
+/** How far under the middle of a tall window goes what is shown alone, in half windows: the row behind it is then in the middle with it, and what is flipped past is mostly out. */
+const LOWER = 0.07
+
+/**
+ * The one rule of framing, for every view. What is free of a window lies between its two rows of buttons, the margin all
+ * round it. On a window held upright each view is as near as makes the chosen case take its part of the width, and from
+ * a square window on as its numbers say. One that shows one thing at a time (`alone`) may go nearer the sides than the
+ * margin, as near as that part of it. Always the chosen thing is whole, under no button: where it stands too high or too low for that, the picture moves up or down by as much
+ * as it takes, and where there is no room for it at all, it is seen smaller. Shown alone in a tall window it sits a
+ * little under the middle. The rule goes by the window's shape and size, never by the device, and holds still while one
+ * goes through the collection.
+ * @param {View} view @param {number} width @param {number} height
+ * @param {{ side: number, top: number, bottom: number }} taken pixels that the margin takes at each side, and a row with its margins at the top and at the bottom
+ * @param {boolean} [volumes] whether comics or books, which are taller than a case, are on the shelf
+ * @returns {{ size: number, y: number }} `size`: how large the view's picture is seen, 1 as its numbers say, less farther off; `y`: how far up it goes, in half windows
+ */
+export function frameIn(view, width, height, taken, volumes = false) {
+  // The Shelf keeps the size it had until it is built again (PR 250).
+  if (view.id === 'shelf') return { size: width < height ? 0.8 : 1, y: 0 }
+  const aspect = width / height
+  const shape = Math.min(1, Math.max(0, (aspect - SHAPES[0]) / (SHAPES[1] - SHAPES[0])))
+  const { wide, x, back } = windowOn(only(view.id), aspect)
+  const half = halfTan(lensFor(view.fov, aspect, wide))
+  const { position, quaternion } = view.place(0, { chance: [0.5, 0.5, 0.5], slot: 0, side: 0 })
+  const [across, tall, thick] = CASE_HALF
+  // The corners of something as wide as a case, from `foot` to `top`, in pixels from the middle of the window at size 1.
+  const cornersOf = (/** @type {number} */ foot, /** @type {number} */ top) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+    const p = new Vector3(i & 1 ? across : -across, i & 2 ? top : foot, i & 4 ? thick : -thick).applyQuaternion(quaternion).add(position)
+    const far = back - p.z
+    return [((p.x / far / half / aspect + x) * width) / 2, ((p.y / far / half) * height) / 2]
+  })
+  const [foot, top] = volumes ? tallestIn(view.id) : [-tall, tall]
+  const corners = cornersOf(Math.min(foot, -tall), Math.max(top, tall))
+  const aside = Math.max(...corners.map(([px]) => Math.abs(px)))
+  const [low, high] = [Math.min(...corners.map(([, py]) => py)), Math.max(...corners.map(([, py]) => py))]
+  const [floor, ceiling] = [taken.bottom - height / 2, height / 2 - taken.top]
+  const part = UPRIGHT[view.id]
+  const ofCase = cornersOf(-tall, tall).map(([px]) => px)
+  const upright = part ? (part * width) / (Math.max(...ofCase) - Math.min(...ofCase)) : 1
+  const square = Math.min(1, Math.max(0, (aspect - NEAR_SQUARE[0]) / (NEAR_SQUARE[1] - NEAR_SQUARE[0])))
+  const margin = view.alone && part ? Math.min(taken.side, ((1 - part) * width) / 2) : taken.side
+  const size = Math.min(upright + (1 - upright) * square, (width / 2 - margin) / aside, (ceiling - floor) / (high - low))
+  const move = Math.max(floor - size * low, Math.min(ceiling - size * high, view.alone ? (-LOWER * (1 - shape) * height) / 2 : 0))
+  return { size, y: (2 * move) / height }
+}
+
 /**
  * Where the middle of a case is in a view's picture at size 1, from -1 to 1 across and down to up: the one `o` places from
- * the one in front, with the picture `side` rows down. @param {View} view @param {number} aspect @param {boolean} phone
- * @param {number} [o] @param {number} [side] @param {[number, number, number]} [chance] that case's own: some lie a little aside @returns {[number, number]}
+ * the one in front, with the picture `side` rows down. @param {View} view @param {number} aspect
+ * @param {number} [o] @param {number} [side] @returns {[number, number]}
  */
-export function spotOf(view, aspect, phone, o = 0, side = 0, chance = [0.5, 0.5, 0.5]) {
-  const { wide, x, back } = windowOn(only(view.id), aspect, phone)
-  const { position } = view.place(o, { chance, slot: 0, side })
+export function spotOf(view, aspect, o = 0, side = 0) {
+  const { wide, x, back } = windowOn(only(view.id), aspect)
+  const { position } = view.place(o, { chance: [0.5, 0.5, 0.5], slot: 0, side })
   const high = halfTan(lensFor(view.fov, aspect, wide)) * (back - position.z)
   return [position.x / high / aspect + x, position.y / high]
 }
-/** How far the one in front goes across that picture for one disc more, and up or down it for one more, or for one row more. @param {View} view @param {number} aspect @param {boolean} phone @returns {[number, number]} */
-export function strideOf(view, aspect, phone) {
+/** How far the one in front goes across that picture for one disc more, and up or down it for one more, or for one row more. @param {View} view @param {number} aspect @returns {[number, number]} */
+export function strideOf(view, aspect) {
   const between = (/** @type {[number, number]} */ a, /** @type {[number, number]} */ b, /** @type {0 | 1} */ way) => Math.abs(a[way] - b[way])
-  const [before, after] = [spotOf(view, aspect, phone, -0.5), spotOf(view, aspect, phone, 0.5)]
-  return [between(before, after, 0), view.rows ? between(spotOf(view, aspect, phone, 0, -0.5), spotOf(view, aspect, phone, 0, 0.5), 1) : between(before, after, 1)]
+  const [before, after] = [spotOf(view, aspect, -0.5), spotOf(view, aspect, 0.5)]
+  return [between(before, after, 0), view.rows ? between(spotOf(view, aspect, 0, -0.5), spotOf(view, aspect, 0, 0.5), 1) : between(before, after, 1)]
 }
 /**
  * How many places along a hand takes the shelf with each pixel across, and with each one down: places too, or rows where they lie
- * in them. There the one in front stays under the hand. @param {View} view @param {number} aspect @param {boolean} phone @param {number} width @param {number} height @returns {[number, number]}
+ * in them. There the one in front stays under the hand. @param {View} view @param {number} aspect @param {number} width @param {number} height @returns {[number, number]}
  */
-export function pullOf(view, aspect, phone, width, height) {
+export function pullOf(view, aspect, width, height) {
   if (view.pull) return view.pull
-  const [across, down] = strideOf(view, aspect, phone)
+  const [across, down] = strideOf(view, aspect)
   return [-2 / (across * width), -2 / (down * height)]
 }
 
@@ -232,9 +283,21 @@ export function restIn(aspect, phone = false, free, two = false, height = 393) {
       // There the buttons take the lowest part of so little height: shut and open, it ends over them.
       : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5 * (1 + 0.55 * Math.max(0, 393 / height - 1)), shut: 1.08 * aspect, up: 1.05 }
   if (!free) return rest
-  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x }, two)
   const seen = (/** @type {number} */ wide) => halfTan(lensFor(rest.lens, aspect, wide))
-  if (half >= seen(rest.wide)) return rest
+  // On its side a phone has so little height that shut, too, it goes by what is free: whole, and in the middle of it.
+  // Elsewhere only where the buttons reach it where it rests, in a window of little height: what is free about the
+  // middle of the window, as far up as down, is too little for it then.
+  if (!tall) {
+    const at = { position: /** @type {[number, number, number]} */ ([REST.shut.x, 0, REST.shut.z]), quaternion: restTurn(0, 0), pivot: 0 }
+    const only = { box: CASE, least: seen(rest.shut) }
+    if (phone || fitPair({ ...free, top: 1 - free.bottom, air: AIR / height }, aspect, at, only).half > only.least) {
+      const shut = fitPair(free, aspect, at, only)
+      Object.assign(rest, { up: shut.y, shut: (aspect * shut.half) / halfTan(rest.lens) })
+    }
+  }
+  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x }, { two })
+  // Upright it is always in the middle of what is free, larger or smaller.
+  if (half >= seen(rest.wide) && !tall) return rest
   // A lens that sees no more than that; shut it is seen as it was.
   const least = Math.min(half, seen(rest.shut))
   return { ...rest, y, lens: (2 / DEG) * Math.atan(least), wide: (aspect * half) / least, shut: (aspect * seen(rest.shut)) / least }

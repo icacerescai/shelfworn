@@ -1,5 +1,5 @@
 // Only claim a pointer that lands on the face of the sounding disc. The shelf's existing
-// handlers keep the ring, other discs, the case, modifier drags and two-finger gestures.
+// handlers keep other discs, the case, modifier drags and two-finger gestures.
 import { createTurntable, HAPTIC_REVERSE_MS, HUB_RADIUS, NOMINAL_SPEED, secondsToRadians, TURN } from './dj-feel.js'
 import { TAP_SLOP } from './touch-gestures.js'
 
@@ -15,7 +15,7 @@ const SPIN_UP = 0.25
  * @param {{
  *   open: () => (import('./stage.js').Placed & { album: string }) | null,
  *   project: Awaited<ReturnType<typeof import('./stage.js').createStage>>['roundDisc'],
- *   wake: () => void, stop: () => void, restful: () => boolean, tap: () => void,
+ *   wake: () => void, restful: () => boolean, tap: () => void, grabbed?: () => void,
  *   fingers: ReturnType<typeof import('./touch-gestures.js').createTouchGestures>
  * }} hooks
  */
@@ -39,11 +39,11 @@ export function bindScratch(canvas, player, now, hooks) {
   function point(e) {
     const c = sounding()
     const hit = c && hooks.project(c, e.clientX, e.clientY, c.playing)
-    return hit ? { angle: TURN * hit.turn, radius: hit.radius, near: hit.near, atMs: e.timeStamp } : null
+    return hit ? { angle: TURN * hit.turn, radius: hit.radius, atMs: e.timeStamp } : null
   }
 
-  /** Whether the disc is for the hand there. A finger is not as fine as the ring round it, and takes that from its inner side too. @param {PointerEvent} e @param {ReturnType<typeof point>} hit */
-  const takes = (e, hit) => hit !== null && hit.radius >= HUB_RADIUS && hit.radius < 1 && !(e.pointerType === 'touch' && hit.near)
+  /** Whether the disc is for the hand there: all of it but the hole in its middle. @param {ReturnType<typeof point>} hit */
+  const takes = (hit) => hit !== null && hit.radius >= HUB_RADIUS && hit.radius < 1
 
   /** Only a hand that lifts throws the disc, as fast as it went then: a page that is busy may hear of it later. @param {number} [lifted] when it did */
   function drop(lifted) {
@@ -63,11 +63,10 @@ export function bindScratch(canvas, player, now, hooks) {
       }
       if (held || !e.isPrimary || e.button !== 0 || e.ctrlKey || hooks.fingers.active()) return
       const hit = point(e)
-      if (!hit || !takes(e, hit) || !player.grab?.()) return
+      if (!hit || !takes(hit) || !player.grab?.()) return
       e.stopImmediatePropagation()
       canvas.setPointerCapture(e.pointerId)
       canvas.classList.add('dragging')
-      hooks.stop()
       session = player.position()?.session
       held = e
       start = e
@@ -80,13 +79,16 @@ export function bindScratch(canvas, player, now, hooks) {
       if (e.pointerId !== held?.pointerId) {
         if (!held && !e.buttons && e.pointerType !== 'touch') {
           const hit = point(e)
-          canvas.style.cursor = takes(e, hit) ? 'grab' : ''
+          canvas.style.cursor = takes(hit) ? 'grab' : ''
         }
         return
       }
       e.stopImmediatePropagation()
       held = e
-      if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > tapOf(e).far) moved = true
+      if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > tapOf(e).far && !moved) {
+        moved = true
+        hooks.grabbed?.()
+      }
       canvas.style.cursor = ''
       const hit = point(e)
       if (hit) {

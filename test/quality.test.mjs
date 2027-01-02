@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { canRest, createQuality, fineness, finest, isModest, LEVELS, LIGHT, mixesBadly, needs, PHONE, shownOf, volumesKept } from '../src/quality.js'
+import { canRest, createQuality, fineness, finest, isModest, LEVELS, LIGHT, mixesBadly, needs, PHONE, shownOf, startsLast, volumesKept } from '../src/quality.js'
 
 /**
  * Plays `seconds` of movement. @param {ReturnType<typeof createQuality>} q @param {number} seconds
@@ -234,4 +234,27 @@ test('only a PowerVR is drawn without the light format, however its name comes',
 
 test('what stands still is drawn finer only where the card has room for it', () => {
   assert.deepEqual([null, 0, 600, 700].map((free) => canRest(200, free)), [true, false, false, true])
+})
+
+test('one slow start does not hold a telephone at the lowest level for ever', () => {
+  let kept = 'Mali-G57'
+  const store = { read: () => kept, write: (/** @type {string} */ card) => void (kept = card) }
+  assert.deepEqual([startsLast(store, 'Mali-G57'), startsLast(store, 'Mali-G57')], [true, false])
+  // Another card, as after the phone is changed, was never marked.
+  kept = 'Adreno (TM) 610'
+  assert.equal(startsLast(store, 'Mali-G57'), false)
+})
+
+test('what was slow while things were still arriving is forgotten once they have', () => {
+  const [q, clock] = [createQuality(PHONE.length, 3, true, true), start()]
+  q.screen(1000 / 60)
+  play(q, 3, () => 80, clock)
+  assert.ok(q.level() > 3, 'it draws coarser while it loads, as before')
+  assert.equal(q.afresh(), true)
+  assert.equal(q.level(), 3)
+  play(q, 2, () => 1000 / 60, clock)
+  assert.equal(q.level(), 3)
+  // And a card that cannot do it still ends where it can.
+  play(q, 30, (level) => (level < PHONE.length - 1 ? 40 + (PHONE.length - level) * 10 : 1000 / 60), clock)
+  assert.equal(q.level(), PHONE.length - 1)
 })

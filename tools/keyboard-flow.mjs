@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { plugPad } from './pad.mjs'
 
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const LINES = Array.from({ length: 12 }, (_, i) => `A line made up for this, number ${i}`)
@@ -17,10 +18,8 @@ try {
     w.seeks = []
     w.cds.player.seek = async (/** @type {number} */ at) => void w.seeks.push(at)
     w.cds.player.position = () => ({ at: 4, of: 200 })
-    w.fakePad = { id: 'Wireless Controller (Vendor: 054c)', connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [w.fakePad] })
-    const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
   })
+  await plugPad(page, 'Wireless Controller (Vendor: 054c)')
   const press = async (/** @type {number} */ n) => {
     await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = true }, n); await wait(120)
     await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = false }, n); await wait(120)
@@ -87,8 +86,13 @@ try {
   // 3. The pad has no buttons of its own to come closer, and the right stick is the volume.
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
   await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
-  for (const button of [11, 10, 3, 8]) await press(button)
-  assert.equal(await cds((c) => c.zoom.toZ), 1, 'R3, L3, Triangle and Create do nothing')
+  for (const button of [11, 10, 8]) await press(button)
+  assert.equal(await cds((c) => c.zoom.toZ), 1, 'R3, L3 and Create do nothing')
+  // Triangle is the search: Circle folds it again.
+  await press(3)
+  await page.waitForSelector('#search-panel[open]')
+  await press(1)
+  await page.waitForFunction(() => !document.querySelector('#search-panel[open]'), { timeout: 15000 })
   await stick(3, 0.9, 200)
   assert.ok((await level()) < volume, 'the right stick down is quieter')
 

@@ -5,11 +5,10 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { FOLDER, openPhone } from './made-phone.mjs'
+import { FOLDER, openPhone, wait } from './made-phone.mjs'
 import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { page, phone, port, wrong, tellPage, close } = await openPhone({ discs: 8 })
 
@@ -39,7 +38,7 @@ async function heard(order, ms = 10000) {
 /** Until the page has heard whether music sounds: a key goes by what the page knows, not by what the phone does. */
 const knows = (/** @type {boolean} */ playing) => page.waitForFunction((p) => /** @type {any} */ (window).cds.now.playing === p, {}, playing)
 /** What the button of the open case shows, and whether the word that something is on its way is there. */
-const button = () => page.evaluate(() => ({ says: document.querySelector('#play span')?.textContent, waits: document.querySelector('#waits.on')?.textContent ?? '' }))
+const button = () => page.evaluate(() => ({ says: document.querySelector('#play')?.getAttribute('aria-label') ?? undefined, waits: document.querySelector('#waits.on')?.textContent ?? '' }))
 /** @param {'Play' | 'Pause'} says @param {string} waits @param {string} when */
 async function shows(says, waits, when, ms = 3000) {
   for (const end = performance.now() + ms; ; await wait(40)) {

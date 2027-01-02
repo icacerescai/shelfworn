@@ -5,7 +5,7 @@
 //   node tools/formats.mjs [--only flac24,mp3]      (needs ffmpeg)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -178,6 +178,5 @@ try {
   }
 } finally {
   await close()
-  await rm(dir, { recursive: true, force: true })
 }
 process.exit(failed ? 1 : 0)

@@ -65,8 +65,8 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 
 | `do` | What it does |
 | --- | --- |
-| `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume, the insets. The page can start again with the music on, and learns it here |
-| `choose` | opens the system's folder picker, at the folder `at` if one is said, and keeps the permission to read, also of a folder that is known already. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
+| `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume. The page can start again with the music on, and learns it here |
+| `choose` | opens the system's folder picker, at the folder `at` if one is said, or in Music while there is no folder, and keeps the permission to read, also of a folder that is known already. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs. `refuses` is true from Android 11 on, which gives no app [the whole of Download, nor the root of a storage](https://developer.android.com/training/data-storage/shared/documents-files#document-tree-access-restrictions) |
 | `roots` | the names of the folders whose permissions are kept, so they can be offered again if comics settings need to be recovered |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
 | `play` | plays these songs from `index`, at the second `at`; `paused` leaves it ready. What was playing goes |
@@ -76,7 +76,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
 | `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on. One that was just installed begins as `light`. Before Android 12 there is no picture, as it could not know the theme |
-| `full` | the whole screen, or not, as `on` says: Android's bars go, and the page is under the camera too, and keeps clear of it by `insets`. A swipe from an edge shows the bars for a moment, over the page. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
+| `full` | the whole screen, or not, as `on` says: Android's bars go, and the page has the whole screen but for a black strip where a camera is. A swipe from an edge shows the bars for a moment, over the page. A new installation begins so. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
 | `awake` | what keeps the screen on: `reading`, while the reader is open, until nobody has touched anything for ten minutes; `disc`, while the disc in the hand sounds and the person asked for it in Settings, with no limit. Android's own flag on the window (`FLAG_KEEP_SCREEN_ON`), which needs no permission and counts only while the app is seen. The page tells it of a change only |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
@@ -87,16 +87,16 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `release` | the disc goes back to normal speed from where it is, and the music goes on. With `still` it stops first: it was not thrown. `rate` is how fast the hand went as it lifted, signed: the disc goes on from that, and not from the speed it has at that moment, because the moves of a finger come in bursts |
 | `volume` | the telephone's own music volume, from 0 to 1 |
 | `open` | a new report, or one of the links of Settings, in the person's browser: those of `src/links.js`, as on the PC, and no other |
+| `usage` | the telemetry: `hello` asks whether there is a way out (`bad` without one), `send` hands over some, and `stop` leaves what is on its way. They go through `Usage.kt`, to one address and not through `/native/ask`. `away` is only what never left |
 | `leave` | to the home screen, with the music as it was |
 
 | `event` | When |
 | --- | --- |
-| `now` | what sounds, or whether it does or is about to, changed, or it moved to another second. The page counts the time in between. `loading`: it was told to sound and is not there yet; play/pause then pauses it |
+| `now` | what sounds, or whether it does or is about to, changed, or it moved to another second. The page counts the time in between. `loading`: it was told to sound and is not there yet; play/pause then pauses it. `ended`: the queue ran out, and its last song is still the one named; what is added after it does not sound by itself |
 | `trouble` | a song could not be played: it goes on with the next one. When its storage went (`away`), or Android no longer lets its folder be read (`closed`), it stays there, paused |
 | `chosen` | a folder was chosen when Android had ended the app behind the picker, for want of memory. `hello` says it if the page comes later. It joins the music's and the comics' |
 | `scratch` | sixty times a second, from the grab until the music is as before: where the disc is, as it is heard, and how fast it goes, signed. The last one has `on: false`, whoever ended it |
 | `volume` | it was changed with the telephone's buttons |
-| `insets` | the room the system's bars and the camera take, in CSS pixels. In full screen, the camera's only |
 | `back` | the Back button or its gesture. The page goes one step back, or asks to `leave` |
 | `menu` | a remote's menu key, or its OK held down: the menu opens, or closes |
 | `night` | the phone went dark, or light: `on` says which. `hello` says it too |
@@ -108,7 +108,7 @@ With the app hidden, nothing stops the lookups: they go on for as long as Androi
 
 - `node android/web/build.mjs <folder>` makes the page in a folder: Gradle runs it for the APK's assets, after `npm ci`. `/` is its `index.html`. Each file goes with its type (`text/html`, `text/javascript`, `text/css`, `model/gltf-binary`, `font/woff2`, `image/svg+xml`): a module with another one does not run. The page brings its own content policy.
 - The version is the one in `package.json`.
-- JavaScript, DOM storage and sound without a touch are on. The page draws under the system's bars, and keeps clear of them by `insets`.
+- JavaScript, DOM storage and sound without a touch are on. What Android takes of the screen is not the page's: the status bar, the three buttons and a camera in the screen have a black strip, and the WebView is inside it. The line of the gestures takes no tap, so the page goes to the glass under it.
 - Turning the phone, or another size, does not start the page again. If Android closes the page and keeps the music, the page asks `hello` when it is back.
 - When the app comes back to the front, `now` is sent again.
 - A song is known by its `id` and its disc's: both come back in `now` as they went.
@@ -148,15 +148,15 @@ How long a telephone takes from the finger to the sound, only it can say. In the
 
 ## Fingers
 
-One finger goes along the discs at any size, and two zoom and move the picture. While the discs go by, the picture brings the one in front near its middle. `node tools/closer.mjs` tries it in the five views, and the same with a mouse, a wheel, a touchpad and the keys.
+One finger goes along the discs, and two zoom and move a closed case or volume that is in the hand. The shelf itself does not zoom: `node tools/zoom.mjs` tries it with fingers, and on a PC with the wheel and the keys.
 
 `src/touch-gestures.js` says what fingers do, for any page that is touched and not only this one; a mouse, a pen, the keys and a gamepad do not go through it. Back goes one step at a time: it closes what is open over the page, then takes the zoom out, shuts the lid, puts the disc back on the shelf, and leaves with the music on. With no folder chosen yet, it leaves.
 
 The lyrics are the one exception, because they are words on the page and not part of the picture: `src/verses.js` moves them under a finger, or with a mouse and its wheel, and a quick throw glides on. Meanwhile they stop following the song. Four seconds after the last touch they go back to the line being sung, and two taps take them there at once. One tap on a line still moves the song there. Words with no times stay where they were left. `node tools/lyrics-finger.mjs` tries all of it, and `node tools/lyrics.mjs` the same with a mouse.
 
-On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The five views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Crate and Floor stand back a little, so that case is whole. That is `windowOn`; `node tools/views-beside.mjs --gpu` draws both side by side.
+On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The five views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Crate and Floor stand back a little, so that case is whole. That is `windowOn`.
 
-The controls hide by themselves. A tap on the bottom edge always brings them, with a case under it or not, and until that has been done once a line says so.
+The controls hide by themselves, where `docs/look.md` says. Any touch brings them and does what it does besides. One on the bottom edge is only for them, with a case under it or not.
 
 ## Moving evenly
 
@@ -177,9 +177,9 @@ A telephone draws in tiles, and each copy made in the middle of a picture sends 
 - The plastic is most of what a picture costs, so its light is worked out with half as many digits (`HALF` in `src/shaders.js`). Nobody can see the difference.
 - A card that cannot keep up at the level before the last goes to the last one. There, what moves has 0.7 of the pixels each way, in a corner of the same buffers, and is whole again three pictures after it stops. The rings in the corners of the cases have 1,904 triangles instead of 8,720. The phone remembers it for the next day, and tries the level above again every four minutes.
 
-`node tools/fling.mjs` throws the shelf five times, and fails if a case is ever plain. `node tools/phone-smooth.mjs --integrated` measures it with a slowed processor: the time between pictures, what each one asks of the graphics and what is sent to them. `--page` measures another build of the page beside it.
+`node tools/fling.mjs` throws the shelf five times, and fails if a case is ever plain.
 
-`node tools/android-smooth.mjs` drags the shelf of a real phone, in a debug or trial app that is open there, and fails if the discs take more than 20 ms a picture. `--page` tries another build of the page in that app, with no APK. On a Redmi Note 8 (Adreno 610) with 57 discs in Cascade, a picture took 25 to 26 ms before the last two points above, and takes 17.
+On a Redmi Note 8 (Adreno 610) with 57 discs in Cascade, a picture took 25 to 26 ms before the last two points above, and takes 17.
 
 `node tools/first-covers.mjs` counts the cases that are still waiting for their covers as the app opens, the first time and the second; with `--stages` it says how long each part took. An APK built with `STAGES=1` in the environment says the same to Android's own log: `adb logcat -s chromium | grep stages`.
 

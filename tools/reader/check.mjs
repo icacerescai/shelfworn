@@ -239,15 +239,17 @@ const PARTS = {
     try {
       await gestures(t, 'comic', false)
       await gestures(t, 'manga', true)
-      await check('the direction is changed with one touch in the bar, and all that has a side follows', async () => {
+      await check('the side is changed in the reading options, and all that has a side follows', async () => {
         await setLight(t, 0)
         await t.open('comic')
         await t.touch.tap(196, 400)
         await wait(400)
-        const button = await t.page.$('.reader-direction')
-        const box = /** @type {import('puppeteer-core').BoundingBox} */ (await button?.boundingBox())
         const { page } = await t.state()
-        await t.touch.tap(box.x + box.width / 2, box.y + box.height / 2)
+        const look = 'button[aria-expanded]' // it opens the options, and shuts them
+        for (const what of [look, '.reader-rtl', look]) {
+          const box = /** @type {import('puppeteer-core').BoundingBox} */ (await (await t.page.$(`.reader-bar ${what}`))?.boundingBox())
+          await t.touch.tap(box.x + box.width / 2, box.y + box.height / 2)
+        }
         let s = await t.rest()
         assert.ok(s.rtl && s.page === page)
         await t.touch.tap(20, 300)
@@ -476,10 +478,10 @@ const PARTS = {
         assert.ok(s.page > 5, `the trigger went to ${s.page}`)
         assert.equal((await press(2)).size, 1, 'Square is the music, and goes no closer')
         assert.ok(!(await press(0)).bar, 'Cross does not open the bar')
-        // With a controller, the last button of the bar goes closer.
+        // With a controller, a button of the bar goes closer: the one before the music, where the focus is.
         await t.page.evaluate(() => document.body.classList.add('controller-connected'))
         assert.ok((await press(9)).bar)
-        for (let n = 0; n < 6 && !await t.page.evaluate(() => document.activeElement === document.querySelector('.reader-line')?.lastElementChild); n++) await press(15)
+        for (let n = 0; n < 6 && !await t.page.evaluate(() => document.activeElement?.matches('.reader-line > button') && document.activeElement.textContent === 'Zoom'); n++) await press(14)
         assert.ok((await press(0)).size > 2)
         assert.equal((await press(1)).size, 1)
         assert.ok((await press(9)).bar)
@@ -717,7 +719,6 @@ const PARTS = {
       assert.deepEqual(t.wrong, [])
     } finally {
       await t.close()
-      await rm(folder, { recursive: true, force: true })
     }
   }
 }

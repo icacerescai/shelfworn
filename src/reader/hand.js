@@ -2,7 +2,7 @@
 //
 //   across, from anywhere     a page, held by its edge
 //   up or down, on a side     the fore-edge: pages past the thumb
-//   a tap on a side           a page at once
+//   a tap on a side           a page at once: a third of the width each
 //   a tap in the middle       the bar; two, closer
 //   two fingers               closer, and about the page; from then on one finger moves it, and only from the end of the
 //                             page a second swipe takes it, as from anywhere
@@ -21,12 +21,15 @@
  */
 
 export const SLOP = 9 // pixels before a touch is not a tap: 4 with a mouse
-export const SIDE = 0.3 // of the width: a tap there turns
+const SIDE = 1 / 3 // of the width: a tap there turns
 export const EDGE = 0.24 // and up or down there is the fore-edge
 const TAP = 450 // milliseconds
 export const TWICE = 240
 const NEAR = 32
 const RECENT = 90 // milliseconds of a movement that count for its speed
+
+/** What a tap asks for: the next page, 1, the one before, -1, or, in the middle, the bar, 0. @param {number} x @param {number} width @param {number} ahead at which side the next page is, 1 the right and -1 the left */
+export const tapAt = (x, width, ahead) => (x < width * SIDE ? -ahead : x > width * (1 - SIDE) ? ahead : 0)
 
 /** @param {Does} does @param {{ later?: (act: () => void, ms: number) => any, forget?: (timer: any) => void }} [clock] */
 export function createHand(does, { later = setTimeout, forget = clearTimeout } = {}) {
@@ -71,11 +74,11 @@ export function createHand(does, { later = setTimeout, forget = clearTimeout } =
 
   /** @param {Touch} t */
   function tap(t) {
-    const across = t.x / does.width()
-    if (!does.closer() && (across < SIDE || across > 1 - SIDE)) {
+    const to = tapAt(t.x, does.width(), does.ahead())
+    if (!does.closer() && to) {
       // At once: nobody waits to see whether another tap comes.
       forgetTap()
-      return does.turn(across > 0.5 === does.ahead() > 0 ? 1 : -1)
+      return does.turn(to)
     }
     if (tapped && t.time - tapped.time < TWICE + 60 && Math.hypot(t.x - tapped.x, t.y - tapped.y) < NEAR) {
       forgetTap()

@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
-import { bundleLibrary, shared as android } from '../../android/web/build.mjs'
+import { bundleLibrary, japaneseTables, shared as android } from '../../android/web/build.mjs'
+import { build } from '../../android/web/notices.mjs'
+import { FRONT } from '../app/words.js'
 import { MINE } from './says.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -28,7 +29,7 @@ const seams = {
   }
 }
 /** The start page is of the app: its colours and its shapes are those of the app's own page, and are written once. @type {import('esbuild').Plugin} */
-const palettes = {
+export const palettes = {
   name: 'palettes',
   setup(b) {
     b.onResolve({ filter: /^palettes$/ }, () => ({ path: join(ROOT, 'public/style.css'), namespace: 'palettes' }))
@@ -44,7 +45,7 @@ const palettes = {
 const OWN = /(["'`(])\/(?=(?:src|font|paper|models|vendor|brand|backdrops)\/|(?:style\.css|icon\.svg|library\.js|app\.html|mine\.css|mine\.js|old\.js|theme-start\.js)\b)/g
 const TEXT = new Set(['.js', '.css', '.html'])
 /** Where the pages are, in each language. */
-export const PLACES = /** @type {const} */ ({ en: '/mine/', es: '/es/mine/' })
+export const PLACES = /** @type {const} */ ({ en: '/mine/', es: '/es/mine/', ja: '/ja/mine/' })
 
 /** The app's page with the die beside the views (web/app/foot.css), if it does not have it there already. @param {string} page */
 function footed(page) {
@@ -67,6 +68,7 @@ export async function buildMine(site, links) {
   for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', f), join(to, 'vendor/pdfjs/build', f))
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
+  await japaneseTables(join(to, 'vendor/pdfjs'))
   for (const f of ['reader.css', 'text-reader.css']) await cp(join(ROOT, 'src/reader', f), join(to, 'src/reader', f))
   await cp(join(HERE, 'old.js'), join(to, 'old.js'))
   // The app tells its server the language by a cookie: here there is no server to tell.
@@ -104,9 +106,9 @@ export async function buildMine(site, links) {
   await cp(to, join(site, at), { recursive: true })
   await rm(to, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   const template = placed(await readFile(join(HERE, 'index.html'), 'utf8'))
-  for (const lang of /** @type {const} */ (['en', 'es'])) {
+  for (const lang of /** @type {const} */ (['en', 'es', 'ja'])) {
     const other = lang === 'en' ? 'es' : 'en'
-    const values = { ...MINE[lang], ...links, privacy_at: lang === 'en' ? '/privacy/' : '/es/privacy/', lang, home: lang === 'en' ? '/' : '/es/', there: PLACES[other], other_lang: other }
+    const values = { ...MINE[lang], ...links, privacy_at: lang === 'es' ? '/es/privacy/' : '/privacy/', lang, home: FRONT[lang], there: PLACES[other], other_lang: other }
     await mkdir(join(site, PLACES[lang]), { recursive: true })
     await writeFile(join(site, PLACES[lang], 'index.html'), template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, any>} */ (values)[key] ?? (() => { throw new Error(`Unknown text: ${key}`) })())))
   }

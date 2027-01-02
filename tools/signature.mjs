@@ -58,6 +58,8 @@ function watch() {
   for (const what of /** @type {const} */ (['keydown', 'keyup'])) addEventListener(what, (e) => seen.keys.push(`${what} ${e.code} ${e.repeat}`), true)
   requestAnimationFrame(function tick() {
     const there = document.getElementById('signature')
+    // How much of the shelf was drawn while the signature still covered it.
+    if (there && there.style.pointerEvents !== 'none') seen.under = Math.max(seen.under ?? 0, seen.cds?.stage.drawn() ?? 0)
     if (there) seen.was = true
     else if (seen.was) seen.left ??= performance.now()
     if (there || !(seen.cds?.stage.drawn() > 0)) requestAnimationFrame(tick)
@@ -67,10 +69,10 @@ function watch() {
 
 /** What opening cost: when it began, when the app could be seen behind it and when it was the person's, and its pictures. @param {import('puppeteer-core').Page} page */
 const opening = (page) => page.waitForFunction(() => /** @type {any} */ (window).usable, { timeout: 60000 }).then(() => page.evaluate(() => {
-  const { usable, left } = /** @type {any} */ (window)
+  const { usable, left, under = 0 } = /** @type {any} */ (window)
   const mark = (/** @type {string} */ name) => /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName(name)[0])
   const at = (/** @type {number | undefined} */ t) => (t === undefined ? null : Math.round(t))
-  return { begins: at(mark('signature begins')?.detail), ready: at(mark('signature ready')?.startTime), free: at(mark('signature may leave')?.startTime), left: at(left), usable: Math.round(usable), .../** @type {Partial<import('../src/signature-painter.js').Went>} */ (mark('signature')?.detail) }
+  return { begins: at(mark('signature begins')?.detail), ready: at(mark('signature ready')?.startTime), free: at(mark('signature may leave')?.startTime), left: at(left), usable: Math.round(usable), under: Number(under), .../** @type {Partial<import('../src/signature-painter.js').Went>} */ (mark('signature')?.detail) }
 }))
 /** Seconds that the signature lasted. @param {Awaited<ReturnType<typeof opening>>} it */
 const lasted = (it) => (it.early === null || it.early === undefined ? WHOLE : it.early + ENDS)
@@ -84,6 +86,9 @@ function cameToItsEnd(it, name) {
   if (it.early === null) assert.ok(ready > LATEST - NEAR, `${name}: the shelf was ready at ${ready} s and it did not end early`)
   else assert.ok(Math.abs(it.early - Math.max(LANDED, ready)) < NEAR, `${name}: the shelf was ready at ${ready} s and it began to end at ${it.early}`)
   assert.ok(Number(it.left) - it.begins >= lasted(it) * 1000 - 100, `${name}: it did not come to its end`)
+  // Nobody sees it there, and without a fast card drawing it takes what the signature is drawn with: its pieces stop in the
+  // air. A PC with one times itself by drawing it, so there it is not looked at.
+  if (!gpu) assert.ok(it.under === 0, `${name}: ${it.under} cases were drawn under the signature`)
 }
 /** @param {Awaited<ReturnType<typeof opening>>} it @param {string} name */
 function playedInFull(it, name) {
@@ -216,6 +221,23 @@ try {
   assert.equal(still.begins, null, 'it moved for who asked for less movement')
 } finally {
   await close()
+}
+
+// A cover that comes late keeps the signature up well past the look that follows the start, at whether the card takes a
+// picture: that one is not drawn under it either.
+{
+  const collection = pretendCollection(30)
+  const { cover } = collection
+  const slowly = async (/** @type {string} */ id) => (id === collection.albums[1].id && await new Promise((resolve) => setTimeout(resolve, 7000)), cover(id))
+  const { page, close } = await openPage({ ...size, gpu, collection: { ...collection, cover: slowly }, first: true, signature: true })
+  try {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
+    await page.evaluateOnNewDocument(watch)
+    await another(page)
+    playedInFull(await opening(page), 'one cover that comes late')
+  } finally {
+    await close()
+  }
 }
 
 /**

@@ -164,6 +164,7 @@ ${byDay ? `
   dark = 0.42 * exp(-near * 22.0) + 0.3 * exp(-near * 5.0);
   colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
   // By night it is the ground the shelf has, for a book to open and shut without a change of it.
+  dark = 0.34 * exp(-near * 22.0) + 0.2 * exp(-near * 6.0);
   colour = vec4(room * (1.0 - dark) + speck / 255.0, 1.0);`}
 }`
 const FLAT = `#version 300 es
@@ -288,11 +289,17 @@ function createDesk(smooth) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, FIBRE, FIBRE, 0, gl.RED, gl.UNSIGNED_BYTE, fibres())
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
     gl.generateMipmap(gl.TEXTURE_2D)
+    // What a side with no picture of its own is given, as the back of a page where they go one by one: a card warns of each drawing that has nothing there.
+    const blank = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, blank)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    soft(gl.TEXTURE_2D)
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-    return { programs, byDay: isLight(), mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
+    return { programs, byDay: isLight(), blank, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
   }
   let kit = make()
   /** The table goes with the theme, and this one can be from before it changed. */
@@ -325,6 +332,8 @@ function createDesk(smooth) {
   }
 }
 
+/** Rows of a page that go to the card at a time. */
+const STRIP = 128
 /** @param {{ smooth?: boolean, layers: number, lost?: () => void, back?: () => void }} how `layers`: for how many small pages there has to be room */
 export function createPainter({ smooth = false, layers, lost, back }) {
   prepareDesk(smooth)
@@ -377,7 +386,12 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, tex)
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, picture.width, picture.height)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture)
+      // In strips: whole, it asks for a passing room of twice its size, which stays taken for as long as the desk does, and takes this thread twice as long.
+      for (let y = 0; y < picture.height; y += STRIP) {
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, picture.width, Math.min(STRIP, picture.height - y), gl.RGBA, gl.UNSIGNED_BYTE, picture)
+      }
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
       soft(gl.TEXTURE_2D)
       pages.add(tex)
       return tex
@@ -398,7 +412,7 @@ export function createPainter({ smooth = false, layers, lost, back }) {
     draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
       if (away) return
       if (kit.byDay !== isLight()) Object.assign(kit, { table: desk.table(), byDay: isLight() })
-      const { bent, edges, table, mesh, square, corners } = kit
+      const { bent, edges, table, blank, mesh, square, corners } = kit
       const room = roomOf()
       // A canvas of many samples takes no stretched picture: those are of screens that have pixels to spare.
       const less = part < 1 && !smooth
@@ -464,9 +478,8 @@ export function createPainter({ smooth = false, layers, lost, back }) {
         gl.uniform4f(bent.at.backBox, ...(behind?.box ?? /** @type {const} */ ([0, 0, 1, 1])))
         gl.uniform4f(bent.at.parts, ...(front?.part ?? /** @type {const} */ ([0, 1])), ...(behind?.part ?? /** @type {const} */ ([0, 1])))
         ;[front, behind].forEach((side, i) => {
-          if (!side?.print.tex) return
           gl.activeTexture(i ? gl.TEXTURE1 : gl.TEXTURE0)
-          gl.bindTexture(gl.TEXTURE_2D, side.print.tex)
+          gl.bindTexture(gl.TEXTURE_2D, side?.print.tex || blank)
         })
         // The shadow on what lies flat, of the nearest page above it.
         const over = edge >= 1 ? inAir[inAir.length - 1] : edge <= -1 ? inAir[0] : null

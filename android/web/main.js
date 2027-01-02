@@ -1,12 +1,13 @@
 // The page of the PC, inside the Android app: what the telephone needs around it, and then the page itself.
 import './shell.js'
 import './updates.js' // before the page: it looks for them as it is made
+import './usage.js' // and for this
 import '../../src/main.js'
 import { fetch } from './fetch.js'
 import { WORDS } from './words.js'
 
 // The licences of what is inside, in About: on the PC they are files next to the program.
-const words = WORDS[/** @type {'en' | 'es'} */ (document.documentElement.lang)]
+const words = WORDS[/** @type {import('../../src/words.js').Language} */ (document.documentElement.lang)]
 const make = (/** @type {string} */ tag, /** @type {keyof typeof words | undefined} */ word = undefined) => {
   const e = document.createElement(tag)
   if (word) Object.assign(e, { textContent: words[word] }).dataset.word = word // the page translates what has it

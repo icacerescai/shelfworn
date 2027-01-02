@@ -3,7 +3,7 @@
 //
 //   node tools/first.mjs [--gpu] [--shots folder]
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -84,7 +84,7 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'done', 'with something to see, the keys are on what shows it')
   await addFolder(page, { go: false })
   await picture('1-first')
-  assert.deepEqual(await lines(), [[true, '7 discs'], [true, 'No music in it']])
+  assert.deepEqual(await lines(), [[true, '7 discs'], [true, 'No music in it.']])
   step('the first time it says how many discs each folder has, and which has none')
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'done')
   await page.keyboard.press('Enter')
@@ -182,6 +182,5 @@ try {
   step('while a slow disk is read the discs can be looked at, and it says when there is more to show')
 } finally {
   await late.close()
-  await rm(dir, { recursive: true, force: true })
 }
 process.exit()

@@ -32,7 +32,7 @@ try {
   await plugPad(page, 'Vendor: 054c')
   await page.keyboard.type('?')
   await page.waitForFunction(() => document.querySelector('#settings .set-own.pad dt')?.getClientRects().length, { timeout: 5000 })
-  assert.deepEqual(await lists(), [['pad', 9], ['keys', 27]], 'the controller has a list, over that of the keys')
+  assert.deepEqual(await lists(), [['pad', 9], ['keys', 28]], 'the controller has a list, over that of the keys')
   assert.deepEqual(await page.$$eval('#settings .set-own.pad dt', (all) => all.slice(0, 3).map((e) => e.textContent)), ['✕', '○', '□'], 'with the names of its own buttons')
   await scrolled(0)
   await pulsePad(page, 'button', 15)
@@ -44,7 +44,7 @@ try {
   const out = []
   for (const [width, height] of [[1366, 768], [2560, 1440], [1100, 700], [480, 360]]) {
     await page.setViewport({ ...was, width, height })
-    for (const language of ['en', 'es']) {
+    for (const language of ['en', 'es', 'ja']) {
       await page.evaluate((language) => /** @type {any} */ (window).cds.speak(language), language)
       const worst = await page.evaluate(() => {
         const pages = /** @type {HTMLElement} */ (document.querySelector('#settings .set-pages'))
@@ -71,7 +71,7 @@ try {
   await down('the wheel')
   await unplugPad(page)
   await page.waitForFunction(() => !document.querySelector('#settings .set-own.pad')?.getClientRects().length, { timeout: 5000 })
-  console.log('ok  the two lists fit in English and in Spanish, in four sizes, and that of the controller goes with it')
+  console.log('ok  the two lists fit in every language, in four sizes, and that of the controller goes with it')
 } finally {
   await close()
 }

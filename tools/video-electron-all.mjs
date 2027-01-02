@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import { openLibrary } from '../server/library/library.mjs'
 import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 import { openProgram } from './app.mjs'
+import { wavFile } from './made.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-video-all-'))
 const software = process.argv.includes('--software')
@@ -14,12 +15,7 @@ const out = `shots/video-electron-${software ? 'software' : 'gpu'}`
 try {
   const music = join(dir, 'music'), data = join(dir, 'data')
   await mkdir(music); await mkdir(out, { recursive: true })
-  const rate = 8000, samples = rate * 600, wave = Buffer.alloc(44 + samples * 2)
-  wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
-  wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
-  wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
-  wave.write('data', 36); wave.writeUInt32LE(samples * 2, 40)
-  for (let i = 0; i < samples; i++) wave.writeInt16LE(Math.round(500 * Math.sin(i * 0.25)), 44 + i * 2)
+  const wave = wavFile(600, 1000 / Math.PI, 8000, 500)
   await writeFile(join(music, 'song.wav'), wave)
   const library = await openLibrary({ data }); await library.setOnline(false); await library.setFolders([music])
   while (library.status().phase !== 'ready') await new Promise((resolve) => setTimeout(resolve, 50))

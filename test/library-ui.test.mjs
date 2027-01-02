@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { WORDS as PHONE } from '../android/web/words.js'
 import { WORDS } from '../src/words.js'
 
 /** Minimal DOM stub sufficient to load and exercise src/library.js in Node. */
@@ -235,6 +236,34 @@ test('an empty folder says so, and a folder is still what is wanted', async () =
   await later()
   assert.deepEqual(lines().map((l) => [l.says, l.wrong]), [[WORDS.en.nothing_there, false]])
   assert.deepEqual([$('music-says').textContent, $('choose').classList.contains('main'), $('done').hidden, $('choose').textContent], [WORDS.en.no_music, true, true, WORDS.en.add_folder])
+})
+
+test('back from Android\'s window with no folder, it says which ones Android refuses, and only then', async () => {
+  const answers = { 'on Android 11': { path: null, refuses: true }, 'on Android 10': { path: null, refuses: false }, 'on a PC': { path: null } }
+  for (const [where, answer] of Object.entries(answers)) {
+    madeUp()
+    const rest = globalThis.fetch
+    globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init) => (url === '/api/library/choose' ? new Response(JSON.stringify(answer)) : rest(url, init)))
+    $('music').close()
+    const words = where === 'on a PC' ? WORDS.en : PHONE.en
+    await openCollection(words, null)
+    assert.equal($('music-says').textContent, '', `${where}, before`)
+    $('choose').click()
+    await later()
+    assert.equal($('music-says').textContent, where === 'on Android 11' ? 'Android does not allow Download itself. Choose a folder inside it, or another one.' : '', where)
+    assert.deepEqual([$('choose').disabled, $('music-retry').hidden], [false, true], where)
+  }
+  // With an empty folder chosen the first time there is still nothing to see; with a collection there is, and going back is only that.
+  for (const [has, version, says] of /** @type {const} */ ([[{}, null, true], [{ '/Music': { discs: 1 } }, 1, false]])) {
+    madeUp({ music: ['/Music'], has })
+    const rest = globalThis.fetch
+    globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init) => (url === '/api/library/choose' ? new Response(JSON.stringify({ path: null, refuses: true })) : rest(url, init)))
+    $('music').close()
+    await openCollection(PHONE.en, version)
+    $('choose').click()
+    await later()
+    assert.equal(/Download/.test($('music-says').textContent), says)
+  }
 })
 
 /** What is said of where a kind comes from: a line for each folder. @param {string} what @returns {string[]} */

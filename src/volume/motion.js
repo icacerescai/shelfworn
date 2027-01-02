@@ -34,7 +34,7 @@ import { pageHalfDepthOf } from './metrics.js'
 /**
  * @typedef {{ position: Vector3, quaternion: Quaternion, coverAngle: number, coverFlex: number, flatness: number }} OpenPose
  * @typedef {{ x: number, y: number, height: number, tall: number }} Fit where the open pages have to be: how far their middle is from that of the window, to the right and up, and how high they are, by parts of the window; `tall`: how much higher than wide one of them is
- * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, fit?: Fit | null, sideways?: boolean }} ReadingFrame
+ * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, fit?: Fit | null, sideways?: boolean, foot?: number }} ReadingFrame `foot`: how much of the window's height the bar takes, where it is a share that matters
  */
 
 /** The most it is turned up or down, and the closest it is held. */
@@ -54,6 +54,9 @@ export const beginOpen = (state) => Object.assign(state, { phase: 'opening', clo
 export const beginShut = (state) => Object.assign(state, { phase: 'shutting' })
 /** To the shelf, from wherever it is. @param {OpenState} state */
 export const beginClose = (state) => (state.phase === 'shelf' ? state : Object.assign(state, { phase: 'closing', closer: 1 }))
+
+/** Whether a hand turns it: shut and in front. Opening, open and shutting it stays at its front, as a case does (src/turning.js). @param {OpenState} state */
+export const turns = ({ phase }) => phase === 'taking' || phase === 'held'
 
 /** The hand turns it: so much, and as fast as it goes on once let go. @param {OpenState} state @param {number} yaw @param {number} pitch @param {number} dt */
 export function turnBy(state, yaw, pitch, dt) {
@@ -75,7 +78,7 @@ const WAYS = {
   taking: (s) => ({ pull: 1, turn: s.pull > 0.28 ? 1 : 0, near: 0, cover: 0, free: true, then: 'held' }),
   // The cover opens as it comes to face the viewer.
   opening: (s) => ({ pull: 1, turn: s.pull > 0.28 ? 1 : 0, near: s.turn > 0.62 ? 1 : 0, cover: s.near > 0.3 ? s.covers : 0, free: false, then: 'open' }),
-  shutting: (s) => ({ pull: 1, turn: 1, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: true, then: 'held' }),
+  shutting: (s) => ({ pull: 1, turn: 1, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: false, then: 'held' }),
   // Shut first, so that it goes through none of its neighbours.
   closing: (s) => ({ pull: s.turn < 0.35 ? 0 : s.pull, turn: s.cover < 0.35 ? 0 : s.turn, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: false, then: 'shelf' })
 }
@@ -128,8 +131,9 @@ const TAKES = { tall: 0.74, wide: 0.72, up: 0.035 }
 /** On a phone held sideways, the close-up buttons reach higher into the short screen, so the volume sits slightly smaller and higher. */
 const TAKES_SIDEWAYS = { tall: 0.65, wide: 0.72, up: 0.088 }
 /** Where it is held: whole, however it is turned, and clear of the buttons. @param {VolumeMetrics} metrics @param {ReadingFrame} frame @param {number} [close] */
-export function holdingTarget(metrics, { fov, aspect, sideways = false }, close = 1) {
-  const takes = sideways ? TAKES_SIDEWAYS : TAKES
+export function holdingTarget(metrics, { fov, aspect, sideways = false, foot = 0 }, close = 1) {
+  // Upright on a phone it is in the middle of what the bar leaves, which in a short window is not much.
+  const takes = sideways ? TAKES_SIDEWAYS : foot ? { ...TAKES, tall: Math.min(TAKES.tall, 0.92 - foot), up: foot / 2 } : TAKES
   const half = Math.tan((fov * DEG) / 2)
   const far = Math.max(metrics.height / 2 / (half * takes.tall), metrics.width / 2 / (half * aspect * takes.wide)) + metrics.width * 0.3
   const z = -far / close
