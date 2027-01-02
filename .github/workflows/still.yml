@@ -28,6 +28,7 @@ jobs:
         run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
       - run: bash android/telephone.sh ready
       - name: Kill, swipe, force-stop and post notifications
+        shell: bash
         run: bash tools/still-device.sh | tee shots/still.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

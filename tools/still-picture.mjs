@@ -22,8 +22,10 @@ try {
   await wait(1500)
   await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-menu')).click())
   await page.waitForSelector('#menu[open] .still')
+  await wait(800)
   await page.click('#menu .still')
   await page.waitForFunction(() => document.querySelector('#menu .still')?.getAttribute('aria-pressed') === 'true')
+  await wait(700)
   await mkdir('shots', { recursive: true })
   await page.screenshot({ path: join('shots', 'reading-do-not-disturb.png') })
 } finally {

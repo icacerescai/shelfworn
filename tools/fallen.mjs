@@ -61,6 +61,7 @@ const state = () => page.evaluate(() => {
   // Everything that is kept, but not what was used when, which goes on.
   const kept = { ...localStorage }
   delete kept.uses
+  delete kept.resume // reading changes the last volume after this snapshot
   return { language: document.documentElement.lang, collection: /** @type {any} */ (window).cds.collection, kept }
 })
 /** How much there is to be seen: nothing but black is 0. */

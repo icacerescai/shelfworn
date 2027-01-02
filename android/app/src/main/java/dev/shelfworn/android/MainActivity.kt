@@ -272,6 +272,7 @@ class MainActivity : ComponentActivity() {
                 returned = true
                 fell = detail.didCrash()
                 pickerReply = null
+                Still.book(false)
                 letGo()
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                 view.destroy()
