@@ -94,6 +94,15 @@ async function journey({ name, page, sent, stopped, way, ticks }) {
     await page.waitForSelector('#done:not([hidden]):enabled', { timeout: 60000 })
     await page.waitForSelector('#again[aria-disabled=false]')
     assert.equal(sent.length, 0)
+    // On a busy PC the base can take longer to write it than the page to leave: the no is not lost with the page.
+    if (!ticks) await page.evaluate(() => new Promise((busy) => {
+      const asked = indexedDB.open('shelfworn-reader', 1)
+      asked.onsuccess = () => {
+        const kept = asked.result.transaction('kept', 'readwrite').objectStore('kept')
+        const again = () => { busy(null); kept.get('nothing').onsuccess = again }
+        again()
+      }
+    }))
     await press('#done')
     await begun()
     if (ticks) await until(() => sent.length, 'ticked, it is sent')

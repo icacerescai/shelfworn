@@ -5,6 +5,7 @@ import { createUsage } from './usage.js'
 
 const bridge = /** @type {{ shelfworn?: { usage?: import('./usage.js').Bridge } }} */ (globalThis).shelfworn?.usage ?? null
 const OPENING = 'usage-opening'
+const LEFT = 'usage-left'
 
 export const usage = createUsage({
   bridge,
@@ -16,6 +17,12 @@ export const usage = createUsage({
   },
   zone: () => Intl.DateTimeFormat().resolvedOptions().timeZone
 })
+/** The first screen is left with its box as it was, which is a no. The page goes at once, and what it was still writing would go with it: it is for the next one to write. */
+export const leftAsItIs = () => { try { sessionStorage.setItem(LEFT, '') } catch { /* then the menu asks */ } }
+try {
+  if (sessionStorage.getItem(LEFT) !== null) void usage.turn(false)
+  sessionStorage.removeItem(LEFT)
+} catch { /* nothing was left */ }
 /** Once it is known what the person chose. */
 export const usageKnown = usage.begin()
 if (bridge) {
