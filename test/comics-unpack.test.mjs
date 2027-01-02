@@ -18,6 +18,9 @@ process.env.TEMP = process.env.TMP = root
 const { openBook } = await import('../server/library/comics/volume.mjs')
 after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }))
 
+// Before the first test: with a wait between two of them, `after` may run in it and take the folder.
+const jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
+
 test('the unpacker that is kept is the one its recipe makes', async () => {
   for (const [name, hash] of Object.entries(BUILT)) {
     const bytes = await readFile(new URL(`../server/library/comics/vendor/${name}`, import.meta.url))
@@ -26,8 +29,6 @@ test('the unpacker that is kept is the one its recipe makes', async () => {
     assert.equal(createHash('sha256').update(made).digest('hex'), hash, `${name}: make it again with tools/build-libarchive-wasm.mjs`)
   }
 })
-
-const jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
 
 /** A compressed volume large enough to be unpacked whole. Its pages are a picture with noise after it. @param {string} name */
 async function large(name, pages = 6, megabytes = 3) {
