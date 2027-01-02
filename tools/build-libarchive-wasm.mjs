@@ -412,6 +412,8 @@ async function main() {
   // Keep upstream license files in sync in licenses/
   await cp(join(laSrc, 'COPYING'), join(ROOT, 'licenses/libarchive.txt'))
   await cp(join(xzSrc, 'COPYING'), join(ROOT, 'licenses/xz.txt'))
+  await cp(join(EMSDK_DIR, 'upstream/emscripten/LICENSE'), join(ROOT, 'licenses/emscripten.txt'))
+  await cp(join(EMSDK_DIR, 'upstream/emscripten/system/lib/libc/musl/COPYRIGHT'), join(ROOT, 'licenses/musl.txt'))
   const portsDir = join(WORK, 'em-cache/ports')
   const zlibLic = join(portsDir, 'zlib/zlib-1.4/LICENSE')
   const bz2Lic = join(portsDir, 'bzip2/bzip2-1.0.6/LICENSE')

@@ -361,7 +361,7 @@ test('the page made for Android asks for nothing outside, and carries the licenc
   assert.doesNotMatch(await readFile(join(web, 'src/main.js'), 'utf8'), /stages print/, 'it carries the log of a build made to be measured')
   const licences = await readFile(join(web, 'licences.txt'), 'utf8')
   assert.ok(licences.startsWith(`Shelfworn ${version}\n`))
-  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /libarchive 3\.8\.12/i, /XZ Utils/i, /zlib 1\.4/i, /bzip2 1\.0\.6/i, /OpenJPEG/i, /PDFium/i, /Denis Pushkarev/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/, /LIBERATION FONT SOFTWARE/, /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\//, /Foxit.*https:\/\/pdfium\.googlesource\.com\//, /Copyright 2014 PDFium Authors/, /Copyright 1990-2009 Adobe Systems/]) assert.match(licences, what)
+  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /libarchive 3\.8\.12/i, /XZ Utils/i, /zlib 1\.4/i, /bzip2 1\.0\.6/i, /OpenJPEG/i, /PDFium/i, /Denis Pushkarev/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/, /LIBERATION FONT SOFTWARE/, /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\//, /Foxit.*https:\/\/pdfium\.googlesource\.com\//, /Copyright 2014 PDFium Authors/, /Copyright 1990-2009 Adobe Systems/, /Emscripten authors/, /Rich Felker/, /Apple Inc/, /Checker Framework developers/]) assert.match(licences, what)
   // Whatever else esbuild puts in one day has to be named there too.
   assert.deepEqual(inside, ['base64-js', 'buffer', 'ieee754', 'three'])
 })
