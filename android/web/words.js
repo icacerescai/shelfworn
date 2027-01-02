@@ -79,6 +79,7 @@ export const OWN = {
     folder_shut: 'Android が「{path}」の読み取りを許可しなくなりました。選び直してください。',
     failed_picker: 'ウィンドウを開けませんでした。もう一度お試しください。',
     no_picker: 'このデバイスにはフォルダーを選ぶ機能がありません。',
+    download_refused: 'Android では「Download」自体は選べません。その中のフォルダーか、別のフォルダーを選んでください。',
     licences: 'ライセンス',
     touch_back: 'デバイスの「戻る」',
     touch_back_does: '1 つ前に戻る',

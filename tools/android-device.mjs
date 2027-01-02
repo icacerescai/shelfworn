@@ -133,19 +133,22 @@ async function refused() {
     await back()
     assert.match(await until(says, 'what to do, back from the picker', 5000), /Download/)
     await shot('02c-says-what-to-do')
-    // In Spanish the folder has the same name in Android's window as in what the page says.
-    await page(() => /** @type {HTMLElement} */ (document.querySelector('#first-languages [lang=es]')).click())
-    assert.match(await says(), /^Android no permite elegir Download\./)
-    await shot('02d-says-it-in-spanish')
+    // In the other languages the folder has the same name in Android's window as in what the page says.
     const files = /\S+(?=\/)/.exec(await shell('cmd package resolve-activity --brief -a android.intent.action.OPEN_DOCUMENT_TREE | tail -n 1'))?.[0]
-    await shell(`cmd locale set-app-locales ${files} --locales es-419`)
-    await tap(await middle('#choose'))
-    await until(() => onScreen(/^Usar esta carpeta$/i), 'the picker in Spanish')
-    await tapOn(/^Download$/)
-    await shot('02e-download-in-spanish')
-    await back()
+    const speak = (/** @type {string} */ lang) => page((/** @type {string} */ to) => /** @type {HTMLElement} */ (document.querySelector(`#first-languages [lang=${to}]`)).click(), lang)
+    for (const [lang, line, button] of /** @type {const} */ ([['es', /^Android no permite elegir Download\./, /^Usar esta carpeta$/i], ['ja', /「Download」/, /^このフォルダを使用$/]])) {
+      await speak(lang)
+      assert.match(await says(), line)
+      await shot(`02d-says-it-${lang}`)
+      await shell(`cmd locale set-app-locales ${files} --locales ${lang}`)
+      await tap(await middle('#choose'))
+      await until(() => onScreen(button), `the picker in ${lang}`)
+      await tapOn(/^Download$/)
+      await shot(`02e-download-${lang}`)
+      await back()
+    }
     await shell(`cmd locale set-app-locales ${files}`)
-    await page(() => /** @type {HTMLElement} */ (document.querySelector('#first-languages [lang=en]')).click())
+    await speak('en')
   } finally { await shell('mv /sdcard/Elsewhere /sdcard/Music') }
   ok('with no Music the picker opens all the same; Android refuses Download, and back from there the page says what to do')
 }
