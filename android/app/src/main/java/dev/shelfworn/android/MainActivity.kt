@@ -505,14 +505,14 @@ class MainActivity : ComponentActivity() {
         }
         // To all the songs of the disc that are held: the page may be asleep when the next one starts. In a file, since a
         // hundred copies do not fit in what Android passes from one side to the other.
-        val folder = java.io.File(cacheDir, "artwork").apply { mkdirs() }
+        val folder = covers(this).apply { mkdirs() }
         val cover = bytes?.let { java.io.File(folder, "${android.os.SystemClock.elapsedRealtimeNanos()}.jpg").apply { writeBytes(it) } }
         for (i in disc) {
             val song = c.getMediaItemAt(i)
-            c.replaceMediaItem(i, song.buildUpon().setMediaMetadata(song.mediaMetadata.buildUpon().setArtworkUri(cover?.let(Uri::fromFile)).build()).build())
+            c.replaceMediaItem(i, song.buildUpon().setMediaMetadata(song.mediaMetadata.buildUpon().setArtworkUri(cover?.let { Uri.fromParts(COVER, it.name, null) }).build()).build())
         }
-        val used = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaMetadata.artworkUri?.path }.toSet()
-        folder.listFiles()?.filter { it.path !in used && it != cover }?.forEach { it.delete() }
+        val used = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaMetadata.artworkUri?.schemeSpecificPart }.toSet()
+        folder.listFiles()?.filter { it.name !in used && it != cover }?.forEach { it.delete() }
     }
     private fun volume(): Double { val a = getSystemService(AUDIO_SERVICE) as AudioManager; return a.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
     /** The songs as the player takes them. One that does not say its disc is of `album`. */
