@@ -73,10 +73,10 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => import('./words.js').Language, still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, known?: () => void, beside?: (item: Item) => import('./reader/reader.js').Beside, heard?: () => number, bends?: boolean
- * }} page `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
+ *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, known?: () => void, leftAt?: (id: string) => void, beside?: (item: Item) => import('./reader/reader.js').Beside, heard?: () => number, bends?: boolean
+ * }} page `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `leftAt`: a page of a volume, past its first, is where it is left; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, send, handheld, wake, words, language, still, music, menu, moved, turned, covered, kept, failed, known = () => {}, beside, heard = () => 1, bends: softness = true }) {
+export async function createComics({ stage, send, handheld, wake, words, language, still, music, menu, moved, turned, covered, kept, failed, known = () => {}, leftAt = () => {}, beside, heard = () => 1, bends: softness = true }) {
   /** How those that are out bend now. @type {WeakMap<Out, import('./volume/soft.js').Bend>} */
   const bends = new WeakMap()
   const keep = createKeep()
@@ -987,7 +987,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
         limp: softness,
         volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), hard: hardOf(volume), at: o.at },
-        left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
+        left(at, begun = at > 0) {
+          void keep.put(`place:${volume.id}`, at).catch(() => {})
+          if (begun) leftAt(volume.id)
+        },
         turned: (rtl) => setWay(volume.series, rtl),
         barred: (on) => document.body.classList.toggle('reader-bar-on', on), menu, beside: beside?.(o.item),
         tasted(to) {
