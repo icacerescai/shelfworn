@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import sharp from 'sharp'
+import { FIND } from '../web/find/says.js'
 import { serve } from '../web/tools/serve.mjs'
 
 const { links } = JSON.parse(await readFile(new URL('../web/data/support.json', import.meta.url), 'utf8'))
@@ -68,6 +69,21 @@ test('built search pages expose localized content, metadata and crawlable links'
     }
     assert.equal(cards.get('/'), cards.get('/es/'))
     assert.notEqual(cards.get('/'), cards.get('/ja/'), 'the card of the Japanese page has its own words')
+    // The pages for who looks for one thing: each in two languages that know of each other, and the download page leads to them.
+    const front = await (await fetch(`${origin}/`)).text()
+    for (const page of FIND) for (const lang of /** @type {const} */ (['en', 'es'])) {
+      const { at, title, description, heading, lead } = page[lang]
+      const url = `https://shelfworn.dev${at}`
+      assert.ok(`${title} | Shelfworn`.length <= 62 && description.length <= 160, `${at}: a search cuts what is longer`)
+      assert.ok(xml.includes(`<loc>${url}</loc>`), at)
+      assert.ok(front.includes(`href="${at}"`), `nothing leads to ${at}`)
+      const html = await (await fetch(`${origin}${at}`)).text()
+      for (const part of [`<html lang="${lang}"`, `<title>${title} | Shelfworn</title>`, `<meta name="description" content="${description}" />`, `<link rel="canonical" href="${url}" />`, `hreflang="en" href="https://shelfworn.dev${page.en.at}"`, `hreflang="es" href="https://shelfworn.dev${page.es.at}"`, `hreflang="x-default" href="https://shelfworn.dev${page.en.at}"`, `<h1>${heading}</h1>`, `<p id="lead">${lead}</p>`, `href="${lang === 'es' ? '/es/mine/' : '/mine/'}"`, `href="${links.windows}"`, `href="${links.android}"`]) assert.ok(html.includes(part), `${at} has no ${part}`)
+      assert.ok(!html.includes('{{') && !/noindex/.test(html), at)
+      const card = /property="og:image" content="https:\/\/shelfworn\.dev([^"]+)"/.exec(html)?.[1]
+      const { width, height } = await sharp(Buffer.from(await (await fetch(`${origin}${card}`)).arrayBuffer())).metadata()
+      assert.deepEqual({ width, height }, { width: 1200, height: 630 }, at)
+    }
     const invitation = await (await fetch(`${origin}/discord/`)).text()
     const to = 'https://discord.gg/RUcyUeeeKd'
     assert.ok(!/http-equiv="refresh"/i.test(invitation), 'what reads the card would follow it to Discord')

@@ -208,6 +208,8 @@ body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8
 .page .pill { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5em 1em; border: 0; border-radius: var(--pill); background: none; box-shadow: var(--outline); color: var(--cream); font-family: inherit; font-size: 1em; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: break-word; cursor: pointer; }
 @media (hover: hover) { .page .pill:hover { box-shadow: inset 0 0 0 1px var(--cream); } }
 #ways li:has(.pill) { align-items: center; }
+/* The pages of web/find/, in the language that is on: there are none in Japanese. */
+.page .actions[data-find]:not(:root:lang(en) [data-find=en], :root:lang(es) [data-find=es]) { display: none; }
 /* What is new is a full pill: the pink block only says where one is. */
 .page .main b, #today h4 b { padding: 0.22em 0.6em; border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: 0.82em; font-weight: 640; }
 .page .main:not(.side, .soon) b { color: var(--cream); background: var(--night); }
