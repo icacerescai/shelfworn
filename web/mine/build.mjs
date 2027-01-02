@@ -6,6 +6,7 @@ import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { bundleLibrary, japaneseTables, shared as android } from '../../android/web/build.mjs'
+import { FRONT } from '../app/words.js'
 import { MINE } from './says.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -107,8 +108,7 @@ export async function buildMine(site, links) {
   const template = placed(await readFile(join(HERE, 'index.html'), 'utf8'))
   for (const lang of /** @type {const} */ (['en', 'es', 'ja'])) {
     const other = lang === 'en' ? 'es' : 'en'
-    // The rest of the site is not in Japanese yet.
-    const values = { ...MINE[lang], ...links, privacy_at: lang === 'es' ? '/es/privacy/' : '/privacy/', lang, home: lang === 'es' ? '/es/' : '/', there: PLACES[other], other_lang: other }
+    const values = { ...MINE[lang], ...links, privacy_at: lang === 'es' ? '/es/privacy/' : '/privacy/', lang, home: FRONT[lang], there: PLACES[other], other_lang: other }
     await mkdir(join(site, PLACES[lang]), { recursive: true })
     await writeFile(join(site, PLACES[lang], 'index.html'), template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, any>} */ (values)[key] ?? (() => { throw new Error(`Unknown text: ${key}`) })())))
   }

@@ -43,7 +43,7 @@ test('the Spanish is of no one country', () => {
 
 /** Every text written in Japanese, wherever it is. @returns {[string, string][]} */
 function japanese() {
-  const said = ['src/words.js', 'src/updates.js', 'src/book-open.js', 'src/reader/words.js', 'src/reader/reader.js', 'src/reader/options.js', 'src/reader/text-reader.js', 'src/reader/text-tastes.js', 'android/web/words.js', 'web/mine/says.js', 'desktop/fallen.mjs', 'desktop/installer.nsh', 'desktop/portable.nsi'].flatMap((file) => [...readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}](?:(?!\1)[^\\\n]|\\.)*)\1/gu)].map((m) => /** @type {[string, string]} */ ([file, m[2].replace(/\$?\\[rn]/g, '\n')])))
+  const said = ['src/words.js', 'src/updates.js', 'src/book-open.js', 'src/reader/words.js', 'src/reader/reader.js', 'src/reader/options.js', 'src/reader/text-reader.js', 'src/reader/text-tastes.js', 'android/web/words.js', 'web/mine/says.js', 'web/app/words.js', 'web/app/engine/words.js', 'web/build.mjs', 'desktop/fallen.mjs', 'desktop/installer.nsh', 'desktop/portable.nsi'].flatMap((file) => [...readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}](?:(?!\1)[^\\\n]|\\.)*)\1/gu)].map((m) => /** @type {[string, string]} */ ([file, m[2].replace(/\$?\\[rn]/g, '\n').replaceAll('\\u00a0', ' ')])))
   const phone = readFileSync(new URL('../android/app/src/main/res/values-ja/strings.xml', import.meta.url), 'utf8')
   return [...said, ...[...phone.matchAll(/<string[^>]*>(.*?)<\/string>/gs)].map((m) => /** @type {[string, string]} */ (['values-ja/strings.xml', m[1]]))]
 }

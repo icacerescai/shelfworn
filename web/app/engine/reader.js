@@ -1,5 +1,5 @@
 // Honest sample wrapper around the app's real reader: volumes keep their real thickness on the shelf,
-// while the reader counts only the sample pages, labels them as a sample in both languages, and at the end
+// while the reader counts only the sample pages, labels them as a sample, and at the end
 // quietly offers to close the book or go to Download.
 import { openReader as openAppReader } from '../../../src/reader/reader.js'
 import { SAYS } from '../words.js'
@@ -14,8 +14,7 @@ export function openReader(options) {
   const map = /** @type {any} */ (globalThis).__webComicPages
   const samplePages = map?.[options.volume.id]
   const count = samplePages?.length ?? options.volume.pages
-  const lang = options.language === 'es' ? 'es' : 'en'
-  const says = SAYS[lang]
+  const says = SAYS[options.language ?? 'en']
   const last = count - 1
   const sampleHint = says.sample_hint.replace('{n}', String(count))
   const at = options.volume.at >= last ? 0 : options.volume.at
@@ -90,7 +89,7 @@ export function openReader(options) {
 
   const root = /** @type {HTMLElement | null} */ (options.into.querySelector('section.reader:last-of-type'))
   if (root) {
-    // Label the reader bar as a sample in both languages alongside the volume title.
+    // Label the reader bar as a sample alongside the volume title.
     const barTitle = root.querySelector('.reader-bar p span:first-child')
     if (barTitle && !barTitle.textContent?.includes(says.sample_tag)) {
       barTitle.textContent = `${barTitle.textContent} · ${says.sample_tag}`

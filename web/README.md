@@ -5,7 +5,7 @@ Opening it is using Shelfworn: the app's signature falls, its word slides out, a
 ```
 node web/tools/music.mjs    # once: brings the music of the samples (84 MB) and evens it out, needs ffmpeg
 npm run web                 # makes web/dist
-SOFT=1 node web/tools/smoke.mjs # 3D entrance on / and /es/, desktop and phone, using software rendering
+SOFT=1 node web/tools/smoke.mjs # 3D entrance on /, /es/ and /ja/, desktop and phone, using software rendering
 npm run web:serve           # http://127.0.0.1:47900, with the headers below
 npm run web:check           # nothing from outside, no errors, no cookies, the first view's weight
 npm run web:flow            # the whole way through by touch, as a telephone, with its frame times
@@ -18,9 +18,9 @@ The two before the last open the installed Chrome, hidden and muted, and refuse 
 
 - `data/support.json`: the goals and the links. `goals.today` names what works; the page promises nothing that is not there. `sponsors` is the GitHub Sponsors address and `links` the downloads. `windows`, `portable` and `android` are the three buttons, the visitor's own system first and the installer before the portable. While one is `null` its button says "Coming soon". An address under `releases/latest/` is always of the latest version and never has to be changed; one with a version in it says that version on the page. The three are of the first kind, so the latest release always has to carry `Shelfworn-Setup.exe`, `Shelfworn-Portable.exe` and `Shelfworn-Android.apk`. A version for Android only never is the latest: until the next release for both, `android` has to be the address of that version. The page reads the file each time, so it can be changed in `dist/support.json`, on the server, without building; the links without JavaScript and the structured data change with the next build. A new goal also needs its words in `app/words.js`, its drawing in `app/drawings.js` and its line in `data/pages.json`, the track list of its disc, which is in the same order.
 - `data/discs.json`: the samples. One with music needs its `licence` and its `page`, and a line in `CREDITS.md`; a test looks at that.
-- `app/words.js`: every text, in English and Spanish.
+- `app/words.js`: every text, in English, Spanish and Japanese. How the Japanese is written is in [docs/japanese.md](../docs/japanese.md). The privacy page is not in Japanese, and its link says so.
 
-- `static/share.jpg`: what is seen when the address is shared. `node web/tools/clean-brand.mjs --share` draws it from the app's real 3D stage with made-up covers.
+- `static/share.jpg`: what is seen when the address is shared. `share.ja.jpg` is that of the Japanese page. `node web/tools/clean-brand.mjs --share` draws both from the app's real 3D stage with made-up covers.
 - `discord.html`: shelfworn.dev/discord, the short address of the Discord. Discord gives no picture for an invitation, so this page has its own card, `static/discord.jpg`, and `app/discord.js` takes whoever opens it to the invitation at once. It is a script and not a refresh in the page, because some of what reads cards follows a refresh and would end at Discord. Without scripts there is the button. `--share` draws that picture too, and `--only=discord` only that one. If the invitation changes, it is only in the button.
 - `static/google7450c9bd884d9220.html`: Google's proof that the site is ours, for Search Console. It goes to the root as it is, and it is public. Do not change it, rename it or take it out: Google looks again from time to time.
 - `docs/launch-screenshots/`: the page without 3D and its 404, on a computer and on a telephone. `node web/tools/launch.mjs` draws them.
@@ -58,7 +58,7 @@ header {
 }
 @named path_regexp \.[A-Z0-9]{8}\.\w+$
 header @named Cache-Control "public, max-age=31536000, immutable"
-@own path /mine/ /mine/index.html /es/mine/ /es/mine/index.html
+@own path /mine/ /mine/index.html /es/mine/ /es/mine/index.html /ja/mine/ /ja/mine/index.html
 header @own {
 	Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'"
 	defer
@@ -89,7 +89,7 @@ In Cloudflare, leave off what adds its own script to the page (Web Analytics, Ro
 
 ## A person's own shelf
 
-`/mine/` and `/es/mine/` (`web/mine/`) are the version of Shelfworn that runs in the browser, what Try Shelfworn opens. It opens a folder of whoever visits. Nothing of it leaves the page: there is no server for it, and the policy above lets it ask only this site for its own files.
+`/mine/`, `/es/mine/` and `/ja/mine/` (`web/mine/`) are the version of Shelfworn that runs in the browser, what Try Shelfworn opens. It opens a folder of whoever visits. Nothing of it leaves the page: there is no server for it, and the policy above lets it ask only this site for its own files.
 
 It is not a third version of the app. The page is `src/`, the library is `server/library/` as the app for Android already runs it in a worker, and `web/mine/files.js` answers that worker with the chosen folder in the place of Android. The page around them (`mine.js`) keeps the folder, because the app may start again and most browsers give a folder once: so the app is in a frame. It opens when all the music is read, because the app takes in new comics and books by itself but new discs only when it starts again; a collection that is still being read after six seconds opens with the discs there are, and the app's own button brings the rest.
 
@@ -132,7 +132,7 @@ ssh aie-pve-01 'pct exec 202 -- systemctl reload caddy'
 **After the swap below, try `/mine/` on the live site** before telling anybody. Each line says what it has to show:
 
 ```sh
-for p in /mine/ /es/mine/; do curl -s -o /dev/null -w "%{http_code} $p\n" https://shelfworn.dev$p; done  # 200 both
+for p in /mine/ /es/mine/ /ja/mine/; do curl -s -o /dev/null -w "%{http_code} $p\n" https://shelfworn.dev$p; done  # 200 all
 curl -sI https://shelfworn.dev/mine/ | grep -i content-security-policy              # frame-src 'self'
 app=$(curl -s https://shelfworn.dev/mine/ | grep -o '/mine/[0-9A-F]\{8\}/' | head -1)
 curl -sI "https://shelfworn.dev${app}app.html" | grep -i content-security-policy     # frame-ancestors 'self'

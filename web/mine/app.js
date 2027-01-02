@@ -3,6 +3,7 @@
 import { answerHere } from '../../android/web/fetch.js'
 import support from '../data/support.json' with { type: 'json' }
 import { watch, watchLinks } from '../app/watch.js'
+import { FRONT } from '../app/words.js'
 import { MINE } from './says.js'
 
 const { links } = support
@@ -29,13 +30,14 @@ const part = make('div', { className: 'in-app' })
 /** The way back to the made-up shelf, at the logo and in the foot of the menu, with the download and the support beside it; and one quiet place in Settings: the apps, and how to leave nothing here. */
 function write() {
   const t = text()
-  const front = document.documentElement.lang === 'es' ? '/es/' : '/'
+  const lang = /** @type {import('./says.js').Language} */ (document.documentElement.lang)
+  const front = FRONT[lang] ?? FRONT.en
   made.href = `${front}#look`
   sample.textContent = t.made
   front_.textContent = t.home // where the logo has no room (inner.css)
   Object.assign(download, { href: `${front}#download`, textContent: t.download })
   Object.assign(support_, { href: `${front}#support`, textContent: t.support })
-  Object.assign(privacy, { href: `${front}privacy/`, textContent: t.privacy })
+  Object.assign(privacy, { href: lang === 'es' ? '/es/privacy/' : '/privacy/', textContent: t.privacy })
   home.href = `${front}#look`
   home.setAttribute('aria-label', t.home)
   const away = (/** @type {'windows' | 'android'} */ system) => make('a', { href: links[system], target: '_blank', rel: 'noopener' }, t[`app_${system}`])

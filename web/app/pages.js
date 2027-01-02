@@ -3,13 +3,16 @@
 import { drawing } from './drawings.js'
 import { phone } from './engine/phone.js'
 import { isLidPage, isPage } from './frame.js'
-import { SAYS } from './words.js'
+import { WORDS } from './engine/words.js'
+import { FRONT, OTHERS, SAYS } from './words.js'
 
 /** What works today, by name: each has its words and its drawing. @typedef {{ today: string[] }} Goals */
 /** @typedef {{ provider?: string, needsAccount?: boolean, amounts?: number[] }} Give */
 /** @typedef {{ sponsors: string | null, give?: Give, goals: Goals, links: Record<'windows' | 'portable' | 'releases' | 'android' | 'source', string | null> & { issues?: string | null, sponsors?: string | null, fourthwall?: string | null } }} Support */
 /** @typedef {import('./words.js').Language} Language */
 
+/** The one the page is in. */
+const saysNow = () => SAYS[/** @type {Language} */ (document.documentElement.lang)]
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 /** @param {string} tag @param {Record<string, string>} [more] @param {(Node | string)[]} inside */
 const make = (tag, more = {}, ...inside) => {
@@ -67,6 +70,7 @@ let downloadDismissed = false
 /** Writes every text of the page. @param {Language} language @param {Support | null} support @param {string[]} artists */
 export function write(language, support, artists) {
   const says = SAYS[language]
+  const stop = WORDS[language].stop.trim()
   const named = new Intl.ListFormat(language).format(artists)
   for (const e of document.querySelectorAll('[data-say]')) {
     const key = /** @type {keyof typeof says} */ (/** @type {HTMLElement} */ (e).dataset.say)
@@ -75,10 +79,10 @@ export function write(language, support, artists) {
   // The circle says which language this is, and its whole name to who does not see it.
   $('other').setAttribute('lang', language)
   $('other').setAttribute('aria-label', says.language_name)
-  for (const row of document.querySelectorAll('[data-say=other_name]')) row.setAttribute('lang', language === 'en' ? 'es' : 'en')
+  for (const [i, say] of ['other_name', 'third_name'].entries()) for (const row of document.querySelectorAll(`[data-say=${say}]`)) row.setAttribute('lang', OTHERS[language][i])
   // A person's own shelf has an address for each language, and here the language can change without going anywhere.
-  for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
-  for (const a of document.querySelectorAll('a[data-privacy]')) a.setAttribute('href', language === 'en' ? '/privacy/' : '/es/privacy/')
+  for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', `${FRONT[language]}mine/`)
+  for (const a of document.querySelectorAll('a[data-privacy]')) a.setAttribute('href', language === 'es' ? '/es/privacy/' : '/privacy/')
   $('tabs').setAttribute('aria-label', says.tabs)
   $('home').setAttribute('aria-label', says.home_tab)
   $('thanks-licence').textContent = says.music_from.replace('{licence}', 'CC0 1.0')
@@ -112,7 +116,7 @@ export function write(language, support, artists) {
     freeIcon('M10 3.5h3v3M13 3.5l-5.5 5.5M6.5 4.5H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 13.5h6a1.5 1.5 0 0 0 1.5-1.5V9.5')
   )
   shareButton.addEventListener('click', async () => {
-    const address = language === 'es' ? 'https://shelfworn.dev/es/' : 'https://shelfworn.dev/'
+    const address = `https://shelfworn.dev${FRONT[language]}`
     const payload = { title: 'Shelfworn', text: says.share_text, url: address }
     if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))) {
       try {
@@ -153,7 +157,7 @@ export function write(language, support, artists) {
   $('giving').replaceChildren(
     make('div', { class: 'actions' }, give, discord(says.discord, 'main side'), ...(repo ? [repo] : [])),
     ...(givingAmounts ? [givingAmounts] : []),
-    make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, '.'] : [])),
+    make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, stop] : [])),
     freeWays
   )
   const { windows, portable, android, releases, source } = support.links
@@ -220,7 +224,7 @@ export function write(language, support, artists) {
     footSupport.hidden = !primarySupportUrl
     if (primarySupportUrl) {
       const footLink = make('a', { href: primarySupportUrl, class: 'act', target: '_blank', rel: 'noopener' }, says.foot_support_link)
-      footSupport.replaceChildren(says.foot_support_before, footLink, '.')
+      footSupport.replaceChildren(says.foot_support_before, footLink, stop)
     }
   }
   const pinned = versionIn(android ?? '')
@@ -245,7 +249,7 @@ export function createPages(cds) {
   /** Whose the music of the open case is, one touch away. */
   function credit() {
     const { licence, page } = state.chosen?.album ?? {}
-    const says = SAYS[document.documentElement.lang === 'es' ? 'es' : 'en']
+    const says = saysNow()
     const a = $('licence')
     a.hidden = !page
     if (!page) return
@@ -282,7 +286,7 @@ export function createPages(cds) {
       lastThanksPlaying = playing
       const btn = document.getElementById('thanks-play')
       if (btn) {
-        const says = SAYS[document.documentElement.lang === 'es' ? 'es' : 'en']
+        const says = saysNow()
         btn.textContent = playing ? says.thanks_pause : says.thanks_play
         btn.setAttribute('aria-pressed', String(playing))
       }

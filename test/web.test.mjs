@@ -115,12 +115,12 @@ test('download offers Windows and Android, each with what it needs and how it is
   assert.match(support.links.android, /^https:\/\/github\.com\/icacerescai\/shelfworn\/releases\/(download\/v[\d.]+-android|latest\/download)\/Shelfworn-Android\.apk$/)
   for (const [language, says] of Object.entries(SAYS)) {
     assert.doesNotMatch(`${says.download_title} ${says.download_why}`, /empty|vacía/i, language)
-    assert.match(says.download_title, /Windows (and|y) Android/, language)
+    assert.match(says.download_title, /Windows\s(and|y|と)\sAndroid/, language)
     assert.doesNotMatch(JSON.stringify(says), /\d\.\d\.\d/, `${language}: a version written in the words gets old by itself`)
     assert.match(says.windows_needs, /10.*11.*64/, language)
     assert.match(says.android_needs, /^8 /, language)
-    assert.match(says.android_note, /(allow|permite)/i, language)
-    assert.match(says.unsigned_note, /(More info.*Run anyway|Más información.*Ejecutar de todas formas)/, language)
+    assert.match(says.android_note, /(allow|permite|許可)/i, language)
+    assert.match(says.unsigned_note, /(More info.*Run anyway|Más información.*Ejecutar de todas formas|詳細情報.*実行)/, language)
   }
   assert.match(SAYS.en.signing, /apply for code signing again later/i)
   assert.match(SAYS.es.signing, /volver a solicitar la firma/i)
@@ -153,6 +153,24 @@ test('the volume goes from nothing to all there is, and never asks for more', ()
     assert.equal(volumeFor(0, gain), 0)
     assert.ok(volumeFor(0.5, gain) < volumeFor(0.7, gain) && volumeFor(1, gain) <= 1, String(gain))
   }
+})
+
+test('no language of the site lacks a text, and what is filled in is the same', () => {
+  const holes = (/** @type {string} */ text) => (text.match(/\{\w+\}/g) ?? []).sort()
+  for (const [language, says] of Object.entries(SAYS)) {
+    assert.deepEqual(Object.keys(says), Object.keys(SAYS.en), language)
+    for (const [key, text] of Object.entries(says)) {
+      assert.ok(text.trim(), `${language} ${key}`)
+      assert.deepEqual(holes(text), holes(/** @type {Record<string, string>} */ (SAYS.en)[key]), `${language} ${key}`)
+    }
+  }
+})
+
+test('the Japanese page says what is still in English, and promises no reading downwards', () => {
+  const { ja } = SAYS
+  for (const key of /** @type {const} */ (['privacy', 'credits', 'read', 'see_releases', 'signing', 'discord', 'github', 'free_star', 'free_fault'])) assert.match(ja[key], /\(英語\)/, key)
+  for (const text of [ja.goal_books_is, ja.own_files]) assert.match(text, /縦書きの本は、今のところ横書きで表示します/)
+  assert.doesNotMatch(JSON.stringify(ja), /自炊|リッピング|スキャン|コピーして/)
 })
 
 test('the entrance line and share text are distinct in both languages', () => {
