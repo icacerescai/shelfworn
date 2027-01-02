@@ -18,17 +18,5 @@ export function discsOf(tracks) {
   return found
 }
 
-/** The place, from 0, of the disc a track is on, or -1 when there is no such track. @param {Tracked[]} tracks @param {string | null} id */
-export function discOfTrack(tracks, id) {
-  const at = tracks.findIndex((t) => t.id === id)
-  return at < 0 ? -1 : discsOf(tracks).findIndex((d) => at >= d.from && at < d.from + d.count)
-}
-
 /** The first track of a disc, from 0: what a click on the disc plays. @param {Tracked[]} tracks @param {number} disc */
 export const firstOfDisc = (tracks, disc) => tracks[discsOf(tracks)[disc]?.from ?? 0]
-
-/** A track's number on its own disc, from 1. @param {Tracked[]} tracks @param {number} at */
-export function numberOnDisc(tracks, at) {
-  const disc = discsOf(tracks).find((d) => at >= d.from && at < d.from + d.count)
-  return disc ? at - disc.from + 1 : at + 1
-}
