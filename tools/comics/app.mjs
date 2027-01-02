@@ -142,3 +142,25 @@ export async function settled({ page }, most = 40000) {
     return w.cds?.begun && !w.cds.state.then && w.cds.shown()
   }, { timeout: most })
 }
+
+/** Checks that are each told by itself, so that one that fails does not hide the next; `done` says how they went and ends the run. */
+export function checks() {
+  let bad = 0
+  return {
+    /** @param {string} what @param {() => Promise<unknown>} act */
+    async check(what, act) {
+      const began = performance.now()
+      try {
+        await act()
+        console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
+      } catch (error) {
+        bad++
+        console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
+      }
+    },
+    done() {
+      console.log(bad ? `${bad} bad` : 'all well')
+      process.exit(bad ? 1 : 0)
+    }
+  }
+}

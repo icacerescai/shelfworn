@@ -6,30 +6,18 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import process from 'node:process'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { VIEWS } from '../../src/views/index.js'
 import { addFolder } from '../folders.mjs'
 import { zipOf } from '../reader/zip.mjs'
-import { comicsCome, openApp, settled, wait } from './app.mjs'
+import { checks, comicsCome, openApp, settled, wait } from './app.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { shots: { type: 'string', default: join('shots', 'series') } } })
 const { shots } = values
 await mkdir(shots, { recursive: true })
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-series-'))
-let bad = 0
-/** Each is told by itself: one that fails does not hide the next. @param {string} what @param {() => Promise<unknown>} act */
-async function check(what, act) {
-  const began = performance.now()
-  try {
-    await act()
-    console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
-  } catch (error) {
-    bad++
-    console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
-  }
-}
+const { check, done } = checks()
 
 // --- The volumes: fronts are red with their name in a band at the top, backs are blue with a pale box of text low down ---
 const [W, H] = [382, 536]
@@ -174,5 +162,4 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
     }
   }
 }
-console.log(bad ? `${bad} bad` : 'all well')
-process.exit(bad ? 1 : 0)
+done()

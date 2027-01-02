@@ -12,6 +12,7 @@ import { openApp, settled, wait } from './comics/app.mjs'
 import { pretendCollection } from './pretend.mjs'
 import { addFolder } from './folders.mjs'
 import { wavFile } from './made.mjs'
+import { plugPad } from './pad.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, integrated: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = values.integrated ? /** @type {const} */ ('integrated') : Boolean(values.gpu)
@@ -243,12 +244,8 @@ try {
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
         w.cds.freeze(false)
-        w.fakePad = { id: 'Wireless Controller (Vendor: 054c)', connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-        Object.defineProperty(navigator, 'getGamepads', { value: () => [w.fakePad] })
-        const e = new Event('gamepadconnected')
-        Object.defineProperty(e, 'gamepad', { value: w.fakePad })
-        window.dispatchEvent(e)
       })
+      await plugPad(page, 'Wireless Controller (Vendor: 054c)')
       const press = async (/** @type {number} */ n) => {
         await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = true }, n)
         await wait(100)

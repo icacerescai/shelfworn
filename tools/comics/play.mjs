@@ -10,7 +10,7 @@ import process from 'node:process'
 import sharp from 'sharp'
 import { addFolder } from '../folders.mjs'
 import { bookOf, zipOf } from '../reader/zip.mjs'
-import { comicsCome, openApp, settled, wait } from './app.mjs'
+import { checks, comicsCome, openApp, settled, wait } from './app.mjs'
 
 const asked = process.argv.slice(2)
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-play-'))
@@ -24,17 +24,7 @@ await writeFile(join(comics, 'Harbour.epub'), bookOf([
   ['p.jpg', picture]
 ]))
 
-let bad = 0
-/** @param {string} what @param {() => Promise<unknown>} act */
-async function check(what, act) {
-  try {
-    await act()
-    console.log(`  ok  ${what}`)
-  } catch (error) {
-    bad++
-    console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
-  }
-}
+const { check, done } = checks()
 
 const VOLUMES = [['comic', 'Lamp 2', '.reader-bar'], ['book', 'Harbour', '.text-reader-bar']].filter(([what]) => !asked.length || asked.includes(what))
 /** @param {import('puppeteer-core').Page} page @param {string} title */
@@ -291,5 +281,4 @@ try {
 } finally {
   await pc.close()
 }
-console.log(bad ? `${bad} bad` : 'all well')
-process.exit(bad ? 1 : 0)
+done()

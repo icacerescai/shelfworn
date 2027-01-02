@@ -20,13 +20,7 @@ try {
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
       await plugPad(page, `Vendor: ${vendor}`)
       const press = (/** @type {number} */ n) => pulsePad(page, 'button', n)
-      const stick = async (/** @type {number} */ axis, /** @type {number} */ value, /** @type {number} */ ms = 140) => {
-        if (ms === 140) return pulsePad(page, 'axis', axis, value)
-        await page.evaluate((i, v) => { /** @type {any} */ (window).fakePad.axes[i] = v }, axis, value)
-        await new Promise((resolve) => setTimeout(resolve, ms))
-        await page.evaluate((i) => { /** @type {any} */ (window).fakePad.axes[i] = 0 }, axis)
-        await new Promise((resolve) => setTimeout(resolve, 140))
-      }
+      const stick = (/** @type {number} */ axis, /** @type {number} */ value) => pulsePad(page, 'axis', axis, value)
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
       // Down to the row of Settings, in, along its list to the section of the looks, and to the case.

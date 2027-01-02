@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 import { wavFile } from './made.mjs'
+import { plugPad } from './pad.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-audio-'))
 const path = join(dir, 'track.wav')
@@ -95,16 +96,11 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#lyrics.on p.seek-line').length === 3, { timeout: 30000 })
   await page.$eval('#lyrics p.seek-line:nth-child(3)', (e) => /** @type {HTMLElement} */ (e).click())
   await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.position()?.at ?? 0) >= 40, { timeout: 15000 })
-  await page.evaluate(() => {
-    const w = /** @type {any} */ (window)
-    w.testButtons = Array.from({ length: 17 }, () => ({ pressed: false }))
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [{ id: 'Vendor: 054c', connected: true, buttons: w.testButtons }] })
-    const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: navigator.getGamepads()[0] }); window.dispatchEvent(e)
-  })
+  await plugPad(page, 'Vendor: 054c')
   const press = async (/** @type {number} */ i) => {
-    await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = true }, i)
+    await page.evaluate((n) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = true }, i)
     await new Promise((resolve) => setTimeout(resolve, 150))
-    await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
+    await page.evaluate((n) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
   await press(13)
