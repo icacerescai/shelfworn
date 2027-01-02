@@ -90,6 +90,7 @@ What is above holds for the app for Android too, with these differences:
 - Telemetry works in the same way, with the same switch. It goes to one address, and the app adds neither the model of the phone nor anything else to it.
 - New versions are looked for in the same way, with the same switch. Android asks you to confirm each update, and once whether Shelfworn may install it.
 - It asks Android to say when there is a connection (the permission `ACCESS_NETWORK_STATE`, which Android grants without a question), only to go on with the lookups. Which network it is goes nowhere.
+- On Android 10 and later, choosing Do Not Disturb asks for Android's notification policy access. Shelfworn uses it only for its own temporary rule while you listen or read; the choice stays on the device and no notification content is read or sent. It also receives Android's boot and app-update broadcasts to clear a rule left on after an interruption.
 - They use mobile data too, when that is the connection there is.
 - It opens a link in your browser only when you tap it. *Report a problem* says the version of Android where the PC's says the version of Windows.
 

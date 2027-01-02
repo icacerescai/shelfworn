@@ -1,0 +1,37 @@
+name: Do Not Disturb on Android
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/still.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  telephone:
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [30, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      ANDROID: '${{ matrix.android }}'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Start a telephone without a screen or sound
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - run: node tools/android-tones.mjs
+      - name: Build the app and its device tests
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+      - run: bash android/telephone.sh ready
+      - name: Kill, swipe, force-stop and post notifications
+        run: bash tools/still-device.sh | tee shots/still.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: still-android-${{ matrix.android }}
+          path: shots/
+          if-no-files-found: ignore

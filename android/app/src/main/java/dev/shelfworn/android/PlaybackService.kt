@@ -47,6 +47,7 @@ class PlaybackService : MediaSessionService() {
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
             addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) { Still.music(isPlaying) }
                 override fun onPlayerError(error: PlaybackException) {
                     val path = currentMediaItem?.mediaId?.let { songPaths[it] }
                     // The songs after it are in the same place: it waits there, and does not go through them all.
@@ -83,7 +84,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
-    override fun onDestroy() { unregisterReceiver(screenOff); unregisterReceiver(driveGoing); deck?.close(); deck = null; session.release(); player.release(); super.onDestroy() }
+    override fun onTaskRemoved(rootIntent: Intent?) { Still.clear(); super.onTaskRemoved(rootIntent) }
+    override fun onDestroy() { Still.music(false); unregisterReceiver(screenOff); unregisterReceiver(driveGoing); deck?.close(); deck = null; session.release(); player.release(); super.onDestroy() }
 
     companion object {
         /** For the activity, in this same process: a hand cannot wait for a trip through the session. */
