@@ -101,7 +101,7 @@ export async function makeCollection(to) {
   }
   for (const [i, v] of (await comicCovers()).entries()) {
     const cover = await sharp(v.png).webp({ quality: 90 }).toBuffer()
-    await pack('Comics', `${v.series} ${String(v.number).padStart(2, '0')}`, cover, `<Series>${v.series}</Series><Number>${v.number}</Number><Title>${v.title.replace('&', '&amp;')}</Title><Manga>${v.rtl ? 'YesAndRightToLeft' : 'No'}</Manga>`, v.rtl ? 150 : 30 + i * 4)
+    await pack('Comics', `${v.series} ${String(v.number).padStart(2, '0')}`, cover, `<Series>${v.series}</Series><Number>${v.number}</Number><Title>${v.title.replaceAll('&', '&amp;')}</Title><Manga>${v.rtl ? 'YesAndRightToLeft' : 'No'}</Manga>`, v.rtl ? 150 : 30 + i * 4)
   }
   for (const book of BOOKS) await pack('Books', book[0], await sharp(Buffer.from(bookCover(book))).webp({ quality: 90 }).toBuffer(), `<Series>${book[0]}</Series><Title>${book[0]}</Title><Writer>${book[1]}</Writer>`, 220)
   await writeFile(join(to, 'made.txt'), 'made up by tools/backdrops/collection.mjs')

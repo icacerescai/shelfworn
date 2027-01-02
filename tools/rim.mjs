@@ -76,7 +76,7 @@ addEventListener('message', async ({ data: { real, shots } }) => {
 
 const script = (await build({ stdin: { contents: inside, resolveDir: ROOT }, bundle: true, write: false, format: 'iife', logLevel: 'warning', plugins: [before] })).outputFiles[0].contents
 const server = createServer(async (req, res) => {
-  const path = req.url ?? '/'
+  const path = new URL(req.url ?? '/', 'http://here').pathname
   const file = path.startsWith('/font/') ? `public${path}` : path.startsWith('/covers/') ? `web/discs${path}` : null
   if (path === '/inside.js') return void res.writeHead(200, { 'content-type': 'text/javascript' }).end(script)
   if (file) return void res.writeHead(200).end(await readFile(`${ROOT}/${file}`))
