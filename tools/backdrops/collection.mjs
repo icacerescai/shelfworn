@@ -1,6 +1,6 @@
 // A made-up collection for the pictures of what is behind the shelf: discs with the covers drawn for the site, and comics and books
 // with covers drawn here. No published work, nobody's brand.
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { CHROME, onlyHere } from '../browser.mjs'
 import { flacFile } from '../made.mjs'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const DRAWN = join(ROOT, 'web/discs/covers')
@@ -79,7 +79,6 @@ window.made = SAMPLE_VOLUMES.map((v) => ({ series: v.series, number: v.number, t
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))])
     browser.process()?.kill()
     server.close()
-    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
 }
 
@@ -117,12 +116,10 @@ async function otherBooks(comics) {
   const chapter = `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body><h1>One</h1>${`<p>${words}</p>`.repeat(14)}</body></html>`
   const text = async (/** @type {string} */ author, /** @type {string} */ title, /** @type {Buffer | null} */ cover) => {
     if (await there(`${author} - ${title}.epub`)) return
-    await writeFile(join(comics, 'Books', `${author} - ${title}.epub`), zipOf(/** @type {[string, Buffer][]} */ ([
-      ['mimetype', 'application/epub+zip'],
-      ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+    await writeFile(join(comics, 'Books', `${author} - ${title}.epub`), bookOf([
       ['content.opf', `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator></metadata><manifest>${cover ? '<item id="c" href="c.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''}<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`],
-      ...(cover ? [['c.jpg', cover]] : []), ['a.xhtml', chapter], ['b.xhtml', chapter]
-    ]).map(([name, what]) => [name, Buffer.from(what)])))
+      ...(cover ? [/** @type {[string, Buffer]} */ (['c.jpg', cover])] : []), ['a.xhtml', chapter], ['b.xhtml', chapter]
+    ]))
   }
   const drawn = async (/** @type {typeof BOOKS[number]} */ book) => /** @type {Buffer<ArrayBuffer>} */ (await sharp(Buffer.from(bookCover(book))).jpeg({ quality: 90 }).toBuffer())
   await text('Sol Ibarra', 'Violet Hours', await drawn(['Violet Hours', 'Sol Ibarra', '#5a2f8c', '#f0dff5', 'moon']))

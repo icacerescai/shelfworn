@@ -2,25 +2,22 @@
 // is read, and, once the person asks for that in Settings, while the disc in the hand sounds. What Android does with
 // it, and the ten minutes of a reader that nobody touches, are in android/app/src/androidTest/.../AwakeTest.kt.
 import assert from 'node:assert/strict'
-import { Buffer } from 'node:buffer'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
 import { comicsCome, openApp, settled, wait } from './comics/app.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { bookOf, zipOf } from './reader/zip.mjs'
 import { addFolder } from './folders.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-awake-'))
 const picture = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#d9c9a4' } }).jpeg().toBuffer()
 await writeFile(join(root, 'Lamp 1.cbz'), zipOf(Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${10 + i}.jpg`, picture]))))
-await writeFile(join(root, 'Harbour.epub'), zipOf(/** @type {[string, string][]} */ ([
-  ['mimetype', 'application/epub+zip'],
-  ['META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'],
+await writeFile(join(root, 'Harbour.epub'), bookOf([
   ['book.opf', '<package><metadata><title>Harbour</title><language>en</language></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>'],
   ['c.xhtml', `<html><body>${'<p>The harbour was quiet that morning, and nobody had yet counted the boats.</p>'.repeat(60)}</body></html>`]
-]).map(([name, body]) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)]))))
+]))
 
 const app = await openApp({ phone: true, discs: 3, folders: [root] })
 const { page, phone, tellPage, wrong } = /** @type {typeof app & { phone: any, tellPage: (what: unknown) => Promise<unknown> }} */ (app)

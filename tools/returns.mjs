@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { makeComics } from './comics/made.mjs'
 import { openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' } } })
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
@@ -61,10 +61,7 @@ async function open(id) {
 
 try {
   await page.goto(`http://127.0.0.1:${port}/?sharp=0.3`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await until('window.cds?.begun && cds.comics?.items.length > 1')
   await run('cds.tutorial?.skip?.(), cds.showCollection("comics")')
   await until('cds.collection === "comics" && cds.shown()')

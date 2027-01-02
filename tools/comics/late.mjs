@@ -2,20 +2,18 @@
 // twice: it does not open over what they do then, and the shelf is still theirs. One hidden Chrome, without the graphics card.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-late-'))
 // No two pages are alike, so that one is not taken for another.
 const LINES = ['Written for this', 'a river at night', 'four', 'the long way home', 'rain', 'nobody else was awake', 'and then']
 const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
-await writeFile(join(root, 'Made Up.epub'), zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+await writeFile(join(root, 'Made Up.epub'), bookOf([
   entry('book.opf', '<package><metadata><title>Made Up</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="ltr"><itemref idref="one"/></spine></package>'),
   entry('one.xhtml', `<html><body>${Array.from({ length: 200 }, (_, i) => `<p>${LINES[i % 7]} ${LINES[(i * 3 + 1) % 5]} ${i}.</p>`).join('')}</body></html>`)
 ]))
@@ -194,6 +192,5 @@ try {
   console.log('  ok  the reader does not come at all: the book is in the hand again')
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
 }
 process.exit()

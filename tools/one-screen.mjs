@@ -19,7 +19,7 @@ import { askComics, askLibrary, wait } from './comics/app.mjs'
 import { addFolder, SEE } from './folders.mjs'
 import { flacFile, JPEG } from './made.mjs'
 import { COMICS, FOLDER, NOVELS, openPhone } from './made-phone.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { bookOf, zipOf } from './reader/zip.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { shots: { type: 'string' } } })
 /** @typedef {'pc' | 'phone'} Where */
@@ -27,9 +27,7 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: { s
 
 const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
 const comic = () => zipOf([['001.jpg', JPEG], ['002.jpg', JPEG]])
-const book = (/** @type {string} */ title) => zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+const book = (/** @type {string} */ title) => bookOf([
   entry('book.opf', `<package><metadata><title>${title}</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>`),
   entry('one.xhtml', '<html><body><p>Written for this.</p></body></html>')
 ])

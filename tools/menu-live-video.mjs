@@ -1,22 +1,17 @@
 ﻿// The menu over a case whose disc sounds, with the page drawing all the while: a few Video choices, both skins, and the lyrics.
 // Each one of the Video choices is in tools/video-electron-all.mjs.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
+import { plugPad } from './pad.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-audio-'))
 const path = join(dir, 'track.wav')
-const rate = 8000
-const samples = rate * 900
-const wave = Buffer.alloc(44 + samples * 2)
-wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
-wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
-wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
-wave.write('data', 36); wave.writeUInt32LE(samples * 2, 40)
-for (let i = 0; i < samples; i++) wave.writeInt16LE(Math.round(500 * Math.sin(i * 0.25)), 44 + i * 2)
+const wave = wavFile(900, 1000 / Math.PI, 8000, 500)
 await writeFile(path, wave)
 const collection = { ...pretendCollection(20), audio: async () => ({ path, size: wave.length, type: 'audio/wav', missing: null }), lyrics: async () => ({ lines: ['First line', 'Second line', 'Third line'], times: [0, 20, 40] }) }
 const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })
@@ -101,16 +96,11 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#lyrics.on p.seek-line').length === 3, { timeout: 30000 })
   await page.$eval('#lyrics p.seek-line:nth-child(3)', (e) => /** @type {HTMLElement} */ (e).click())
   await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.position()?.at ?? 0) >= 40, { timeout: 15000 })
-  await page.evaluate(() => {
-    const w = /** @type {any} */ (window)
-    w.testButtons = Array.from({ length: 17 }, () => ({ pressed: false }))
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [{ id: 'Vendor: 054c', connected: true, buttons: w.testButtons }] })
-    const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: navigator.getGamepads()[0] }); window.dispatchEvent(e)
-  })
+  await plugPad(page, 'Vendor: 054c')
   const press = async (/** @type {number} */ i) => {
-    await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = true }, i)
+    await page.evaluate((n) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = true }, i)
     await new Promise((resolve) => setTimeout(resolve, 150))
-    await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
+    await page.evaluate((n) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
   await press(13)
@@ -128,5 +118,4 @@ try {
   console.log('Synced lyrics seek by mouse and controller')
 } finally {
   await close()
-  await rm(dir, { recursive: true, force: true })
 }

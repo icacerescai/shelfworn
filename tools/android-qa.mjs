@@ -6,24 +6,19 @@
 //   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound | bars | full
 import './own-folder.mjs'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseArgs, promisify } from 'node:util'
-import { canSee, pageAt } from './android-press.mjs'
+import { parseArgs } from 'node:util'
+import { adbWithin, canSee, centreOf, doorTo, nodesOf, pageAt, until, wait } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { bookOf, zipOf } from './reader/zip.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { part: { type: 'string', default: 'folders' }, app: { type: 'string', default: 'dev.shelfworn.app' } } })
 const [APP, PART] = [values.app, values.part]
 const SHOTS = fileURLToPath(new URL('../shots/qa/', import.meta.url))
-const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
-const run = promisify(execFile)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
-const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 300000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
-const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
+const { adb, shell } = adbWithin(300000)
 const shot = async (/** @type {string} */ name) => writeFile(join(SHOTS, `${name}.png`), await adb('exec-out', 'screencap', '-p'))
 const began = performance.now()
 const said = /** @type {string[]} */ ([])
@@ -34,46 +29,8 @@ const say = (/** @type {string} */ text) => {
 /** What it finds is not thrown at once: the rest is looked at too. @type {string[]} */
 const wrong = []
 const holds = (/** @type {unknown} */ yes, /** @type {string} */ text) => { say(`${yes ? 'ok   ' : 'WRONG'} ${text}`); if (!yes) wrong.push(text) }
-/** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
-async function until(what, name, ms = 30000) {
-  let last
-  for (const end = performance.now() + ms; performance.now() < end; await wait(250)) {
-    const is = await what().catch((error) => void (last = error))
-    if (is) return is
-  }
-  throw new Error(`Waited ${ms / 1000} s for ${name}${last ? `: ${last}` : ''}`)
-}
-
 // --- The page ----------------------------------------------------------------------------------------------
-let line = /** @type {WebSocket | null} */ (null)
-let last = 0
-/** @type {Map<number, (said: any) => void>} */
-const waiting = new Map()
-async function connect() {
-  line?.close()
-  const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
-  await adb('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${pid}`)
-  const target = await until(async () => /** @type {any[]} */ (await (await fetch('http://127.0.0.1:9334/json')).json()).find((t) => t.type === 'page' && t.url.startsWith('https://appassets')), 'its page', 60000)
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
-    waiting.get(id)?.(error ? { exceptionDetails: error } : result)
-    waiting.delete(id)
-  }
-  line = socket
-}
-/** @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
-async function page(what, ...args) {
-  const id = ++last
-  const expression = typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`
-  const result = await Promise.race([wait(90000).then(() => ({ exceptionDetails: 'no answer' })), new Promise((resolve) => {
-    waiting.set(id, resolve)
-    line?.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
-  })])
-  if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 500))
-  return result.result.value
-}
+const { connect, page, close } = doorTo({ adb, shell, app: APP, port: 9334, answer: 90000, where: (url) => url.startsWith('https://appassets'), ms: 60000 })
 // `shown`: and the signature has left, which takes every press while it is over the shelf.
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
@@ -96,13 +53,7 @@ const library = (url, how = {}) => page((/** @type {string} */ url, /** @type {s
 const onScreen = async (/** @type {RegExp} */ text) => {
   // On Android 14 it falls now and then while the screen changes, and what it said before would be taken for now.
   await until(async () => /dumped/.test(await shell('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml')), 'what is on the screen')
-  for (const [node] of (await shell('cat /sdcard/ui.xml')).matchAll(/<node [^>]*>/g)) {
-    const [, name, about] = /\btext="([^"]*)".*?content-desc="([^"]*)"/.exec(node) ?? []
-    if (!text.test(name) && !text.test(about)) continue
-    const [a, b, c, d] = (/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node) ?? []).slice(1).map(Number)
-    return { x: (a + c) / 2, y: (b + d) / 2 }
-  }
-  return null
+  return centreOf(nodesOf(await shell('cat /sdcard/ui.xml')), text)
 }
 async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   const { x, y } = await until(() => onScreen(text), `${text} on the screen`, ms)
@@ -456,9 +407,7 @@ try {
     await pdf(join(read, 'Made Up Papers.pdf'), 6, 60)
     await writeFile(join(read, 'Comics', 'Made Up Comic.cbz'), zipOf(await Promise.all(covers.slice(0, 6).map(async (name, i) => /** @type {[string, Buffer]} */ ([`00${i}.webp`, await readFile(join(drawn, name))])))))
     const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
-    await writeFile(join(read, 'Made Up Words.epub'), zipOf([
-      entry('mimetype', 'application/epub+zip'),
-      entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+    await writeFile(join(read, 'Made Up Words.epub'), bookOf([
       entry('book.opf', '<package><metadata><title>Made Up Words</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>'),
       entry('one.xhtml', `<html><body><h1>One</h1>${'<p>Written for this, and long enough to go over the end of a line. It goes on a little more.</p>'.repeat(80)}</body></html>`)
     ]))
@@ -865,8 +814,7 @@ try {
   await writeFile(join(SHOTS, 'logcat.txt'), log)
   if (new RegExp(`FATAL EXCEPTION[^]{0,400}${APP}|ANR in ${APP}`).test(log)) wrong.push('it broke: see the log')
   for (const l of new Set(log.split('\n').filter((l) => /chromium.*(Uncaught|ERROR:CONSOLE)/.test(l)).map((l) => l.slice(l.indexOf('chromium'))))) say(`the page complained: ${l.slice(0, 300)}`)
-  line?.close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
+  close()
 }
 assert.deepEqual(wrong, [])
 process.exit()

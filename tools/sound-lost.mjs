@@ -5,37 +5,20 @@
 //
 //   node tools/sound-lost.mjs
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WORDS } from '../src/words.js'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const SOON = 20000
 
-/** Silence, as a WAV file. @param {number} seconds */
-function silence(seconds, rate = 8000) {
-  const wav = Buffer.alloc(44 + seconds * rate * 2)
-  wav.write('RIFF', 0)
-  wav.writeUInt32LE(wav.length - 8, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20)
-  wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(rate, 24)
-  wav.writeUInt32LE(rate * 2, 28)
-  wav.writeUInt16LE(2, 32)
-  wav.writeUInt16LE(16, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(wav.length - 44, 40)
-  return wav
-}
-
 const folder = await mkdtemp(join(tmpdir(), 'shelfworn-sound-lost-'))
 const song = join(folder, 'silence.wav')
-const wav = silence(180)
+const wav = wavFile(180, 0)
 await writeFile(song, wav)
 const collection = /** @type {any} */ ({
   ...pretendCollection(4),
@@ -111,6 +94,5 @@ try {
   console.log('ok: paused already, there is nothing to say, and Play goes on')
 } finally {
   await close()
-  await rm(folder, { recursive: true, force: true })
 }
 process.exit() // the browser may not have let go of everything

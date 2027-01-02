@@ -2,77 +2,17 @@
 // server range endpoint, and Android bundle compatibility.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { after, before, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
 import { deflateSync } from 'node:zlib'
-import { bundleLibrary } from '../android/web/build.mjs'
 import { createApp } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
 import { MAX_PDF_RANGE, readChunkedRange } from '../src/reader/pdf-pages.js'
+import { listening, lookAt, makeClassicPdf, phoneBundle, tempRoot } from './fixtures/comics-kit.mjs'
 
-const HERE = fileURLToPath(new URL('.', import.meta.url))
-/** @type {string} */
-let root
-before(async () => { root = await mkdtemp(join(tmpdir(), 'shelfworn-pdf-')) })
-after(() => rm(root, { recursive: true, force: true }))
-
-/** @param {string} rel @param {Buffer | string} bytes */
-async function put(rel, bytes) {
-  const p = join(root, rel)
-  await mkdir(dirname(p), { recursive: true })
-  await writeFile(p, bytes)
-  return p
-}
-
-/**
- * Generates a valid multi-page classic-xref PDF in pure JS with optional Info metadata, ViewerPreferences, and Encrypt flag.
- * @param {number} pageCount
- * @param {{ title?: string, author?: string, year?: number, r2l?: boolean, encrypt?: boolean, padBytes?: number }} [opts]
- */
-function makeClassicPdf(pageCount, { title = '', author = '', year, r2l = false, encrypt = false, padBytes = 0 } = {}) {
-  /** @type {string[]} */
-  const chunks = ['%PDF-1.4\n%\xff\xff\xff\xff\n']
-  /** @type {number[]} */
-  const offsets = [0]
-  let len = Buffer.byteLength(chunks[0], 'latin1')
-  const addObj = (/** @type {string} */ body) => {
-    const id = offsets.length
-    offsets.push(len)
-    const str = `${id} 0 obj\n${body}\nendobj\n`
-    chunks.push(str)
-    len += Buffer.byteLength(str, 'latin1')
-    return id
-  }
-  const vp = r2l ? ' /ViewerPreferences << /Direction /R2L >>' : ''
-  addObj(`<< /Type /Catalog /Pages 2 0 R${vp} >>`) // 1
-  const kids = Array.from({ length: pageCount }, (_, i) => `${i + 4} 0 R`).join(' ')
-  addObj(`<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`) // 2
-  const infoParts = [
-    title ? `/Title (${title})` : '',
-    author ? `/Author (${author})` : '',
-    year ? `/CreationDate (D:${year}0101000000Z)` : ''
-  ].filter(Boolean).join(' ')
-  addObj(`<< ${infoParts} >>`) // 3
-  for (let i = 0; i < pageCount; i++) {
-    addObj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>`)
-  }
-  if (padBytes > 0) {
-    const pad = `%${'x'.repeat(padBytes)}\n`
-    chunks.push(pad)
-    len += pad.length
-  }
-  const xrefOff = len
-  const lines = [`xref\n0 ${offsets.length}\n0000000000 65535 f \n`]
-  for (let i = 1; i < offsets.length; i++) lines.push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`)
-  const enc = encrypt ? ' /Encrypt << /Filter /Standard /V 2 /R 3 >>' : ''
-  lines.push(`trailer\n<< /Size ${offsets.length} /Root 1 0 R /Info 3 0 R${enc} >>\nstartxref\n${xrefOff}\n%%EOF\n`)
-  chunks.push(lines.join(''))
-  return Buffer.from(chunks.join(''), 'latin1')
-}
+const { root, put } = await tempRoot('pdf')
 
 /** Generates a PDF 1.5 compressed /XRef + /ObjStm file in pure JS (exercises FlateDecode + object stream parsing). */
 function makeCompressedXrefPdf(pageCount = 120) {
@@ -191,8 +131,7 @@ test('shelf indexes PDFs, counts encrypted PDFs as protected, and server serves 
 
   const collection = { albums: [], cover: async () => null, tracks: () => [], audio: async () => null }
   const app = createApp(collection, { comics })
-  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(null)))
-  const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  const { base, close } = await listening(app)
   try {
     const id = comics.volumes[0].id
     const res = await fetch(`${base}/api/comic-range/${id}?from=0&length=64`)
@@ -202,50 +141,24 @@ test('shelf indexes PDFs, counts encrypted PDFs as protected, and server serves 
     assert.equal((await fetch(`${base}/api/comic-range/${id}?from=0&length=${3 << 20}`)).status, 404)
     assert.equal((await fetch(`${base}/api/comic-range/unknown?from=0&length=16`)).status, 404)
   } finally {
-    app.close()
-    app.closeAllConnections()
+    close()
   }
 })
 
 test('Android bundle inspects a large padded PDF strictly by range without reading the middle', async () => {
   const outfile = join(root, 'pdf-phone.mjs')
-  await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
-  /** @type {typeof import('./fixtures/comics-library.js')} */
-  const phone = await import(pathToFileURL(outfile).href)
+  const phone = await phoneBundle(outfile)
 
   await put('p/padded.pdf', makeClassicPdf(30, { title: 'Range Only', padBytes: 600 * 1024 }))
-  let asked = 0
-  const says = async (/** @type {string} */ at) => {
-    const s = await stat(join(root, at))
-    return { dir: s.isDirectory(), size: s.isDirectory() ? 0 : s.size, mtime: Math.round(s.mtimeMs) }
-  }
-  phone.use({
-    store: { get: async () => undefined, put: async () => {}, move: async () => {}, remove: async () => {} },
-    music: {
-      stat: says,
-      list: async (at) => Promise.all((await readdir(join(root, at))).map(async (name) => ({ name, ...await says(`${at}/${name}`) }))),
-      async read(at, from, length) {
-        const file = await open(join(root, at))
-        try {
-          const { bytesRead, buffer } = await file.read(new Uint8Array(length), 0, length, from)
-          asked += bytesRead
-          return { bytes: buffer.subarray(0, bytesRead), size: (await file.stat()).size }
-        } finally {
-          await file.close()
-        }
-      }
-    }
-  })
+  const given = lookAt(phone, root)
   const b = await phone.openBook('/p/padded.pdf', 'id')
   assert.deepEqual([b.format, b.mode, b.volume.pages, b.volume.title], ['pdf', 'pdf', 30, 'Range Only'])
-  assert.ok(asked < 220000, `PDF range scan should skip 600KB body, read ${asked} bytes`)
+  assert.ok(given.read < 220000, `PDF range scan should skip 600KB body, read ${given.read} bytes`)
 })
 
 test('on Android a file that is read in pieces is not read from its start again for each', async () => {
   const outfile = join(root, 'pieces-phone.mjs')
-  await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
-  /** @type {typeof import('./fixtures/comics-library.js')} */
-  const phone = await import(pathToFileURL(outfile).href)
+  const phone = await phoneBundle(outfile)
   const files = /** @type {Record<string, Uint8Array>} */ ({ '/m/large.pdf': new Uint8Array(1 << 20).map((_, i) => i % 251), '/m/small.pdf': new Uint8Array(100).fill(7) })
   /** @type {string[]} */
   let asked = []
@@ -310,8 +223,7 @@ test('PDF with a page stream over 2 MiB is read cleanly in bounded chunks throug
   const id = comics.volumes[0].id
 
   const app = createApp({ albums: [], cover: async () => null, tracks: () => [], audio: async () => null }, { comics })
-  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(null)))
-  const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  const { base, close } = await listening(app)
   try {
     const reqLen = streamObjEnd - streamObjStart
     assert.ok(reqLen > (2 << 20), 'page stream object must exceed the 2 MiB single-request cap')
@@ -335,7 +247,6 @@ test('PDF with a page stream over 2 MiB is read cleanly in bounded chunks throug
     assert.ok(subReqs >= 3 && maxAsked <= MAX_PDF_RANGE, `expected >=3 bounded sub-requests, got ${subReqs} (max ${maxAsked})`)
     assert.deepEqual(Buffer.from(got), pdfBytes.subarray(streamObjStart, streamObjEnd))
   } finally {
-    app.close()
-    app.closeAllConnections()
+    close()
   }
 })

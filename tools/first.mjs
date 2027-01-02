@@ -3,7 +3,7 @@
 //
 //   node tools/first.mjs [--gpu] [--shots folder]
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -182,6 +182,5 @@ try {
   step('while a slow disk is read the discs can be looked at, and it says when there is more to show')
 } finally {
   await late.close()
-  await rm(dir, { recursive: true, force: true })
 }
 process.exit()

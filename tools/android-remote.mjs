@@ -5,11 +5,10 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { FOLDER, openPhone } from './made-phone.mjs'
+import { FOLDER, openPhone, wait } from './made-phone.mjs'
 import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { page, phone, port, wrong, tellPage, close } = await openPhone({ discs: 8 })
 

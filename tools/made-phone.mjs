@@ -11,6 +11,7 @@ import { buildPage, version } from '../android/web/build.mjs'
 import { CHROME, FAST_CARD, ofTheMachine, onlyHere, waitFromOutside, wasThere, withoutPads } from './browser.mjs'
 import { flacFile, wordsFile } from './made.mjs'
 
+export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 export const FOLDER = '/Internal storage/Music'
 /** Where its comics are, when it has them. */
 export const COMICS = '/Internal storage/Books'

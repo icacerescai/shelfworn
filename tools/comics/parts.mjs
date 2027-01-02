@@ -5,15 +5,15 @@
 //   node tools/comics/parts.mjs
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
 import { COMICS, openPhone } from '../made-phone.mjs'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 import { askComics, wait } from './app.mjs'
-import { SEE } from '../folders.mjs'
+import { SEE, tapFolder } from '../folders.mjs'
 
 const EACH = 14 // comics, and as many books: four are read at a time, and slowly, so they come in several parts
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-parts-'))
@@ -22,9 +22,7 @@ const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @t
 /** One comic and one book more. @param {number} n */
 async function add(n) {
   await writeFile(join(root, `Harbour ${String(n).padStart(2, '0')}.cbz`), zipOf(Array.from({ length: 6 }, (_, i) => /** @type {[string, Buffer]} */ ([`${i}.jpg`, cover]))))
-  await writeFile(join(root, `Book ${n}.epub`), zipOf([
-    entry('mimetype', 'application/epub+zip'),
-    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  await writeFile(join(root, `Book ${n}.epub`), bookOf([
     entry('book.opf', `<package><metadata><title>Book ${n}</title></metadata><manifest><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>`),
     ['cover.jpg', cover],
     entry('one.xhtml', '<html><body><p>Written for this.</p></body></html>')
@@ -55,10 +53,7 @@ try {
     }
   })
   await page.goto(`http://127.0.0.1:${port}/`)
-  await page.waitForSelector('#music[open]')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 })
 
@@ -133,6 +128,5 @@ try {
   assert.deepEqual(wrong, [], 'the page complained')
 } finally {
   await close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 process.exit()
