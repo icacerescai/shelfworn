@@ -1,6 +1,7 @@
 // The pages of a person's own CBZ or folder of pictures. Nothing is written, and only what is asked for is read, by ranges.
 import { open, readdir, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { photosIn } from '../telephone.mjs'
 import { ComicError, crc32, decodeName, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
 
 export { ComicError, LIMITS }
@@ -116,11 +117,12 @@ async function unpack(/** @type {string} */ path, /** @type {Packed} */ entry, /
 // Some disks cannot say where a folder really is: then it is where it seems.
 const real = (/** @type {string} */ path) => realpath(path).catch(() => path)
 
-/** The files of a folder and of those inside it. Links are not followed. @param {string} root @returns {Promise<Loose[]>} */
+/** The files of a folder and of those inside it, without a telephone's own photos. Links are not followed. @param {string} root @returns {Promise<Loose[]>} */
 async function folder(root) {
   /** @type {Loose[]} */
   const entries = []
-  const pending = [{ path: await real(root), name: '', depth: 0 }]
+  const top = await real(root)
+  const pending = [{ path: top, name: '', depth: 0 }]
   let count = 0
   for (let here = pending.pop(); here; here = pending.pop()) {
     for (const entry of await readdir(here.path, { withFileTypes: true })) {
@@ -134,7 +136,8 @@ async function folder(root) {
       } else if (PICTURE.test(name) || isInfo(name)) entries.push({ name, path })
     }
   }
-  return entries
+  const photos = photosIn(entries, [top])
+  return entries.filter((entry) => isInfo(entry.name) || !photos(entry))
 }
 
 /** A file of a folder, if it is still the one that was listed: a link put there since could lead anywhere. */

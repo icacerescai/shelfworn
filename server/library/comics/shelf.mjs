@@ -7,6 +7,7 @@ import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathId, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
 import { isAudio } from '../tags.mjs'
+import { photosIn } from '../telephone.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
 import { decodeEntities } from './html-safe.mjs'
@@ -23,7 +24,7 @@ import { namesOf, openBook } from './volume.mjs'
  */
 /** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc; `old`: another version read it, and it is read again as soon as it can be. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean, old?: boolean }} Known */
 
-const READER = 10 // what is read of a file; another number reads all again
+const READER = 11 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const NAMED = 8 // files left out that are named, for each reason
@@ -304,7 +305,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const theirs = got.files.filter((f) => !musics(f))
       const archives = theirs.filter((f) => f.kind === 'audio')
       const others = theirs.filter((f) => f.kind === 'image')
-      const loose = theirs.filter((f) => f.kind === 'cue')
+      const photos = photosIn(got.files, [root, ...[...only.values()].map(({ path }) => path)])
+      const loose = theirs.filter((f) => f.kind === 'cue' && !photos(f))
       const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
       const shut = got.closed.length > 0
       const rootShut = got.closed.some((dir) => pathKey(dir) === pathKey(root))

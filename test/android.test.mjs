@@ -284,6 +284,12 @@ test('a telephone’s own photos are not comics in a wide folder, and are when t
   for (const [chosen, ...has] of [
     ['DCIM/Camera', 'Camera'], ['DCIM', 'Camera', 'Screenshots', 'Trip'], ['Pictures/Instagram', 'Instagram'], [`${media}/WhatsApp Images/Private`, 'Private'], ['Pictures', 'Drawn by me', 'Pictures']
   ]) assert.deepEqual(series((await read([`/Phone/${chosen}`])).comics), has, chosen)
+  // One loose picture makes a volume of all that is under it, and the photos do not go into it either.
+  await put('Loose.jpg', JPEG)
+  const whole = (await read(['/Phone'])).comics
+  const phoneItself = whole.volumes.find((v) => v.series === 'Phone')
+  assert.equal(phoneItself?.pages, 1 + 2 * ['Pictures/Drawn by me', 'Download/Found', 'Comics/Private', 'Comics/Album/Pictures'].length)
+  await rm(join(folder, 'Phone/Loose.jpg'))
   // Given to comics alone, inside the wide one: it was chosen too.
   const both = (await read(['/Phone', '/Phone/DCIM/Trip'], { '/Phone/DCIM/Trip': 'comic' })).comics
   assert.deepEqual(series(both), [...series(comics), 'Trip'])

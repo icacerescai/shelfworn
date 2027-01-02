@@ -6,6 +6,7 @@ import { basename, dirname, extname, join, parse, resolve } from 'node:path'
 import { PROGRAMS } from '../programs.mjs'
 import { isIn, pathKey } from './model.mjs'
 import { isAudio } from './tags.mjs'
+import { withoutSounds } from './telephone.mjs'
 
 /** @typedef {import('./model.mjs').FileRecord} FileRecord */
 
@@ -145,29 +146,6 @@ async function walk(root, look, stopped) {
     })
   }
   return next.length + links.length > 0
-}
-
-/** Where a telephone keeps sounds that are not music: Android's ringtones, WhatsApp's voice notes, and what the recorders of Samsung, Xiaomi, Realme and OnePlus make. */
-const SOUNDS = /^(ringtones|whatsapp.* voice notes|voice recorder|sound_recorder|(call|standard|interview|meeting) recordings)$/i
-/** Android's own too, but a disc can be called so: only right in Music, or beside a folder that no disc has. */
-const ALERTS = /^(notifications|alarms)$/i
-/** And this one only beside it: people keep music of their own in one. */
-const RECORDINGS = /^recordings$/i
-const TELEPHONE = /^(ringtones|dcim)$/i
-const MUSIC = /^music$/i
-
-/**
- * What a folder has, without the sounds of a telephone that are not music. In doubt they stay, and how long one lasts is never
- * asked: a short song is a song. Whoever chose one of those folders, or one inside it, asked for what it has.
- * @template {{ name: string }} T @param {T[]} inside @param {string} dir @param {string} root the folder chosen @returns {T[]}
- */
-function withoutSounds(inside, dir, root) {
-  if (root.split(/[\\/]/).some((name) => [SOUNDS, ALERTS, RECORDINGS].some((which) => which.test(name)))) return inside
-  const inMusic = MUSIC.test(basename(dir))
-  // With this file an app hides a folder, and all in it, from what plays music. Android does not heed one in Music, and on a PC it means nothing.
-  if (process.platform === 'android' && dir !== root && !inMusic && inside.some(({ name }) => name === '.nomedia')) return []
-  const telephone = inside.some(({ name }) => TELEPHONE.test(name))
-  return inside.filter(({ name }) => !(SOUNDS.test(name) || ((inMusic || telephone) && ALERTS.test(name)) || (telephone && RECORDINGS.test(name))))
 }
 
 /**
