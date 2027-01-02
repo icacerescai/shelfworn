@@ -30,17 +30,19 @@ begin() {
   wait_for 1 15
 }
 echo 'Notification while off'
-"$adb" shell su shell cmd notification post -v -t 'Still off' still-off 'A test notification'
+"$adb" shell su shell cmd notification post -v -t StillOff still-off Test
 sleep 3
 "$adb" shell dumpsys notification --noredact > shots/notification-off.txt
-grep -q 'Still off' shots/notification-off.txt
+grep -q StillOff shots/notification-off.txt
+awk '/NotificationRecord\(.*tag=still-off/{found=1} found && /mIntercept=/{if ($0 ~ /mIntercept=false/) exit 0; exit 1} END {if (!found) exit 1}' shots/notification-off.txt
 for mode in playing reading; do
   echo "Plain kill while $mode"
   begin "$mode"
-  "$adb" shell su shell cmd notification post -v -t 'Still on' still-on 'A test notification'
+  "$adb" shell su shell cmd notification post -v -t StillOn still-on Test
   sleep 3
   "$adb" shell dumpsys notification --noredact > "shots/notification-$mode.txt"
-  grep -q 'Still on' "shots/notification-$mode.txt"
+  grep -q StillOn "shots/notification-$mode.txt"
+  awk '/NotificationRecord\(.*tag=still-on/{found=1} found && /mIntercept=/{if ($0 ~ /mIntercept=true/) exit 0; exit 1} END {if (!found) exit 1}' "shots/notification-$mode.txt"
   pid=$("$adb" shell pidof "$app" | tr -d '\r')
   "$adb" shell kill -9 "$pid"
   wait_for 0 60
