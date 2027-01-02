@@ -6,13 +6,13 @@
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn with CDs, manga and books laid out together. A CD case comes forward, opens on its track list and plays, with the disc turning. It goes back, and a manga comes forward and opens on its pages."></picture></p>
 
-<p align="center">Shelfworn is a music player, a comic and manga reader, and an ebook reader for Windows and Android. It is open source and works offline with your own files. On its 3D shelf, your FLAC and MP3 albums are CD cases you open and play. Your CBZ comics and manga, and your EPUB books, are volumes you pick up and read.</p>
+<p align="center">Shelfworn is a music player, a comic and manga reader, and an ebook reader for Windows, Android and the browser. It is open source and works offline with your own files. On its 3D shelf, your FLAC and MP3 albums are CD cases you open and play. Your CBZ comics and manga, and your EPUB books, are volumes you pick up and read.</p>
 
 ## Download for Windows and Android
 
 - **Windows 10 or 11, 64-bit.** [Get the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe), or [the portable version](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), one file that needs no installing. They are not signed, so Windows may show a warning. [What to do then](docs/guide.md#get-it).
 - **Android 8 or newer.** [Get the APK](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) on your phone and open it. It has been tried on few real phones. [How to install it](docs/guide.md#on-android).
-- **In your browser.** [Try it at shelfworn.dev](https://shelfworn.dev/), with sample music, comics and a book.
+- **Mac, Linux, iPhone and iPad.** You use it in the browser, free and with nothing to install. [Open it with your own folder](https://shelfworn.dev/mine/), or [try it with samples](https://shelfworn.dev/). An iPhone or iPad needs iOS 18.4, and iOS 26 to play MP3 and FLAC.
 
 ## What you can do on the 3D shelf
 

@@ -134,6 +134,7 @@ export const AREAS = [
   ['signature art', /^public\/brand\/[^/]+$/, ['working-start', 'working-site']],
   ['paper sound', /^public\/paper\/[^/]+$/, ['working-reader']],
   ['Android page', /^android\/web\/(android\.css|bridge\.d\.ts|build\.mjs|calls\.js|fetch\.js|gestures\.js|globals\.d\.ts|hello\.js|library\.js|main\.js|native\.js|notices\.mjs|once\.js|player\.js|quality\.js|remote\.js|scratch\.js|shell\.js|store\.js|updates\.js|usage\.js|words\.js)$|^android\/web\/node\/[^/]+\.js$/, ['working-android', 'working-phone', 'working-menu-phone']],
+  ['site page', /^web\/app\/system\.js$/, ['working-site', 'working-mine']],
   ['site page', /^web\/app\/(beat\.css|choice\.js|discord\.js|drawings\.js|entrance\.js|first-view\.js|foot\.css|frame\.js|loudness\.js|main\.js|measure\.js|opening\.js|own\.js|pages\.js|plain\.js|site\.css|straight\.js|strip\.js|watch\.js|words\.js)$|^web\/app\/engine\/[^/]+\.js$/, ['working-site']],
   ['own shelf on the site', /^web\/mine\//, ['working-mine']],
   ['rest of the site', /^web\/(?!app\/|mine\/|discs\/)/, ['working-site']]

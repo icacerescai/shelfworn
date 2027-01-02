@@ -2,6 +2,7 @@
 import { ask } from '../../android/web/calls.js'
 import { FIRST, forgetOldCrate } from '../app/first-view.js'
 import { CHOICE, startCounting, tell } from '../app/measure.js'
+import { hasNoApp } from '../app/system.js'
 import { holds, watchLinks } from '../app/watch.js'
 import support from '../data/support.json' with { type: 'json' }
 import { choosesFolders } from './folders.js'
@@ -153,6 +154,8 @@ const show = (/** @type {boolean} */ on, /** @type {string[]} */ ...ids) => { fo
 let dropsWelcome = true
 /** On a telephone there is seldom a folder to choose. */
 const touch = matchMedia('(pointer: coarse)').matches
+/** So there the sample shelf goes first. Not on an iPhone or an iPad that can choose one: they have no app, and this is theirs. Android asking for the pages of a computer says it is a Linux. */
+const sampleFirst = touch && !(hasNoApp(navigator.userAgent) && !/Linux/i.test(navigator.userAgent) && choosesFolders())
 const row = (/** @type {string} */ id) => /** @type {HTMLElement} */ ($(id).parentElement)
 /** Puts the strong one of the two, and where it goes: the sample shelf goes before the folder, or after what is of it. @param {boolean} strong @param {boolean} back */
 function sample(strong, back) {
@@ -161,7 +164,7 @@ function sample(strong, back) {
   if (strong) row('main').before(row('sample'))
   else (back ? row('second') : $('drop')).after(row('sample')) // the hint is a row by itself
 }
-if (touch) sample(true, false) // at once, before anything is read: that is how most arrive
+if (sampleFirst) sample(true, false) // at once, before anything is read: that is how most arrive
 /** The start page, for somebody new or for who comes back; and what happened, if something did. */
 function start(why = '') {
   const back = shelf.roots.length > 0
@@ -174,8 +177,9 @@ function start(why = '') {
   $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
   $('drop').textContent = picker || byFolder ? (touch ? '' : t.drop) : t.many
   show(true, 'lead', 'main', 'drop', 'sample', 'ways')
+  show(!('AudioDecoder' in globalThis), 'unheard')
   show(back, 'second')
-  sample(touch && !back, back)
+  sample(sampleFirst && !back, back)
   show(false, 'reading', 'dots')
   dropsWelcome = true
   $('wall').replaceChildren(...shelf.covers.map((blob) => Object.assign(new Image(), { src: URL.createObjectURL(blob) })))
@@ -185,7 +189,7 @@ function start(why = '') {
 function stop(why) {
   start()
   dropsWelcome = false
-  show(false, 'lead', 'main', 'second', 'drop')
+  show(false, 'lead', 'unheard', 'main', 'second', 'drop')
   sample(true, false) // with nothing to choose, it is what there is to press
   $('cannot').textContent = why
   show(true, 'cannot')
@@ -215,7 +219,7 @@ async function shelve(roots) {
   mark('given')
   tell('folder', { did: 'chosen' })
   dropsWelcome = false
-  show(false, 'main', 'second', 'drop', 'ways', 'sample')
+  show(false, 'unheard', 'main', 'second', 'drop', 'ways', 'sample')
   $('lead').textContent = ''
   const again = roots.every((r) => shelf.roots.some((was) => was.path === r.path))
   say(again ? t.opening : fill(t.looking, { n: 0 }))
