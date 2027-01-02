@@ -415,7 +415,7 @@ try {
     await send('Page.enable', {})
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${countCard})()` })
     await page(() => void setTimeout(() => location.replace('/?sharp=1'), 50))
-    await until(async () => (await state()).shown && page('typeof cardHolds === "function"'), 'the shelf, counted', 120000)
+    await until(() => page('typeof cardHolds === "function" && Boolean(window.cds?.begun && cds.shown()) && !document.getElementById("signature")'), 'the shelf, counted', 120000)
     await page('cds.tutorial?.skip?.()')
     await until(async () => (await library('/api/comics')).phase === 'ready', 'the comics, read', 60000)
     const go = async (/** @type {number} */ to) => { await page(`cds.state.goal = ${to}, cds.wake()`); await until(() => page('cds.state.scroll === cds.state.goal && cds.shown()'), `place ${to}`, 60000) }
@@ -484,8 +484,8 @@ try {
       const from = performance.now()
       requestAnimationFrame(() => setTimeout(() => { w.back = Math.round(performance.now() - from) }))
     }, { capture: true }))
-    /** @param {string} name @param {string} what */
-    const trip = async (name, what) => {
+    /** @param {string} name @param {string} what @param {number} [left] how much may be left of what the page had */
+    const trip = async (name, what, left = 0.3) => {
       await wait(4000)
       const [place, shown, song] = [await where(), await measure(), await began()]
       await shot(`hidden-${name}-1-before`)
@@ -499,7 +499,7 @@ try {
       const hidden = await measure()
       say(`${what}, hidden: ${JSON.stringify(hidden)}`)
       if (name === 'shelf') say(`Chrome, hidden: ${await chrome()}`)
-      holds(hidden.page < shown.page * 0.3, `${what}: hidden, the page keeps ${hidden.page} of ${shown.page} MB`)
+      holds(hidden.page < shown.page * left, `${what}: hidden, the page keeps ${hidden.page} of ${shown.page} MB`)
       const filming = shell(`screenrecord --time-limit 9 --size 540x1200 /sdcard/${name}.mp4`)
       await wait(2000)
       await page('window.back = 0')
@@ -533,7 +533,7 @@ try {
     await until(() => page('document.querySelector(".comic-ask .ways button:last-child")?.click(), cds.comics.reader()?.state().ready && !cds.comics.reader().state().moves'), 'its pages', 60000)
     await page('cds.comics.reader().turn(1)')
     await until(() => page('cds.comics.reader().state().page > 0 && !cds.comics.reader().state().moves'), 'its second page', 60000)
-    await trip('comic', 'a comic that is read')
+    await trip('comic', 'a comic that is read', 0.9) // the shelf under it was given back as it opened
   }
 
   // The bar of the hour, the three buttons and the camera are outside the page, on black strips: nothing to press is to be
