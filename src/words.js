@@ -34,6 +34,8 @@ const en = {
   play: 'Play',
   read: 'Read',
   pause: 'Pause',
+  music_play: 'Play the music',
+  music_pause: 'Pause the music',
 
   settings: 'Settings',
   set_close: 'Close Settings',
@@ -529,6 +531,8 @@ const es = {
   play: 'Reproducir',
   read: 'Leer',
   pause: 'Pausar',
+  music_play: 'Reproducir la música',
+  music_pause: 'Pausar la música',
 
   menu: 'Menú',
   menu_before: 'Anterior',
