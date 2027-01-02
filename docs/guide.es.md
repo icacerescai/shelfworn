@@ -21,7 +21,7 @@ Necesitas Android 8 o posterior. Por ahora se probó en pocos teléfonos reales.
 
 1. En el teléfono, [descarga Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) y ábrelo.
 2. Si Android pregunta, permite que tu navegador instale apps, y vuelve.
-3. Abre Shelfworn y elige una carpeta. Con una para tu música, cómics y libros alcanza. Lee solo las carpetas que eliges. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activas, también usa datos móviles.
+3. Abre Shelfworn y elige una carpeta. Con una para tu música, cómics y libros alcanza. Desde Android 11, Android no permite elegir *Download*, pero sí una carpeta que esté dentro, u otra. Lee solo las carpetas que eliges. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activas, también usa datos móviles.
 
 Toca una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Toca el borde de abajo de la pantalla para traer los botones. Arrastra con un dedo para recorrer el estante. Dos dedos acercan una caja o un tomo cerrado que tengas en la mano, y lo mueven: los botones que entonces alcanza se van, y un toque en el borde de abajo lo devuelve a su tamaño con todos ellos. Arrastra la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Desde la 0.5.2, Shelfworn te ofrece cada versión nueva y Android te pide que confirmes. Desde una anterior, abre el archivo nuevo una vez. En los dos casos, tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 

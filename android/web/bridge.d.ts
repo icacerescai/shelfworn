@@ -49,8 +49,8 @@ export type Hello = {
 /** What the page asks for, by name: what goes with it, and what comes back */
 export type Orders = {
   hello: [{}, Hello]
-  /** `at`: the folder it opens at, by its path, to choose it again */
-  choose: [{ at?: string }, { path: string | null, picker?: false }]
+  /** `at`: the folder it opens at, by its path, to choose it again. `refuses`: this Android gives nobody the whole of Download, nor of a storage */
+  choose: [{ at?: string }, { path: string | null, picker?: false, refuses?: boolean }]
   roots: [{}, { paths: string[] }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]

@@ -103,6 +103,55 @@ async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   await shell(`input tap ${x} ${y}`)
   await wait(900)
 }
+/** With no Music on the telephone, and into Download, which Android refuses: back from there the page says what to do. */
+async function refused() {
+  const says = () => page(() => document.getElementById('music-says')?.textContent)
+  const use = async () => /enabled="true"/.test(nodesOf(await shell('cat /sdcard/ui.xml')).find((node) => /text="use this folder"/i.test(node)) ?? '')
+  const back = async () => {
+    for (let i = 0; i < 6 && !(await inFront()).includes(`${APP}/`); i++) {
+      await shell('input keyevent 4')
+      await wait(1200)
+    }
+  }
+  assert.equal(await says(), '', 'it says something before anything happened')
+  await shell('mkdir -p /sdcard/Download/Inside; mv /sdcard/Music /sdcard/Elsewhere')
+  try {
+    await tap(await middle('#choose'))
+    await wait(2500)
+    await shot('02a-picker-without-music')
+    // Where it opens then is Android's to say: the list of places leads to the telephone's own from any.
+    if (!(await onScreen(/^Download$/))) {
+      await tapOn(/^Show roots$/)
+      await tapOn(/^(sdk_|Android SDK|Pixel)/)
+    }
+    await tapOn(/^Download$/)
+    await until(() => onScreen(/protect your privacy/i), 'Android to refuse Download')
+    await shot('02b-download-refused')
+    assert.equal(await use(), false, 'Download can be used')
+    await tapOn(/^Inside$/)
+    await until(async () => !(await onScreen(/protect your privacy/i)) && use(), 'a folder inside Download to be one that can be used')
+    await back()
+    assert.match(await until(says, 'what to do, back from the picker', 5000), /Download/)
+    await shot('02c-says-what-to-do')
+    // In the other languages the folder has the same name in Android's window as in what the page says.
+    const files = /\S+(?=\/)/.exec(await shell('cmd package resolve-activity --brief -a android.intent.action.OPEN_DOCUMENT_TREE | tail -n 1'))?.[0]
+    const speak = (/** @type {string} */ lang) => page((/** @type {string} */ to) => /** @type {HTMLElement} */ (document.querySelector(`#first-languages [lang=${to}]`)).click(), lang)
+    for (const [lang, line, button] of /** @type {const} */ ([['es', /^Android no permite elegir Download\./, /^Usar esta carpeta$/i], ['ja', /「Download」/, /^このフォルダを使用$/]])) {
+      await speak(lang)
+      assert.match(await says(), line)
+      await shot(`02d-says-it-${lang}`)
+      await shell(`cmd locale set-app-locales ${files} --locales ${lang}`)
+      await tap(await middle('#choose'))
+      await until(() => onScreen(button), `the picker in ${lang}`)
+      await tapOn(/^Download$/)
+      await shot(`02e-download-${lang}`)
+      await back()
+    }
+    await shell(`cmd locale set-app-locales ${files}`)
+    await speak('en')
+  } finally { await shell('mv /sdcard/Elsewhere /sdcard/Music') }
+  ok('with no Music the picker opens all the same; Android refuses Download, and back from there the page says what to do')
+}
 /** Whose the telephone's own files are: it gives the permission of a folder. */
 const PROVIDER = 'com.android.externalstorage'
 /** What Android holds for the app: `kept` stays when the app ends, and one that is not kept goes with it. */
@@ -229,10 +278,14 @@ try {
   assert.equal(await page(() => /** @type {any} */ (document.getElementById('online')).checked), false, 'lookups are on')
   ok('it opens, asks for no storage permission, and has lookups off')
 
+  if (SHELF) await refused()
   await tap(await middle('#choose'))
   await wait(1500)
   await shot('02-picker')
-  if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
+  if (SHELF) {
+    await until(() => onScreen(/^Shelfworn$/), 'what is in Music, with nothing touched')
+    ok('the first time the picker opens in Music')
+  } else if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
   await tapOn(/^Shelfworn$/)
   await tapOn(/^use this folder$/i)
   await tapOn(/^allow$/i)
