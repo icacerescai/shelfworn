@@ -407,6 +407,8 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       pages.delete(tex)
       gl.deleteTexture(tex)
     },
+    /** Nothing is drawn for a while: until something is, the card is not told of what was let go. */
+    rest: () => gl.flush(),
 
     /** @param {Scene} scene */
     draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {

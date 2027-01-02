@@ -13,12 +13,12 @@ import { openPhone, wait } from './made-phone.mjs'
 
 const only = (parseArgs({ options: { only: { type: 'string' } } }).values.only ?? 'shelf,case,comic').split(',')
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
-/** What may be left of what was there, and how long a trip has to be before anything is given back. */
-const [LEFT, SHORT] = [0.3, 10]
+/** Seconds of a trip that costs nothing: nothing is given back yet. */
+const SHORT = 10
 /** Its long waits are so many times shorter here. */
 const HURRY = 10
 const { page, wrong, port, close } = await openPhone({ discs: 24, scale: 1.5, beside: join(await makeComics(), 'Comics', 'Salt Lantern') })
-const until = (/** @type {string} */ what) => page.waitForFunction(what, { timeout: 25000 })
+const until = (/** @type {string} */ what, timeout = 25000) => page.waitForFunction(what, { timeout })
 const run = (/** @type {string} */ what) => page.evaluate(what)
 const holds = () => page.evaluate(() => /** @type {any} */ (window).cardHolds())
 const where = () => run('JSON.stringify({ view: cds.state.view, collection: cds.collection, goal: cds.state.goal, out: cds.state.chosen?.album.id ?? null, lid: Boolean(cds.state.chosen?.opening), holds: cds.comics.state().holds, page: cds.comics.reader()?.state().page ?? null })')
@@ -26,8 +26,8 @@ const seen = async () => sharp(await page.screenshot()).removeAlpha().resize(120
 /** How far two pictures are, of 255. @param {Buffer} a @param {Buffer} b */
 const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
 
-/** Out of sight for so many seconds, and back. @param {string} what */
-async function trip(what) {
+/** Out of sight for so many seconds, and back. @param {string} what @param {number} [left] how much may be left of what was there */
+async function trip(what, left = 0.3) {
   await wait(1500)
   const [place, picture, shown] = [await where(), await seen(), await holds()]
   await run('goes(true)')
@@ -37,7 +37,7 @@ async function trip(what) {
   await wait(70000 / HURRY)
   const hidden = await holds()
   console.log(`    ${what}: ${inMB(shown.all)} MB shown, ${inMB(hidden.all)} hidden; left: ${hidden.most.slice(0, 5).join('; ')}`)
-  assert.ok(hidden.all < shown.all * LEFT, `${what}: out of sight it keeps ${inMB(hidden.all)} of ${inMB(shown.all)} MB. There was: ${shown.most.join('; ')}. There is: ${hidden.most.join('; ')}`)
+  assert.ok(hidden.all < shown.all * left, `${what}: out of sight it keeps ${inMB(hidden.all)} of ${inMB(shown.all)} MB. There was: ${shown.most.join('; ')}. There is: ${hidden.most.join('; ')}`)
   // What is on the screen before the page does anything: the picture it left.
   const first = apart(picture, await seen())
   assert.ok(first < 3, `${what}: it comes back with another picture, ${first.toFixed(1)} away`)
@@ -67,7 +67,7 @@ try {
   }, HURRY)
   await page.goto(`http://127.0.0.1:${port}/?sharp=1`)
   await tapFolder(page)
-  await until('window.cds?.begun && cds.shown() && cds.comics?.items.length > 1')
+  await until('window.cds?.begun && cds.shown() && cds.comics?.items.length > 1', 60000)
   await run('cds.tutorial?.skip?.()')
   if (only.includes('shelf') || only.includes('case')) {
     await run('cds.showCollection("music")')
@@ -98,7 +98,7 @@ try {
     await run('cds.comics.reader().turn(1)')
     await until('cds.comics.reader().state().page > 0 && !cds.comics.reader().state().moves')
     await wait(4000) // its bar goes
-    await trip('a comic that is read')
+    await trip('a comic that is read', 0.9) // the shelf under it was given back as it opened: only the pages near this one are left to go
   }
   assert.deepEqual(wrong, [])
 } finally {

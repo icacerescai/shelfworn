@@ -736,20 +736,24 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   }
   function shed() {
     dropSolo()
-    if (!quick) return
-    if (on === quick) on = fine
-    quick.dispose()
-    quick = null
+    if (quick) {
+      if (on === quick) on = fine
+      quick.dispose()
+      quick = null
+    }
+    gl.flush() // nothing may be drawn for long, and until something is the card is not told of what was let go
   }
   /**
    * Something else covers all of it, for minutes: what it is drawn on is given back, until the next `resize`. What is drawn stays on the card.
    * Without a card Chrome never gives back what a canvas took before it changed its size, so there the canvas stays.
+   * @param {boolean} [comesBack] the canvas keeps its picture: it is what is on the screen as the page comes back, before anything can be drawn
    */
-  function unseen() {
+  function unseen(comesBack = false) {
     shed()
     fine.resize(1, 1, 0, false)
     made = ''
-    if (isSoftware(name)) return
+    gl.flush()
+    if (comesBack || isSoftware(name)) return
     renderer.setSize(1, 1, false)
     renderer.setRenderTarget(null)
     renderer.clear() // the page takes its new size with a picture

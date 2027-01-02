@@ -319,7 +319,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (broken !== undefined) note.textContent = fill(words.failed, { page: broken + 1 })
     bar?.place(seen[0])
   }
-  function want() {
+  /** @param {boolean} [only] the page that is open, and none of those near it */
+  function want(only = false) {
     if (ended) return
     const { one, double } = room()
     const times = closer.closer() ? Math.min(closer.now.size, 3) : 1
@@ -329,7 +330,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const seen = seenNow()
     const near = wanted(openings, stack.place(), going)
     const far = awaited === null ? [] : wanted(openings, openingWith(openings, awaited), 1).slice(0, 2)
-    pages.want([...new Set([...far, ...near])], (n) => (seen.includes(n) ? close : all))
+    pages.want(only ? seen : [...new Set([...far, ...near])], (n) => (seen.includes(n) ? close : all))
   }
 
   /** The book is laid out again when the screen changes, or a wide page was found. What is being read stays where it is. */
@@ -769,7 +770,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const sized = new ResizeObserver(measure)
   sized.observe(root)
   on(document, 'visibilitychange', () => {
-    if (!document.hidden) return wake()
+    if (!document.hidden) {
+      want()
+      return wake()
+    }
     keep()
     paper.quiet()
   })
@@ -827,6 +831,11 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     },
     /** The music is another, or in another state. */
     sings: () => bar.sing(),
+    /** Out of sight for long: only the page that is open stays. The ones near it are opened again as it is seen. */
+    shed() {
+      want(true)
+      painter.rest()
+    },
     /** Whether what is looked at can be seen, or is said that it cannot be opened. */
     there: () => !first && seenNow().every((n) => pages.print(n) || pages.failed(n)),
     /** For the checks: what is going on. */

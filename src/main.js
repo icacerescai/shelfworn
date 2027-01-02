@@ -377,7 +377,7 @@ function drawnWith() {
   return heldDrawn && level.samples < 2 ? { ...level, samples: 2 } : level
 }
 function fit() {
-  if (underReader) return // as it is seen again
+  if (underReader || released) return // as it is seen again
   while (!stage.resize(drawnWith()) && quality.worse(performance.now()));
   taken = need()[quality.level()]
   calm = 0
@@ -1941,6 +1941,8 @@ let paceTurn = 0
 let roomTimer = 0
 let lastRoom = 0
 let shedTimer = 0
+/** A telephone's page that is out of sight gave back what it draws with: it is made again as it is seen. */
+let released = false
 /** Since when all stands still, but for the discs that turn; 0 while anything moves. */
 let stillSince = 0
 /** Milliseconds of that before the shelf is drawn finer than it moves: between two turns of a wheel it is not. */
@@ -4213,7 +4215,11 @@ function syncRoom() {
     syncRoom()
   }, wait)
 }
-const SHED_AFTER = 60000
+/**
+ * How long out of sight until what nobody sees is let go. On a telephone Android ends first what takes most, and the music with it, so it is
+ * sooner there, and more: but a look at a message and back, which is most trips, finds it all as it was.
+ */
+const SHED_AFTER = handheld ? 30000 : 60000
 /** Keeps what is in sight, the covers next to it on both sides, the sounding disc, and any open or serpent case. */
 function keepWhileHidden() {
   const keep = new Set(wanted.map((a) => a.id))
@@ -4244,7 +4250,34 @@ function shedHidden() {
   dropReady()
   comics?.shed(keep)
   glimpses?.drop()
-  stage.shed?.()
+  if (handheld && warmed && !covered) release()
+  else stage.shed?.()
+}
+/** What a telephone has on the card with a copy in the page: as the first picture needs it, it goes there again by itself. */
+const copied = () => [...[...skins.values()].map(({ skin }) => skin), ...outNow().map(({ finer }) => finer)].flatMap((skin) => (skin ? [skin.print, skin.print2, skin.front, skin.label] : [])).concat(outNow().map(({ list }) => list?.ink)).filter((t) => t?.image.data && t.source.dataReady)
+/** Gives back what the shelf is drawn with, but for the picture that is on the screen. */
+function release() {
+  for (const texture of copied()) texture?.dispose()
+  const reader = comics?.reader()
+  if (reader && 'shed' in reader) reader.shed()
+  stage.unseen(true)
+  released = true
+}
+/** The first picture is drawn at once, in the same moment the page is seen. What is beside it follows, one at a time. */
+function comeBack() {
+  if (!released) return
+  released = false
+  if (underReader) return
+  fit()
+  render()
+  const rest = copied()
+  const next = () => {
+    const texture = rest.pop()
+    if (!texture || document.hidden) return
+    if ([...skins.values()].some(({ skin }) => skin && Object.values(skin).includes(texture))) stage.upload(texture)
+    setTimeout(next, 30)
+  }
+  setTimeout(next, 300)
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -4257,6 +4290,7 @@ document.addEventListener('visibilitychange', () => {
   }
   clearTimeout(shedTimer)
   shedTimer = 0
+  comeBack()
   wake()
   lookBack()
   runPace()
