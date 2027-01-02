@@ -206,7 +206,7 @@ if (does('start')) {
   }
 }
 
-/** Notes what is seen in every picture from the choice until the shelf, what the site would count, and how often the card is waited for before it has drawn. @param {Page} page */
+/** Notes what is seen in every picture from the choice until the shelf, what the site would count, and how often the card is waited for with nothing drawn since the last time. @param {Page} page */
 const watchWait = (page) => page.evaluateOnNewDocument(() => {
   const all = /** @type {any} */ (window)
   if (window !== top) {
@@ -220,6 +220,7 @@ const watchWait = (page) => page.evaluateOnNewDocument(() => {
     const { fenceSync } = gl
     gl.fenceSync = function (...of) {
       if (!drew) all.idle++
+      drew = false
       return fenceSync.apply(this, of)
     }
     return
@@ -275,7 +276,9 @@ if (does('wait')) for (const lang of /** @type {const} */ (['en', 'es'])) {
     const first = await waited()
     assert.deepEqual(stuck(first), [], `it looked stuck: ${first.join(' | ')}`)
     assert.ok(first.includes(`dots: ${t.opening}`), first.join(' | '))
-    assert.equal(await app.evaluate(() => /** @type {any} */ (window).idle), 0, 'the card was waited for with nothing to draw: a quarter of a second each time')
+    const idle = await app.evaluate(() => /** @type {any} */ (window).idle)
+
+    assert.equal(idle, 0, 'the card was waited for with nothing to draw: a quarter of a second each time')
     assert.equal((await told()).at(-1), 'folder chosen')
     await page.reload()
     await onShelf(v, `waited-again-${lang}`)
