@@ -32,6 +32,8 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   let drawsWide = true
   /** The formats that buffers were made in. @type {Set<number>} */
   const formats = new Set()
+  /** How wide the last buffer of many samples was made. */
+  let made = 0
 
   const gl = {
     RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
@@ -47,7 +49,8 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     createRenderbuffer: () => ({}),
     deleteRenderbuffer() {},
     bindRenderbuffer() {},
-    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ samples, /** @type {number} */ format) {
+    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ samples, /** @type {number} */ format, /** @type {number} */ wide) {
+      made = wide
       if (format === R11F_G11F_B10F || format === RGBA16F) {
         lastSamples = samples
         formats.add(format)
@@ -370,6 +373,17 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
       delete g.__STAGE_HOOKS.onScale
       assert.ok(scales.size <= sizes, `${name}: the canvas had ${scales.size} sizes`)
       if (sizes > 1) assert.ok(scales.size > 1, 'with a card the page stretches the picture of the shelf')
+      // Under the reader nobody sees it for minutes: what it is drawn on is not kept, and is as it was once it is seen again.
+      const [was, level] = [[canvas.width, canvas.height], { sharp: 0.5, samples: 2, clear: true }]
+      weak.resize(level)
+      const wide = made
+      assert.ok(wide > 1)
+      weak.unseen()
+      assert.equal(made, 1, `${name}: the buffers stay under the reader`)
+      assert.deepEqual([canvas.width, canvas.height], sizes > 1 ? [1, 1] : was)
+      weak.resize(level)
+      assert.equal(made, wide, 'the same level makes them again')
+      assert.ok(canvas.width > 1)
     }
 
     // A PowerVR may draw the cases red in the light format: it gets the wide one, unless it cannot draw into it. Every other card, and one that hides its name, get the light one.

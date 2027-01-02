@@ -233,10 +233,11 @@ export function nameCover({ series, title }, wide) {
   wrapped(title, (line) => g.measureText(line).width, wide * 0.8).slice(0, 6).forEach((line, i) => g.fillText(line, wide * 0.1, wide * 0.24 + i * size * 1.18, wide * 0.8))
   return c
 }
-/** A drawing as plain numbers, the last row first: the card takes them as they are, and in parts. @param {Canvas} c @returns {Pixels} */
+/** A drawing as plain numbers, the last row first: the card takes them as they are, and in parts. The drawing is done with, and gives its memory back. @param {Canvas} c @returns {Pixels} */
 export function risen(c) {
   const { width, height } = c
   const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, width, height)
+  c.width = c.height = 0
   const [from, to, row] = [new Uint8Array(data.buffer), new Uint8Array(data.length), width * 4]
   for (let y = 0; y < height; y++) to.set(from.subarray(y * row, (y + 1) * row), (height - 1 - y) * row)
   return { data: to, width, height, risen: true }

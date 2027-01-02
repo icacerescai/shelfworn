@@ -374,6 +374,7 @@ function drawnWith() {
   return heldDrawn && level.samples < 2 ? { ...level, samples: 2 } : level
 }
 function fit() {
+  if (underReader) return // as it is seen again
   while (!stage.resize(drawnWith()) && quality.worse(performance.now()));
   taken = need()[quality.level()]
   calm = 0
@@ -4377,10 +4378,11 @@ async function bringComics(shelf) {
         tally()
         if (on) {
           rest()
-          stage.shed() // the picture of the volume alone is as large as the screen, and is made again when it is seen
+          stage.unseen()
           if (!discsShown()) tutorial.done('play')
         }
         else {
+          fit()
           render() // at once: the reader goes in this same moment
           wake()
         }
