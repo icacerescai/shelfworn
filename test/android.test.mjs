@@ -15,6 +15,7 @@ import { reportAddress } from '../src/report.js'
 import { WORDS } from '../src/words.js'
 import { flacFile, JPEG } from '../tools/made.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
+import { makeClassicPdf } from './fixtures/comics-kit.mjs'
 
 const { join } = path
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -233,6 +234,59 @@ test('a telephone’s own sounds are not music in a wide folder, and are when th
     ['Notifications', 'Notifications/Ping'], ['Ringtones/An app', 'Ringtones/An app/Ring'], ['Recordings', 'Recordings/Voice Recorder/Memo'],
     [voice, `${voice}/202601/Note`], ['Telegram/Telegram Audio', 'Telegram/Telegram Audio/Note'], ['Game/sounds', 'Game/sounds/Jump']
   ]) assert.deepEqual(titles((await read(`/Phone/${chosen}`)).library), has, chosen)
+})
+
+test('a telephone’s own photos are not comics in a wide folder, and are when they are what was chosen', async () => {
+  const folder = join(root, 'photos')
+  const put = async (/** @type {string} */ at, /** @type {Buffer | string} */ what) => {
+    await mkdir(path.dirname(join(folder, 'Phone', at)), { recursive: true })
+    await writeFile(join(folder, 'Phone', at), what)
+  }
+  const pages = async (/** @type {string} */ at) => { for (const n of [1, 2]) await put(`${at}/${n}.jpg`, JPEG) }
+  const media = 'Android/media/com.whatsapp/WhatsApp/Media'
+  const photos = [
+    'DCIM/Camera', 'DCIM/Screenshots', 'DCIM/Trip', 'Pictures', 'Pictures/Screenshots', 'Pictures/Instagram', 'Pictures/Telegram', `${media}/WhatsApp Images`, `${media}/WhatsApp Images/Sent`,
+    `${media}/WhatsApp Images/Private`, `${media}/WhatsApp Documents`, 'Telegram/Telegram Images', 'Telegram/Telegram Documents', 'Copied/WhatsApp Images/Private'
+  ]
+  for (const at of [...photos, 'Pictures/Drawn by me', 'Download/Found', 'Comics/Private', 'Comics/Album/Pictures']) await pages(at)
+  // It says nothing of comics: many keep them in a folder with one.
+  for (const at of ['Comics', `${media}/WhatsApp Images/Private`]) await put(`${at}/.nomedia`, '')
+  for (const at of ['Comics/Lamp 1', 'Telegram/Telegram Documents/Lamp 2']) await put(`${at}.cbz`, zipOf([['1.jpg', JPEG], ['2.jpg', JPEG]]))
+  await put(`${media}/WhatsApp Documents/Novel.pdf`, makeClassicPdf(2))
+  await put('Download/Work.zip', zipOf([['a.txt', Buffer.from('x')]]))
+
+  const read = async (/** @type {string[]} */ chosen, /** @type {Record<string, 'comic' | 'book'>} */ only = {}) => {
+    const store = memory()
+    phone.use({ music: files(folder), store })
+    const comics = await phone.openComics({ data: '/data' })
+    await comics.setFolders(chosen, false, only)
+    await comics.settled()
+    return { comics, store }
+  }
+  const series = (/** @type {Awaited<ReturnType<typeof read>>['comics']} */ comics) => comics.volumes.map((v) => v.series).sort()
+  const { comics, store } = await read(['/Phone'])
+  assert.deepEqual(series(comics), ['Drawn by me', 'Found', 'Lamp', 'Lamp', 'Novel', 'Pictures', 'Private'])
+  assert.deepEqual(comics.status().folders[0].left, [{ name: 'Download/Work.zip', why: 'others' }])
+
+  // What another version took for a comic goes the next time, and the real ones keep what was said of them.
+  const mine = comics.volumes.find((v) => v.series === 'Found')?.id ?? ''
+  await comics.setKind(mine, 'book')
+  const index = JSON.parse(String(store.kept.get('/data/comics-index.json')))
+  for (const at of photos) index.files[`/Phone/${at}`] = index.files['/Phone/Download/Found']
+  store.kept.set('/data/comics-index.json', JSON.stringify(index))
+  const updated = await phone.openComics({ data: '/data' })
+  await updated.refresh()
+  await updated.settled()
+  assert.deepEqual(updated.volumes, comics.volumes)
+  assert.equal(updated.volumes.find((v) => v.id === mine)?.kind, 'book')
+  assert.deepEqual(Object.keys(JSON.parse(String(store.kept.get('/data/comics-index.json'))).files).filter((at) => photos.includes(at.slice('/Phone/'.length))), [])
+
+  for (const [chosen, ...has] of [
+    ['DCIM/Camera', 'Camera'], ['DCIM', 'Camera', 'Screenshots', 'Trip'], ['Pictures/Instagram', 'Instagram'], [`${media}/WhatsApp Images/Private`, 'Private'], ['Pictures', 'Drawn by me', 'Pictures']
+  ]) assert.deepEqual(series((await read([`/Phone/${chosen}`])).comics), has, chosen)
+  // Given to comics alone, inside the wide one: it was chosen too.
+  const both = (await read(['/Phone', '/Phone/DCIM/Trip'], { '/Phone/DCIM/Trip': 'comic' })).comics
+  assert.deepEqual(series(both), [...series(comics), 'Trip'])
 })
 
 test('a cover larger than one request to the Android half is read whole, out of its folder and out of a song', async () => {
