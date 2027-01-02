@@ -20,8 +20,9 @@ Somebody with their own CDs, manga and books on the disk, who wants to see them 
 - A space between Japanese and half-width letters or figures: `CD 12 枚`, `Shelfworn を終了`. None beside `、` `。` or a bracket, nor before `?`, `:` and `%`.
 - A long vowel at the end of a borrowed word is written: フォルダー, ブラウザー, コントローラー. ライブラリ has none.
 - Two borrowed words in one have a space: ネットワーク フォルダー. ダークモード has none, as in Android and Windows today.
-- A note or a hint of one sentence has no 。, as in the other languages; one with two or more has them all.
-- What is pressed is named in `[ ]`, and titles go in 「」.
+- A note or a hint of one sentence has no 。, as in the other languages; one with two or more has them all, but for the plain verbs of the guide, the keys and the gestures.
+- What is pressed is named in `[ ]`. Titles, folders and the names of a place, such as 「本」 or 「床」, go in 「」: a folder can have a Japanese name, and then there is no space to tell it from the sentence.
+- What goes on is said as going on, with its count in brackets: `読み込んでいます (3/12)`. 読み取りました is for what has ended.
 - Figures are figures, with their counter: CDs 枚, books and comics 冊, songs 曲, files 個.
 
 A text with something put in it is a whole sentence with its own order: `{all} 曲中 {n} 曲を再生できません`. Nothing is glued from pieces.
@@ -48,7 +49,7 @@ A text with something put in it is a whole sentence with its own order: `{all} �
 | collection | コレクション | |
 | library | ライブラリ | Hardly used: it is the collection |
 | folder | フォルダー | Windows and NeeView |
-| view | 表示 | As Windows. 並べ方 says it better, and is too near 並び順, the order |
+| view | 表示形式 | 表示 alone is also showing, and full screen; 並べ方 is too near 並び順, the order |
 | Cascade, Wave, Shelf, Crate, Floor | 重ね, 波, 棚, 箱, 床 | Things one sees. カスケード, ウェーブ, シェルフ, ボックス, フロア are three times as long and do not fit on a telephone. Doubtful |
 | read | 読む | |
 | reading, as a section | 読書 | |
@@ -57,7 +58,12 @@ A text with something put in it is a whole sentence with its own order: `{all} �
 | inspect, in your hand | 手に取る | What one does in a shop. 検査 and 調べる are for a machine |
 | signs of use | 使用感 | What a second-hand shop writes of a CD with some marks. 傷 and 汚れ are defects, 摩耗 is a machine part's |
 | wear: none, natural, a lot | 使用感の強さ: なし, 自然, 強め | |
-| right to left, left to right | 右開き, 左開き | A book opens to one side; NeeView says so too. Where it is asked, 右から左へ goes with it. Doubtful |
+| right to left, left to right | 右開き, 左開き | A book opens to one side; NeeView says so too. Where it is asked, 右から左へ goes with it, as people mix the two up. Doubtful |
+| a crash | 停止しました | Android's word. 終了しました is what one does oneself |
+| publisher, of a signature | 発行元 | As Windows and Chrome. 作者 is the author of a book |
+| WebView | Android システムの WebView | Its name in Google Play in Japan, seen in January 2027 |
+| binding, soft or hard | 装丁 | 表紙 is the picture |
+| sections, of Settings | カテゴリ | 項目 is one row |
 | shuffle | シャッフル | |
 | at random | ランダムに | |
 | sort by | 並べ替え | Windows |

@@ -30,7 +30,7 @@
 :root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.93rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, "Yu Gothic UI", sans-serif; }
 /* What is short breaks between phrases in Japanese, and not inside a word; a paragraph fills its lines. */
 :root:lang(ja) { line-break: strict; }
-:root:lang(ja) :is(h1, h2, h3, button, label, summary, #note, #tutorial p) { word-break: auto-phrase; }
+:root:lang(ja) :is(h1, h2, h3, button, label, summary, #note, #tutorial p, .comic-ask p, .reader-ask p) { word-break: auto-phrase; text-wrap: balance; }
 /* The shapes, and there are no more: docs/look.md. What is pressed is a pill, a panel is a sheet, what goes together in one is a card, and a key
    or a tick has the corner of its letters. `--hit`: the least a finger is given. */
 :root, .on-card { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --line: rgb(var(--ink) / 0.16); --tone: rgb(var(--ink) / 0.14); --outline: inset 0 0 0 1px rgb(var(--ink) / 0.24); --hit: 0px; } /* `--outline`: of a pill in a panel that is not on; a grey ground would say that it cannot be pressed. `--tone`: what is under the mouse */

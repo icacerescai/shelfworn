@@ -11,8 +11,8 @@ const es = {
 }
 /** @type {typeof en} */
 const ja = {
-  page: '{page}/{pages} ページ', stop: '。', pages: '{first}、{last}/{pages} ページ', go: 'ページに移動', close: '閉じる', pause: '音楽を一時停止', play: '音楽を再生',
-  look: '読書の設定', light: '暖色の明かり', sound: '紙の音', off: 'オフ', bar: '読書', side: '本を開く方向', rtl: '右開き', ltr: '左開き', asks: 'どちら開きですか?', failed: '{page} ページを開けません', zoom: '拡大', menu: 'メニュー', before: '前の巻', after: '次の巻', chapters: '目次'
+  page: '{page}/{pages} ページ', stop: '。', pages: '{first}-{last}/{pages} ページ', go: 'ページに移動', close: '閉じる', pause: '音楽を一時停止', play: '音楽を再生',
+  look: '読書の設定', light: '暖色の明かり', sound: '紙の音', off: 'オフ', bar: '読書', side: '本を開く方向', rtl: '右開き (右から左へ)', ltr: '左開き (左から右へ)', asks: '右開きですか、左開きですか?', failed: '{page} ページを開けません', zoom: '拡大', menu: 'メニュー', before: '前の巻', after: '次の巻', chapters: '目次'
 }
 export const WORDS = { en, es, ja }
 

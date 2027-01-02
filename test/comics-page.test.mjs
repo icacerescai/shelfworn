@@ -70,4 +70,6 @@ test('what a folder has and what was left out are two sentences, each ended as i
   const says = (/** @type {'en' | 'ja'} */ language) => placeSays(WORDS[language], /** @type {any} */ ({ path: 'C:/x', comics: true }), { music: /** @type {any} */ ({ phase: 'ready', folders: [] }), comics }).says
   assert.equal(says('ja'), 'コミック 3 冊。読み取れなかったファイル: 2 個。')
   assert.match(says('en'), /^3 comics\. Could not be read: 2/)
+  comics.folders[0].closed = 2
+  assert.equal(says('ja'), 'コミック 3 冊。中のフォルダー 2 個を読み取れませんでした。読み取れなかったファイル: 2 個。')
 })
