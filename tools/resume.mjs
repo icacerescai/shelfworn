@@ -16,6 +16,7 @@ import { openPhone, wait } from './made-phone.mjs'
 import { plugPad, pulsePad, unplugPad } from './pad.mjs'
 import { readInEveryState } from './pill-states.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, only: { type: 'string' } } })
 const only = values.only?.split(',')
@@ -105,13 +106,7 @@ function hands(page) {
 
 async function pc() {
   const SECONDS = 60
-  const silence = Buffer.alloc(44 + 8000 * SECONDS * 2)
-  silence.write('RIFF', 0)
-  silence.writeUInt32LE(silence.length - 8, 4)
-  silence.write('WAVEfmt ', 8)
-  for (const [at, value] of [[16, 16], [24, 8000], [28, 16000], [40, silence.length - 44]]) silence.writeUInt32LE(value, at)
-  for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) silence.writeUInt16LE(value, at)
-  silence.write('data', 36)
+  const silence = wavFile(SECONDS, 0)
   const file = join(await mkdtemp(join(tmpdir(), 'shelfworn-resume-')), 'silence.wav')
   await writeFile(file, silence)
 

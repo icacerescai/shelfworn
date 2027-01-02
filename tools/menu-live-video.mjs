@@ -6,17 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-audio-'))
 const path = join(dir, 'track.wav')
-const rate = 8000
-const samples = rate * 900
-const wave = Buffer.alloc(44 + samples * 2)
-wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
-wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
-wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
-wave.write('data', 36); wave.writeUInt32LE(samples * 2, 40)
-for (let i = 0; i < samples; i++) wave.writeInt16LE(Math.round(500 * Math.sin(i * 0.25)), 44 + i * 2)
+const wave = wavFile(900, 1000 / Math.PI, 8000, 500)
 await writeFile(path, wave)
 const collection = { ...pretendCollection(20), audio: async () => ({ path, size: wave.length, type: 'audio/wav', missing: null }), lyrics: async () => ({ lines: ['First line', 'Second line', 'Third line'], times: [0, 20, 40] }) }
 const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })

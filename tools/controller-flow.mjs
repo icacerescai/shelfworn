@@ -5,16 +5,11 @@ import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { plugPad, pulsePad, readPad, unplugPad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-controller-'))
 const path = join(dir, 'track.wav')
-const rate = 8000, count = rate * 90
-const wave = Buffer.alloc(44 + count * 2)
-wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
-wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
-wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
-wave.write('data', 36); wave.writeUInt32LE(count * 2, 40)
-for (let i = 0; i < count; i++) wave.writeInt16LE(Math.round(400 * Math.sin(i * 0.2)), 44 + i * 2)
+const wave = wavFile(90, 800 / Math.PI, 8000, 400)
 await writeFile(path, wave)
 try {
   // One make: what changes with it, the names of the buttons, is looked at in tools/menu-controller.mjs.

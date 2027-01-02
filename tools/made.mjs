@@ -90,10 +90,14 @@ export function soundingFlac(tone, says) {
 }
 /** Words of nobody's song, with the moment of each line or without. @param {boolean} timed */
 export const wordsFile = (timed) => Array.from({ length: 28 }, (_, n) => `${timed ? `[00:${String(n * 2).padStart(2, '0')}.00]` : ''}Line ${n + 1} of the words that were made up for this`).join('\n')
-/** A quiet note, sixteen bits and one channel. @param {number} seconds @param {number} [hertz] */
-export function wavFile(seconds, hertz = 220, rate = 8000) {
+/** A quiet note, sixteen bits and one channel. With no hertz it is silence. @param {number} seconds @param {number} [hertz] */
+export function wavFile(seconds, hertz = 220, rate = 8000, loud = 6000) {
   const sound = Buffer.alloc(seconds * rate * 2)
-  for (let i = 0; i < seconds * rate; i++) sound.writeInt16LE(Math.round(6000 * Math.sin((2 * Math.PI * hertz * i) / rate)), i * 2)
+  for (let i = 0; i < seconds * rate; i++) sound.writeInt16LE(Math.round(loud * Math.sin((2 * Math.PI * hertz * i) / rate)), i * 2)
+  return wavOf(sound, rate)
+}
+/** The file of those samples, sixteen bits and one channel. @param {Buffer} sound @param {number} rate */
+export function wavOf(sound, rate) {
   const u16 = (/** @type {number[]} */ ...n) => Buffer.concat(n.map((v) => Buffer.from([v & 255, v >> 8])))
   return Buffer.concat([ascii('RIFF'), u32(36 + sound.length), ascii('WAVEfmt '), u32(16), u16(1, 1), u32(rate), u32(rate * 2), u16(2, 16), ascii('data'), u32(sound.length), sound])
 }
