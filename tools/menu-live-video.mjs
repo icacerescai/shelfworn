@@ -1,7 +1,7 @@
 ﻿// The menu over a case whose disc sounds, with the page drawing all the while: a few Video choices, both skins, and the lyrics.
 // Each one of the Video choices is in tools/video-electron-all.mjs.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
@@ -122,5 +122,4 @@ try {
   console.log('Synced lyrics seek by mouse and controller')
 } finally {
   await close()
-  await rm(dir, { recursive: true, force: true })
 }

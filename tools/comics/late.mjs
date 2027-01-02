@@ -2,7 +2,7 @@
 // twice: it does not open over what they do then, and the shelf is still theirs. One hidden Chrome, without the graphics card.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -192,6 +192,5 @@ try {
   console.log('  ok  the reader does not come at all: the book is in the hand again')
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
 }
 process.exit()

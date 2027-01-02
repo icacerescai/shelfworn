@@ -6,7 +6,7 @@
 //   --theme: by day, and with several the case in the hand is looked at in each; --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -235,7 +235,6 @@ try {
 } finally {
   if (shots) await writeFile(join(shots, 'numbers.txt'), rows.join('\n'))
   await app.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 if (values.check) assert.deepEqual(wrong, [])
 process.exit()

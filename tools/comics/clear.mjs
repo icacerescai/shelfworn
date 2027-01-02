@@ -3,7 +3,7 @@
 // over it: that is the black strips, seen with `tools/android-qa.mjs --part bars`.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -85,6 +85,5 @@ try {
   assert.deepEqual(app.wrong, [])
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 process.exit()

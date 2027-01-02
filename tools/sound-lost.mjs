@@ -5,7 +5,7 @@
 //
 //   node tools/sound-lost.mjs
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WORDS } from '../src/words.js'
@@ -94,6 +94,5 @@ try {
   console.log('ok: paused already, there is nothing to say, and Play goes on')
 } finally {
   await close()
-  await rm(folder, { recursive: true, force: true })
 }
 process.exit() // the browser may not have let go of everything

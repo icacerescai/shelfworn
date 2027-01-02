@@ -5,7 +5,7 @@
 //
 //   node tools/opening.mjs [--page folder]     with another build of the page
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -115,7 +115,6 @@ async function openComics() {
     return { errors, smaller, wrong }
   } finally {
     await close()
-    await rm(folder, { recursive: true, force: true })
   }
 }
 

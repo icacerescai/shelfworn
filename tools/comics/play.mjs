@@ -3,7 +3,7 @@
 // The same button is under the cover in the hand, where there is music. And on a PC the mouse brings the bar of what is read: moved
 // it comes, still it goes, a shaken table does not bring it, and a page that is turned does not take it away.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -290,7 +290,6 @@ try {
   assert.deepEqual(pc.wrong, [])
 } finally {
   await pc.close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 console.log(bad ? `${bad} bad` : 'all well')
 process.exit(bad ? 1 : 0)

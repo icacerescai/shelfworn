@@ -719,7 +719,6 @@ const PARTS = {
       assert.deepEqual(t.wrong, [])
     } finally {
       await t.close()
-      await rm(folder, { recursive: true, force: true })
     }
   }
 }

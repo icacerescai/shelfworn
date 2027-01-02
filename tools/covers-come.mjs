@@ -10,7 +10,7 @@
 //
 //   node tools/covers-come.mjs [--only pc|phone|mixed|word]
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
@@ -284,7 +284,6 @@ async function mixed() {
     assert.deepEqual(wrong, [], 'the page complained')
   } finally {
     await close()
-    await rm(root, { recursive: true, force: true })
   }
 }
 

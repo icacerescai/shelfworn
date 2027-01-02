@@ -897,6 +897,5 @@ try {
   for (const name of ['film-1-first', 'film-2-disc']) await adb('pull', `/sdcard/${name}.mp4`, join(SHOTS, `${name}.mp4`)).catch(() => {})
   await writeFile(join(SHOTS, 'logcat.txt'), await adb('logcat', '-d').catch(() => ''))
   close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 process.exit()

@@ -2,7 +2,7 @@
 import '../own-folder.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -363,5 +363,4 @@ try {
   } finally { server.close() }
 } finally {
   await browser?.close()
-  await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

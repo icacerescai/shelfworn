@@ -1,6 +1,6 @@
 // A made-up collection for the pictures of what is behind the shelf: discs with the covers drawn for the site, and comics and books
 // with covers drawn here. No published work, nobody's brand.
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
@@ -79,7 +79,6 @@ window.made = SAMPLE_VOLUMES.map((v) => ({ series: v.series, number: v.number, t
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))])
     browser.process()?.kill()
     server.close()
-    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
 }
 

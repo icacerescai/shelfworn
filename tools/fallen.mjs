@@ -4,7 +4,7 @@
 //
 //   node tools/fallen.mjs [path to Shelfworn.exe]
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
@@ -158,6 +158,5 @@ try {
   // Its own way out asks the page, which may be gone.
   await Promise.race([it.close().catch(() => {}), wait(5000)])
   it.child.kill()
-  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {})
 }
 process.exit()

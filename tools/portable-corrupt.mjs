@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
-import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openProgram } from './app.mjs'
@@ -72,5 +72,4 @@ try {
   console.log('ok  a damaged portable executable is replaced and its data stays')
 } finally {
   await instance?.close().catch(() => {})
-  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {})
 }

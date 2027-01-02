@@ -815,7 +815,6 @@ try {
   if (new RegExp(`FATAL EXCEPTION[^]{0,400}${APP}|ANR in ${APP}`).test(log)) wrong.push('it broke: see the log')
   for (const l of new Set(log.split('\n').filter((l) => /chromium.*(Uncaught|ERROR:CONSOLE)/.test(l)).map((l) => l.slice(l.indexOf('chromium'))))) say(`the page complained: ${l.slice(0, 300)}`)
   close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 assert.deepEqual(wrong, [])
 process.exit()

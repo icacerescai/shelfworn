@@ -337,6 +337,5 @@ try {
   close()
   server.closeAllConnections()
   server.close()
-  await rm(root, { recursive: true, force: true })
 }
 process.exit(0)

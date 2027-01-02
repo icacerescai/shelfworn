@@ -5,7 +5,7 @@
 //   node tools/comics/parts.mjs
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -128,6 +128,5 @@ try {
   assert.deepEqual(wrong, [], 'the page complained')
 } finally {
   await close()
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 process.exit()

@@ -3,7 +3,7 @@
 // volume whose first page is its whole jacket, the front is what is seen, before anybody says which way it is read and after.
 // The volumes are drawn here. Without the graphics card, and one hidden Chrome at a time.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -174,6 +174,5 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
     }
   }
 }
-await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 console.log(bad ? `${bad} bad` : 'all well')
 process.exit(bad ? 1 : 0)

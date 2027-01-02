@@ -6,7 +6,7 @@
 //   --shots: the pictures, in shots/print; --photo: a photograph of yours on the cover of the second
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -237,7 +237,6 @@ try {
   }
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 assert.deepEqual(wrong, [])
 process.exit()

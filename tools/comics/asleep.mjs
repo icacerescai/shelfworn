@@ -359,6 +359,5 @@ try {
 } finally {
   await stuck.end()
   await it.close()
-  await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 process.exit()
