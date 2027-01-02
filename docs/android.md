@@ -65,7 +65,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 
 | `do` | What it does |
 | --- | --- |
-| `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume. The page can start again with the music on, and learns it here |
+| `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume, and in `motor` whether the telephone can be told how strong to vibrate (`strength`), only how long (`length`), or has nothing to do it with (`null`, and then Settings has no slider for it). The page can start again with the music on, and learns it here |
 | `choose` | opens the system's folder picker, at the folder `at` if one is said, or in Music while there is no folder, and keeps the permission to read, also of a folder that is known already. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs. `refuses` is true from Android 11 on, which gives no app [the whole of Download, nor the root of a storage](https://developer.android.com/training/data-storage/shared/documents-files#document-tree-access-restrictions) |
 | `roots` | the names of the folders whose permissions are kept, so they can be offered again if comics settings need to be recovered |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
@@ -78,6 +78,8 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on. One that was just installed begins as `light`. Before Android 12 there is no picture, as it could not know the theme |
 | `full` | the whole screen, or not, as `on` says: Android's bars go, and the page has the whole screen but for a black strip where a camera is. A swipe from an edge shows the bars for a moment, over the page. A new installation begins so. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
 | `awake` | what keeps the screen on: `reading`, while the reader is open, until nobody has touched anything for ten minutes; `disc`, while the disc in the hand sounds and the person asked for it in Settings, with no limit. Android's own flag on the window (`FLAG_KEEP_SCREEN_ON`), which needs no permission and counts only while the app is seen. The page tells it of a change only |
+| `vibrate` | one vibration of `ms` milliseconds, from 1 to 100. `strength`, from 1 to 255, goes with it where `hello` said `strength` in `motor`; without it, it is the telephone's own. There is none with the telephone in silence, as with a WebView's own. What each level of the slider asks for is in `src/vibration.js` |
+| `backVibrates` | whether the Back button vibrates, which Android does by itself: not once the person has the vibration off |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
 | `update` | one step of an update from inside, named in `what`: `state`, `daily`, `look`, `download`, `install`, `allow`, `skip`, `on` or `off`. The answer is how it is now, and it comes without being asked too, as the event `update`. `bad` where the app has no updates |
@@ -148,7 +150,7 @@ How long a telephone takes from the finger to the sound, only it can say. In the
 
 ## Fingers
 
-One finger goes along the discs, and two zoom and move a closed case or volume that is in the hand. The shelf itself does not zoom: `node tools/zoom.mjs` tries it with fingers, and on a PC with the wheel and the keys.
+One finger goes along the discs, and two zoom and move a closed case or volume that is in the hand. The shelf itself does not zoom until it is asked for in Settings: `node tools/zoom.mjs` tries both with fingers, and on a PC with the wheel and the keys.
 
 `src/touch-gestures.js` says what fingers do, for any page that is touched and not only this one; a mouse, a pen, the keys and a gamepad do not go through it. Back goes one step at a time: it closes what is open over the page, then takes the zoom out, shuts the lid, puts the disc back on the shelf, and leaves with the music on. With no folder chosen yet, it leaves.
 

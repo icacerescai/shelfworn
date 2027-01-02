@@ -69,6 +69,18 @@ test('on the shelf the right stick is the volume, and a push that began sideways
   assert.equal(stick.read(0, 0.9, 60).volume, -1, 'down is quieter')
 })
 
+test('sideways brings a view closer only where that was asked for, and a push is one thing or the other', () => {
+  const stick = createRightStick()
+  const at = (/** @type {number} */ x, /** @type {number} */ y, closer = true) => stick.read(x, y, 0, false, closer)
+  assert.deepEqual(at(1, 0.2), { x: 1, y: 0, volume: 0 })
+  assert.ok(at(-0.5, 0).x < 0 && at(-0.5, 0).x > -1, 'slower the less it is pushed')
+  assert.deepEqual(at(0.2, -0.95), { x: 0, y: 0, volume: 0 }, 'gone up without resting: not the volume')
+  assert.deepEqual(at(0, 0), still)
+  assert.deepEqual(at(0.3, -0.9), { x: 0, y: 0, volume: 1 }, 'up is still the volume')
+  assert.deepEqual(at(0, 0), still)
+  assert.deepEqual(at(1, 0, false), still)
+})
+
 test('with something in the hand it looks around, both ways at once and faster the further it is pushed', () => {
   const stick = createRightStick()
   const at = (/** @type {number} */ x, /** @type {number} */ y) => stick.read(x, y, 0, true)

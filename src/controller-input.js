@@ -154,7 +154,7 @@ const [ENGAGED, STARTS, RESTS] = [0.4, 0.22, 0.3]
 /**
  * The right stick. With something in the hand it looks around it, both ways at once. Otherwise up and down it is the volume,
  * by steps with the cadence of the D-pad, unless the push began sideways. When one becomes the other with the stick pushed,
- * it does nothing until it has come back to the middle.
+ * it does nothing until it has come back to the middle. Where the views are brought closer, a push that began sideways does that.
  */
 export function createRightStick() {
   /** @type {'x' | 'y' | ''} which way the push began */
@@ -166,10 +166,10 @@ export function createRightStick() {
   const reset = () => { ;[axis, way, due, waits] = ['', 0, 0, false] }
   return {
     /**
-     * @param {number} x @param {number} y @param {number} time @param {boolean} [looks] something is in the hand
-     * @returns {{ x: number, y: number, volume: -1 | 0 | 1 }} `x` and `y`: how fast it looks to each side, at most 1 together
+     * @param {number} x @param {number} y @param {number} time @param {boolean} [looks] something is in the hand @param {boolean} [closer] sideways is for how close the view is
+     * @returns {{ x: number, y: number, volume: -1 | 0 | 1 }} `x` and `y`: how fast it looks to each side, or the view comes closer, at most 1 together
      */
-    read(x, y, time, looks = false) {
+    read(x, y, time, looks = false, closer = false) {
       const nothing = /** @type {const} */ ({ x: 0, y: 0, volume: 0 })
       const far = Math.max(Math.abs(x), Math.abs(y))
       if (far < RESTS) reset()
@@ -182,6 +182,7 @@ export function createRightStick() {
         const speed = Math.min(1, Math.max(0, (long - STARTS) / (1 - STARTS)))
         return { x: (x / long) * speed, y: (y / long) * speed, volume: 0 }
       }
+      if (axis === 'x') return closer ? { x: Math.sign(x) * Math.max(0, (Math.abs(x) - STARTS) / (1 - STARTS)), y: 0, volume: 0 } : nothing
       // It goes on until it is well back, so that a hand that trembles at the edge pushes once.
       if (axis !== 'y' || Math.abs(y) < (way ? ENGAGED : DEAD)) {
         way = 0

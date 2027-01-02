@@ -78,7 +78,13 @@ function awake(/** @type {boolean} */ reading, /** @type {boolean} */ disc) {
   wanted = String([reading, disc])
   void tell('awake', { reading, disc }).catch(console.error)
 }
-Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, version: hello.version, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full, returned: hello.returned, awake } })
+/** What makes it vibrate, if anything does. @type {import('../../src/vibration.js').Motor | null} */
+const motor = hello.motor ? {
+  strength: hello.motor === 'strength',
+  vibrate: (ms, strength) => void tell('vibrate', { ms, ...(strength === null ? {} : { strength }) }).catch(console.error),
+  off: (off) => void tell('backVibrates', { on: !off }).catch(console.error)
+} : null
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, version: hello.version, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full, returned: hello.returned, awake, motor } })
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
 // Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.
