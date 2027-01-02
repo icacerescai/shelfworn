@@ -881,6 +881,8 @@ const ja = {
   play: '再生',
   read: '読む',
   pause: '一時停止',
+  music_play: '音楽を再生',
+  music_pause: '音楽を一時停止',
 
   settings: '設定',
   set_close: '設定を閉じる',
