@@ -1,33 +1,23 @@
 // The person's comics folder: what is found in it, what is left out and said, and that nothing there is ever written.
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { after, before, test } from 'node:test'
+import { cp, mkdir, readdir, readFile, stat, utimes, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { before, test } from 'node:test'
 import sharp from 'sharp'
 import { createApp } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { scanFolder } from '../server/library/scan.mjs'
 import { folderSays } from '../server/library/comics/volume.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
+import { listening, tempRoot } from './fixtures/comics-kit.mjs'
 
-/** @type {string} */
-let root
+const { root, put } = await tempRoot('shelf')
+
 /** @type {Buffer} */
 let page
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), 'shelfworn-shelf-'))
   page = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e8e0cc' } }).jpeg().toBuffer()
 })
-after(() => rm(root, { recursive: true, force: true }))
-
-/** @param {string} path @param {Buffer | string} bytes */
-async function put(path, bytes) {
-  const to = join(root, path)
-  await mkdir(dirname(to), { recursive: true })
-  await writeFile(to, bytes)
-  return to
-}
 const says = (/** @type {string} */ manga) => /** @type {[string, Buffer]} */ (['ComicInfo.xml', Buffer.from(`<ComicInfo><Manga>${manga}</Manga></ComicInfo>`)])
 const book = (/** @type {string} */ path, /** @type {[string, Buffer][]} */ more = []) => put(path, zipOf([['1.jpg', page], ['2.jpg', page], ...more]))
 
@@ -245,15 +235,13 @@ test('a page is waited for while its volume is being unpacked, and dropped once 
     }
   }
   const app = createApp({ albums: [], cover: async () => null, tracks: () => [], audio: async () => null }, { comics, pageTimeout: 150 })
-  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(null)))
-  const at = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  const { base: at, close } = await listening(app)
   try {
     const got = await fetch(`${at}/api/comic/slow/0`)
     assert.deepEqual([got.status, Buffer.from(await got.arrayBuffer())], [200, page])
     await assert.rejects(fetch(`${at}/api/comic/stuck/0`), 'it was waited for with nothing going on')
   } finally {
-    app.close()
-    app.closeAllConnections()
+    close()
   }
 })
 

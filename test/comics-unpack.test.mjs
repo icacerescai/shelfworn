@@ -2,17 +2,15 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { closeSync, openSync, readSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
-import { bundleLibrary } from '../android/web/build.mjs'
 import { BUILT } from '../tools/build-libarchive-wasm.mjs'
+import { phoneBundle, tar, tarHead, unpacksOn } from './fixtures/comics-kit.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-unpack-'))
 // Its own folder for what is temporary: an open Shelfworn may have volumes in the real one.
@@ -30,22 +28,6 @@ test('the unpacker that is kept is the one its recipe makes', async () => {
 })
 
 const jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
-
-/** @param {string} name @param {number} size */
-function tarHead(name, size) {
-  const head = Buffer.alloc(512)
-  head.write(name)
-  head.write('0000644\0', 100)
-  head.write(`${size.toString(8).padStart(11, '0')}\0`, 124)
-  head.write('0', 156)
-  head.write('ustar\0', 257)
-  head.write('00', 263)
-  head.fill(' ', 148, 156)
-  head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148)
-  return head
-}
-/** @param {[string, Buffer][]} items */
-const tar = (items) => Buffer.concat([...items.flatMap(([name, data]) => [tarHead(name, data.length), data, Buffer.alloc((512 - (data.length % 512)) % 512)]), Buffer.alloc(1024)])
 
 /** A compressed volume large enough to be unpacked whole. Its pages are a picture with noise after it. @param {string} name */
 async function large(name, pages = 6, megabytes = 3) {
@@ -206,20 +188,8 @@ function folderInMemory() {
 
 test('on Android too', async () => {
   const outfile = join(root, 'phone.mjs')
-  await bundleLibrary(fileURLToPath(new URL('fixtures/comics-library.js', import.meta.url)), outfile)
-  /** @type {typeof import('./fixtures/comics-library.js')} */
-  const phone = await import(pathToFileURL(outfile).href)
-  const wasm = new Uint8Array(await readFile(new URL('../server/library/comics/vendor/shelfworn-archive.wasm', import.meta.url)))
-  phone.setWasmBinaryLoader(async () => wasm)
-  phone.setSyncFileReader((path, from, length) => {
-    const file = openSync(join(root, path), 'r')
-    try {
-      const bytes = Buffer.alloc(length)
-      return bytes.subarray(0, readSync(file, bytes, 0, length, from))
-    } finally {
-      closeSync(file)
-    }
-  })
+  const phone = await phoneBundle(outfile)
+  await unpacksOn(phone, root)
   phone.use({
     store: { get: async () => undefined, put: async () => {}, move: async () => {}, remove: async () => {} },
     music: {

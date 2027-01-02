@@ -1,9 +1,7 @@
 // Common reading-format contract: registry dispatch, CBZ and folder parity, and protected-file classification.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { after, before, test } from 'node:test'
+import { join } from 'node:path'
+import { before, test } from 'node:test'
 import { deflateRawSync, crc32 } from 'node:zlib'
 import sharp from 'sharp'
 import { ComicError, isProtectedError } from '../server/library/comics/common.mjs'
@@ -11,24 +9,15 @@ import { detectFormat, isKnownOtherPath, isSupportedPath, openSource } from '../
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openBook, openVolume } from '../server/library/comics/volume.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
+import { tempRoot } from './fixtures/comics-kit.mjs'
 
-/** @type {string} */
-let root
+const { root, put } = await tempRoot('formats')
+
 /** @type {Buffer} */
 let jpg
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), 'shelfworn-formats-'))
   jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#dfd7c5' } }).jpeg().toBuffer()
 })
-after(() => rm(root, { recursive: true, force: true }))
-
-/** @param {string} rel @param {Buffer | string} bytes */
-async function put(rel, bytes) {
-  const path = join(root, rel)
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, bytes)
-  return path
-}
 
 /** Builds a minimal encrypted ZIP entry to verify protected-file reporting. */
 function encryptedZip() {
