@@ -103,6 +103,29 @@ export function planFor(changed) {
   return { groups: GROUPS.filter((group) => groups.has(group)), parts: Object.keys(PARTS).filter((part) => parts.has(part)) }
 }
 
+/** A change being prepared for 0.5.4: leave the other checks for the full run after it is merged.
+ * Unknown, deleted, and new files take the full run. @param {string[]} changed @returns {Plan} */
+export function workingPlanFor(changed) {
+  if (!changed.length) return planFor([])
+  const parts = new Set()
+  const pages = checks().parts
+  for (const file of changed) {
+    if (/^docs\/|^(README|README\.es|SECURITY|CONTRIBUTING|AGENTS)\.md$|^test\/[^/]+\.test\.mjs$/.test(file)) continue
+    if (!existsSync(new URL(`../${file}`, import.meta.url))) return planFor([])
+    if (file === 'src/search-panel.js') {
+      parts.add('working-search')
+    } else if (/^src\/(main|stage|comics|layouts|quality)\.js$/.test(file)) {
+      parts.add('working-pc')
+      parts.add('working-phone')
+    } else if (/^tools\/.+\.(mjs|js|ps1)$/.test(file)) {
+      const reached = pages.filter(([, files]) => files.has(file)).map(([part]) => part)
+      if (!reached.length) return planFor([])
+      for (const part of reached) parts.add(part)
+    } else return planFor([])
+  }
+  return { groups: parts.size ? ['page'] : [], parts: [...parts] }
+}
+
 /** Where changes come together: main, and the branch of a version. */
 const TOGETHER = /^(main|icacerescai\/shelfworn-\d{3})$/
 
@@ -116,10 +139,12 @@ export const waits = (base, head) => !TOGETHER.test(base) || (base !== 'main' &&
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { BASE = 'main', HEAD = '', GITHUB_OUTPUT } = process.env
   const changed = process.argv.includes('--all') ? [] : readFileSync(0, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean)
-  const later = changed.length > 0 && waits(BASE, HEAD)
-  const { groups, parts } = later ? { groups: [], parts: [] } : planFor(changed)
+  const working = process.argv.includes('--working')
+  const later = !working && changed.length > 0 && waits(BASE, HEAD)
+  const { groups, parts } = working ? workingPlanFor(changed) : later ? { groups: [], parts: [] } : planFor(changed)
   console.log(`${changed.length ? `${changed.length} files changed` : 'Everything'}: ${groups.join(', ') || 'only what runs for every change'}`)
   if (parts.length) console.log(`Of the page: ${parts.join(', ')}`)
+  if (working) console.log(`Left for the full run: ${Object.keys(PARTS).filter((part) => !parts.includes(part)).join(', ') || 'nothing'}`)
   if (later) console.log(`NOT the rest: ${TOGETHER.test(HEAD) ? `the complete run is asked for once, with: gh workflow run check.yml --ref ${HEAD}` : `it is checked when it comes into a version, and this goes on top of ${BASE}`}`)
   if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, [...GROUPS.map((group) => `${group}=${groups.includes(group)}\n`), `parts=${JSON.stringify(parts)}\n`].join(''))
 }

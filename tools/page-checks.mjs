@@ -171,6 +171,15 @@ export const PARTS = {
   ]
 }
 
+// On a change to the shared engine, follow one disc and one comic on each screen: the shelf, play, menu and reading.
+// The full parts above remain unchanged and are run when the version changes and before main.
+export const WORKING = {
+  'working-pc': ['node tools/comics/walk.mjs pc comic'],
+  'working-phone': ['node tools/comics/walk.mjs phone comic'],
+  // Search on both screens, including the covers of what is found.
+  'working-search': ['node tools/search-flow.mjs', 'node tools/search-covers.mjs --shots shots/search-covers']
+}
+
 /**
  * Runs one check. One that failed after GitHub's machine had no room to bring something of the page (browser.mjs) says nothing of the
  * page: it is run again whole, once, and it is said. Any other failure is one at once.
@@ -189,8 +198,9 @@ export function check(command, run = (program, args) => spawnSync(program, args,
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const part = process.argv[2] ?? ''
-  if (!Object.hasOwn(PARTS, part)) throw new Error(`no part is called '${part}': there are ${Object.keys(PARTS).join(', ')}`)
-  for (const command of PARTS[part]) {
+  const commands = PARTS[part] ?? WORKING[/** @type {keyof typeof WORKING} */ (part)]
+  if (!commands) throw new Error(`no part is called '${part}': there are ${[...Object.keys(PARTS), ...Object.keys(WORKING)].join(', ')}`)
+  for (const command of commands) {
     console.log(`::group::${command}`)
     const from = performance.now()
     const status = check(command)

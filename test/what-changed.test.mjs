@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { PARTS } from '../tools/page-checks.mjs'
-import { GROUPS, planFor, waits } from '../tools/what-changed.mjs'
+import { PARTS, WORKING } from '../tools/page-checks.mjs'
+import { GROUPS, planFor, waits, workingPlanFor } from '../tools/what-changed.mjs'
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const groupsFor = (/** @type {string[]} */ files) => planFor(files).groups
+
+test('a change being prepared runs its page checks, and unknown files run everything', () => {
+  assert.deepEqual(workingPlanFor(['src/search-panel.js']), { groups: ['page'], parts: ['working-search'] })
+  assert.deepEqual(workingPlanFor(['src/main.js']), { groups: ['page'], parts: ['working-pc', 'working-phone'] })
+  assert.deepEqual(workingPlanFor(['src/search-panel.js', 'src/main.js']), { groups: ['page'], parts: ['working-search', 'working-pc', 'working-phone'] })
+  assert.deepEqual(workingPlanFor(['test/search.test.mjs']), { groups: [], parts: [] })
+  assert.deepEqual(workingPlanFor(['tools/comics/kept.mjs']), { groups: ['page'], parts: ['memory'] })
+  for (const file of ['package.json', 'src/menu.js', 'src/not-a-file.js', 'tools/not-a-file.mjs', 'public/style.css']) {
+    assert.deepEqual(workingPlanFor([file]), { groups: GROUPS, parts: Object.keys(PARTS) }, file)
+  }
+  assert.deepEqual(workingPlanFor([]), { groups: GROUPS, parts: Object.keys(PARTS) })
+  const full = Object.values(PARTS).flat().map((command) => command.split(' ').slice(0, 2).join(' '))
+  for (const command of Object.values(WORKING).flat()) assert.ok(full.includes(command.split(' ').slice(0, 2).join(' ')), command)
+})
 
 test('a change runs what it can break', () => {
   assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'CONTRIBUTING.md', 'test/hud.test.mjs', 'updates/latest.json']), [])

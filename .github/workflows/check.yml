@@ -1,23 +1,23 @@
 name: checks
 
-# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, for a version's tag,
-# where installer.yml asks for it, and once on the branch of a version, when somebody asks for it:
+# Requests into 0.5.4 run the checks selected by tools/what-changed.mjs. The whole run follows a push to 0.5.4,
+# every request into main, every push to main, and a version's tag through installer.yml. It can also be asked for:
 #
 #   gh workflow run check.yml --ref icacerescai/shelfworn-053
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, icacerescai/shelfworn-054]
   workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-# Only the last state counts, but on main every one.
+# Only the last request or version-branch push counts, but on main every push.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref == 'refs/heads/icacerescai/shelfworn-054' }}
 
 jobs:
   plan:
@@ -39,9 +39,9 @@ jobs:
         shell: bash
         env: { BASE: '${{ github.base_ref }}', HEAD: '${{ github.head_ref }}' }
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$BASE" = icacerescai/shelfworn-054 ]; then
             git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
-            node tools/what-changed.mjs < "$RUNNER_TEMP/changed"
+            node tools/what-changed.mjs --working < "$RUNNER_TEMP/changed"
           else
             node tools/what-changed.mjs --all
           fi | tee -a "$GITHUB_STEP_SUMMARY"
@@ -103,7 +103,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/drawn
-        if: contains(fromJSON('["away", "rule", "rule-phone", "settings", "bar", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
+        if: contains(fromJSON('["away", "rule", "rule-phone", "settings", "bar", "shelves", "folders", "shuffle", "reading", "memory", "asleep", "working-pc", "working-phone"]'), matrix.part)
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
