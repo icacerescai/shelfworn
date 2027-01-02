@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { VIEWS } from '../../src/views/index.js'
-import { openApp, settled, wait } from './app.mjs'
+import { checks, openApp, settled, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 import { addFolder } from '../folders.mjs'
 
@@ -16,18 +16,7 @@ const on = (/** @type {string} */ what) => !asked.length || asked.includes(what)
 const shots = join(process.cwd(), 'shots', 'few')
 await mkdir(shots, { recursive: true })
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-few-'))
-let bad = 0
-/** Each is told by itself: one that fails does not hide the next. @param {string} what @param {() => Promise<unknown>} act */
-async function check(what, act) {
-  const began = performance.now()
-  try {
-    await act()
-    console.log(`  ok  ${what} (${Math.round(performance.now() - began)} ms)`)
-  } catch (error) {
-    bad++
-    console.log(`  BAD ${what}: ${error instanceof Error ? error.message : error}`)
-  }
-}
+const { check, done } = checks()
 /** A folder with so many volumes of one series. @param {number} n */
 async function folderOf(n) {
   const to = join(root, `${n}`, 'Comics', 'Bolt and Biscuit')
@@ -146,5 +135,4 @@ try {
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
-console.log(bad ? `${bad} bad` : 'all well')
-process.exit(bad ? 1 : 0)
+done()

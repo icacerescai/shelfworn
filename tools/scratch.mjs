@@ -3,7 +3,7 @@
 //
 //   node tools/scratch.mjs [--gpu]
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -140,6 +140,5 @@ try {
   ok('and no key brings the open case closer')
 } finally {
   await close()
-  await rm(folder, { recursive: true, force: true })
 }
 process.exit()

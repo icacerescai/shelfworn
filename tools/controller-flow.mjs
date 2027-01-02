@@ -5,16 +5,11 @@ import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { plugPad, pulsePad, readPad, unplugPad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-controller-'))
 const path = join(dir, 'track.wav')
-const rate = 8000, count = rate * 90
-const wave = Buffer.alloc(44 + count * 2)
-wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
-wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
-wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
-wave.write('data', 36); wave.writeUInt32LE(count * 2, 40)
-for (let i = 0; i < count; i++) wave.writeInt16LE(Math.round(400 * Math.sin(i * 0.2)), 44 + i * 2)
+const wave = wavFile(90, 800 / Math.PI, 8000, 400)
 await writeFile(path, wave)
 try {
   // One make: what changes with it, the names of the buttons, is looked at in tools/menu-controller.mjs.
@@ -25,13 +20,7 @@ try {
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
       await plugPad(page, `Vendor: ${vendor}`)
       const press = (/** @type {number} */ n) => pulsePad(page, 'button', n)
-      const stick = async (/** @type {number} */ axis, /** @type {number} */ value, /** @type {number} */ ms = 140) => {
-        if (ms === 140) return pulsePad(page, 'axis', axis, value)
-        await page.evaluate((i, v) => { /** @type {any} */ (window).fakePad.axes[i] = v }, axis, value)
-        await new Promise((resolve) => setTimeout(resolve, ms))
-        await page.evaluate((i) => { /** @type {any} */ (window).fakePad.axes[i] = 0 }, axis)
-        await new Promise((resolve) => setTimeout(resolve, 140))
-      }
+      const stick = (/** @type {number} */ axis, /** @type {number} */ value) => pulsePad(page, 'axis', axis, value)
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
       // Down to the row of Settings, in, along its list to the section of the looks, and to the case.

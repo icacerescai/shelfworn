@@ -57,7 +57,7 @@ test('a change to a check runs that check', () => {
   assert.deepEqual(planFor(['tools/browser.mjs']).parts, Object.keys(PARTS), 'what they share is part of each')
   assert.deepEqual(groupsFor(['tools/portable-corrupt.mjs']), ['upgrade'])
   assert.deepEqual(groupsFor(['tools/published.json']), ['upgrade', 'android'])
-  assert.deepEqual(groupsFor(['tools/shoot.mjs']), [], 'nobody runs it here')
+  assert.deepEqual(groupsFor(['tools/repeat.mjs']), [], 'nobody runs it here')
   // Every tool that a job names, whatever the job.
   for (const [path, of] of /** @type {const} */ ([['check', { site: 'site', program: 'program', upgrade: 'upgrade', portable: 'upgrade' }], ['android', { build: 'android', inside: 'android', native: 'android', walk: 'android', qa: 'android' }]])) {
     let job = ''

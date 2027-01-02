@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openProgram } from './app.mjs'
@@ -53,5 +53,4 @@ try {
 } finally {
   if (denied) spawnSync('icacls', [denied, '/remove:d', `${process.env.USERDOMAIN}\\${process.env.USERNAME}`])
   await instance?.close().catch(() => {})
-  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {})
 }

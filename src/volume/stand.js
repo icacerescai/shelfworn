@@ -47,9 +47,6 @@ export function standing(m, mix) {
   return { scale: [k, k, k], up: (tall / 2 - FOOT) * share(mix, (v) => TALLEST[v.id]?.stands ?? 0), turn }
 }
 
-/** True physical thickness in centimetres (kept for callers expecting the shelf spine thickness). @param {VolumeMetrics} m */
-export const thickInRow = (m) => m.thickness
-
 /**
  * Smoothly settles a volume's displayed thickness (cm) toward its real target thickness without a jump
  * when a previously unknown page count arrives. Returns true while still settling.

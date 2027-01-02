@@ -1,7 +1,7 @@
 // Another program on the same card, as an animated wallpaper is: a hidden browser of its own that
 // draws the whole of a 4K screen sixty times a second, always with the same work.
 import puppeteer from 'puppeteer-core'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { atPaceOf, CHROME, FAST_CARD, onlyHere } from './browser.mjs'
@@ -59,7 +59,6 @@ void main() {
     async close() {
       await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 4000))])
       browser.process()?.kill()
-      await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
     }
   }
 }

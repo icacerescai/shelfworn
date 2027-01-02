@@ -7,15 +7,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { wavFile } from './made.mjs'
 
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-motion-'))
 const path = join(dir, 'track.wav')
-const rate = 8000, count = rate * 300, wave = Buffer.alloc(44 + count * 2)
-wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
-wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
-wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
-wave.write('data', 36); wave.writeUInt32LE(count * 2, 40)
+const wave = wavFile(300, 0)
 await writeFile(path, wave)
 const collection = /** @type {any} */ ({ ...pretendCollection(12, { doubleEvery: 4, art: true }), audio: async () => ({ path, size: wave.length, type: 'audio/wav', missing: null }) })
 const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })

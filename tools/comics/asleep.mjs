@@ -16,7 +16,7 @@ import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 import { startComics } from './start.mjs'
-import { addFolder, SEE } from '../folders.mjs'
+import { addFolder, tapFolder } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
 /** How many volumes there were, and how many there are at the next start. */
@@ -208,11 +208,7 @@ let starts = 0
 try {
   stuck.step('the first start, to compare with')
   await page.goto(`http://127.0.0.1:${it.port}/`)
-  await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
-  await page.waitForSelector('#choose:enabled')
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
   // Android's window is another one, and the page is told of the folder when the person comes back from it.
@@ -363,6 +359,5 @@ try {
 } finally {
   await stuck.end()
   await it.close()
-  await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
 process.exit()

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
 import { addFolder } from '../folders.mjs'
 
@@ -28,9 +28,7 @@ const BOOKS = {
   Words: { chapters: [words(90)], pictures: 0 }
 }
 for (const [title, { chapters, pictures, right }] of Object.entries(BOOKS)) {
-  await writeFile(join(root, `${title}.epub`), zipOf([
-    entry('mimetype', 'application/epub+zip'),
-    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  await writeFile(join(root, `${title}.epub`), bookOf([
     entry('book.opf', `<package><metadata><title>${title}</title><language>en</language></metadata><manifest>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine${right ? ' page-progression-direction="rtl"' : ''}>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`),
     ...chapters.map((body, i) => entry(`c${i}.xhtml`, `<html><body>${body}</body></html>`)),
     ...Array.from({ length: pictures }, (_, i) => entry(`p${i}.png`, png))

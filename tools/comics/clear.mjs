@@ -3,12 +3,12 @@
 // over it: that is the black strips, seen with `tools/android-qa.mjs --part bars`.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { zipOf } from '../reader/zip.mjs'
+import { bookOf, zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
 import { addFolder } from '../folders.mjs'
 
@@ -19,9 +19,7 @@ const COVERS = fileURLToPath(new URL('../../web/discs/covers/', import.meta.url)
 const cover = await readFile(join(COVERS, (await readdir(COVERS))[0]))
 await mkdir(join(root, 'Comics')) // where nobody asks which way it is read
 await writeFile(join(root, 'Comics', 'Drawn.cbz'), zipOf(['1.webp', '2.webp', '3.webp', '4.webp'].map((name) => entry(name, cover))))
-await writeFile(join(root, 'Written.epub'), zipOf([
-  entry('mimetype', 'application/epub+zip'),
-  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+await writeFile(join(root, 'Written.epub'), bookOf([
   entry('book.opf', '<package><metadata><title>Written</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>'),
   entry('one.xhtml', `<html><body>${'<p>Written for this, and long enough to go over the end of a line.</p>'.repeat(80)}</body></html>`)
 ]))
@@ -87,6 +85,5 @@ try {
   assert.deepEqual(app.wrong, [])
 } finally {
   await app.close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 process.exit()

@@ -5,7 +5,7 @@
 //
 //   node tools/spine-art.mjs [--gpu | --card integrated] [--shots <folder>]
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -116,6 +116,5 @@ try {
   console.log('ok: on the case too, in both looks')
 } finally {
   await close()
-  await rm(root, { recursive: true, force: true }).catch(() => {})
 }
 process.exit()

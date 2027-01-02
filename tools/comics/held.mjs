@@ -10,13 +10,12 @@ import process from 'node:process'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openDevice } from '../android-page.mjs'
-import { openPhone } from '../made-phone.mjs'
+import { openPhone, wait } from '../made-phone.mjs'
 
 const { values } = parseArgs({ options: {
   seed: { type: 'string', default: '1' }, runs: { type: 'string', default: '40' }, serial: { type: 'string' }, app: { type: 'string', default: 'dev.shelfworn.app.trial' }, page: { type: 'string' },
   scale: { type: 'string', default: '1' }, level: { type: 'string' }, discs: { type: 'string', default: '57' }, slow: { type: 'string' }, only: { type: 'string' }, stay: { type: 'boolean' }, again: { type: 'boolean' }, lying: { type: 'boolean' }
 } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Always the same numbers from the same seed. @param {number} seed */
 function dice(seed) {

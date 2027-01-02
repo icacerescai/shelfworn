@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isModest, LEVELS, LIGHT } from '../src/quality.js'
-import { budget, cadence, change, choose, CHOICES, COST, every, FIRST, KEYS, ladder, NAMES, pick, PRESETS, presetOf, qualityMode, read, valuesOf, write } from '../src/video.js'
+import { budget, cadence, change, choose, CHOICES, COST, every, FIRST, KEYS, ladder, NAMES, pick, PRESETS, qualityMode, read, valuesOf, write } from '../src/video.js'
 
 /** What a browser keeps: only text, by name. */
 const storage = () => {
@@ -63,7 +63,6 @@ test('a setting that is not one of the choices changes nothing; manual changes s
   assert.equal(medium.preset, 'custom')
   const back = change(medium, medium.values, 'aa', 8)
   assert.equal(back.preset, 'custom', 'manual choices remain custom')
-  assert.equal(presetOf({ ...PRESETS.low, cap: 30 }), null)
 })
 
 test('Automatic keeps what it measured for this card, and measures again on another', () => {

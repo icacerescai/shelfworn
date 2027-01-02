@@ -12,14 +12,13 @@ import { copyFile, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writ
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { openProgram } from './app.mjs'
+import { openProgram, wait } from './app.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { writeFolder } from './folders.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { beside: { type: 'string', default: 'dist/win-unpacked/Shelfworn.exe' } } })
 const built = positionals[0] ?? 'dist/Shelfworn-Portable.exe'
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-portable-'))
 const [stick, local] = [join(dir, 'stick'), join(dir, 'local')]
 await mkdir(join(stick, 'Music'), { recursive: true })

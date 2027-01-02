@@ -8,12 +8,11 @@
 // over all of it again, looking for what is not let go of. It fails when something goes over its limit.
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
-import { openApp } from './comics/app.mjs'
+import { openApp, wait } from './comics/app.mjs'
 import { countCard, watchProcesses } from './processes.mjs'
 import { addFolder } from './folders.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, comics: { type: 'string' }, slow: { type: 'string', default: '4' }, rounds: { type: 'string', default: '12' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** @type {string[]} */
 const bad = []
 

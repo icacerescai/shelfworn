@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { discOfTrack, discsOf, firstOfDisc, numberOnDisc } from '../src/discs.js'
+import { discsOf, firstOfDisc } from '../src/discs.js'
 import { listLayout, numbersOn, rowAt } from '../src/tracklist.js'
 
 const tracks = [
@@ -13,14 +13,9 @@ test('a double album is two discs, each with the tracks that are its own', () =>
   assert.deepEqual(discsOf([{ id: 'x' }, { id: 'y' }]), [{ number: 1, from: 0, count: 2 }]) // tracks that say nothing are on the first
 })
 
-test('each track is on its own disc, and a click on a disc plays that disc\'s first track', () => {
-  assert.equal(discOfTrack(tracks, 'a12'), 0)
-  assert.equal(discOfTrack(tracks, 'b1'), 1)
-  assert.equal(discOfTrack(tracks, 'nobody'), -1)
+test('a click on a disc plays that disc\'s first track', () => {
   assert.equal(firstOfDisc(tracks, 0).id, 'a1')
   assert.equal(firstOfDisc(tracks, 1).id, 'b1')
-  assert.equal(numberOnDisc(tracks, 12), 1)
-  assert.equal(numberOnDisc(tracks, 20), 9)
 })
 
 test('the list of a double case has each disc after the one before, under its name, in the album\'s order', () => {

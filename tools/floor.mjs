@@ -6,13 +6,12 @@
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
-import { openPhone } from './made-phone.mjs'
+import { openPhone, wait } from './made-phone.mjs'
 import { plugPad, pulsePad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
-import { SEE } from './folders.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ROW = 7
 /** How far from the hand the case it took may be, as a part of the way they went. */
 const ASIDE = 0.14
@@ -102,10 +101,7 @@ async function telephone() {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then nothing is thrown
   try {
     await page.goto(`http://127.0.0.1:${port}/`)
-    await page.waitForSelector('#music[open]')
-    await page.tap('#choose')
-    await page.waitForSelector(SEE, { timeout: 90000 })
-    await page.tap('#done')
+    await tapFolder(page)
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
     const cdp = await page.createCDPSession()
     const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, x = 0, y = 0, /** @type {number | undefined} */ timestamp = undefined) => cdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: type === 'touchEnd' ? [] : [{ id: 0, x, y }] })

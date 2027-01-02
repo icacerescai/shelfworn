@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { plugPad } from './pad.mjs'
 
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const LINES = Array.from({ length: 12 }, (_, i) => `A line made up for this, number ${i}`)
@@ -17,10 +18,8 @@ try {
     w.seeks = []
     w.cds.player.seek = async (/** @type {number} */ at) => void w.seeks.push(at)
     w.cds.player.position = () => ({ at: 4, of: 200 })
-    w.fakePad = { id: 'Wireless Controller (Vendor: 054c)', connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [w.fakePad] })
-    const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
   })
+  await plugPad(page, 'Wireless Controller (Vendor: 054c)')
   const press = async (/** @type {number} */ n) => {
     await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = true }, n); await wait(120)
     await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = false }, n); await wait(120)

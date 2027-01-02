@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import puppeteer from 'puppeteer-core'
 import { waitFromOutside } from './browser.mjs'
 
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Opens it, and gives its page. `launched`: the file only opens the program and goes, as the portable's does.

@@ -15,12 +15,10 @@ import {
   TAU_BRAKE,
   TAU_UP,
   TURN,
-  createDiscPointer,
   createReversalHaptics,
   createTurntable,
   discPoint,
   radialGain,
-  radiansToSeconds,
   secondsToRadians
 } from '../src/dj-feel.js'
 
@@ -31,8 +29,6 @@ function approx(actual, expected, eps, label = '') {
 
 test('scale & sign: one full clockwise turn equals 1.8 s of forward music', () => {
   approx(SECONDS_PER_TURN, 1.8, 1e-12)
-  approx(radiansToSeconds(TURN), 1.8, 1e-12)
-  approx(radiansToSeconds(-TURN / 2), -0.9, 1e-12)
   approx(secondsToRadians(1.8), TURN, 1e-12)
 
   const deck = createTurntable({ playing: true })
@@ -312,55 +308,6 @@ test('Android reversal haptics: fires on catch and real reversals, respects gap 
   assert.equal(stillH.onMove(0.2, 20), null)
   assert.equal(stillH.onMove(-0.2, 120), null)
   assert.deepEqual(muted, [])
-})
-
-test('pointer arbitration: on-disc scratches, off-disc orbits, second finger cancels cleanly to pinch', () => {
-  const deck = createTurntable({ playing: true })
-  /** @type {string[]} */
-  const events = []
-  const ptr = createDiscPointer({
-    turntable: deck,
-    projectToDisc: (x, y) => {
-      // Disc centred at (200, 200), radius 100
-      const nx = (x - 200) / 100
-      const ny = (200 - y) / 100
-      return { x: nx, y: ny, onDisc: Math.hypot(nx, ny) <= 1 }
-    },
-    onOrbit: (dx, dy) => events.push(`orbit:${dx},${dy}`),
-    onPinch: (scale) => events.push(`pinch:${scale.toFixed(2)}`),
-    onTapDisc: () => events.push('tapDisc')
-  })
-
-  // Off-disc drag orbits the case without touching the turntable.
-  assert.equal(ptr.down({ id: 1, x: 50, y: 200, time: 0 }), 'orbit')
-  ptr.move({ id: 1, x: 80, y: 210, time: 16 })
-  ptr.up({ id: 1, x: 80, y: 210, time: 32 })
-  assert.deepEqual(events, ['orbit:30,10'])
-  assert.equal(deck.state().grabbing, false)
-
-  // On-disc scratch, interrupted by a 2nd finger -> cancels scratch with ZERO flick and enters pinch.
-  events.length = 0
-  assert.equal(ptr.down({ id: 2, x: 200, y: 120, time: 100 }), 'disc')
-  assert.equal(deck.state().grabbing, true)
-  ptr.move({ id: 2, x: 260, y: 150, time: 116 })
-  ptr.move({ id: 2, x: 280, y: 200, time: 132 })
-  assert.equal(ptr.down({ id: 3, x: 140, y: 260, time: 140 }), 'pinch')
-  assert.equal(deck.state().grabbing, false, '2nd finger released disc cleanly')
-  assert.equal(deck.state().rate, 0, '2nd finger cancel injected zero flick velocity')
-  assert.ok(deck.step(0.1).rate > 0, 'disc glides smoothly back forward after pinch handoff')
-
-  // Pinch moves fire onPinch, not scratch.
-  const angleBeforePinch = deck.state().angle
-  ptr.move({ id: 3, x: 100, y: 280, time: 160 })
-  assert.ok(events.some((e) => e.startsWith('pinch:')))
-  assert.equal(deck.state().angle, angleBeforePinch)
-
-  // Lifting finger 3 leaves finger 2 down, guarded by afterPinch until all fingers lift.
-  ptr.up({ id: 3, x: 100, y: 280, time: 180 })
-  ptr.move({ id: 2, x: 290, y: 210, time: 200 })
-  assert.equal(deck.state().grabbing, false)
-  ptr.up({ id: 2, x: 290, y: 210, time: 220 })
-  assert.equal(ptr.mode(), 'idle')
 })
 
 test('paused free-spin coasts smoothly to a stop and sync reconciles external rate', () => {

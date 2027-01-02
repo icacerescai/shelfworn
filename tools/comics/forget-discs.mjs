@@ -4,7 +4,7 @@
 //
 //   node tools/comics/forget-discs.mjs [pc|phone]
 import assert from 'node:assert/strict'
-import { mkdtemp, rename, rm } from 'node:fs/promises'
+import { mkdtemp, rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addFolder } from '../folders.mjs'
@@ -100,6 +100,5 @@ for (const where of ['pc', 'phone'].filter((one) => !only || one === only)) {
   } finally {
     if (moved) await move(`${moved}-unplugged`, moved).catch(() => {})
     await it.close()
-    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
 }

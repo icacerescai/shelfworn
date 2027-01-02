@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { openProgram } from './app.mjs'
 import { flacFile, JPEG } from './made.mjs'
+import { plugPad } from './pad.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'only on the disposable GitHub Actions runner')
 assert.ok(process.env.LOCALAPPDATA && process.env.RUNNER_TEMP)
@@ -84,13 +85,8 @@ try {
     assert.match(await page.$eval('#lookup-consent-title', (e) => e.textContent ?? ''), /internet/i)
     await page.screenshot({ path: join(shots, 'espanol.png') })
     await (await page.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
-    await page.evaluate(() => {
-      const w = /** @type {any} */ (window)
-      w.fakePad = { id: 'Vendor: 054c', index: 0, connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [w.fakePad] })
-      const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
-      document.getElementById('lookup-no')?.focus()
-    })
+    await plugPad(page, 'Vendor: 054c')
+    await page.focus('#lookup-no')
     const press = async (/** @type {number} */ button) => {
       await page.evaluate((n) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = true }, button)
       await new Promise((resolve) => setTimeout(resolve, 150))

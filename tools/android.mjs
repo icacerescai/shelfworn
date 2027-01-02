@@ -7,11 +7,10 @@ import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
-import { FOLDER, openPhone } from './made-phone.mjs'
-import { SEE } from './folders.mjs'
+import { FOLDER, openPhone, wait } from './made-phone.mjs'
+import { tapFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, discs: { type: 'string', default: '40' } } })
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { page, phone, port, lookups, wrong, tellPage, close } = await openPhone({ gpu: values.gpu, discs: Number(values.discs) })
 
@@ -78,9 +77,7 @@ try {
   assert.equal(phone.heard.at(-1), 'leave')
   ok('the first time it asks for a folder, with lookups off, and Back leaves')
 
-  await page.tap('#choose')
-  await page.waitForSelector(SEE, { timeout: 90000 })
-  await page.tap('#done')
+  await tapFolder(page)
   await shown()
   assert.deepEqual(phone.kept, [FOLDER])
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length), Number(values.discs))

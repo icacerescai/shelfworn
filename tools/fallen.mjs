@@ -4,20 +4,19 @@
 //
 //   node tools/fallen.mjs [path to Shelfworn.exe]
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
-import { openProgram } from './app.mjs'
+import { openProgram, wait } from './app.mjs'
 import { waitFromOutside } from './browser.mjs'
 import { makeComics } from './comics/made.mjs'
 import { flacFile, JPEG } from './made.mjs'
 
 const program = process.argv[2]
-const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms))
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-fallen-'))
 const data = join(dir, 'data')
@@ -159,6 +158,5 @@ try {
   // Its own way out asks the page, which may be gone.
   await Promise.race([it.close().catch(() => {}), wait(5000)])
   it.child.kill()
-  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {})
 }
 process.exit()
