@@ -92,7 +92,8 @@ export const SECTIONS = [
     { rows: [
       { kind: 'switch', id: 'full', name: word('menu_full'), value: ({ now }) => now.full, set: ({ page }) => page.act.full(), shown: ({ now }) => now.canFill },
       { kind: 'switch', id: 'awake', name: word('set_awake'), value: ({ now }) => Boolean(now.awake), set: ({ page }, on) => page.awake?.(on), shown: ({ page }) => Boolean(page.awake) },
-      { kind: 'switch', id: 'guides', name: word('menu_guides'), value: ({ now }) => now.guides, set: ({ page }) => page.act.guides() }
+      { kind: 'switch', id: 'guides', name: word('menu_guides'), value: ({ now }) => now.guides, set: ({ page }) => page.act.guides() },
+      { kind: 'switch', id: 'zoomViews', name: word('set_zoom_views'), hint: (at) => word(at.pad ? 'set_zoom_views_pad' : at.fingers ? 'set_zoom_views_touch' : 'set_zoom_views_mouse')(at), value: ({ now }) => Boolean(now.zoomViews), set: ({ page }, on) => page.zoomViews?.(on) }
     ] },
     { rows: [
       {
@@ -103,11 +104,16 @@ export const SECTIONS = [
       { kind: 'page', id: 'fine', name: word('menu_fine_video'), rows: video }
     ] }
   ] },
-  { id: 'sound', icon: 'loud', groups: [{ rows: [
-    { kind: 'switch', id: 'touches', name: word('menu_touches'), hint: word('menu_touches_sub'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
-    { kind: 'switch', id: 'opening', name: word('menu_opening'), value: ({ now }) => now.opening !== false, set: ({ page }, on) => page.openingSound?.(on), off: ({ now }) => !now.touches, shown: ({ page }) => Boolean(page.openingSound) },
-    { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
-  ] }] },
+  { id: 'sound', icon: 'loud', groups: [
+    { rows: [
+      { kind: 'switch', id: 'touches', name: word('menu_touches'), hint: word('menu_touches_sub'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
+      { kind: 'switch', id: 'opening', name: word('menu_opening'), value: ({ now }) => now.opening !== false, set: ({ page }, on) => page.openingSound?.(on), off: ({ now }) => !now.touches, shown: ({ page }) => Boolean(page.openingSound) },
+      { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
+    ] },
+    { rows: [
+      { kind: 'slider', id: 'vibration', step: 0.05, name: word('set_vibration'), value: ({ now }) => now.vibration ?? 0, set: ({ page }, level) => page.vibration?.(level), says: ({ now, words }) => (now.vibration ? pct(now.vibration, now.language) : words.video_off), shown: ({ now }) => now.vibration !== undefined }
+    ] }
+  ] },
   { id: 'reading', icon: 'book', groups: [
     { rows: [
       { kind: 'choice', id: 'side', name: word('set_side'), hint: word('set_side_hint'), options: SIDES, says: (at, to) => word(`side_${to}`)(at), value: ({ now }) => now.side ?? 'auto', set: ({ page }, to) => page.side?.(sideFrom(to)), shown: has('comics', 'books') }

@@ -217,11 +217,7 @@ try {
   await until(() => phone.reached, 'the app knows that the disc can be reached')
   // Whatever the system this runs on asks for: with less motion there is no tick.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
-  await page.evaluate(() => {
-    const w = /** @type {any} */ (window)
-    w.ticks = []
-    navigator.vibrate = (/** @type {any} */ ms) => Boolean(w.ticks.push(ms))
-  })
+  phone.felt = []
   const { round, beside } = await aroundDisc(page)
   const before = await discNow(page)
   const sum = () => phone.turns.reduce((a, b) => a + b, 0)
@@ -237,7 +233,7 @@ try {
     await drawn()
   }
   await until(() => Math.abs(sum() - 0.9) < 0.04, 'and half a turn back is half of it')
-  assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).ticks), [8], 'the finger feels once that it turned back')
+  assert.deepEqual(phone.felt, [{ ms: 8 }], 'the finger feels once that it turned back')
   const turned = await discNow(page)
   assert.ok(turned.scratching && turned.yaw === before.yaw, JSON.stringify(turned))
   assert.ok(Math.cos(turned.spin - before.spin) < -0.9 || Math.abs(turned.at - before.at) > 0.5, 'the picture does not follow')

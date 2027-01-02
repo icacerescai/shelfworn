@@ -19,6 +19,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
 import android.util.Base64
 import android.view.HapticFeedbackConstants
@@ -143,7 +145,7 @@ class MainActivity : ComponentActivity() {
         }
         setupWebView()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); emit(JSONObject().put("event", "back")) }
+            override fun handleOnBackPressed() { if (backVibrates) web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); emit(JSONObject().put("event", "back")) }
         })
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         future.addListener({
@@ -435,7 +437,7 @@ class MainActivity : ComponentActivity() {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
-                    .put("now", now()).put("volume", volume()).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
+                    .put("now", now()).put("volume", volume()).put("night", night()).put("full", if (fills) full() else JSONObject.NULL).put("motor", motorOf(motor.hasVibrator(), motor.hasAmplitudeControl()) ?: JSONObject.NULL).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else files.firstPlace())
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
@@ -457,6 +459,8 @@ class MainActivity : ComponentActivity() {
                 "theme" -> { choose(data.getString("theme")); reply(proxy, id, JSONObject()) }
                 "full" -> { require(fills); fill(data.getBoolean("on")); reply(proxy, id, JSONObject()) }
                 "awake" -> { awake(data.getBoolean("reading"), data.getBoolean("disc")); reply(proxy, id, JSONObject()) }
+                "vibrate" -> { vibrate(data.getInt("ms"), if (data.has("strength")) data.getInt("strength") else null); reply(proxy, id, JSONObject()) }
+                "backVibrates" -> { backVibrates = data.getBoolean("on"); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
                 "update" -> { val u = updates; if (u == null) fail(proxy, id, "bad") else u.ask(data.getString("what")) { reply(proxy, id, it) } }
                 "usage" -> if (!usage.there) fail(proxy, id, "bad") else when (data.getString("what")) {
@@ -481,6 +485,16 @@ class MainActivity : ComponentActivity() {
             return
         } catch (_: ActivityNotFoundException) { pickerReply = null }
         reply(proxy, id, JSONObject().put("path", JSONObject.NULL).put("picker", false))
+    }
+    @Suppress("DEPRECATION") // The one that came after it, in Android 12, gives this same one.
+    private val motor by lazy { getSystemService(VIBRATOR_SERVICE) as Vibrator }
+    /** Whether the Back button is felt: not when the person has the vibration off. */
+    private var backVibrates = true
+    /** As a WebView does it, which is how it was before the page could say how strong: not with the telephone in silence. */
+    private fun vibrate(ms: Int, strength: Int?) {
+        require(ms in 1..100 && (strength == null || strength in 1..255))
+        if ((getSystemService(AUDIO_SERVICE) as AudioManager).ringerMode == AudioManager.RINGER_MODE_SILENT) return
+        motor.vibrate(VibrationEffect.createOneShot(ms.toLong(), strength ?: VibrationEffect.DEFAULT_AMPLITUDE))
     }
     private fun player(): MediaController = controller ?: throw IllegalStateException("player not ready")
     private fun formats(): JSONArray {
@@ -591,6 +605,9 @@ class MainActivity : ComponentActivity() {
 
 /** Milliseconds that the bars stay in full screen, after a swipe that brings them. */
 private const val BARS_STAY = 3000L
+
+/** What the page is told of what makes it vibrate: whether it can be told how strong, or only how long; null without one. */
+internal fun motorOf(there: Boolean, amplitude: Boolean): String? = if (!there) null else if (amplitude) "strength" else "length"
 
 /** Whether what answers for a folder is a picker. Android TV has stand-ins that only say there is no app for it. */
 internal fun isPicker(found: String?): Boolean = found != null && !found.endsWith(".frameworkpackagestubs")

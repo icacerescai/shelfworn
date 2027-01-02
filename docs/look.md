@@ -137,7 +137,8 @@ One rule frames every view, from the shape and size of the window and the button
 
 ## What zooms
 
-- **The shelf does not.** No wheel, pinch, key, button of a controller or setting brings a view closer or farther.
+- **The shelf does not, unless it is asked for.** No wheel, pinch, key or button of a controller brings a view closer or farther, until *Zoom in every view* is turned on in Settings, Appearance. It is off for everybody to begin with.
+- With it on, a view is brought closer or farther from its framing with two fingers, `Ctrl` and the wheel, + and −, or the right stick to the sides. Nothing of it is kept: an empty spot pressed twice, Back, another view, or something taken out and put back gives the view its framing again.
 - What is looked at closely is taken in the hand: a closed disc case, comic or book is brought closer there, and turned. An open disc case stays as it is.
 - The page of a comic, a manga, a book or a PDF is zoomed as it is read: on a telephone small letters cannot be read without it.
 

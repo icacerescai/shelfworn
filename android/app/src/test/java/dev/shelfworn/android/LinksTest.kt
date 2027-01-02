@@ -13,6 +13,11 @@ class LinksTest {
         assertFalse(isPicker("com.android.tv.frameworkpackagestubs"))
         assertFalse(isPicker(null))
     }
+    @Test fun thePageIsToldWhatTheMotorCanDo() {
+        assertEquals("strength", motorOf(there = true, amplitude = true))
+        assertEquals("length", motorOf(there = true, amplitude = false))
+        assertNull(motorOf(there = false, amplitude = false))
+    }
     @Test fun opensOnlyThePagesOfHelpAndReports() {
         assertTrue(opensOutside("https://github.com/icacerescai/shelfworn"))
         assertTrue(opensOutside("https://shelfworn.dev/discord"))

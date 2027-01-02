@@ -15,7 +15,7 @@ const SPIN_UP = 0.25
  * @param {{
  *   open: () => (import('./stage.js').Placed & { album: string }) | null,
  *   project: Awaited<ReturnType<typeof import('./stage.js').createStage>>['roundDisc'],
- *   wake: () => void, restful: () => boolean, tap: () => void, grabbed?: () => void,
+ *   wake: () => void, restful: () => boolean, tap: () => void, grabbed?: () => void, feel?: (ms: number) => void,
  *   fingers: ReturnType<typeof import('./touch-gestures.js').createTouchGestures>
  * }} hooks
  */
@@ -94,7 +94,7 @@ export function bindScratch(canvas, player, now, hooks) {
       if (hit) {
         const { haptic } = table.move(hit)
         // A finger feels where it turned back, as a record catches under it.
-        if (haptic && e.pointerType === 'touch' && !hooks.restful()) navigator.vibrate?.(HAPTIC_REVERSE_MS)
+        if (haptic && e.pointerType === 'touch' && !hooks.restful()) (hooks.feel ?? ((ms) => navigator.vibrate?.(ms)))(HAPTIC_REVERSE_MS)
       }
       hooks.wake()
     }, true)

@@ -28,6 +28,7 @@ export const OWN = {
     remote_menu: 'Hold OK',
     remote_menu_does: 'Open the menu',
     // Where there is no finger there is a remote.
+    set_zoom_views_mouse: 'With the right stick of a controller, to the sides. Go back, and it is as before.',
     tutorial_browse_pointer: 'Press ← →',
     tutorial_open_pointer: 'Press OK, and again to open it',
     tutorial_play_pointer: 'Pick a track with ↑ ↓ and press OK',
@@ -58,6 +59,7 @@ export const OWN = {
     remote_tracks_does: 'Elegir un tema',
     remote_menu: 'Mantener OK',
     remote_menu_does: 'Abrir el menú',
+    set_zoom_views_mouse: 'Con la palanca derecha de un control, hacia los lados. Al volver, queda como estaba.',
     tutorial_browse_pointer: 'Presiona ← →',
     tutorial_open_pointer: 'Presiona OK, y otra vez para abrirla',
     tutorial_play_pointer: 'Elige un tema con ↑ ↓ y presiona OK',
@@ -88,6 +90,7 @@ export const OWN = {
     remote_tracks_does: '曲を選ぶ',
     remote_menu: '決定ボタンを長押し',
     remote_menu_does: 'メニューを開く',
+    set_zoom_views_mouse: 'コントローラーの右スティックを左右に倒します。戻る操作をすると、元の大きさに戻ります。',
     tutorial_browse_pointer: '← → で棚を見る',
     tutorial_open_pointer: '決定ボタンで取り出し、もう一度押して開く',
     tutorial_play_pointer: '↑ ↓ で曲を選び、決定ボタンで再生',
