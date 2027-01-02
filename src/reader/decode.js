@@ -2,7 +2,7 @@
 // opener.js gives it one at a time: open, a page takes four bytes a pixel, and a few large ones together are more than a telephone gives.
 
 /** @typedef {{ job: number, data: Blob | ArrayBuffer, one: [number, number] | null, double: [number, number] | null, small: [number, number] | null, keep: boolean, cover?: number }} Job `cover`: instead of all that, only a file with the front of the volume so many pixels wide; `one` and `double`: the room a page has, and a drawing over two; `keep`: give the small one back as a file too */
-/** @typedef {{ job: number, error?: string, width: number, height: number, sharp?: ImageBitmap, small?: ImageBitmap, file?: Blob }} Done */
+/** @typedef {{ job: number, error?: string, width: number, height: number, sharp?: ImageBitmap, small?: ImageBitmap, file?: Blob, more?: boolean }} Done `more`: the rest is still to come: of a cover its picture is given first, for whoever waits to see it, and then its file */
 
 /** Pixels from which a JPEG is opened smaller to begin with, if it is not wanted whole: its format can do that, and it takes a quarter of the memory. */
 const LARGE = 12e6
@@ -53,8 +53,8 @@ async function packed(picture, quality) {
   return file
 }
 
-/** @param {Job} what @returns {Promise<Done>} */
-async function open(what) {
+/** @param {Job} what @param {(done: Done) => void} soon given what is ready before the rest @returns {Promise<Done>} */
+async function open(what, soon) {
   const { job, one, double, small, keep, cover } = what
   const { whole, width, height } = await opened(what)
   /** @type {Done} */
@@ -64,7 +64,9 @@ async function open(what) {
     const part = Math.min(1, cover / (width > height ? width / 2 : width))
     const at = await createImageBitmap(whole, { resizeWidth: Math.max(1, Math.round(width * part)), resizeHeight: Math.max(1, Math.round(height * part)), resizeQuality: 'high' })
     whole.close()
-    return { ...done, small: at, file: await packed(at, 0.85) }
+    const file = packed(at, 0.85) // it is drawn there before this gives it away
+    soon({ ...done, small: at })
+    return { ...done, file: await file }
   }
   if (small) {
     done.small = await createImageBitmap(whole, { resizeWidth: small[0], resizeHeight: small[1], resizeQuality: 'medium' })
@@ -85,6 +87,7 @@ async function open(what) {
 
 const here = /** @type {any} */ (self)
 here.onmessage = async (/** @type {MessageEvent<Job>} */ { data }) => {
-  const done = await open(data).catch((error) => /** @type {Done} */ ({ job: data.job, error: String(error), width: 0, height: 0 }))
+  const soon = (/** @type {Done} */ done) => here.postMessage({ ...done, more: true }, [done.small])
+  const done = await open(data, soon).catch((error) => /** @type {Done} */ ({ job: data.job, error: String(error), width: 0, height: 0 }))
   here.postMessage(done, [done.sharp, done.small].filter(Boolean))
 }

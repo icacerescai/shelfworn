@@ -4,9 +4,10 @@
 //
 // Each has two ways. FINE is for what is looked at from near, and for a PC: the grain is seen, and the wave of thin card.
 // Without it, for a telephone's shelf, there is nothing smaller than a pixel.
-import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2 } from 'three'
+import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2, Vector4 } from 'three'
 import { seeded } from '../art.js'
 import { isLight, lit, NIGHT, onTheme, SEAM } from '../theme.js'
+import { FOLD } from './geometry.js'
 import { BOW } from './soft.js'
 
 /** 1 by night and 0 by day. One for all the covers. */
@@ -24,6 +25,8 @@ uniform vec2 uSize;      // face width and height in centimetres
 uniform vec2 uScreen;    // framebuffer pixels
 uniform float uSoftPad;  // outward edge expansion in pixels (0 when hardware MSAA is active)
 uniform float uAlone;    // whether a cover is seen without its spine, and ends at its hinge
+uniform vec4 uPress;     // on the shelf a comic's sheets are flat between the others: how much of their bow goes, where the spine is, and one over the width, away from it, and over the height
+uniform vec2 uSquare;    // and how much its fold is as thick as the rest, for its name; from the middle of the volume, how far in front this piece begins
 #ifdef BLOCK
 uniform vec3 uBlock;     // half extents of the page block in centimetres
 #endif
@@ -43,6 +46,14 @@ void main() {
   float bend = aBend < 1.5 ? aBend : aBend < 3.5 ? aBend - 2.0 : aBend - 4.0;
   vec3 pos = position;
   vec3 nor = normal;
+  if (uPress.x != 0.0) {
+    // The bow that curveWave of geometry.js gave it, and the pinch of its sheetHalf.
+    float u = clamp((pos.x - uPress.y) * uPress.z, 0.0, 1.0);
+    float v = pos.y * uPress.w * 3.14159265;
+    pos.z -= uPress.x * (sin(u * 3.14159265) * (0.78 + 0.22 * cos(v)) + u * u * sin(v) * 0.25);
+    float pinch = (${FOLD.toFixed(2)} + ${(1 - FOLD).toFixed(2)} * sqrt(min(1.0, u / 0.07))) * (1.0 - 0.10 * u);
+    pos.z = (pos.z + uSquare.y) * mix(1.0, 1.0 / pinch, uSquare.x) - uSquare.y;
+  }
   if (uFlatten > 0.001) pos.z = mix(pos.z, sign(pos.z) * min(abs(pos.z), 0.14), uFlatten * 0.85);
   if (abs(uFlex) > 0.0005 && bend > 0.001) {
     pos.z -= sin(bend * 3.14159265) * uFlex * 1.15;
@@ -202,6 +213,11 @@ uniform float uAlone;
 uniform float uAway;     // whether this side of the volume is turned away: of it only the cut edge is seen, behind the pages
 uniform float uFlatness;
 uniform float uFocus;
+uniform vec4 uPlain;     // the colour it has until its cover comes, and how much of that
+uniform float uLit;      // how much more light it takes than the others
+#ifdef ROUNDED
+uniform float uKeen;     // on the shelf its words are there to be read: how far from the smaller copies of them
+#endif
 uniform float uSoftPad;
 uniform float uNight;
 // By night the page is ash, and a cover of its colour would have no end: there its edge takes some light, and more the more it is like the page.
@@ -212,7 +228,11 @@ void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  vec3 ink = texture2D(uMap, uvTex).rgb;
+#ifdef ROUNDED
+  vec3 ink = mix(texture2D(uMap, uvTex, uKeen).rgb, uPlain.rgb, uPlain.a);
+#else
+  vec3 ink = mix(texture2D(uMap, uvTex).rgb, uPlain.rgb, uPlain.a);
+#endif
   if (uVolumeWear > 0.0) {
     vec4 mark = texture2D(uVolumeWearMap, uvTex);
     ink = mix(ink, mark.rgb, mark.a * uVolumeWear);
@@ -264,7 +284,10 @@ void main() {
 #ifdef FINE
   // It is for what is looked at from near: where a pixel is as wide as its grains, they would come and go as the shelf moves.
   float near = 1.0 - smoothstep(0.035, 0.085, max(length(dFdx(cm)), length(dFdy(cm))));
-  vec2 tooth = (texture2D(uGrain, cm / ${GRAIN.wide.toFixed(1)}).rg - 0.5) * near;
+  // And where there is none of it, it is not looked up. Its slopes are given, for inside a choice the card cannot tell them.
+  vec2 grains = cm / ${GRAIN.wide.toFixed(1)}, across = dFdx(grains), down = dFdy(grains);
+  vec2 tooth = vec2(0.0);
+  if (near > 0.0) tooth = (textureGrad(uGrain, grains, across, down).rg - 0.5) * near;
   lean += (vAcross * tooth.x + vUp * tooth.y) * uFinish.x * 2.0;
 #ifndef ROUNDED
   lean += (vAcross * (0.020 * sin(cm.y * 0.31 + cm.x * 0.17 + 1.3) + 0.012 * sin(cm.y * 0.83 - cm.x * 0.52)) + vUp * 0.016 * sin(cm.x * 0.45 + cm.y * 0.21)) * still * uFinish.y;
@@ -305,17 +328,18 @@ void main() {
   float ends = max(1.0 - smoothstep(0.1, 0.4, facing), 1.0 - smoothstep(1.0, 3.0, 1.0 / max(fwidth(vUv.x), 1e-5)));
   shown = parted(shown, ink, max(1.0 - smoothstep(thin * 0.15, thin * 1.3, tip), ends));
 #endif
-  shown = kept(shown);
+  shown = kept(shown * (1.0 + uLit));
   if (uFocus > 0.0) {
     // The keys are on it: a line of light along its edge, as on a case's plastic, and a hair of shade that parts it from a white cover.
     vec2 px = max(fwidth(vUv), vec2(1e-5));
     vec2 ends = min(uvTex, 1.0 - uvTex) / px;
 #ifdef ROUNDED
     float inside = ends.y;
+    float wide = max(1.5, 0.09 / (px.y * uSize.y)); // across, a thin one is drawn thicker than it is
 #else
     float inside = min(ends.x, ends.y);
-#endif
     float wide = max(1.5, 0.09 / min(px.x * uSize.x, px.y * uSize.y));
+#endif
     float much = min(uFocus, 1.0) * still;
     shown *= 1.0 - 0.75 * much * (1.0 - smoothstep(wide * 2.0 - 0.5, wide * 2.0 + 0.5, inside));
     shown = mix(shown, vec3(0.98, 1.0, 1.0) * 0.42, much * (1.0 - smoothstep(wide - 0.5, wide + 0.5, inside)));
@@ -325,8 +349,8 @@ void main() {
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
       uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 }, uNight: night,
-      uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
-      uScreen: { value: screen }, uSoftPad: { value: 0 }
+      uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uLit: { value: 0 }, uKeen: { value: 0 }, uPlain: { value: new Vector4(0, 0, 0, 0) }, uOpenSign: { value: openSign },
+      uScreen: { value: screen }, uSoftPad: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) }
     },
     side: doubleSided ? DoubleSide : FrontSide, transparent: true, blending: NormalBlending, depthWrite: true
   })
@@ -394,7 +418,7 @@ void main() {
     uniforms: {
       uMap: { value: map }, uGutterSide: { value: gutterSide }, uFlatness: { value: 0 }, uBlock: { value: block ?? [1, 1, 1] },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: openSign },
-      uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }, uAlone: { value: 0 }
+      uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }, uAlone: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) }
     },
     side: FrontSide, ...(block ? { transparent: true, blending: NormalBlending, depthWrite: true } : {})
   })
@@ -411,7 +435,7 @@ void main() {
   vec3 r = reflect(-v, n);
   gl_FragColor = vec4(vec3(0.20, 0.205, 0.215) * falls(n) + vec3(0.93, 0.96, 1.0) * (room(r, 0.09) * 0.24 + room(r, 0.4) * 0.12), 1.0);
 }`,
-    uniforms: { uRoom: { value: room }, uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: -1 }, uSize: { value: [1, 1] }, uScreen: { value: new Vector2(1, 1) }, uSoftPad: { value: 0 }, uAlone: { value: 0 } },
+    uniforms: { uRoom: { value: room }, uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: -1 }, uSize: { value: [1, 1] }, uScreen: { value: new Vector2(1, 1) }, uSoftPad: { value: 0 }, uAlone: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) } },
     side: FrontSide
   })
 }

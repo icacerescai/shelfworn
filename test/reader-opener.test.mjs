@@ -53,3 +53,33 @@ test('a whole volume goes through it, and only a few of its files are held', asy
   assert.equal(seen.held, 0)
   assert.equal((await opener.open(what('late'))).error, 'ended')
 })
+
+test('what is ready before the rest is given at once, and the next picture waits for all of this one', async () => {
+  /** @type {any} */
+  const worker = { postMessage() {}, terminate() {} }
+  const opener = createOpener(() => worker)
+  /** @type {any[]} */
+  const said = []
+  const first = opener.open(what('cover'), (done) => said.push(done))
+  await later()
+  worker.onmessage({ data: { job: 1, small: 'a picture', more: true } })
+  assert.equal(said[0].small, 'a picture')
+  let over = false
+  void first.then(() => { over = true })
+  await later()
+  assert.equal(over, false)
+  worker.onmessage({ data: { job: 1, file: 'to be kept' } })
+  assert.equal(/** @type {any} */ (await first).file, 'to be kept')
+})
+
+test('who does not ask for what is ready first has it with the rest', async () => {
+  /** @type {any} */
+  const worker = { postMessage() {}, terminate() {} }
+  const opener = createOpener(() => worker)
+  const cover = opener.open(what('cover'))
+  await later()
+  worker.onmessage({ data: { job: 1, width: 3, small: 'a picture', more: true } })
+  worker.onmessage({ data: { job: 1, width: 3, file: 'to be kept' } })
+  const { small, file } = /** @type {any} */ (await cover)
+  assert.deepEqual([small, file], ['a picture', 'to be kept'])
+})

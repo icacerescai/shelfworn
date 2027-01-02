@@ -133,16 +133,23 @@ One rule frames every view, from the shape and size of the window and the button
 - The chosen thing is whole in it, and never under a button. What runs off an edge is the rest of the row, and it does so on purpose.
 - A view that shows one thing at a time, the crate, may go nearer the sides than the margin, as near as its 0.97. What has been flipped past keeps the foot of the window.
 - An open case is in the middle of what is left over its bar, which stays. Where a bar hides, nothing moves when it goes or comes.
-- The view called Shelf is framed apart, and does not follow this yet.
+- The view called Shelf has one row or two in what is free, with its name under them: see below.
 
 ## What zooms
 
 - **The shelf does not, unless it is asked for.** No wheel, pinch, key or button of a controller brings a view closer or farther, until *Zoom in every view* is turned on in Settings, Appearance. It is off for everybody to begin with.
-- With it on, a view is brought closer or farther from its framing with two fingers, `Ctrl` and the wheel, + and −, or the right stick to the sides. Nothing of it is kept: an empty spot pressed twice, Back, another view, or something taken out and put back gives the view its framing again.
+- With it on, a view is brought closer or farther from its framing with two fingers, `Ctrl` and the wheel, + and −, or the right stick to the sides. Nothing of it is kept: an empty spot pressed twice, Back, another view, or something taken out and put back gives the view its framing again. The Shelf only comes closer: its rows end where the window does.
 - What is looked at closely is taken in the hand: a closed disc case, comic or book is brought closer there, and turned. An open disc case stays as it is.
 - The page of a comic, a manga, a book or a PDF is zoomed as it is read: on a telephone small letters cannot be read without it.
 
 `node tools/framing.mjs` and `node tools/zoom.mjs` fail where one of these two breaks.
+
+## The Shelf
+
+- It has one row, and two for whoever asks for them in Settings, on any device. Never more: from so far the spines are not read.
+- It is seen as near as its rows let it. One row is as near as the other views, and two take all the height that the controls leave free.
+- A row goes from one edge of the window to the other, and comes out of the page only inside the margin that the controls keep.
+- The bar that offers to go on with what was left covers neither a spine nor the name. While there is something to offer the rows end higher, and without it they are where they always are.
 
 ## Everything else
 

@@ -8,8 +8,8 @@ import { TURNED } from '../tray.js'
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
  * and which row it is in when that does not come from the offset. `wider`: how many times more than at normal size is
  * seen, 1 if nothing is said: what ends out of the picture ends that much farther. `rtl`: a volume read from right to left.
- * `tall`: the window is much taller than wide.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, tall?: boolean }} Which
+ * `tall`: the window is much taller than wide. `line`: where it stands in a view whose things touch: how far along its row, in centimetres from the one in front, which row and how thick it is.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, tall?: boolean, line?: { x: number, row: number, thick: number } }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
@@ -35,7 +35,9 @@ import { TURNED } from '../tray.js'
  *   guide?: Spot[],
  *   whole?: boolean,
  *   alone?: boolean,
+ *   ends?: boolean,
  *   deep?: number,
+ *   lift?: () => number,
  * }} View
  *   `fov`: the lens, its vertical angle; `reach`: cases drawn before and after the one in focus, past
  *   which they are off screen; `short`: the same for light drawing, if it is another; `pull`: places moved per pixel of drag, across and down, or none where the one in front stays under the hand; `arrive`: the
@@ -45,8 +47,8 @@ import { TURNED } from '../tray.js'
  *   many, and are gone over both ways
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
  *   case in focus is seen from side to side in a tall window too, from further back; `alone`: it shows one thing at a
- *   time, which fills what is free of the window; `deep`: its row goes away from the eye: more cases
- *   each side, beyond the share of what more is seen, for each time more
+ *   time, which fills what is free of the window; `ends`: its rows end where the window does, and it is never seen from farther than it is framed; `deep`: its row goes away from the eye: more cases
+ *   each side, beyond the share of what more is seen, for each time more; `lift`: how far up the whole picture goes, in half pictures at size 1: the eye is over what it looks at, and nothing leans
  */
 
 export const DEG = MathUtils.DEG2RAD
@@ -141,3 +143,9 @@ export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , 
   }
   return { half, y }
 }
+
+/**
+ * How much of the way it has gone in centimetres when it has gone `k` of it in the picture, coming to the eye: what is far moves little there.
+ * @param {number} k from 0 to 1 @param {number} from @param {number} to how far from the eye it begins and ends
+ */
+export const evenWay = (k, from, to) => (from > to && to > 0 ? (k * from) / (to * (1 - k) + k * from) : k)

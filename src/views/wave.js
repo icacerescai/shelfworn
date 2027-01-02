@@ -1,7 +1,10 @@
 // The pile turns about the discs' own axis while the axis itself barely moves. The numbers were solved from the
 // reference video: the corners of each case, measured on its frames, against a 14.2 x 12.4 cm box.
 import { Vector3 } from 'three'
-import { along, spot, turn } from './pose.js'
+import { along, focus, spot, turn } from './pose.js'
+
+/** How far out of the pile the one in front goes, along its own width, in centimetres: a little, to be felt more than seen. */
+const ASIDE = 3.5
 
 const WAVE = {
   x: [-20.5, -11.4, -6.6, -2.5, 1.6, 3.9, 7.4, 10.4, 13.2],
@@ -11,11 +14,14 @@ const WAVE = {
   yaw: [-36, -36, -36, -36, -40, -42, -40, -38, -38],
   spin: [-44, -28, -11, 5, 26, 46, 62, 76, 90]
 }
-const place = (/** @type {number} */ o, /** @type {import('./pose.js').Which} */ { wider = 1 }) => ({
-  // Past the last one drawn the tail leaves the picture.
-  position: new Vector3(along(WAVE.x, -4, o), along(WAVE.y, -4, o) - 8 * Math.max(0, o - Math.ceil(9 * wider)), along(WAVE.z, -4, o)),
-  quaternion: turn(along(WAVE.pitch, -4, o), along(WAVE.yaw, -4, o), along(WAVE.spin, -4, o), 'YXZ')
-})
+const place = (/** @type {number} */ o, /** @type {import('./pose.js').Which} */ { wider = 1 }) => {
+  const quaternion = turn(along(WAVE.pitch, -4, o), along(WAVE.yaw, -4, o), along(WAVE.spin, -4, o), 'YXZ')
+  return {
+    // Past the last one drawn the tail leaves the picture.
+    position: new Vector3(along(WAVE.x, -4, o), along(WAVE.y, -4, o) - 8 * Math.max(0, o - Math.ceil(9 * wider)), along(WAVE.z, -4, o)).addScaledVector(new Vector3(ASIDE, 0, 0).applyQuaternion(quaternion), focus(o)),
+    quaternion
+  }
+}
 
 /** @type {import('./pose.js').View} */
 export const wave = {

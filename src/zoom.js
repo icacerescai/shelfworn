@@ -16,6 +16,7 @@ const FARTHER = 0.75
  * show their ends. @param {import('./views/pose.js').View} view @param {number} aspect @param {number} normal the size it is framed at
  */
 export function farthestIn(view, aspect, normal) {
+  if (view.ends) return normal
   const last = ((view.rows ?? 1) - 1) / 2 // places from the middle of a row to its last case, which takes half a place more
   const wide = last ? ((spotOf(view, aspect, last)[0] - spotOf(view, aspect, -last)[0]) / 2) * (1 + 0.5 / last) : Infinity
   return Math.min(normal, Math.max(Math.min(FARTHEST, normal * FARTHER), 1 / wide))

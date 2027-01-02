@@ -25,11 +25,11 @@ test('farther than normal the picture moves only while nothing is seen that is n
   assert.equal(seenBy({ z: 3, x: 2, y: 2 }), 1)
 })
 
-test('every view can be brought farther than it is framed, and never begins past its farthest', () => {
+test('every view can be brought farther than it is framed, but the Shelf, whose rows end where the window does', () => {
   for (const [width, height] of WINDOWS) for (const view of VIEWS) {
     const size = framed(view, width, height)
     const far = farthestIn(view, width / height, size)
-    assert.ok(far <= size * 0.9 && far > 0.3, `${view.id} in ${width}x${height}: from ${size} to ${far}`)
+    assert.ok(view.ends ? far === size : far <= size * 0.9 && far > 0.3, `${view.id} in ${width}x${height}: from ${size} to ${far}`)
   }
 })
 

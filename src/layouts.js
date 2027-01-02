@@ -38,13 +38,13 @@ const halfTan = (/** @type {number} */ fov) => Math.tan((fov * DEG) / 2)
 export const standBack = (/** @type {number} */ fov) => 15.5 / halfTan(fov)
 /**
  * From how near to how far the picture reaches, in centimetres from the eye: all that the views have, and the volumes that are
- * out, wherever they are. @param {number} fov @param {{ far: number, half: number }[]} [outs] how far each is, and how far it goes from its middle @returns {[number, number]}
+ * out, wherever they are. @param {number} fov @param {{ far: number, half: number }[]} [outs] how far each is, and how far it goes from its middle @param {number} [shelf] how far the shelf goes, which is as far as its rows need @returns {[number, number]}
  */
-export function depthsFor(fov, outs = []) {
+export function depthsFor(fov, outs = [], shelf = 0) {
   const away = standBack(fov)
   return [
     Math.min(Math.max(4, away - 98), ...outs.map(({ far, half }) => Math.max(1, far - half))),
-    Math.max(away + 175, ...outs.map(({ far, half }) => far + half))
+    Math.max(away + 175, shelf, ...outs.map(({ far, half }) => far + half))
   ]
 }
 
@@ -108,6 +108,9 @@ const CASE_HALF = [7.1, 6.25, 0.63]
 /** How far under the middle of a tall window goes what is shown alone, in half windows: the row behind it is then in the middle with it, and what is flipped past is mostly out. */
 const LOWER = 0.07
 
+/** How large the Shelf's picture is seen: in a window held upright the eye is nearer than its rows need, and sees wider. @param {number} aspect */
+export const shelfSize = (aspect) => (aspect < 1 ? 0.8 : 1)
+
 /**
  * The one rule of framing, for every view. What is free of a window lies between its two rows of buttons, the margin all
  * round it. On a window held upright each view is as near as makes the chosen case take its part of the width, and from
@@ -122,9 +125,9 @@ const LOWER = 0.07
  * @returns {{ size: number, y: number }} `size`: how large the view's picture is seen, 1 as its numbers say, less farther off; `y`: how far up it goes, in half windows
  */
 export function frameIn(view, width, height, taken, volumes = false) {
-  // The Shelf keeps the size it had until it is built again (PR 250).
-  if (view.id === 'shelf') return { size: width < height ? 0.8 : 1, y: 0 }
   const aspect = width / height
+  // Its rows are laid out for what is free, with the name under them: src/views/shelf.js.
+  if (view.id === 'shelf') return { size: shelfSize(aspect), y: 0 }
   const shape = Math.min(1, Math.max(0, (aspect - SHAPES[0]) / (SHAPES[1] - SHAPES[0])))
   const { wide, x, back } = windowOn(only(view.id), aspect)
   const half = halfTan(lensFor(view.fov, aspect, wide))
@@ -160,7 +163,7 @@ export function spotOf(view, aspect, o = 0, side = 0) {
   const { wide, x, back } = windowOn(only(view.id), aspect)
   const { position } = view.place(o, { chance: [0.5, 0.5, 0.5], slot: 0, side })
   const high = halfTan(lensFor(view.fov, aspect, wide)) * (back - position.z)
-  return [position.x / high / aspect + x, position.y / high]
+  return [position.x / high / aspect + x, position.y / high + (view.lift?.() ?? 0)]
 }
 /** How far the one in front goes across that picture for one disc more, and up or down it for one more, or for one row more. @param {View} view @param {number} aspect @returns {[number, number]} */
 export function strideOf(view, aspect) {
@@ -182,6 +185,18 @@ export function pullOf(view, aspect, width, height) {
 
 /** @param {string} [id] @returns {Mix} */
 export const only = (id) => Object.fromEntries(VIEWS.map((v) => [v.id, v.id === id ? 1 : 0]))
+
+/**
+ * The same way, at the pace of the eye. What is seen from farther is smaller, and so half of the way there in centimetres is most of
+ * it in the picture: going to the Shelf all would move at once, and leaving it nothing would for a while.
+ * @param {Mix} mix @param {string} id the view that is seen from farther @param {number} times how many times as far @returns {Mix}
+ */
+export function pacedTo(mix, id, times) {
+  const part = mix[id]
+  if (part <= 0 || part >= 1 || times <= 1) return mix
+  const own = part / (times - (times - 1) * part)
+  return Object.fromEntries(Object.entries(mix).map(([v, k]) => [v, v === id ? own : (k * (1 - own)) / (1 - part)]))
+}
 
 /** How much of the picture has something, given how much each view has of it. @param {Mix} mix @param {(view: View) => number} much */
 export const share = (mix, much) => VIEWS.reduce((sum, v) => sum + mix[v.id] * much(v), 0)

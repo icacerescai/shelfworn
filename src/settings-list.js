@@ -1,5 +1,6 @@
 // Every setting there is, once: where it goes, what it is called, how it is now, and what changing it asks of the page.
 // src/settings.js draws whatever is here. A new setting is one more row, and a section is seen when one of its rows is.
+import { SHELF_ROWS } from './shelf-rows.js'
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { SKINS, getSkin } from './skin.js'
 import { THEMES } from './theme.js'
@@ -92,6 +93,7 @@ export const SECTIONS = [
     { rows: [
       { kind: 'switch', id: 'full', name: word('menu_full'), value: ({ now }) => now.full, set: ({ page }) => page.act.full(), shown: ({ now }) => now.canFill },
       { kind: 'switch', id: 'awake', name: word('set_awake'), value: ({ now }) => Boolean(now.awake), set: ({ page }, on) => page.awake?.(on), shown: ({ page }) => Boolean(page.awake) },
+      { kind: 'choice', id: 'shelfRows', name: word('set_shelf_rows'), hint: word('set_shelf_rows_hint'), options: SHELF_ROWS.map(String), says: (_, n) => n, value: ({ now }) => String(now.shelfRows ?? 1), set: ({ page }, n) => page.shelfRows?.(Number(n)), shown: ({ page }) => Boolean(page.shelfRows) },
       { kind: 'switch', id: 'guides', name: word('menu_guides'), value: ({ now }) => now.guides, set: ({ page }) => page.act.guides() },
       { kind: 'switch', id: 'zoomViews', name: word('set_zoom_views'), hint: (at) => word(at.pad ? 'set_zoom_views_pad' : at.fingers ? 'set_zoom_views_touch' : 'set_zoom_views_mouse')(at), value: ({ now }) => Boolean(now.zoomViews), set: ({ page }, on) => page.zoomViews?.(on) }
     ] },

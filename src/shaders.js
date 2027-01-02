@@ -51,8 +51,18 @@ const LEAST = '1.5'
 /** How much of an edge's width its light takes, once there are pixels for it. */
 const LIT = '0.35'
 
-const VERTEX = /* glsl */ `
+/** For the same piece of many cases, all drawn at once: each has its own place. */
+const MANY = /* glsl */ `
+#ifdef USE_INSTANCING
+#define modelMatrix instanceMatrix
+#endif
+`
+const VERTEX = MANY + /* glsl */ `
 attribute float edged;
+#ifdef MANY
+attribute vec3 tint;     // the colour of each one's spine
+varying vec3 vTint;
+#endif
 attribute float slit;    // how far from it the piece it shuts against is
 uniform vec2 uSize;
 varying float vEdged;   // how much what turns here is an edge drawn as a ribbon
@@ -64,6 +74,9 @@ varying vec3 vWorld;
 varying vec2 vUv;
 varying vec3 vEye;
 void main() {
+#ifdef MANY
+  vTint = tint;
+#endif
   vLocal = position;
   vUv = uv;
   vNormalLocal = normal;
@@ -265,8 +278,14 @@ void main() {
 }`,
   paper: COMMON + /* glsl */ `
 uniform sampler2D uLabel;
+#ifdef MANY
+varying vec3 vTint;
+#endif
 uniform float uBlank;
 uniform float uWide;
+uniform vec4 uPlain;     // the colour it has until its own paper comes, and how much of that
+uniform float uLit;      // how much more light it takes than the others
+uniform float uKeen;     // on the shelf its words are there to be read: how far from the smaller copies of them
 uniform float uCard;     // the paper that is not printed is the black card of the classic skin
 #ifdef WORN
 uniform float uWear;
@@ -277,7 +296,8 @@ void main() {
   // What is painted may be wider than this side of the strip: its middle is seen, as large as it was painted.
   vec2 size = vec2(textureSize(uLabel, 0));
   float across = (vUv.x - 0.5) * uWide * size.y / (size.x * ${SPINE_TALL}) + 0.5;
-  vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
+  vec2 words = vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y);
+  vec4 t = texture2D(uLabel, words, uKeen);
   if (t.a < 0.5) discard;
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
@@ -287,9 +307,15 @@ void main() {
   bare = mix(bare, vec3(0.86, 0.77, 0.58), uCard * step(-0.5, vNormalLocal.z));
 #endif
   // The strip is folded round the spine and its back is seen beside the words: it is of the same paper, and not a white line next to them.
-  bare = mix(texture2D(uLabel, vec2(0.04, 0.94)).rgb * (gl_FrontFacing ? 1.0 : 2.2), bare, uCard);
+#ifdef MANY
+  vec3 strip = vTint;
+#else
+  vec3 strip = mix(texture2D(uLabel, vec2(0.04, 0.94)).rgb, uPlain.rgb, uPlain.a);
+#endif
+  bare = mix(strip * (gl_FrontFacing ? 1.0 : 2.2), bare, uCard);
   bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
+  if (printed) col = mix(col, uPlain.rgb, uPlain.a);
 #ifdef WORN
   if (printed && uWear > 0.0) {
     float wp = pow(uWear, 0.80);
@@ -312,6 +338,7 @@ void main() {
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
   // In the hand its paper and its ink are as they were chosen, one to be read on the other.
   gl_FragColor = vec4(printed ? mix(col * light, kept(col), uClose) : col * light * mix(1.0, 0.80, uClose), 1.0);
+  gl_FragColor.rgb *= 1.0 + uLit;
 }`,
   // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
   front: COMMON + /* glsl */ `
@@ -758,7 +785,7 @@ void main() {
 }
 
 export const RIBBON = {
-  vertexShader: /* glsl */ `
+  vertexShader: MANY + /* glsl */ `
 const float LEAST = ${LEAST}, LIT = ${LIT};
 attribute vec3 along;
 attribute float reach;
@@ -818,7 +845,7 @@ void main() {
 }`
 }
 
-const FULL = /* glsl */ `
+export const FULL = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`
 
@@ -872,6 +899,14 @@ vec3 toScreen(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 void main() {
+#ifdef PLAIN
+  // No haze, and a pixel drawn for each of the canvas's or fewer: the picture is all there is, looked at once. On graphics without a card of their own the rest was a third of the pass, for nothing.
+#ifdef PHONE
+  vec3 col = texture2D(uSharp, min(vUv * uPart, uLast)).rgb;
+#else
+  vec3 col = texture2D(uSharp, vUv).rgb;
+#endif
+#else
 #ifdef PHONE
   // Never more pixels than the canvas has, so one look is enough.
   vec3 sharp = texture2D(uSharp, min(vUv * uPart, uLast)).rgb;
@@ -898,6 +933,7 @@ void main() {
   vec3 col = mix(sharp, soft, mist);
 #ifndef LIGHT
   col = mix(col, col * 0.85 + 0.05, mist * cover);
+#endif
 #endif
   col = mix(uGround, col, uFade);
   gl_FragColor = vec4(toScreen(col) + grain(), 1.0);

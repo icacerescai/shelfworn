@@ -50,11 +50,8 @@ export function frontOf(picture, width, tall, left) {
   return filling(picture, isJacket(picture) ? { x: left ? 0 : half, w: half } : { x: 0, w: picture.width }, width, tall)
 }
 
-/**
- * How a spine is laid out from the top down, in parts of its height; without a number the name has its room.
- * @param {number | null} number @param {boolean} [stapled] its staples are seen: the name goes between them
- */
-export const spineLayout = (number, stapled = false) => ({ number: number === null ? null : 0.085, name: stapled ? [0.29, 0.71] : [number === null ? 0.08 : 0.17, 0.92] })
+/** How a spine is laid out from the top down, in parts of its height; without a number the name has its room. @param {number | null} number */
+export const spineLayout = (number) => ({ number: number === null ? null : 0.085, name: [number === null ? 0.08 : 0.17, 0.92] })
 
 /** The colours of a volume's plain paper and its ink, from its cover. @param {HTMLCanvasElement} front */
 function coloursOf(front) {
@@ -76,10 +73,12 @@ function fitted(g, says, { weight, size, room, least }) {
 
 /** The fewest pixels a named spine is drawn across: with fewer its letters are not read. */
 const ACROSS = 34
-/** @param {Volume} volume @param {ReturnType<typeof coloursOf>} colours @param {{ height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres @param {number} pixels of its height @param {boolean} [stapled] */
-function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) {
+/** How large a name is, by how wide its spine is; a narrow one has less room at its sides, up to so many centimetres. */
+const NAME = { wide: 0.62, narrow: 0.78, most: 0.7 }
+/** @param {Volume} volume @param {ReturnType<typeof coloursOf>} colours @param {{ height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres @param {number} pixels of its height */
+function spineOf(volume, { paper, ink, second }, size, pixels) {
   const { height, thickness } = size
-  const named = size.spineName ?? (!stapled && hasSpineName({ binding: size.binding ?? (stapled ? 'stapled' : 'glued'), thickness }))
+  const named = size.spineName ?? hasSpineName({ binding: size.binding ?? 'glued', thickness })
   const wide = Math.max(4, (pixels * thickness) / height)
   if (!named) {
     const { c, g } = sheet(Math.max(8, Math.round(wide)), pixels)
@@ -93,7 +92,7 @@ function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) 
   g.fillRect(0, 0, c.width, c.height)
   // From here on, in the pixels it has down: they are more across when it is thin.
   g.scale(more, 1)
-  const { number, name } = spineLayout(volume.number, stapled)
+  const { number, name } = spineLayout(volume.number)
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   if (number !== null) {
@@ -104,8 +103,19 @@ function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) 
   g.translate(wide / 2, (pixels * (name[0] + name[1])) / 2)
   g.rotate(Math.PI / 2)
   g.fillStyle = css(second)
-  g.fillText(fitted(g, volume.series || volume.title, { weight: 700, size: Math.max(6, Math.round(Math.min(wide * 0.62, pixels * 0.062))), room: pixels * (name[1] - name[0]), least: Math.min(9, Math.max(5, Math.floor(wide * 0.5))) }), 0, 0)
+  const large = Math.max(wide * NAME.wide, Math.min(wide * NAME.narrow, (NAME.most * pixels) / height))
+  g.fillText(fitted(g, volume.series || volume.title, { weight: 700, size: Math.max(6, Math.round(Math.min(large, pixels * 0.062))), room: pixels * (name[1] - name[0]), least: Math.min(9, Math.max(5, Math.floor(wide * 0.5))) }), 0, 0)
   return c
+}
+
+/**
+ * A volume's spine before its cover has come: its words on a plain paper. @param {Volume} volume @param {readonly number[]} colour of the paper, from 0 to 255
+ * @param {Parameters<typeof spineOf>[2]} size @param {number} pixels of its height @returns {Pixels | null} null: no words go on it
+ */
+export function plainSpine(volume, colour, size, pixels) {
+  if (!(size.spineName ?? hasSpineName({ binding: size.binding ?? 'glued', thickness: size.thickness }))) return null
+  const { data } = plain([...colour]).getContext('2d')?.getImageData(0, 0, 4, 4) ?? {}
+  return data ? risen(spineOf(volume, spineColours(data, true), size, pixels)) : null
 }
 
 /**
@@ -207,19 +217,22 @@ function blockOf(volume) {
   return pixels
 }
 
+/** Its spine again, with its own colours and other pixels. @param {Parameters<typeof spineOf>} what @returns {Pixels} */
+export const spineAgain = (...what) => risen(spineOf(...what))
+
 /**
- * What is seen of a volume from outside. @param {Volume} volume @param {CanvasImageSource & { width: number, height: number }} picture its first page
- * @param {{ width: number, height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres; its real `thickness` @param {number} pixels across its cover @param {boolean} [stapled] whether it is stapled
+ * What is seen of a volume from outside, and the `inks` of its spine. @param {Volume} volume @param {CanvasImageSource & { width: number, height: number }} picture its first page
+ * @param {{ width: number, height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres; its real `thickness` @param {number} pixels across its cover
  */
-export function outsideOf(volume, picture, size, pixels, stapled = size.binding === 'stapled') {
+export function outsideOf(volume, picture, size, pixels) {
   const tall = size.height / size.width
   const { left = volume.rtl } = volume
   const front = frontOf(picture, pixels, tall, left)
   const colours = coloursOf(front)
   const half = picture.width / 2
   return {
-    front, spine: spineOf(volume, colours, size, Math.round(pixels * tall), stapled),
-    back: isJacket(picture) ? filling(picture, { x: left ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
+    front, spine: spineOf(volume, colours, size, Math.round(pixels * tall)),
+    back: isJacket(picture) ? filling(picture, { x: left ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper), inks: colours
   }
 }
 /** What stands for the cover of a volume that has none to show: its name on a colour of its series. @param {{ series: string, title: string }} volume @param {number} wide */

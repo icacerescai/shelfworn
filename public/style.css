@@ -55,8 +55,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 /* The views and the die beside them are one group, and it is the group that is in the middle. */
 #foot { gap: 0.5em; font-size: calc(min(var(--big), 3.2vw) * 0.9); }
 #foot #views { position: relative; left: auto; bottom: auto; translate: none; font-size: inherit; }
-#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
-.quiet :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { opacity: 0; }
+#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #front-name { transition: opacity var(--comes), display var(--goes) allow-discrete; }
+.quiet :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #front-name) { opacity: 0; }
 /* What rests is for the finger for as long as it is seen: it lets go when its fade has ended, and so does the row it is in at
    the foot, which took the finger that was to bring them. What comes under a finger lets go at once: that touch is not for it. */
 .quiet :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { animation: let-go 0s var(--comes) forwards; }
@@ -64,15 +64,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 .coming :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { pointer-events: none; }
 /* What is out, made bigger on a telephone, has reached them: src/main.js, uncover. */
 :is(#more, #fresh, #close-up).aside { opacity: 0 !important; visibility: hidden; pointer-events: none !important; }
-@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise { transition: none !important; } .quiet :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { animation: none; pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #front-name { transition: none !important; } .quiet :is(#views, #foot, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise) { animation: none; pointer-events: none; } }
 .quiet #stage { cursor: none; }
 /* Until there is something on the shelf, what is over it would be over black. */
-.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides) { visibility: hidden; }
+.bare :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #front-name) { visibility: hidden; }
 #views { padding: 0 0.5em; }
 /* The website keeps this row of buttons until it takes the bar. */
 /* One goes as the other comes, in the same place. */
-:is(#views, #close-up, #fresh, #surprise, #more, #search-button, #help-button)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
-@starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #search-button, #help-button) { opacity: 0; } }
+:is(#views, #close-up, #fresh, #surprise, #more, #search-button, #help-button, #front-name)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
+@starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #search-button, #help-button, #front-name) { opacity: 0; } }
 /* Which medium is on the shelf, in the corner where one begins to read: it is there while the views are. */
 #media { position: fixed; left: var(--margin); top: var(--from-top); display: flex; padding: 0 0.5em; font: 400 var(--ui) / 1 var(--letters); white-space: nowrap; }
 #media[hidden], body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
@@ -178,6 +178,18 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note:not(.on) #note-act { visibility: hidden; }
 #note:not(.on) #note-close { visibility: hidden; }
 #note-close svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+/* The name of the one in front of the Shelf, under it (src/front-name.js): letters on the page, with nothing under them. The page comes and goes with the controls; its letters go with the shelf.
+   It has the height of its two lines also with one, so that a name is where the one before was. */
+#front-name { position: fixed; z-index: 1; left: 50%; top: var(--at, 0); translate: -50% -50%; width: min(34em, 100vw - 2 * var(--margin)); min-height: 2.5em; margin: 0; font: 400 var(--text) / 1.25 var(--letters); text-align: center; color: var(--cream); pointer-events: none; }
+/* What does not fit is cut after a whole word, and the dots that say so stand a little past the line: they have room there. */
+#front-name :is(b, span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; padding-inline: 0.5em; opacity: var(--much, 0); transform: translateX(var(--aside, 0)); }
+#front-name b { font-weight: 640; }
+#front-name span { font-size: 0.875em; color: var(--ash); }
+/* On a telephone that lies down there is little height: the two go in one line, and what the other took is the shelf's. */
+@media (max-height: 480px) {
+  #front-name { display: flex; justify-content: center; align-items: baseline; min-height: 1.25em; }
+  #front-name :is(b, span) { min-width: 0; padding-inline: 0.25em; }
+}
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }
 #guides span.on { opacity: 1; pointer-events: auto; cursor: pointer; }
@@ -407,7 +419,7 @@ body :is(#fresh, #more, #search-button, #help-button, #surprise)[hidden] { trans
 #menu { transform-origin: 100% 0; transform: scale(0.96); }
 #menu[open] { transform: none; transition-timing-function: var(--quick); }
 @starting-style { #menu[open] { transform: scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { #menu, #settings, dialog, dialog::backdrop, #tutorial, #note, #guides span, #close-up button { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #menu, #settings, dialog, dialog::backdrop, #tutorial, #note, #guides span, #front-name, #close-up button { transition: none !important; } }
 /* Under the bar Edge puts over the page with F11: src/strip.js. */
 :is(#more, #search-button, #search-panel, #help-button, #surprise, #media, #menu, #tutorial, #loudness) { --from-top: max(var(--margin), calc(var(--bar, 0px) + 8px), calc(var(--safe-top) + 4px)); }
 #more, #search-button, #help-button, #surprise { width: 3em; width: round(3em, 4px); aspect-ratio: 1; padding: 0; display: grid; place-items: center; touch-action: manipulation; }
@@ -894,7 +906,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
-  body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
+  body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #front-name, #tutorial) { opacity: 0; pointer-events: none; }
   /* It ends before the buttons of the other corner: with very large letters it slides, as the views do. */
   #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 120px - var(--also, 0px)); }
   #media button { min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 3.4vw - 5px, 12px); font-weight: 540; }
@@ -1019,7 +1031,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 
 /* --- Comics and manga --- */
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
-body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
+body.reading :is(#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #guides, #front-name, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1em 1em; text-align: center; }

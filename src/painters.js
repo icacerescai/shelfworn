@@ -3,6 +3,34 @@
 /** @typedef {import('./kept.js').Kept} Kept */
 /** @typedef {import('./glimpses.js').Glimpse} Glimpse */
 
+/** Who draws the words of the spines, a few at a time: src/title-painter.js. @param {number} many workers, made once there is something to draw */
+export function createTitlePainters(many) {
+  /** @type {{ worker: Worker, jobs: Map<number, (drawn: any[]) => void> }[]} */
+  const all = []
+  let last = 0
+  function another() {
+    const one = { worker: new Worker('/src/title-painter.js', { type: 'module' }), jobs: new Map() }
+    one.worker.addEventListener('message', ({ data }) => {
+      one.jobs.get(data.job)?.(data.drawn)
+      one.jobs.delete(data.job)
+    })
+    all.push(one)
+  }
+  return {
+    /** Ready before the first is asked for: a worker and its letters take longer to come than what they draw. */
+    ready() { while (all.length < many) another() },
+    /** @param {import('./title-painter.js').Words[]} some @returns {Promise<(import('./painter.js').Pixels | null)[]>} */
+    draw(some) {
+      this.ready()
+      return new Promise((resolve) => {
+        const one = all.reduce((a, b) => (b.jobs.size < a.jobs.size ? b : a))
+        one.jobs.set(++last, resolve)
+        one.worker.postMessage({ job: last, some })
+      })
+    }
+  }
+}
+
 /** @param {number} most painters at once @param {boolean} small whether to ask for covers already made small */
 export function createPainters(most, small) {
   /** @type {{ worker: Worker, jobs: Map<number, (done: any) => void> }[]} */

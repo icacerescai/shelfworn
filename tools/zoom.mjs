@@ -162,7 +162,7 @@ async function telephone() {
       const again = await rests('Back')
       assert.deepEqual([again.toZ, again.x, again.y], [framed.toZ, framed.x, framed.y], `${view}: Back gives it its framing`)
       const far = await pinch(196, 300, 60)
-      assert.ok(far.toZ < framed.toZ * 0.95, `${view} went no farther: ${framed.toZ} to ${far.toZ}`)
+      assert.ok(view === 'shelf' ? far.toZ === framed.toZ : far.toZ < framed.toZ * 0.95, `${view} went no farther, or the Shelf did: ${framed.toZ} to ${far.toZ}`) // its rows end where the window does
       await shot(`phone-${view}-farther`)
     }
     await show('skewed')
@@ -275,7 +275,8 @@ async function computer() {
       const again = await rests('0')
       assert.deepEqual([again.toZ, again.x, again.y], [framed.toZ, framed.x, framed.y], `view ${key}: 0 frames it again`)
       await keys('-', '-')
-      assert.ok((await rests('farther')).toZ < framed.toZ * 0.95, `view ${key} went no farther`)
+      const far = (await rests('farther')).toZ
+      assert.ok(key === '3' ? far === framed.toZ : far < framed.toZ * 0.95, `view ${key} went no farther, or the Shelf did`)
       await keys('Escape')
       assert.equal((await rests('Escape')).toZ, framed.toZ, `view ${key}: Escape frames it again`)
       await keys('ArrowLeft')

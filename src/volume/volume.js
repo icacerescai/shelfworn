@@ -1,10 +1,12 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
+import { meanOf } from '../footing.js'
 import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector4 } from 'three'
 import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry, hingeDepthOf, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, FINISHES, grain } from './materials.js'
 import { metricsOf, pageHalfDepthOf } from './metrics.js'
 import { linesOf, sliced } from './soft.js'
+import { KEEN } from './stand.js'
 
 /**
  * @typedef {import('./metrics.js').Volume} Volume
@@ -19,6 +21,7 @@ import { linesOf, sliced } from './soft.js'
  *   volume: Volume,
  *   metrics: VolumeMetrics,
  *   triangles: number,
+ *   tintOf: () => [number, number, number],
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
  *   setBend: (bend: import('./soft.js').Bend | null) => void,
  *   setPage: (picture: import('./dress.js').Picture | null) => void,
@@ -28,8 +31,10 @@ import { linesOf, sliced } from './soft.js'
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
  *   setWear: (much: number) => void,
- *   setFocus: (much: number) => void,
- *   setView: (localEye: import('three').Vector3, softPad: number) => void,
+ *   setPlain: (colour: readonly number[] | null, spine?: import('three').Texture | null) => void,
+ *   setShelved: (much: number, thicker: number) => void,
+ *   setFocus: (much: number, lit?: number) => void,
+ *   setView: (localEye: import('three').Vector3, softPad: number, stands?: boolean) => void,
  *   dispose: () => void
  * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
  */
@@ -91,11 +96,11 @@ function pageEdges(source, share, anisotropy, upload) {
  *   frontCover: import('./dress.js').Picture,
  *   wearPixels?: import('../worn.js').VolumeWearPixels,
  *   screen?: import('three').Vector2,
- *   dress: import('./dress.js').Dress,
+ *   dress: import('./dress.js').Dress & { paper?: import('./dress.js').Picture },
  *   soft?: { hard: boolean } | null,
  *   share?: object,
  *   upload?: (texture: import('three').Texture) => void
- * }} options `dress`: what the rest of it wears; `soft`: its paper has a grain, and its cover bends unless it is hard; `share`: the stage whose page edges can be shared; `upload`: sends each texture to the card right away
+ * }} options `dress`: what the rest of it wears, and its `paper`, which a spine too thin for its name is of where it has its own thickness; `soft`: its paper has a grain, and its cover bends unless it is hard; `share`: the stage whose page edges can be shared; `upload`: sends each texture to the card right away
  * @returns {VolumeObject}
  */
 export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, share, upload }) {
@@ -124,6 +129,9 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   wearTexture.needsUpdate = true
   upload?.(wearTexture)
 
+  /** The colour of its spine, as light: taken before the card has the picture, for then the page lets it go. */
+  const tint = meanOf(/** @type {any} */ (dress.spine).image ?? /** @type {any} */ (dress.spine))
+  const paper = metrics.spineName || !dress.paper ? null : meanOf(/** @type {any} */ (dress.paper))
   // Shelf textures stay on the card so returning from the hand never reads a 2D canvas again.
   const shelf = {
     front: makeTexture(frontCover, anisotropy, upload),
@@ -309,6 +317,24 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
       material.uniforms.uMap.value = shelf[part]
     }
   }
+  let shelved = 0
+  /**
+   * On the shelf it is pressed between the others, as thick as it takes for its name to be read; elsewhere it is as thick as it is, and too thin for a name.
+   * @param {number} much from 0 to 1 @param {number} thicker how many times thicker it is drawn now
+   */
+  function setShelved(much, thicker) {
+    if (isStapled && much !== shelved) for (const m of materials) {
+      if (!m.uniforms.uPress) continue
+      const moves = flexMaterials.includes(m)
+      m.uniforms.uPress.value.set(metrics.curve * much, moves ? 0 : (metrics.spineSide * width) / 2, -metrics.spineSide / width, 1 / height)
+      m.uniforms.uSquare.value.set(much, moves ? hinge : 0)
+    }
+    // Its wire stays as thin as it is, and goes in under the name.
+    staples?.scale.set(1 - 0.02 * much, 1, 1 / thicker)
+    shelved = much
+    spineMat.uniforms.uKeen.value = KEEN * much
+    if (paper && !plainNow) spineMat.uniforms.uPlain.value.set(...paper, 1 - shelved)
+  }
   /** @param {boolean} on */
   function setHeld(on) {
     heldNow = on
@@ -335,6 +361,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     pageTex = picture ? makeTexture(picture, anisotropy, upload) : null
     pageMat.uniforms.uMap.value = pageTex ?? blankPage
   }
+  let [flapShows, left] = [true, false]
   /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
   let insideTex = null
   /** @param {import('./dress.js').Picture | null} picture @param {boolean} [page] it is a page, which the flap would cover */
@@ -343,7 +370,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     insideTex?.dispose()
     insideTex = picture ? makeTexture(picture, anisotropy, upload) : null
     insideMat.uniforms.uMap.value = insideTex ?? blankInside
-    if (flap) flap.visible = !page
+    flapShows = !page
+    if (flap) flap.visible = flapShows && !left
   }
 
   /**
@@ -370,9 +398,23 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     }
   }
 
-  /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 */
-  function setFocus(much) {
-    for (const m of [frontMat, spineMat, backMat]) m.uniforms.uFocus.value = much
+  /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 @param {number} [lit] how much more light it takes than the others, for it is the one in front */
+  function setFocus(much, lit = 0) {
+    for (const m of [frontMat, spineMat, backMat]) {
+      m.uniforms.uFocus.value = much
+      m.uniforms.uLit.value = lit
+    }
+  }
+
+  /** Whether it has the words of another on, and whether it is of one colour. */
+  let [lent, plainNow] = [false, false]
+  /** All of it in one colour, as light: for one that stands in the place of many. @param {readonly number[] | null} colour @param {import('three').Texture | null} [spine] the words of the one it stands for */
+  function setPlain(colour, spine = null) {
+    for (const m of [frontMat, backMat, spineMat]) m.uniforms.uPlain.value.set(colour?.[0] ?? 0, colour?.[1] ?? 0, colour?.[2] ?? 0, colour && !(m === spineMat && spine) ? 1 : 0)
+    if (spine || lent) spineMat.uniforms.uMap.value = spine ?? outside.spine
+    lent = Boolean(spine)
+    plainNow = Boolean(colour)
+    if (paper && !plainNow) spineMat.uniforms.uPlain.value.set(...paper, 1 - shelved)
   }
 
   /** @param {number} much */
@@ -380,8 +422,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     for (const material of [frontMat, backMat, spineMat]) material.uniforms.uVolumeWear.value = Math.max(0, Math.min(1, much))
   }
 
-  /** Orders the outer faces back-to-front relative to the eye and toggles analytical edge AA when MSAA is off. @param {import('three').Vector3} localEye @param {number} softPad */
-  function setView(localEye, softPad) {
+  /** Orders the outer faces back-to-front relative to the eye and toggles analytical edge AA when MSAA is off. @param {import('three').Vector3} localEye @param {number} softPad @param {boolean} [stands] it is shut between others: what is turned away or inside is not drawn */
+  function setView(localEye, softPad, stands = false) {
     const pad = Math.abs(frontPivot.rotation.y) < 0.01 ? softPad : 0
     for (const m of [frontMat, backMat, spineMat, blockMat]) m.uniforms.uSoftPad.value = pad
     const spineAway = localEye.x * metrics.spineSide < width / 2
@@ -394,6 +436,20 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
       [blockMesh, -localEye.x * metrics.spineSide + Math.abs(localEye.y) * 0.25]
     ]).sort((a, b) => a[1] - b[1])
     for (let i = 0; i < faces.length; i++) faces[i][0].renderOrder = i
+    leave(stands && Math.abs(frontPivot.rotation.y) < 0.004, localEye)
+  }
+
+  /** The pieces that only an open volume shows. */
+  const within = [...group.children, ...frontPivot.children].filter((o) => o !== frontPivot && ![frontMesh, backMesh, spineMesh, blockMesh, staples, firstPageMesh, flap].includes(/** @type {Mesh} */ (o)))
+  /** @param {boolean} shut @param {import('three').Vector3} localEye */
+  function leave(shut, localEye) {
+    if (!shut && !left) return
+    left = shut
+    for (const o of within) o.visible = !shut
+    if (flap) flap.visible = !shut && flapShows
+    frontMesh.visible = !shut || localEye.z > thickness / 2
+    backMesh.visible = !shut || localEye.z < -thickness / 2
+    blockMesh.visible = !shut || Math.abs(localEye.y) > height / 2
   }
 
   const triangles = geometries.reduce((sum, geo) => sum + triangleCount(geo), 0)
@@ -411,5 +467,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+  return { tintOf: () => tint, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setPlain, setShelved, setView, dispose }
 }

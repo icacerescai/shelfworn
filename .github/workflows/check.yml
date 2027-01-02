@@ -114,7 +114,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/drawn
-        if: startsWith(matrix.part, 'working-') || startsWith(matrix.part, 'one-') || contains(fromJSON('["away", "rule", "rule-phone", "settings", "bar", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
+        if: startsWith(matrix.part, 'working-') || startsWith(matrix.part, 'one-') || contains(fromJSON('["away", "rule", "rule-phone", "settings", "bar", "shelves", "touching", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}

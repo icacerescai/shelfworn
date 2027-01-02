@@ -40,6 +40,8 @@ export function createRows(albums, first, used = () => 0) {
     /** Whether putting them in their order again would move any: something was used since. */
     outdated: () => ordered(albums, now().by, used).some((a, i) => a !== now().row[i]),
     row: () => now().row,
+    /** The row of one of the layers. @param {number} id */
+    rowOf: (id) => (layers.find((l) => l.id === id) ?? now()).row,
     /** @param {number} slot */
     album: (slot) => now().row[albumAt(slot, n)],
     /** An album's place in the row, or -1. @param {string | null} id */

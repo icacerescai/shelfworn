@@ -561,7 +561,7 @@ export function createMangaGeometry(m) {
 }
 
 /** How thick a stapled leaflet is at its fold, by its own thickness. */
-const FOLD = 0.8
+export const FOLD = 0.8
 
 /** Fold bulge for a stapled leaflet's spine crease, shared between the fold mesh and the two wire staples. @param {VolumeMetrics} m */
 const foldBulge = (m) => Math.max(0.012, Math.min(0.042, m.thickness * 0.22))

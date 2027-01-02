@@ -35,6 +35,7 @@ A text with something put in it is a whole sentence with its own order: `{all} �
 |---|---|---|
 | Shelfworn | Shelfworn | A name. Never シェルフウォーン |
 | shelf | 棚 | 本棚 is only for books, and here there are CDs too |
+| row, of the shelf | 段 | What a bookcase has. 行 is a line of text |
 | case | ケース | |
 | lid | ふた | What one says of a CD case. カバー would be the jacket |
 | disc, as a thing on the shelf | CD | What one has and counts: CD 12 枚. ディスク there sounds like a drive |

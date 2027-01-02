@@ -39,7 +39,7 @@ test('the cover and the small pages that are kept as files leave no canvas, here
     const world = /** @type {any} */ (globalThis)
     for (const how of [{ cover: 512, small: null }, { small: [200, 288], keep: true }]) {
       const done = await new Promise((resolve) => {
-        world.postMessage = resolve
+        world.postMessage = (/** @type {any} */ said) => said.more || resolve(said) // a cover is seen before it is a file
         void world.onmessage({ data: { job: 1, data: new Blob(['a page']), one: null, double: null, ...how } })
       })
       assert.equal(done.error, undefined)

@@ -22,8 +22,7 @@ const WINDOWS = /** @type {const} */ ([
   ['tablet', 800, 1280, true], ['tablet-lying', 1280, 800, true],
   ['laptop', 1366, 768, false], ['monitor', 1920, 1080, false], ['wide-monitor', 2560, 1080, false], ['4k-tv', 3840, 2160, false]
 ])
-// The Shelf is being built again (PR 250).
-const VIEWS = ['skewed', 'wave', 'crate', 'floor']
+const VIEWS = ['skewed', 'wave', 'shelf', 'crate', 'floor']
 const KINDS = ['music', 'comic', 'book']
 
 const VOLUMES = [

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, restTurn, viewOf, windowOn } from '../src/layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensFor, only, pacedTo, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, restTurn, viewOf, windowOn } from '../src/layouts.js'
 import { VIEWS as ALL } from '../src/views/index.js'
-import { along } from '../src/views/pose.js'
+import { along, evenWay } from '../src/views/pose.js'
 import { WORDS } from '../src/words.js'
 import { TURNED } from '../src/tray.js'
 
@@ -51,7 +51,7 @@ test('every view settles in its place, and scrolling never jumps', () => {
 
 test('where cases lie in rows, the focus changes row without anything moving, and none goes through a neighbour', () => {
   for (const view of ALL) {
-    if (!view.rows) continue
+    if (!view.rows || view.id === 'shelf') continue // the shelf's depend on how thick each thing is: test/shelf-rows.test.mjs
     const at = (/** @type {number} */ o, /** @type {number} */ side, /** @type {number} */ slot = 12, chance = which.chance) => view.place(o, { chance, slot, side })
     for (let o = -16.3; o < 17; o += 0.7) samePlace(at(o, 0.5), at(o - view.rows, -0.5), 1e-9, `${view.id} at ${o}`)
     // Far from the focus, whatever their chances: either apart, or one above the other.
@@ -65,7 +65,7 @@ test('where cases lie in rows, the focus changes row without anything moving, an
 })
 
 test('past the reach of each view nothing can be seen, so nothing appears or goes at once', () => {
-  for (const [wide, light] of /** @type {[number, boolean][]} */ ([[16 / 9, false], [16 / 9, true], [393 / 780, true]])) for (const view of ALL) {
+  for (const [wide, light] of /** @type {[number, boolean][]} */ ([[16 / 9, false], [16 / 9, true], [393 / 780, true]])) for (const view of ALL.filter((v) => v.id !== 'shelf')) { // how many of the shelf's are in sight depends on how thick they are: test/shelf-rows.test.mjs
     const top = Math.tan((lensFor(view.fov, wide, 0.7) * Math.PI) / 360)
     const [before, after] = reachOf(view, light)
     for (let o = -19; o <= 19; o++) {
@@ -151,10 +151,9 @@ test('there are five views, in their order, and who had the one that left opens 
 test('a window that is not much taller than wide sees each view as ever: the same places, lens and window', () => {
   const places = {
     skewed: [3.58, -1.18, -156.6, 5.57, 7.36, -166.86],
-    wave: [1.6, 1.9, -45.3, 7.4, -6.9, -54],
-    shelf: [0, 0, -33.3, 8.54, 0, -37.06],
+    wave: [4.63, 3.09, -44.02, 7.4, -6.9, -54],
     crate: [0, 0.15, -33.33, 0, 3.09, -40.98],
-    floor: [0, 0, -36, 30.6, 0, -44.4]
+    floor: [0, 0, -33, 30.6, 0, -44.4]
   }
   for (const [id, seen] of Object.entries(places)) {
     assert.deepEqual([0, 2].flatMap((o) => viewOf(id).place(o, { chance: [0.5, 0.5, 0.5], slot: o, side: 0 }).position.toArray().map((n) => Number(n.toFixed(2)))), seen, id)
@@ -292,4 +291,27 @@ test('the disc on the tray that swings out of a case of two is whole on a phone,
       }
     }
   }
+})
+
+test('a change with the Shelf, which is seen from farther, goes at an even pace in the picture', () => {
+  const far = 2.5
+  /** Where something that is 10 up in the other view and 10 down on the shelf is seen. */
+  const seen = (/** @type {number} */ part) => {
+    const { shelf } = pacedTo({ ...only(), wave: 1 - part, shelf: part }, 'shelf', far)
+    return ((1 - shelf) * 10 - shelf * 10 * far) / (1 - shelf + shelf * far)
+  }
+  for (let part = 0; part <= 1; part += 0.05) near(seen(part), 10 - 20 * part, 1e-9, `${part} of the way`)
+  const mix = pacedTo({ ...only(), wave: 0.3, crate: 0.2, shelf: 0.5 }, 'shelf', far)
+  near(Object.values(mix).reduce((a, b) => a + b), 1, 1e-9, 'all of them')
+  near(mix.wave / mix.crate, 1.5, 1e-9, 'the others among themselves')
+  assert.deepEqual(pacedTo({ ...only(), wave: 0.6, crate: 0.4 }, 'shelf', far), { ...only(), wave: 0.6, crate: 0.4 })
+})
+
+test('what comes from the Shelf to the hand, and goes back, goes at an even pace in the picture', () => {
+  for (let k = 0; k <= 1; k += 0.05) {
+    const way = evenWay(k, 170, 34)
+    near(((1 - way) * 10 - way * 10) / ((1 - way) * 170 + way * 34), (1 - k) * (10 / 170) - k * (10 / 34), 1e-9, `${k} of the way`)
+  }
+  assert.equal(evenWay(0.3, 34, 34), 0.3)
+  assert.equal(evenWay(0.3, 30, 34), 0.3)
 })

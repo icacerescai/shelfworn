@@ -19,7 +19,7 @@ const takenIn = (/** @type {number} */ height, /** @type {boolean} */ finger) =>
   const row = 2 * side + (finger ? 48 : 3 * ui)
   return { side, top: row, bottom: row }
 }
-// The Shelf is being built again, and keeps the size it had until it is.
+// The Shelf lays its rows out in what is free by itself: test/shelf-rows.test.mjs looks at it.
 const RULED = VIEWS.filter((v) => v.id !== 'shelf')
 
 /** The corners of a box about the middle of the case `o` places from the one in focus, as a window has them at a size, in pixels from its middle. */

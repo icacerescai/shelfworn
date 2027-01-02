@@ -8,7 +8,7 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
   general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
-  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'full', 'awake', 'guides', 'zoomViews', 'preset', 'fine', ...KEYS],
+  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'full', 'awake', 'shelfRows', 'guides', 'zoomViews', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'opening', 'touchLevel', 'vibration'],
   reading: ['side', 'light', 'sound', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, usage: { on: () => false, turn: note('usage'), last: () => [] }, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), vibration: note('vibration'), zoomViews: note('zoomViews'), openingSound: note('openingSound'), awake: note('awake'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
+  const page = /** @type {any} */ ({ act, usage: { on: () => false, turn: note('usage'), last: () => [] }, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), shelfRows: note('shelfRows'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), vibration: note('vibration'), zoomViews: note('zoomViews'), openingSound: note('openingSound'), awake: note('awake'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
   return { page, asked, at: (/** @type {'en' | 'es' | 'ja'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -96,6 +96,7 @@ test('each row says how it is, and asks the page for the change', () => {
     ['worn', false, true, ['wear', { on: false, level: 0.5 }]],
     ['wornLevel', 1, 0.5, ['wear', { on: true, level: 1 }]],
     ['full', true, false, ['act.full']],
+    ['shelfRows', '2', '1', ['shelfRows', 2]],
     ['guides', true, false, ['act.guides']],
     ['preset', 'low', 'auto', ['preset', 'low']],
     ['usage', true, false, ['usage', true]],
