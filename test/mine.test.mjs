@@ -18,8 +18,8 @@ test('a person\'s own shelf says the same in every language, with the same thing
 })
 
 test('only the page of a person\'s own shelf has a policy of its own, and none lets it speak to another site', () => {
-  for (const path of ['/', '/es/', '/index.html', '/api/albums', '/mine/x', '/mine/ABCD1234/src/main.js', '/other/app.html', '/library.js']) assert.equal(policyFor(path), POLICY, path)
-  for (const path of ['/mine/', '/es/mine/', '/mine/ABCD1234/app.html', '/mine/ABCD1234/library.js', '/mine/ABCD1234/vendor/pdfjs/build/pdf.worker.min.mjs']) {
+  for (const path of ['/', '/es/', '/ja/', '/index.html', '/api/albums', '/mine/x', '/mine/ABCD1234/src/main.js', '/other/app.html', '/library.js']) assert.equal(policyFor(path), POLICY, path)
+  for (const path of ['/mine/', '/es/mine/', '/ja/mine/', '/mine/ABCD1234/app.html', '/mine/ABCD1234/library.js', '/mine/ABCD1234/vendor/pdfjs/build/pdf.worker.min.mjs']) {
     assert.notEqual(policyFor(path), POLICY, path)
     assert.ok(policyFor(path).includes("connect-src 'self';"), path)
     assert.doesNotMatch(policyFor(path), /https?:|\*|'unsafe-eval'/, path)

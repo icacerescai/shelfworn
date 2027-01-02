@@ -7,6 +7,12 @@ import { serve } from '../web/tools/serve.mjs'
 
 const { links } = JSON.parse(await readFile(new URL('../web/data/support.json', import.meta.url), 'utf8'))
 
+const SAID = {
+  '/': { heading: 'Music player, comic and manga reader and EPUB reader, on a 3D shelf', title: 'Music player, comic reader and EPUB reader', brand: 'Shelfworn: music player, comic and manga reader, EPUB reader', says: 'Try it in your browser, or get it free for Windows and Android. Your music, comics and books on a 3D shelf.', tagline: 'Your collection, back on the shelf' },
+  '/es/': { heading: 'Reproductor de música, lector de cómics y manga y lector de EPUB, en un estante 3D', title: 'Reproductor de música, lector de cómics y EPUB', brand: 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB', says: 'Pruébalo en tu navegador, o descárgalo gratis para Windows y Android. Tu música, cómics y libros en un estante 3D.', tagline: 'Tu colección, de vuelta en el estante' },
+  '/ja/': { heading: '3D の棚で使う音楽プレーヤー、マンガとコミックのビューアー、EPUB リーダー', title: '音楽プレーヤー、マンガ ビューアー、EPUB リーダー', brand: 'Shelfworn: 音楽プレーヤー、マンガとコミックのビューアー、EPUB リーダー', says: 'ブラウザーで試せます。Windows 版と Android 版は無料でダウンロードできます。手元にある音楽、マンガ、本が 3D の棚に並びます。', tagline: 'コレクションを、もう一度棚に' }
+}
+
 test('built search pages expose localized content, metadata and crawlable links', async () => {
   execFileSync(process.execPath, ['web/build.mjs'], { cwd: new URL('..', import.meta.url) })
   const server = serve()
@@ -26,7 +32,9 @@ test('built search pages expose localized content, metadata and crawlable links'
     assert.deepEqual(Buffer.from(await given.arrayBuffer()), Buffer.from(`google-site-verification: ${proof}`), "Google's proof goes as Google gave it, to the byte")
     assert.equal((await fetch(`${origin}/es/${proof}`)).status, 404)
     assert.ok(!xml.includes(proof))
-    for (const path of ['/', '/es/']) {
+    const cards = new Map()
+    for (const path of /** @type {const} */ (['/', '/es/', '/ja/'])) {
+      const told = SAID[path]
       const url = `https://shelfworn.dev${path}`
       assert.ok(xml.includes(`<loc>${url}</loc>`))
       const response = await fetch(`${origin}${path}`)
@@ -34,18 +42,16 @@ test('built search pages expose localized content, metadata and crawlable links'
       const html = await response.text()
       assert.ok(!html.includes(proof))
       assert.ok(html.includes(`<link rel="canonical" href="${url}" />`))
-      for (const lang of ['en', 'es', 'x-default']) assert.ok(html.includes(`hreflang="${lang}"`))
+      for (const lang of ['en', 'es', 'ja', 'x-default']) assert.ok(html.includes(`hreflang="${lang}"`))
       assert.match(html, /<noscript><main class="no-script">\s*<p>[^<]+<\/p>/)
-      assert.deepEqual([...html.matchAll(/<h1[^>]*>([^<]*)/g)].map(([, says]) => says), [path === '/' ? 'Music player, comic and manga reader and EPUB reader, on a 3D shelf' : 'Reproductor de música, lector de cómics y manga y lector de EPUB, en un estante 3D'], 'one main heading, and it says what this is')
-      const brand = path === '/' ? 'Shelfworn: music player, comic and manga reader, EPUB reader' : 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB'
-      assert.ok(html.includes(`<title>${path === '/' ? 'Music player, comic reader and EPUB reader' : 'Reproductor de música, lector de cómics y EPUB'} | Shelfworn</title>`))
-      for (const card of ['property="og:title"', 'name="twitter:title"']) assert.ok(html.includes(`<meta ${card} content="${brand}" />`), card)
-      assert.match(html, /<meta property="og:image" content="https:\/\/shelfworn\.dev\/static\/share\.[A-Z0-9]{8}\.jpg"/)
+      assert.deepEqual([...html.matchAll(/<h1[^>]*>([^<]*)/g)].map(([, says]) => says), [told.heading], 'one main heading, and it says what this is')
+      assert.ok(html.includes(`<title>${told.title} | Shelfworn</title>`))
+      for (const card of ['property="og:title"', 'name="twitter:title"']) assert.ok(html.includes(`<meta ${card} content="${told.brand}" />`), card)
+      assert.match(html, /<meta property="og:image" content="https:\/\/shelfworn\.dev\/static\/share(\.ja)?\.[A-Z0-9]{8}\.jpg"/)
       assert.match(html, /<meta name="twitter:card" content="summary_large_image"/)
       const structured = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html)?.[1] ?? '')
-      const says = path === '/' ? 'Try it in your browser, or get it free for Windows and Android. Your music, comics and books on a 3D shelf.' : 'Pruébalo en tu navegador, o descárgalo gratis para Windows y Android. Tu música, cómics y libros en un estante 3D.'
-      for (const meta of ['name="description"', 'property="og:description"', 'name="twitter:description"']) assert.ok(html.includes(`<meta ${meta} content="${says}" />`), meta)
-      assert.equal(structured.description, says)
+      for (const meta of ['name="description"', 'property="og:description"', 'name="twitter:description"']) assert.ok(html.includes(`<meta ${meta} content="${told.says}" />`), meta)
+      assert.equal(structured.description, told.says)
       assert.equal(structured['@type'], 'SoftwareApplication')
       assert.equal(structured.name, 'Shelfworn')
       assert.equal(structured.operatingSystem, 'Windows 10, Windows 11, Android 8 or newer')
@@ -55,10 +61,13 @@ test('built search pages expose localized content, metadata and crawlable links'
       assert.deepEqual(structured.downloadUrl, [links.windows, links.portable, links.android])
       const image = /property="og:image" content="https:\/\/shelfworn\.dev([^"]+)"/.exec(html)?.[1]
       assert.ok(image)
+      cards.set(path, image)
       assert.ok((await readFile(new URL(`../web/dist${image}`, import.meta.url))).length > 0)
-      assert.ok(html.includes(path === '/' ? 'Your collection, back on the shelf' : 'Tu colección, de vuelta en el estante'))
+      assert.ok(html.includes(told.tagline))
       assert.ok(html.includes('<a id="discord" class="web-round brand" href="/discord/"'))
     }
+    assert.equal(cards.get('/'), cards.get('/es/'))
+    assert.notEqual(cards.get('/'), cards.get('/ja/'), 'the card of the Japanese page has its own words')
     const invitation = await (await fetch(`${origin}/discord/`)).text()
     const to = 'https://discord.gg/RUcyUeeeKd'
     assert.ok(!/http-equiv="refresh"/i.test(invitation), 'what reads the card would follow it to Discord')
@@ -68,10 +77,10 @@ test('built search pages expose localized content, metadata and crawlable links'
     assert.equal((await fetch(`${origin}${script}`)).status, 200)
     assert.ok(invitation.includes('<title>The Shelfworn Discord</title>'))
     for (const [name, value] of [['property="og:title"', 'The Shelfworn Discord'], ['property="og:description"', 'New versions first, and a say in the next one.'], ['property="og:url"', 'https://shelfworn.dev/discord/'], ['name="twitter:card"', 'summary_large_image']]) assert.ok(invitation.includes(`<meta ${name} content="${value}" />`), name)
-    const cards = [...invitation.matchAll(/(?:og|twitter):image" content="https:\/\/shelfworn\.dev(\/static\/discord\.[A-Z0-9]{8}\.jpg)"/g)].map(([, at]) => at)
-    assert.equal(cards.length, 2)
-    assert.equal(cards[0], cards[1])
-    const { width, height, format } = await sharp(Buffer.from(await (await fetch(`${origin}${cards[0]}`)).arrayBuffer())).metadata()
+    const pictures = [...invitation.matchAll(/(?:og|twitter):image" content="https:\/\/shelfworn\.dev(\/static\/discord\.[A-Z0-9]{8}\.jpg)"/g)].map(([, at]) => at)
+    assert.equal(pictures.length, 2)
+    assert.equal(pictures[0], pictures[1])
+    const { width, height, format } = await sharp(Buffer.from(await (await fetch(`${origin}${pictures[0]}`)).arrayBuffer())).metadata()
     assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: 'jpeg' })
   } finally {
     server.closeAllConnections()

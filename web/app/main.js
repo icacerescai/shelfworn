@@ -18,7 +18,7 @@ import { frameFor, isLidPage, isPage, PAGES } from './frame.js'
 import { createPages, write } from './pages.js'
 import { showPlain } from './plain.js'
 import { keepUnderBar } from './strip.js'
-import { SAYS } from './words.js'
+import { OTHERS, SAYS } from './words.js'
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const query = new URLSearchParams(location.search)
@@ -44,7 +44,9 @@ const NEW = 9000
 // --- Words ------------------------------------------------------------------------------------------
 
 let silentDoor = kept('silent') === '1'
-let language = location.pathname === '/es/' || location.pathname === '/es/index.html' ? 'es' : languageFor(kept('language') ?? navigator.language)
+/** The language of an address that has one of its own. */
+const addressed = /^\/(es|ja)\/(?:index\.html)?$/.exec(location.pathname)?.[1]
+let language = languageFor(addressed ?? kept('language') ?? navigator.language)
 /** @type {import('./pages.js').Support | null} */
 let support = null
 /** Whose music the samples are. @type {string[]} */
@@ -156,7 +158,7 @@ const app = (async () => {
   await Promise.race([import('../../src/main.js'), new Promise((_, reject) => (without.lost = reject))])
   const { cds } = /** @type {any} */ (window)
   renewed.draw = () => cds.wake()
-  if (location.pathname === '/es/' || location.pathname === '/es/index.html') cds.speak(language)
+  if (addressed) cds.speak(language)
   cds.freeze(true)
   name(cds.albums)
   frameFor(cds)
@@ -176,13 +178,14 @@ const app = (async () => {
   privacy.className = 'row-action out-row privacy-row'
   settingsRow?.before(privacy)
   // Upright on a telephone the top has one row: the language and the help are in the menu instead.
-  for (const [say, button] of /** @type {const} */ ([['other_name', 'other'], ['controls', 'help-button']])) {
-    const row = Object.assign(document.createElement('button'), { type: 'button', className: 'row-action out-row narrow-row', textContent: SAYS[language][say] })
+  // The third language has no button at the top, and is in the menu of a computer too.
+  for (const [say, act] of /** @type {const} */ ([['other_name', () => $('other').click()], ['third_name', () => turnTo(OTHERS[language][1])], ['controls', () => $('help-button').click()]])) {
+    const row = Object.assign(document.createElement('button'), { type: 'button', className: `row-action out-row narrow-row${say === 'third_name' ? ' third-row' : ''}` })
     row.dataset.say = say
-    if (say === 'other_name') row.lang = language === 'en' ? 'es' : 'en'
-    row.addEventListener('click', () => $(button).click())
+    row.addEventListener('click', act)
     settingsRow?.before(row)
   }
+  speak()
   addEventListener('pointerup', () => cds.wake()) // let go where it already was, the picture has nothing new to draw
   /** @type {string | null} */
   let chosen = null
@@ -261,8 +264,9 @@ $('stage').addEventListener('webglcontextrestored', () => {
   document.body.classList.remove('dark')
 })
 
-$('other').addEventListener('click', () => {
-  language = language === 'en' ? 'es' : 'en'
+/** @param {import('./words.js').Language} to */
+function turnTo(to) {
+  language = to
   kept('language', language)
   speak()
   void app.then(({ cds, pages }) => {
@@ -270,7 +274,8 @@ $('other').addEventListener('click', () => {
     pages.credit()
     nameCases(cds)
   }, () => showFlat())
-})
+}
+$('other').addEventListener('click', () => turnTo(OTHERS[language][0]))
 
 let lastTouch = 0
 let pointerDown = false

@@ -10,7 +10,7 @@ import sharp from 'sharp'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { writeBook } from './books.mjs'
-import { SAYS } from './app/words.js'
+import { FRONT, SAYS } from './app/words.js'
 import { buildMine, PLACES } from './mine/build.mjs'
 import { sameAnywhere } from '../tools/ships.mjs'
 
@@ -120,7 +120,6 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   // The app's, and after it what only the site has to know before its first picture.
   ['/theme-start.js', Buffer.concat(await Promise.all([join(ROOT, 'public/theme-start.js'), join(WEB, 'app/straight.js')].map((file) => readFile(file))))],
-  ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/discord.jpg', await readFile(join(WEB, 'static/discord.jpg'))],
   ['/discord.js', await readFile(join(WEB, 'app/discord.js'))],
   ['/choice.js', choice.contents],
@@ -129,6 +128,11 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
 assets.set('/paper/soft.mp3', { bytes: softPaper, to: softPaperTo, used: true })
 assets.set('/paper/crisp.mp3', { bytes: crispPaper, to: crispPaperTo, used: true })
+/** What is seen when the address is shared: in Japanese it has its own words. The page is told which (below). */
+for (const file of ['share.jpg', 'share.ja.jpg']) {
+  const bytes = await readFile(join(WEB, 'static', file))
+  assets.set(`/static/${file}`, { bytes, to: signed(`/static/${file}`, bytes), used: true })
+}
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
 assets.set('/404.css', { bytes: lostStyle, to: signed('/404.css', lostStyle), used: false })
@@ -224,7 +228,7 @@ await Promise.all([
   cp(join(WEB, 'static', GOOGLE), join(DIST, GOOGLE)),
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),
-  writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/es/</loc></url>\n</urlset>\n`),
+  writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.values(FRONT).map((path) => `  <url><loc>${SITE}${path}</loc></url>\n`).join('')}</urlset>\n`),
   // What the site counts, in words, in each language.
   ...[['privacy.html', 'privacy'], ['privacy.es.html', 'es/privacy']].map(([from, to]) => readFile(join(WEB, from), 'utf8').then(async (page) => {
     await mkdir(join(DIST, to), { recursive: true })
@@ -244,11 +248,12 @@ const named = (/** @type {RegExp} */ what) => `/${made.map(([file]) => file.spli
 const appPage = (await readFile(join(ROOT, 'public/index.html'), 'utf8')).replaceAll('\r\n', '\n')
 const closeUp = /<div id="close-up" hidden>\n[\s\S]*?\n<\/div>/.exec(appPage)?.[0].replace(/\n<\/div>$/, '\n  <a id="licence" target="_blank" rel="noopener" hidden></a>\n</div>')
 if (!closeUp) throw new Error('public/index.html has no #close-up as build.mjs looks for it')
-/** Both pages have their own address, metadata and real text before JavaScript runs. */
+/** Each page has its own address, metadata and real text before JavaScript runs. */
 const template = readdress(await readFile(join(WEB, 'index.html'), 'utf8')).replaceAll('{{here}}', SITE)
 const languages = {
-  en: { path: '/', title: 'Music player, comic reader and EPUB reader | Shelfworn', share_title: 'Shelfworn: music player, comic and manga reader, EPUB reader', description: 'Try it in your browser, or get it free for Windows and Android. Your music, comics and books on a 3D shelf.', share_alt: 'The Shelfworn logo, Your collection, back on the shelf, and Music, Comics and manga, Books, beside a CD case, a manga volume and a book', locale: 'en_US', alternate_locale: 'es_AR', noscript_description: 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.', noscript_javascript: 'The interactive collection on this page needs JavaScript.', artists: 'other people', features: ['Plays FLAC, WAV, MP3, M4A, Ogg Vorbis and Opus files as CD cases on a 3D shelf', 'Opens comics and manga in CBZ, CBR, CB7, CBT, ZIP, PDF and image folders, in either reading direction', 'Opens EPUB and PDF books', 'Shows lyrics from the song or from an .lrc file'] },
-  es: { path: '/es/', title: 'Reproductor de música, lector de cómics y EPUB | Shelfworn', share_title: 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB', description: 'Pruébalo en tu navegador, o descárgalo gratis para Windows y Android. Tu música, cómics y libros en un estante 3D.', share_alt: 'El logo de Shelfworn y, en inglés, Tu colección, de vuelta en el estante, y Música, Cómics y manga, Libros, junto a una caja de CD, un tomo de manga y un libro', locale: 'es_AR', alternate_locale: 'en_US', noscript_description: 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.', noscript_javascript: 'La colección interactiva de esta página necesita JavaScript.', artists: 'otras personas', features: ['Reproduce archivos FLAC, WAV, MP3, M4A, Ogg Vorbis y Opus como cajas de CD en un estante 3D', 'Abre cómics y manga en CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, en los dos sentidos de lectura', 'Abre libros EPUB y PDF', 'Muestra la letra que está en la canción o en un archivo .lrc'] }
+  en: { title: 'Music player, comic reader and EPUB reader | Shelfworn', share_title: 'Shelfworn: music player, comic and manga reader, EPUB reader', description: 'Try it in your browser, or get it free for Windows and Android. Your music, comics and books on a 3D shelf.', share_alt: 'The Shelfworn logo, Your collection, back on the shelf, and Music, Comics and manga, Books, beside a CD case, a manga volume and a book', locale: 'en_US', noscript_description: 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.', noscript_javascript: 'The interactive collection on this page needs JavaScript.', artists: 'other people', features: ['Plays FLAC, WAV, MP3, M4A, Ogg Vorbis and Opus files as CD cases on a 3D shelf', 'Opens comics and manga in CBZ, CBR, CB7, CBT, ZIP, PDF and image folders, in either reading direction', 'Opens EPUB and PDF books', 'Shows lyrics from the song or from an .lrc file'] },
+  es: { title: 'Reproductor de música, lector de cómics y EPUB | Shelfworn', share_title: 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB', description: 'Pruébalo en tu navegador, o descárgalo gratis para Windows y Android. Tu música, cómics y libros en un estante 3D.', share_alt: 'El logo de Shelfworn y, en inglés, Tu colección, de vuelta en el estante, y Música, Cómics y manga, Libros, junto a una caja de CD, un tomo de manga y un libro', locale: 'es_AR', noscript_description: 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.', noscript_javascript: 'La colección interactiva de esta página necesita JavaScript.', artists: 'otras personas', features: ['Reproduce archivos FLAC, WAV, MP3, M4A, Ogg Vorbis y Opus como cajas de CD en un estante 3D', 'Abre cómics y manga en CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, en los dos sentidos de lectura', 'Abre libros EPUB y PDF', 'Muestra la letra que está en la canción o en un archivo .lrc'] },
+  ja: { title: '音楽プレーヤー、マンガ ビューアー、EPUB リーダー | Shelfworn', share_title: 'Shelfworn: 音楽プレーヤー、マンガとコミックのビューアー、EPUB リーダー', description: 'ブラウザーで試せます。Windows 版と Android 版は無料でダウンロードできます。手元にある音楽、マンガ、本が 3D の棚に並びます。', share_alt: 'Shelfworn のロゴと、「コレクションを、もう一度棚に」「音楽 · マンガ、コミック · 本」の文字。横に CD ケース、マンガ、本', locale: 'ja_JP', noscript_description: 'Windows と Android で無料で使える、音楽プレーヤー (FLAC、MP3)、マンガとコミックのビューアー (CBZ、CBR)、EPUB リーダーです。手元にあるファイルが 3D の棚に並びます。', noscript_javascript: 'このページのコレクションを動かすには JavaScript が必要です。', artists: 'さまざまなアーティスト', features: ['FLAC、WAV、MP3、M4A、Ogg Vorbis、Opus のファイルを、3D の棚に並ぶ CD ケースとして再生', 'CBZ、CBR、CB7、CBT、ZIP、PDF、画像のフォルダーのマンガとコミックを、右開きでも左開きでも表示', 'EPUB と PDF の本を表示', '曲に入っている歌詞や .lrc ファイルの歌詞を表示'] }
 }
 /** The covers of the made-up shelf, a volume among every few discs, as many as fill the largest window behind the door. */
 const hung = [...covers.values()].map((name) => `/covers/small/${name}.webp`)
@@ -256,24 +261,28 @@ for (const [i, { cover }] of comicsApi.entries()) hung.splice(i * 3 + 1, 0, cove
 const wall = Array.from({ length: 84 }, (_, i) => `<img src="${hung[i % hung.length]}" alt="">`).join('')
 const support = await read('support.json')
 const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
-/** @param {'en' | 'es'} lang */
+/** @param {import('./app/words.js').Language} lang */
 function page(lang) {
   const words = languages[lang]
-  const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.portable, support.links.android].filter(Boolean), softwareVersion: version, inLanguage: ['en', 'es'], license: 'https://spdx.org/licenses/GPL-3.0-or-later.html', image: `${SITE}${/** @type {{ to: string }} */ (assets.get('/static/share.jpg')).to}`, featureList: words.features, sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
+  const path = FRONT[lang]
+  const share = /** @type {{ to: string }} */ (assets.get(lang === 'ja' ? '/static/share.ja.jpg' : '/static/share.jpg')).to
+  const alternate_locales = Object.values(languages).filter((other) => other !== words).map(({ locale }) => `<meta property="og:locale:alternate" content="${locale}" />`).join('\n')
+  const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${path}`, downloadUrl: [support.links.windows, support.links.portable, support.links.android].filter(Boolean), softwareVersion: version, inLanguage: Object.keys(languages), license: 'https://spdx.org/licenses/GPL-3.0-or-later.html', image: `${SITE}${share}`, featureList: words.features, sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
   const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
   const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
-  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, own_shelf_at: PLACES[lang], wall, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
+  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, share, alternate_locales, lang, own_shelf_at: PLACES[lang], wall, url: `${SITE}${path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)
 }
-const html = page('en')
-const spanish = page('es')
+const html = Object.entries(FRONT).map(([lang, path]) => ({ path, text: page(/** @type {keyof typeof FRONT} */ (lang)) }))
 const lost = [...assets, ...lines].filter(([, { used }]) => !used).map(([path]) => path)
 if (lost.length) throw new Error(`Nobody asks for ${lost.join(', ')}: its address changed in the code, and build.mjs has the old one`)
-await mkdir(join(DIST, 'es'), { recursive: true })
-await Promise.all([writeFile(join(DIST, 'index.html'), html), writeFile(join(DIST, 'es/index.html'), spanish)])
+for (const { path, text } of html) {
+  await mkdir(join(DIST, path), { recursive: true })
+  await writeFile(join(DIST, path, 'index.html'), text)
+}
 
-// A person's own folder on the shelf, at /mine/ and /es/mine/.
+// A person's own folder on the shelf, at /mine/, /es/mine/ and /ja/mine/.
 await buildMine(DIST, support.links)
 
 // Made small here, once, so the home server only hands them over. Not support.json: it can be changed where it is served.

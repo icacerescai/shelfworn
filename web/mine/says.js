@@ -85,7 +85,7 @@ const ja = {
   cannot: 'このブラウザーでは棚を開けません。新しいバージョンの Chrome、Edge、Firefox でお試しください。',
   flat: 'このブラウザーでは 3D の棚を表示できません。設定でハードウェア アクセラレーションをオンにするか、別のブラウザーでお試しください。',
   unkept: 'このウィンドウでは棚を開けません。通常のウィンドウでお試しください。',
-  made: 'サンプルの棚を試す', other_language: 'English', privacy: 'プライバシー', home: 'ホーム', download: 'ダウンロード', support: '支援',
+  made: 'サンプルの棚を試す', other_language: 'English', privacy: 'プライバシー (英語)', home: 'ホーム', download: 'ダウンロード', support: '支援',
   nofolder: 'この iPhone または iPad のブラウザーではフォルダーを開けません。iOS 18.4 以降が必要です。',
   forget: 'この棚を削除', forget_says: 'ブラウザーからこの棚を削除します。ファイルは削除しません。',
   app_windows: 'Windows 版 Shelfworn', app_android: 'Android 版 Shelfworn',

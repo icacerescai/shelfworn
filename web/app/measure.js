@@ -20,7 +20,7 @@ export const FACTS = {
   page_turned: { kind: KINDS },
   view: { view: ['shelf', 'floor', 'crate', 'wall', 'flow', 'spread'] },
   theme: { theme: ['light', 'dark'] },
-  language: { to: ['en', 'es'] },
+  language: { to: ['en', 'es', 'ja'] },
   folder: { did: ['tapped', 'chosen', 'cancelled', 'failed', 'nothing'] },
   folder_holds: { discs: COUNTS, volumes: COUNTS, comics: COUNTS, books: COUNTS },
   download: { system: ['windows', 'portable', 'android'] },

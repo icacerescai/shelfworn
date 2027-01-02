@@ -1,4 +1,4 @@
-// Exercise the built site's real 3D entrance in both languages and screen sizes.
+// Exercise the built site's real 3D entrance in every language and both screen sizes.
 // SOFT=1 uses Chrome's software renderer, including on CI without a graphics card.
 // --flat: only the page of a browser without 3D.
 import assert from 'node:assert/strict'
@@ -10,8 +10,13 @@ import { visit } from './visit.mjs'
 let failures = 0
 // Cloudflare's injected beacon is blocked by the site's CSP; it does not run on the site.
 const relevant = (/** @type {string[]} */ errors) => errors.filter((error) => !/static\.cloudflareinsights\.com\/beacon\.min\.js.*Content Security Policy.*blocked/i.test(error))
-if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (const screen of /** @type {const} */ (['desk', 'phone'])) {
+if (!process.argv.includes('--flat')) for (const path of /** @type {const} */ (['/', '/es/', '/ja/'])) for (const screen of /** @type {const} */ (['desk', 'phone'])) {
   const v = await visit({ path, screen, reduced: true })
+  const told = {
+    '/': { bar: ['Home', screen === 'desk' ? 'Use my folder' : 'My folder', 'Download', 'Support'], privacy: 'Privacy /privacy/', rows: 'Español null,日本語 null,Controls null', circle: ['EN', 'en'] },
+    '/es/': { bar: ['Inicio', screen === 'desk' ? 'Usar mi carpeta' : 'Mi carpeta', 'Descargar', 'Apoyar'], privacy: 'Privacidad /es/privacy/', rows: 'English null,日本語 null,Controles null', circle: ['ES', 'es'] },
+    '/ja/': { bar: ['ホーム', screen === 'desk' ? 'フォルダーを開く' : 'フォルダー', 'ダウンロード', '支援'], privacy: 'プライバシー (英語) /privacy/', rows: 'English null,Español null,操作方法 null', circle: ['JA', 'ja'] }
+  }[path]
   try {
     await v.page.waitForFunction(() => document.body.classList.contains('flat') || document.querySelector('#enter.ready'), { timeout: 120000 })
     assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false, `fell back to the flat page: ${v.errors.join('; ')}`)
@@ -51,7 +56,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await grounds(v)
     // The bar: the logo and three words in this order, whole on the screen, none over another.
     const bar = await v.page.$$eval('#home, #pages > *', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { says: /** @type {HTMLElement} */ (e).innerText || e.getAttribute('aria-label'), left: r.left, right: r.right, inside: r.left >= 0 && r.right <= innerWidth } }))
-    assert.deepEqual(bar.map((w) => w.says), (path === '/' ? ['Home', screen === 'desk' ? 'Use my folder' : 'My folder', 'Download', 'Support'] : ['Inicio', screen === 'desk' ? 'Usar mi carpeta' : 'Mi carpeta', 'Descargar', 'Apoyar']))
+    assert.deepEqual(bar.map((w) => w.says), told.bar)
     assert.ok(bar.every((w, i) => w.inside && (i === 0 || w.left >= bar[i - 1].right - 1)), `the words of the bar do not fit: ${JSON.stringify(bar)}`)
     // The die is beside the views, at their height.
     const [views, die] = await v.page.$$eval('#views, #surprise', (all) => all.map((e) => e.getBoundingClientRect().toJSON()))
@@ -63,9 +68,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     // Upright on a telephone the language and the help are in the menu.
     assert.deepEqual(round.filter((e) => e.shown).map((e) => e.id), screen === 'desk' ? ['other', 'more', 'help-button', 'surprise', 'github', 'discord'] : ['more', 'surprise'])
     assert.equal(new Set(round.filter((e) => e.shown).map((e) => e.size)).size, 1, `the circles differ: ${JSON.stringify(round)}`)
-    const privacy = (await v.page.evaluate(() => document.documentElement.lang)) === 'es' ? 'Privacidad /es/privacy/' : 'Privacy /privacy/'
-    assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), `GitHub https://github.com/icacerescai/shelfworn,Discord /discord/,${privacy},${path === '/' ? 'Español null,Controls null' : 'English null,Controles null'}`)
-    assert.deepEqual(await v.page.$eval('#other', (e) => [e.textContent, e.getAttribute('lang')]), path === '/' ? ['EN', 'en'] : ['ES', 'es'])
+    assert.equal(await v.page.$$eval('#menu .out-row', (rows) => rows.map((row) => `${row.textContent} ${row.getAttribute('href')}`).join()), `GitHub https://github.com/icacerescai/shelfworn,Discord /discord/,${told.privacy},${told.rows}`)
+    assert.deepEqual(await v.page.$eval('#other', (e) => [e.textContent, e.getAttribute('lang')]), told.circle)
     // The other language stands before the menu and the rest, and with those away, as on a page, where the menu was.
     const corner = await v.page.$eval('#more', (e) => e.getBoundingClientRect().right)
     if (screen === 'phone') {
@@ -88,6 +92,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     }
     assert.ok(reached.at(-1)?.startsWith('support-words'), `Tab never reaches the page: ${reached.join(' ')}`)
     await follows('#support-words a[href]')
+    // The app's bar for what is in the hand would lie over the words.
+    assert.equal(await v.page.$eval('#close-up', (e) => e.checkVisibility()), false, 'the bar of the app is over the page')
     // What is pressed on the page is read in every state it can be in.
     await readInEveryState(v.page, 'the page of support', 3)
     await v.page.$eval('[data-tab=download]', (e) => /** @type {HTMLElement} */ (e).click())
@@ -102,6 +108,15 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await v.page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click()) // the app may have put its buttons away by now, as nothing moves
     await v.page.waitForSelector('#menu[open] .look-btn', { visible: true, timeout: 30000 })
     await readInEveryState(v.page, 'the menu', 3)
+    // The third language is there on every screen, and turns the page to it and back to where it was.
+    const speaks = () => v.page.evaluate(() => [document.documentElement.lang, document.querySelector('[data-tab=support]')?.textContent])
+    const [was, third] = [await speaks(), path === '/ja/' ? ['es', 'Apoyar'] : ['ja', '支援']]
+    assert.equal(await v.page.$eval('#menu .third-row', (e) => e.checkVisibility()), true, 'the third language is not in the menu')
+    await v.page.$eval('#menu .third-row', (e) => /** @type {HTMLElement} */ (e).click())
+    assert.deepEqual(await speaks(), third)
+    for (let i = 0; i < 2 && (await speaks())[0] !== was[0]; i++) await v.page.$eval('#menu [data-say=other_name]', (e) => /** @type {HTMLElement} */ (e).click())
+    if ((await speaks())[0] !== was[0]) await v.page.$eval('#menu .third-row', (e) => /** @type {HTMLElement} */ (e).click())
+    assert.deepEqual(await speaks(), was)
     // The views are at the foot and not said again in the menu.
     assert.equal(await v.page.$eval('#menu .view-block', (e) => e.checkVisibility()), false, 'the menu says the views again')
     // With the menu open the circles of the foot go, and the glass under them with them.
@@ -177,7 +192,7 @@ for (const [path, by, page] of /** @type {const} */ ([['/', 'desk', 'download'],
   }
 }
 // Without 3D the same page is flat, and still says whose the music is.
-for (const [path, by] of /** @type {const} */ ([['/', /public domain, by [^.,]+(, [^.]+)?\. Their/], ['/es/', /dominio público, de [^.,]+(, [^.]+)?\. Las/]])) {
+for (const [path, by] of /** @type {const} */ ([['/', /public domain, by [^.,]+(, [^.]+)?\. Their/], ['/es/', /dominio público, de [^.,]+(, [^.]+)?\. Las/], ['/ja/', /パブリック ドメインです \(アーティスト: [^)]+\)。ジャケット/]])) {
   const v = await visit({ path, screen: 'desk', webgl: false, reduced: true })
   try {
     await v.page.waitForSelector('body.flat #plain li', { timeout: 30000 })
