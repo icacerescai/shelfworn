@@ -43,7 +43,7 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
 /**
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
- *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
+ *   left?: (at: number, begun?: boolean) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
  *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, beside?: Beside, language?: import('../words.js').Language, paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean, chapters?: () => Promise<import('./pdf-pages.js').Chapter[]>
  * }} how `chapters`: those of a file that lists them, asked for once there is a page to read; `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which

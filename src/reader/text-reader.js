@@ -396,8 +396,9 @@ export function openTextReader({
   function savePlace() {
     if (!loaded) return
     void keep.put(`text-place:${volume.id}`, placeNow()).catch(() => {})
-    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
-    left(approx)
+    // The last page is kept only once the end was seen: with one short chapter at the end, its part of the book is not the whole.
+    const end = chapterIdx + 1 >= chaptersCount && pageInChapter >= pagesInChapter - 1
+    left(end ? Math.max(0, volume.pages - 1) : Math.max(0, Math.min(volume.pages - 2, Math.round(bookFraction() * (volume.pages - 1)))), chapterIdx > 0 || pageInChapter > 0)
   }
 
   function updateEdges() {
