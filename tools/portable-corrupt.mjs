@@ -1,12 +1,13 @@
-// Damaging the portable's unpacked executable must cause it to be made whole again.
+// An unpacked executable that is damaged, or that Windows will not start, must be made again; and when that one is not
+// started either, the portable must not end as if it had opened.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
-import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openProgram } from './app.mjs'
+import { openProgram, wait } from './app.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-portable-corrupt-'))
 const home = join(root, 'portable')
@@ -24,6 +25,19 @@ async function digest(file) {
   for await (const part of createReadStream(file)) hash.update(part)
   return hash.digest('hex')
 }
+/** Windows holds the folder of a program for a moment after it closed. @param {string} folder */
+async function free(folder) {
+  for (let n = 0; ; n++) {
+    try { await rename(folder, `${folder}-held`); break } catch (error) {
+      if (n >= 40) throw error
+      await wait(250)
+    }
+  }
+  await rename(`${folder}-held`, folder)
+}
+const who = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`
+/** @param {string[]} args */
+const icacls = (...args) => assert.equal(spawnSync('icacls', args).status, 0, `icacls ${args.join(' ')}`)
 /** @type {Awaited<ReturnType<typeof openProgram>> | null} */
 let instance = null
 try {
@@ -70,6 +84,30 @@ try {
   assert.equal(await digest(executable), before, 'a damaged executable must be unpacked again')
   assert.equal(await readFile(own, 'utf8'), 'kept')
   console.log('ok  a damaged portable executable is replaced and its data stays')
+  await instance.close()
+  instance = null
+  // Whole, and refused by Windows, as a permission or a rule of the PC can do.
+  await free(join(apps, version))
+  icacls(executable, '/deny', `${who}:(X)`)
+  instance = await open().catch((error) => { throw new Error('a whole copy that Windows would not start was not unpacked again', { cause: error }) })
+  await instance.page.waitForSelector('#music[open]', { timeout: 30000 })
+  assert.equal(await digest(executable), before)
+  await instance.close()
+  instance = null
+  assert.equal(await readFile(own, 'utf8'), 'kept')
+  console.log('ok  a whole copy that Windows would not start is unpacked again')
+  // Every new file of the program is refused too. With /S no message shows, and how it ends is what says it.
+  await free(join(apps, version))
+  assert.ok(!existsSync(join(apps, `${version}.bad`)))
+  icacls(apps, '/deny', `${who}:(OI)(IO)(X)`)
+  try {
+    const refused = spawnSync(launcher, flags, { env: { ...process.env, ...env, SHELFWORN_HIDDEN: '1' }, timeout: 120000 })
+    assert.equal(refused.status, 4, 'it ended as if it had opened')
+    assert.ok(existsSync(join(apps, `${version}.bad`)), 'it was not unpacked once more')
+  } finally {
+    icacls(apps, '/remove:d', who)
+  }
+  console.log('ok  when the new copy is not started either, the portable says so')
 } finally {
   await instance?.close().catch(() => {})
 }

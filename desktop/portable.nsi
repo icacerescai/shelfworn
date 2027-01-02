@@ -25,6 +25,7 @@ Var actual
 Var stamp
 Var savedStamp
 Var checkFile
+Var says
 
 !define MUI_PAGE_HEADER_TEXT "$title"
 !define MUI_PAGE_HEADER_SUBTEXT "$why"
@@ -49,6 +50,9 @@ LangString closed 1041 "Shelfworn はこのフォルダーに書き込めませ�
 LangString noRoom 1033 "Shelfworn could not unpack itself here:$\r$\n$EXEDIR$\r$\n$\r$\nIt needs about 500 MB free the first time."
 LangString noRoom 3082 "Shelfworn no pudo desempaquetarse aquí:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
 LangString noRoom 1041 "Shelfworn をここに展開できませんでした:$\r$\n$EXEDIR$\r$\n$\r$\n最初は約 500 MB の空き容量が必要です。"
+LangString noStart 1033 "Shelfworn was unpacked, but Windows could not start it.$\r$\n$\r$\nAn antivirus or a rule of this PC may be blocking it."
+LangString noStart 3082 "Shelfworn se desempaquetó, pero Windows no pudo iniciarlo.$\r$\n$\r$\nPuede que lo bloquee un antivirus o una norma de esta PC."
+LangString noStart 1041 "Shelfworn を展開しましたが、Windows で起動できませんでした。$\r$\n$\r$\nウイルス対策ソフト、またはこの PC のセキュリティ設定がブロックしている可能性があります。"
 LangString oldOpened 1033 "Shelfworn could not prepare the new version, so the previous version is opening.$\r$\n$\r$\nFree some space and open the portable again to retry."
 LangString oldOpened 3082 "Shelfworn no pudo preparar la versión nueva, así que abre la versión anterior.$\r$\n$\r$\nLibera espacio y abre el portable de nuevo para reintentar."
 LangString oldOpened 1041 "Shelfworn の新しいバージョンを準備できなかったため、前のバージョンを開きます。$\r$\n$\r$\n空き容量を増やしてから、もう一度開いてください。"
@@ -191,6 +195,7 @@ Function .onInit
   Delete "$data\app\writing"
 
   StrCpy $process ""
+  StrCpy $says "$(noRoom)"
   StrCpy $title "$(opening)"
   StrCpy $why "$(openingWhy)"
   Call CheckApp
@@ -235,6 +240,8 @@ Function .onInit
       SetErrorLevel 0
       Quit
     ${EndIf}
+    ; Whole, and Windows would not start it: the section unpacks it again.
+    StrCpy $process ""
   ${EndIf}
 FunctionEnd
 
@@ -290,7 +297,7 @@ Function UnpackFailed
       Quit
     ${EndIf}
   ${EndIf}
-  MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
+  MessageBox MB_OK|MB_ICONEXCLAMATION "$says" /SD IDOK
   SetErrorLevel 4
   Quit
 FunctionEnd
@@ -402,6 +409,7 @@ Section
   ${EndIf}
   Call Open
   ${If} $process = 0
+    StrCpy $says "$(noStart)"
     Call UnpackFailed
   ${EndIf}
   Call Show

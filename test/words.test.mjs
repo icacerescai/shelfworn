@@ -61,3 +61,11 @@ test('what is filled in is the same in every language', () => {
   const holes = (/** @type {string} */ text) => (text.match(/\{\w+\}/g) ?? []).sort()
   for (const [language, words] of Object.entries(WORDS)) for (const [key, text] of Object.entries(words)) assert.deepEqual(holes(text), holes(/** @type {Record<string, string>} */ (WORDS.en)[key]), `${language} ${key}`)
 })
+
+test('the installer and the portable say each thing in every language', () => {
+  for (const file of ['desktop/installer.nsh', 'desktop/portable.nsi']) {
+    const said = Object.groupBy(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/^LangString (\w+) (\d+) "/gm), ([, name]) => name)
+    assert.ok(Object.keys(said).length, file)
+    for (const [name, all] of Object.entries(said)) assert.deepEqual(all?.map(([, , language]) => language).sort(), ['1033', '1041', '3082'], `${file} ${name}`)
+  }
+})
