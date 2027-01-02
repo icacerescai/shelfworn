@@ -87,6 +87,7 @@ test('a browser that asks not to be followed starts off, and then the switch of 
 
 test('how many there are is told in ranges', () => {
   assert.deepEqual([0, 1, 10, 11, 100, 101, 1000, 1001].map(bucket), ['0', '1-10', '1-10', '11-100', '11-100', '101-1000', '101-1000', '1000+'])
+  assert.deepEqual(allowed('folder', { did: 'nothing' }), { did: 'nothing' })
   assert.deepEqual(allowed('folder_holds', { discs: 12 }), {})
   assert.equal(typeof holds, 'function')
 })
@@ -105,7 +106,8 @@ test('in Europe, and where the place is not told, nothing is counted nor asked f
   const places = [
     ['Europe/Madrid', 'es-ES', false], ['Europe/London', 'en-GB', false], ['UTC', 'en-US', false], [undefined, 'en-US', false],
     ['America/Asuncion', 'es-PY', true], ['America/Asuncion', 'es-419', true], ['America/Asuncion', 'es', true], ['America/Asuncion', 'es-ES', false],
-    ['Atlantic/Canary', 'es', false], ['Asia/Seoul', 'ko', false], ['Asia/Shanghai', 'zh', false], ['Asia/Tokyo', 'zh-Hans-CN', false], ['Asia/Tokyo', 'ja-JP', true]
+    ['Atlantic/Canary', 'es', false], ['Asia/Seoul', 'ko', false], ['Asia/Shanghai', 'zh', false], ['Asia/Tokyo', 'zh-Hans-CN', false], ['Asia/Tokyo', 'ja-JP', true],
+    ['America/Toronto', 'en-US', false], ['Canada/Pacific', 'en-US', false], ['America/New_York', 'fr-CA', false], ['America/New_York', 'en-US', true], ['Atlantic/Jan_Mayen', 'en-US', false], ['Asia/Tokyo', 'es-EA', false]
   ]
   for (const [zone, language, counted] of places) {
     const { w, got, loaded } = windowWith({ language }, undefined, {})
