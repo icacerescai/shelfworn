@@ -332,6 +332,8 @@ function createDesk(smooth) {
   }
 }
 
+/** Rows of a page that go to the card at a time. */
+const STRIP = 128
 /** @param {{ smooth?: boolean, layers: number, lost?: () => void, back?: () => void }} how `layers`: for how many small pages there has to be room */
 export function createPainter({ smooth = false, layers, lost, back }) {
   prepareDesk(smooth)
@@ -384,7 +386,12 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, tex)
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, picture.width, picture.height)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture)
+      // In strips: whole, it asks for a passing room of twice its size, which stays taken for as long as the desk does, and takes this thread twice as long.
+      for (let y = 0; y < picture.height; y += STRIP) {
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, picture.width, Math.min(STRIP, picture.height - y), gl.RGBA, gl.UNSIGNED_BYTE, picture)
+      }
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
       soft(gl.TEXTURE_2D)
       pages.add(tex)
       return tex
