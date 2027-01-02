@@ -103,27 +103,75 @@ export function planFor(changed) {
   return { groups: GROUPS.filter((group) => groups.has(group)), parts: Object.keys(PARTS).filter((part) => parts.has(part)) }
 }
 
-/** A change being prepared for 0.5.4: leave the other checks for the full run after it is merged.
- * Unknown, deleted, and new files take the full run. @param {string[]} changed @returns {Plan} */
+/** Requests into this branch run the short cases of what they touch, and each merge into it runs everything. */
+const VERSION = 'icacerescai/shelfworn-054'
+const ENGINE = ['working-pc', 'working-phone', 'working-menu-pc', 'working-menu-phone']
+const MENUS = ['working-menu-pc', 'working-menu-phone']
+const LOOK = ['working-look-pc', 'working-look-phone', 'working-framing-pc', 'working-framing-phone']
+const CONTROLS = [...MENUS, 'working-settings-pc', 'working-settings-phone', 'working-bar-pc', 'working-bar-phone']
+
+/**
+ * The areas of the page and of the site: their files, and the short cases that look at them (tools/page-checks.mjs). A new file of the page
+ * has to be put in one: until then it runs everything, and its test fails.
+ * @type {[string, RegExp, string[]][]}
+ */
+export const AREAS = [
+  ['search', /^src\/(search|search-panel)\.js$/, ['working-search']],
+  ['keys and controller', /^src\/(controller-input|feedback|keys)\.js$/, [...MENUS, 'working-keys']],
+  ['controls', /^src\/(bar|bars|clear|hud|menu|parts|settings|settings-list|standing|strip|tutorial|waits)\.js$/, CONTROLS],
+  ['reading', /^src\/(book-cover|book-open|comics-folders|reading-side|reopen)\.js$|^src\/(reader|volume)\/[^/]+\.(js|css)$/, [...ENGINE, 'working-reading', 'working-reader']],
+  ['sound', /^src\/(browse-sounds|dj-feel|effects|loudness|lyrics|scratch|touches|tracklist)\.js$|^src\/(players|sounds)\/[^/]+\.(js|d\.ts)$/, [...MENUS, 'working-sound']],
+  ['shuffle', /^src\/shuffle\.js$/, [...MENUS, 'working-shuffle']],
+  ['shelf', /^src\/(discs|frame|gestures|layers|media|order|places|pull|rows|serpent|slide|spring|stir|touch-gestures|tray|turning|zoom)\.js$|^src\/views\/[^/]+\.js$/, [...ENGINE, 'working-framing-pc', 'working-framing-phone']],
+  ['appearance', /^src\/(art|backdrop|beams|bevels|case-display|glass|inks|lettering|painter|painters|room-lights|shaders|skin|theme|video|wall|worn)\.js$/, LOOK],
+  ['start', /^src\/(glimpses|meanwhile|signature|signature-painter|signature-play|stages|start|waking)\.js$/, ['working-start']],
+  ['library and saved state', /^src\/(forget|kept|library|links|notices|report|resume|updates|uses|verses)\.js$/, ['working-library', 'working-search']],
+  ['usage', /^src\/(usage|usage-here|usage-list)\.js$/, ['working-usage']],
+  ['words', /^src\/words\.js$/, [...LOOK, ...CONTROLS, 'working-search']],
+  ['shared engine', /^src\/(main|stage|comics|layouts|quality)\.js$/, ENGINE],
+  ['page and styles', /^public\/(index\.html|style\.css|theme-start\.js|icon\.svg|turn\.svg)$/, [...ENGINE, ...LOOK, ...CONTROLS, 'working-site']],
+  ['type and shapes', /^public\/(font|models|backdrops)\/[^/]+$/, [...LOOK, 'working-site']],
+  ['signature art', /^public\/brand\/[^/]+$/, ['working-start', 'working-site']],
+  ['paper sound', /^public\/paper\/[^/]+$/, ['working-reader']],
+  ['Android page', /^android\/web\/(android\.css|bridge\.d\.ts|build\.mjs|calls\.js|fetch\.js|gestures\.js|globals\.d\.ts|hello\.js|library\.js|main\.js|native\.js|once\.js|player\.js|quality\.js|remote\.js|scratch\.js|shell\.js|store\.js|updates\.js|usage\.js|words\.js)$|^android\/web\/node\/[^/]+\.js$/, ['working-android', 'working-phone', 'working-menu-phone']],
+  ['site page', /^web\/app\/(beat\.css|choice\.js|discord\.js|drawings\.js|entrance\.js|first-view\.js|foot\.css|frame\.js|loudness\.js|main\.js|measure\.js|opening\.js|own\.js|pages\.js|plain\.js|site\.css|straight\.js|strip\.js|watch\.js|words\.js)$|^web\/app\/engine\/[^/]+\.js$/, ['working-site']],
+  ['own shelf on the site', /^web\/mine\//, ['working-mine']],
+  ['rest of the site', /^web\/(?!app\/|mine\/|discs\/)/, ['working-site']]
+]
+
+/**
+ * A change being prepared for the version. A file of an area runs its short cases, a check that changed runs by itself, and
+ * a helper of the checks runs the engine's set. Anything else is as in any request. A file of the page that no area has,
+ * and a change to the workflow, run everything.
+ * @param {string[]} changed @returns {Plan}
+ */
 export function workingPlanFor(changed) {
-  if (!changed.length) return planFor([])
+  if (!changed.length || changed.includes('.github/workflows/check.yml')) return planFor([])
+  /** @type {Set<string>} */
   const parts = new Set()
-  const pages = checks().parts
+  /** @type {Set<Group>} */
+  const groups = new Set()
+  const rest = []
   for (const file of changed) {
-    if (/^docs\/|^(README|README\.es|SECURITY|CONTRIBUTING|AGENTS)\.md$|^test\/[^/]+\.test\.mjs$/.test(file)) continue
-    if (!existsSync(new URL(`../${file}`, import.meta.url))) return planFor([])
-    if (file === 'src/search-panel.js') {
-      parts.add('working-search')
-    } else if (/^src\/(main|stage|comics|layouts|quality)\.js$/.test(file)) {
-      parts.add('working-pc')
-      parts.add('working-phone')
-    } else if (/^tools\/.+\.(mjs|js|ps1)$/.test(file)) {
-      const reached = pages.filter(([, files]) => files.has(file)).map(([part]) => part)
-      if (!reached.length) return planFor([])
-      for (const part of reached) parts.add(part)
-    } else return planFor([])
+    const area = AREAS.find(([, files]) => files.test(file))
+    if (area) for (const part of area[2]) parts.add(part)
+    else if (/^(src|public|android\/web|web\/app)\//.test(file)) return planFor([])
+    else if (/^tools\/.+\.(mjs|js|ps1)$/.test(file)) {
+      const own = Object.entries(PARTS).flatMap(([part, commands]) => commands.flatMap((command, i) => (command.split(' ')[1] === file ? [`one-${part}-${i}`] : [])))
+      const reached = planFor([file])
+      for (const part of own.length ? own : reached.parts.length ? ENGINE : []) parts.add(part)
+      // The site's job is too long to wait for: its short case stands in for it.
+      for (const group of reached.groups) if (group === 'site') parts.add('working-site')
+      else if (group !== 'page') groups.add(group)
+    } else rest.push(file)
   }
-  return { groups: parts.size ? ['page'] : [], parts: [...parts] }
+  if (rest.length) {
+    const plan = planFor(rest)
+    for (const part of plan.parts) parts.add(part)
+    for (const group of plan.groups) groups.add(group)
+  }
+  if (parts.size) groups.add('page')
+  return { groups: GROUPS.filter((group) => groups.has(group)), parts: [...parts] }
 }
 
 /** Where changes come together: main, and the branch of a version. */
@@ -139,12 +187,12 @@ export const waits = (base, head) => !TOGETHER.test(base) || (base !== 'main' &&
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { BASE = 'main', HEAD = '', GITHUB_OUTPUT } = process.env
   const changed = process.argv.includes('--all') ? [] : readFileSync(0, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean)
-  const working = process.argv.includes('--working')
+  const working = changed.length > 0 && BASE === VERSION
   const later = !working && changed.length > 0 && waits(BASE, HEAD)
   const { groups, parts } = working ? workingPlanFor(changed) : later ? { groups: [], parts: [] } : planFor(changed)
   console.log(`${changed.length ? `${changed.length} files changed` : 'Everything'}: ${groups.join(', ') || 'only what runs for every change'}`)
   if (parts.length) console.log(`Of the page: ${parts.join(', ')}`)
-  if (working) console.log(`Left for the full run: ${Object.keys(PARTS).filter((part) => !parts.includes(part)).join(', ') || 'nothing'}`)
+  if (working) console.log(`Left for the run after the merge: ${[...Object.keys(PARTS), ...GROUPS].filter((it) => it !== 'page' && !parts.includes(it) && !groups.some((group) => group === it)).join(', ') || 'nothing'}`)
   if (later) console.log(`NOT the rest: ${TOGETHER.test(HEAD) ? `the complete run is asked for once, with: gh workflow run check.yml --ref ${HEAD}` : `it is checked when it comes into a version, and this goes on top of ${BASE}`}`)
   if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, [...GROUPS.map((group) => `${group}=${groups.includes(group)}\n`), `parts=${JSON.stringify(parts)}\n`].join(''))
 }

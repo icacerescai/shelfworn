@@ -1,24 +1,38 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { PARTS, WORKING } from '../tools/page-checks.mjs'
-import { GROUPS, planFor, waits, workingPlanFor } from '../tools/what-changed.mjs'
+import { commandsOf, PARTS, WORKING } from '../tools/page-checks.mjs'
+import { AREAS, GROUPS, planFor, waits, workingPlanFor } from '../tools/what-changed.mjs'
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const groupsFor = (/** @type {string[]} */ files) => planFor(files).groups
 
-test('a change being prepared runs its page checks, and unknown files run everything', () => {
-  assert.deepEqual(workingPlanFor(['src/search-panel.js']), { groups: ['page'], parts: ['working-search'] })
-  assert.deepEqual(workingPlanFor(['src/main.js']), { groups: ['page'], parts: ['working-pc', 'working-phone'] })
-  assert.deepEqual(workingPlanFor(['src/search-panel.js', 'src/main.js']), { groups: ['page'], parts: ['working-search', 'working-pc', 'working-phone'] })
-  assert.deepEqual(workingPlanFor(['test/search.test.mjs']), { groups: [], parts: [] })
-  assert.deepEqual(workingPlanFor(['tools/comics/kept.mjs']), { groups: ['page'], parts: ['memory'] })
-  for (const file of ['package.json', 'src/menu.js', 'src/not-a-file.js', 'tools/not-a-file.mjs', 'public/style.css']) {
-    assert.deepEqual(workingPlanFor([file]), { groups: GROUPS, parts: Object.keys(PARTS) }, file)
+test('a change being prepared runs the short cases of what it touches', () => {
+  const engine = ['working-pc', 'working-phone', 'working-menu-pc', 'working-menu-phone']
+  assert.deepEqual(workingPlanFor(['src/main.js']), { groups: ['page'], parts: engine })
+  assert.deepEqual(workingPlanFor(['src/search-panel.js', 'docs/guide.md', 'test/hud.test.mjs']), { groups: ['page'], parts: ['working-search'] })
+  assert.deepEqual(workingPlanFor(['web/app/site.css']), { groups: ['page'], parts: ['working-site'] })
+  assert.deepEqual(workingPlanFor(['web/mine/mine.js', 'web/index.html']), { groups: ['page'], parts: ['working-mine', 'working-site'] })
+  assert.deepEqual(workingPlanFor(['test/hud.test.mjs']), { groups: [], parts: [] })
+  // A check runs by itself, with what it needs before it; a helper of the checks runs the engine's set.
+  const [one] = workingPlanFor(['tools/rim.mjs']).parts
+  assert.deepEqual(commandsOf(one), ['git fetch --depth 1 origin tag v0.3.2', 'node tools/rim.mjs'])
+  assert.deepEqual(workingPlanFor(['tools/comics/app.mjs']).parts, engine)
+  assert.deepEqual(workingPlanFor(['tools/page-checks.mjs']), { groups: ['page'], parts: engine })
+  assert.deepEqual(workingPlanFor(['tools/legible.mjs']), { groups: [], parts: [] })
+  for (const file of ['src/a-new-file.js', 'android/web/a-new-file.js', '.github/workflows/check.yml', '']) {
+    assert.deepEqual(workingPlanFor(file ? [file] : []), { groups: GROUPS, parts: Object.keys(PARTS) }, file)
   }
-  assert.deepEqual(workingPlanFor([]), { groups: GROUPS, parts: Object.keys(PARTS) })
-  const full = Object.values(PARTS).flat().map((command) => command.split(' ').slice(0, 2).join(' '))
-  for (const command of Object.values(WORKING).flat()) assert.ok(full.includes(command.split(' ').slice(0, 2).join(' ')), command)
+})
+
+test('every file of the page is in one area, and every short case is part of a whole one', () => {
+  const files = ['src', 'public', 'android/web', 'web/app'].flatMap((folder) => readdirSync(new URL(`../${folder}`, import.meta.url), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile()).map((entry) => `${entry.parentPath.replaceAll('\\', '/').split(`/${folder}`).at(-1)}/${entry.name}`.replace(/^/, folder)))
+  assert.deepEqual(files.filter((file) => AREAS.filter(([, matches]) => matches.test(file)).length !== 1), [], 'put each file in one area of tools/what-changed.mjs')
+  for (const [area, , parts] of AREAS) for (const part of parts) assert.ok(WORKING[part], `${area}: no short case is called ${part}`)
+  const script = (/** @type {string} */ command) => command.split(' ')[1]
+  const whole = [...Object.values(PARTS).flat().map(script), 'web/build.mjs', 'web/tools/smoke.mjs', 'web/mine/check.mjs']
+  for (const command of Object.values(WORKING).flat()) assert.ok(whole.includes(script(command)), command)
 })
 
 test('a change runs what it can break', () => {
