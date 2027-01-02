@@ -5,6 +5,7 @@
 import { open } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { bestOf, MOST, syltOf, usltOf } from './lyrics.mjs'
+import { latinOr, textOf } from './written.mjs'
 
 /**
  * @typedef {{ offset: number, length: number } | { packed: true, index?: number }} Picture where an image lies in its file; `packed`: written as text among the tags
@@ -155,11 +156,13 @@ function deunsync(b) {
   }
   return out.subarray(0, n)
 }
+/** @param {Buffer} b */
+const upToZero = (b) => (b.includes(0) ? b.subarray(0, b.indexOf(0)) : b)
 /** @param {Buffer} b a text frame */
 function id3Text(b) {
   if (b.length < 2 || b[0] > 3) return ''
   const body = b.subarray(1)
-  if (b[0] === 0) return clip(body.toString('latin1').split('\0')[0])
+  if (b[0] === 0) return clip(latinOr(upToZero(body)))
   if (b[0] === 3) return clip(body.toString('utf8').split('\0')[0])
   const big = b[0] === 2 || (body[0] === 0xfe && body[1] === 0xff)
   const marked = (body[0] === 0xfe && body[1] === 0xff) || (body[0] === 0xff && body[1] === 0xfe)
@@ -265,7 +268,13 @@ async function id3v1(read, size, out) {
   if (out.title && out.artist && out.album) return
   const b = await read(size - 128, 128)
   if (b.length < 128 || b.toString('latin1', 0, 3) !== 'TAG') return
-  const t = (/** @type {number} */ from, /** @type {number} */ to) => clip(b.toString('latin1', from, to).split('\0')[0])
+  const t = (/** @type {number} */ from, /** @type {number} */ to) => {
+    const says = upToZero(b.subarray(from, to))
+    const text = latinOr(says)
+    // A name that fills its room can end in half a letter.
+    const whole = says.length === to - from && /[^\0-\x7f]$/.test(text) ? latinOr(says.subarray(0, -1)) : text
+    return clip(/[^\0-\xff]/.test(whole) ? whole : text)
+  }
   add(out, { title: out.title || t(3, 33), artist: out.artist || t(33, 63), album: out.album || t(63, 93), year: out.year ?? yearIn(t(93, 97)), number: out.number ?? (b[125] === 0 && b[126] ? b[126] : null) })
 }
 
@@ -469,7 +478,7 @@ async function wav(read, size, out) {
     const said = {}
     for (let p = 4; p + 8 <= b.length; ) {
       const length = b.readUInt32LE(p + 4)
-      said[b.toString('latin1', p, p + 4)] = clip(b.toString('utf8', p + 8, p + 8 + length))
+      said[b.toString('latin1', p, p + 4)] = clip(textOf(b.subarray(p + 8, p + 8 + length)))
       p += 8 + length + (length & 1)
     }
     add(out, { title: said.INAM, artist: said.IART, album: said.IPRD, year: yearIn(said.ICRD ?? ''), number: numberIn(said.IPRT ?? said.ITRK ?? '') })

@@ -75,7 +75,7 @@ export const discs = (words, n) => fill(n === 1 ? words.one_disc : words.discs, 
 export function lookupsSay(words, { online, phase, discs: all, asking, left, lookups }) {
   if (!online || phase !== 'ready' || !all) return ''
   if (!asking) return words.asked_all
-  const what = /** @type {const} */ (['names', 'art', 'lyrics']).flatMap((kind) => (left[kind] ? [fill(words[`asking_${kind}`], { discs: discs(words, left[kind]) })] : [])).join(', ')
+  const what = /** @type {const} */ (['names', 'art', 'lyrics']).flatMap((kind) => (left[kind] ? [fill(words[`asking_${kind}`], { discs: discs(words, left[kind]) })] : [])).join(words.comma)
   return fill({ going: words.asking, waiting: words.asking_waiting, busy: words.asking_busy, later: words.asking_later }[lookups], { what })
 }
 

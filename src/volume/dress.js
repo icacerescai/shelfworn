@@ -1,5 +1,6 @@
 // What a real volume wears: its own cover, and for what no file has, such as a spine, plain paper in the cover's colours
 // with its series and its number. Nothing is made up: no text that the person's volume does not have.
+import { wrapped } from '../book-cover.js'
 import { volumeFamilies } from '../lettering.js'
 import { seeded, spineColours } from '../art.js'
 import { effectivePages, hasSpineName, wearOf } from './metrics.js'
@@ -229,14 +230,7 @@ export function nameCover({ series, title }, wide) {
   g.fillStyle = 'rgb(236 229 214)'
   const size = Math.round(wide * 0.095)
   g.font = `700 ${size}px ${volumeFamilies()}`
-  /** @type {string[]} */
-  const lines = ['']
-  for (const word of title.split(/\s+/)) {
-    const longer = `${lines[lines.length - 1]} ${word}`.trim()
-    if (g.measureText(longer).width > wide * 0.8 && lines[lines.length - 1]) lines.push(word)
-    else lines[lines.length - 1] = longer
-  }
-  lines.slice(0, 6).forEach((line, i) => g.fillText(line, wide * 0.1, wide * 0.24 + i * size * 1.18, wide * 0.8))
+  wrapped(title, (line) => g.measureText(line).width, wide * 0.8).slice(0, 6).forEach((line, i) => g.fillText(line, wide * 0.1, wide * 0.24 + i * size * 1.18, wide * 0.8))
   return c
 }
 /** A drawing as plain numbers, the last row first: the card takes them as they are, and in parts. The drawing is done with, and gives its memory back. @param {Canvas} c @returns {Pixels} */

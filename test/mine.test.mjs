@@ -8,10 +8,10 @@ import { HEADERS, policyFor } from '../web/tools/serve.mjs'
 const POLICY = HEADERS['content-security-policy']
 const holes = (/** @type {string} */ text) => [...text.matchAll(/\{\w+\}/g)].map(String).sort()
 
-test('a person\'s own shelf says the same in both languages, with the same things to fill in', () => {
+test('a person\'s own shelf says the same in every language, with the same things to fill in', () => {
   assert.deepEqual(Object.keys(MINE.es), Object.keys(MINE.en))
   for (const [key, en] of Object.entries(MINE.en)) if (typeof en === 'string') assert.deepEqual(holes(/** @type {any} */ (MINE.es)[key]), holes(en), key)
-  for (const lang of /** @type {const} */ (['en', 'es'])) for (const [key, text] of Object.entries(MINE[lang].app)) {
+  for (const lang of /** @type {const} */ (['en', 'es', 'ja'])) for (const [key, text] of Object.entries(MINE[lang].app)) {
     assert.ok(key in WORDS[lang], `the app no longer says ${key}`)
     assert.deepEqual(holes(text), holes(MINE.en.app[/** @type {keyof typeof MINE.en.app} */ (key)]), key)
   }

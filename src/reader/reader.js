@@ -44,7 +44,7 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, beside?: Beside, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean, chapters?: () => Promise<import('./pdf-pages.js').Chapter[]>
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, beside?: Beside, language?: import('../words.js').Language, paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean, chapters?: () => Promise<import('./pdf-pages.js').Chapter[]>
  * }} how `chapters`: those of a file that lists them, asked for once there is a page to read; `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
@@ -812,7 +812,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       bar.tastes()
       wake()
     },
-    /** @param {'en' | 'es'} to */
+    /** @param {import('../words.js').Language} to */
     speak(to) {
       if (to === language) return
       language = to
@@ -839,7 +839,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, chapters: () => import('./pdf-pages.js').Chapter[], close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void, barred: (on: boolean) => void, opens: (on: boolean) => void, menu: (() => void) | null, beside?: Beside }} how `beside`: the volumes before and after it; `opens`: told as its options open and shut; `menu`: opens the menu of the shelf, where there is one; `zoom`: for a controller, which has no button of its own for it
+ * @param {{ words: typeof WORDS.en, language: import('../words.js').Language, pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, chapters: () => import('./pdf-pages.js').Chapter[], close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void, barred: (on: boolean) => void, opens: (on: boolean) => void, menu: (() => void) | null, beside?: Beside }} how `beside`: the volumes before and after it; `opens`: told as its options open and shut; `menu`: opens the menu of the shelf, where there is one; `zoom`: for a controller, which has no button of its own for it
  */
 function createBar({ words, language, pages, rtl, music, mode, title, go, chapters, close, reads, zoom, gone, tasted, barred, opens, menu, beside }) {
   const root = document.createElement('div')

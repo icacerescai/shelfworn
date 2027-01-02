@@ -1,4 +1,4 @@
-// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--fine] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es|ja] [--letters 1.3] [--shots folder] [--fine] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
 // of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing;
 // `--fine` draws on the card and twice as large, for pictures that are to be looked at.
@@ -9,6 +9,7 @@ import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
+import { WORDS as READER } from '../src/reader/words.js'
 import { openPage } from './browser.mjs'
 import { openApp, settled, wait } from './comics/app.mjs'
 import { addFolder } from './folders.mjs'
@@ -343,7 +344,7 @@ async function around(way) {
         const press = () => (finger ? page.touchscreen.tap(width / 2, height / 2) : page.mouse.click(width / 2, height / 2))
         for (let i = 0; i < 6 && (await page.$eval(bar, (e) => e.matches('.shown'))); i++) await press().then(() => wait(500))
         await shown()
-        if (!(await page.$$eval(`${bar} button`, (all, says) => all.some((b) => b.checkVisibility() && says.includes(b.textContent ?? '')), ['Zoom', 'Acercar']))) throw new Error(`with a controller, the bar of a ${what} has no zoom`)
+        if (!(await page.$$eval(`${bar} button`, (all, says) => all.some((b) => b.checkVisibility() && says.includes(b.textContent ?? '')), Object.values(READER).map((words) => words.zoom)))) throw new Error(`with a controller, the bar of a ${what} has no zoom`)
         await look(`pad-${what}`, shown)
         await pad(false)
       }

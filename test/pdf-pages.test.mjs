@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { afterEach, before, test } from 'node:test'
+import { promises as disk } from 'node:fs'
 import { createCanvas } from '@napi-rs/canvas'
 import { createPdfSession, renderSinglePdfPage } from '../src/reader/pdf-pages.js'
 
@@ -108,6 +109,46 @@ for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['com
     assert.equal(await comes(renderSinglePdfPage('made-up', 0)), 'a page')
   })
 }
+
+test('the letters of a Japanese PDF that only names its font are drawn, from what the program carries', { timeout: 60000 }, async () => {
+  const text = (/** @type {string} */ encoding, /** @type {string} */ hex) => {
+    const drawn = `BT /F 24 Tf 20 100 Td <${hex}> Tj ET`
+    return Buffer.from(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>',
+      `<< /Length ${drawn.length} >>\nstream\n${drawn}\nendstream`, `<< /Type /Font /Subtype /Type0 /BaseFont /Made-Up /Encoding /${encoding} /DescendantFonts [6 0 R] >>`,
+      '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Made-Up /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor 7 0 R >>',
+      '<< /Type /FontDescriptor /FontName /Made-Up /Flags 4 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 700 /StemV 80 >>'
+    ].reduce((all, body, i) => `${all}${i + 1} 0 obj\n${body}\nendobj\n`, '%PDF-1.4\n') + 'trailer\n<< /Size 8 /Root 1 0 R >>\n%%EOF', 'latin1')
+  }
+  /** Here pdf.js reads its tables from the disk. Only those the installer carries are there. */
+  const left = new RegExp(`^(${(await disk.readFile('electron-builder.yml', 'utf8')).match(/cmaps\/\{(.+)\}\*/)?.[1].replaceAll(',', '|')})`)
+  const { readFile } = disk
+  const { OffscreenCanvas: canvas } = globalThis
+  let said = ''
+  disk.readFile = /** @type {any} */ (async (/** @type {any} */ path, /** @type {any} */ how) => {
+    const table = String(path).match(/^\/vendor\/pdfjs\/cmaps\/(.+)$/)?.[1]
+    if (table && left.test(table)) throw new Error(`${table} is not carried`)
+    return readFile(table ? `node_modules/pdfjs-dist/cmaps/${table}` : path, how)
+  })
+  globalThis.OffscreenCanvas = /** @type {any} */ (function (/** @type {number} */ width, /** @type {number} */ height) {
+    const made = new canvas(width, height)
+    const g = /** @type {any} */ (made.getContext('2d'))
+    const fill = g.fillText.bind(g)
+    g.fillText = (/** @type {string} */ letter, /** @type {number[]} */ ...at) => { said += letter; fill(letter, ...at) }
+    return Object.assign(made, { getContext: () => g })
+  })
+  try {
+    answer = whole
+    for (const [encoding, hex] of [['90ms-RKSJ-H', '96e982cc918b'], ['90msp-RKSJ-V', '96e982cc918b'], ['UniJIS-UCS2-H', '591c306e7a93'], ['UniJIS-UTF16-V', '591c306e7a93']]) {
+      file = text(encoding, hex)
+      said = ''
+      await renderSinglePdfPage('made-up', 0)
+      assert.equal(said, '夜の窓', encoding)
+    }
+  } finally {
+    disk.readFile = readFile
+    globalThis.OffscreenCanvas = canvas
+  }
+})
 
 test('a page of a PDF comes when nothing on the screen moves, and no picture is asked for after it', { timeout: 60000 }, async () => {
   // As a phone does it: what is on a canvas becomes a file only while pictures of the screen are being made.

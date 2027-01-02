@@ -19,7 +19,9 @@ files:
   - LICENSE
   - licenses/**
   - '!node_modules/{sharp,@img,@napi-rs,@emnapi,detect-libc,semver,tslib}/**'
-  - '!node_modules/pdfjs-dist/{legacy,types,cmaps,iccs,web,image_decoders}/**'
+  - '!node_modules/pdfjs-dist/{legacy,types,iccs,web,image_decoders}/**'
+  # Only the Japanese ones are carried, 0.4 MB: android/web/build.mjs takes the same.
+  - '!node_modules/pdfjs-dist/cmaps/{Adobe-CNS,Adobe-GB,Adobe-Korea,B5,CNS,ET,GB,HK,KSC,UniCNS,UniGB,UniKS}*'
   - '!node_modules/pdfjs-dist/build/!(pdf.min.mjs|pdf.worker.min.mjs)'
   - '!node_modules/pdfjs-dist/wasm/!(openjpeg.wasm|jbig2.wasm|qcms_bg.wasm|LICENSE*)'
   - '!node_modules/three/{src,README.md}/**'
@@ -30,7 +32,7 @@ files:
 # Packed, and before anything is made of it: the Setup and the Portable carry this same one.
 afterPack: tools/ships.mjs
 asar: true
-electronLanguages: [en-US, es, es-419]
+electronLanguages: [en-US, es, es-419, ja]
 # Nobody can use the program to run something else, nor change what is in it.
 electronFuses:
   runAsNode: false
@@ -52,5 +54,5 @@ nsis:
   shortcutName: Shelfworn
   deleteAppDataOnUninstall: false
   include: desktop/installer.nsh
-  installerLanguages: [en_US, es_ES]
+  installerLanguages: [en_US, es_ES, ja_JP]
 publish: null

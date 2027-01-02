@@ -4,7 +4,7 @@ import { seeded } from './art.js'
 
 /** A book's usual proportion. */
 const [WIDE, TALL] = [640, 960]
-const SERIF = 'Georgia, "Noto Serif", "Times New Roman", serif'
+const SERIF = 'Georgia, "Noto Serif", "Times New Roman", "Yu Mincho", "Yu Gothic UI", serif'
 const [PALE, GILT, INK] = ['rgb(244 236 216)', 'rgb(232 214 170)', 'rgb(38 28 22)']
 /** What is under the letters, the letters, and what rules and ornaments are drawn with. */
 const COLOURS = [
@@ -19,6 +19,10 @@ export function lookOf(title, author = '') {
   const random = seeded(`book ${title}\n${author}`)
   return { design: DESIGNS[Math.floor(random() * DESIGNS.length)], colours: COLOURS[Math.floor(random() * COLOURS.length)], random }
 }
+
+/** What no line begins with in Japanese, and what none ends in. */
+const NEVER_FIRST = /[、。，．・：；？！?!,.:;ー～〜…」』）】〉》)\]ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ々]/
+const NEVER_LAST = /[「『（【〈《([]/
 
 /**
  * Words in lines no wider than the room. A word that is wider by itself is cut.
@@ -39,6 +43,7 @@ export function wrapped(text, width, room) {
     while (width(word) > room && word.length > 1) {
       let n = word.length - 1
       while (n > 1 && width(word.slice(0, n)) > room) n--
+      for (let to = n; to > 1; to--) if (!NEVER_FIRST.test(word[to]) && !NEVER_LAST.test(word[to - 1])) { n = to; break }
       lines.push(word.slice(0, n))
       word = word.slice(n)
     }
