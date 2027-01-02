@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { commandsOf, PARTS, WORKING } from '../tools/page-checks.mjs'
 import { AREAS, GROUPS, planFor, waits, workingPlanFor } from '../tools/what-changed.mjs'
 
@@ -81,4 +85,42 @@ test('a change is not put to the same test in its own pull request, in the one t
   assert.ok(!waits('main', 'icacerescai/shelfworn-052'), 'nothing goes into main without its checks')
   assert.ok(waits('icacerescai/shelfworn-053-tapas', 'icacerescai/shelfworn-053-cancion'), 'it goes on top of another change')
   assert.ok(waits('icacerescai/shelfworn-052', version), 'its complete run is asked for')
+})
+
+// As GitHub runs it: what it says of a request into a branch, and what it hands the next jobs of the branch it is run on.
+const TOOL = fileURLToPath(new URL('../tools/what-changed.mjs', import.meta.url))
+const said = (/** @type {string[]} */ args, /** @type {Record<string, string>} */ env, input = '') => execFileSync(process.execPath, [TOOL, ...args], { input, env: { ...process.env, GITHUB_OUTPUT: '', ...env }, encoding: 'utf8' })
+
+test('the branch of the next version is taken for one with no edit', () => {
+  for (const BASE of ['icacerescai/shelfworn-054', 'icacerescai/shelfworn-055', 'icacerescai/shelfworn-100']) {
+    assert.match(said([], { BASE }, 'web/mine/mine.js\n'), /^Of the page: working-mine$/m, BASE)
+  }
+  assert.doesNotMatch(said([], { BASE: 'icacerescai/shelfworn-055-repetir' }, 'web/mine/mine.js\n'), /working-mine/, 'a change on the way is not a version')
+
+  const folder = mkdtempSync(join(tmpdir(), 'shelfworn-plan-'))
+  const told = (/** @type {string} */ GITHUB_REF_NAME, /** @type {string} */ GITHUB_REF_TYPE = 'branch') => {
+    const GITHUB_OUTPUT = join(folder, `${GITHUB_REF_TYPE}-${GITHUB_REF_NAME.replaceAll('/', '-')}`)
+    said(['--all'], { GITHUB_OUTPUT, GITHUB_REF_NAME, GITHUB_REF_TYPE })
+    return /^version=(.*)$/m.exec(readFileSync(GITHUB_OUTPUT, 'utf8'))?.[1]
+  }
+  try {
+    assert.equal(told('icacerescai/shelfworn-054'), '0.5.4')
+    assert.equal(told('icacerescai/shelfworn-055'), '0.5.5')
+    for (const other of ['main', 'icacerescai/shelfworn-055-repetir']) assert.equal(told(other), '', other)
+    assert.equal(told('icacerescai/shelfworn-055', 'tag'), '', 'a tag is not a branch')
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('the workflow runs on a push to the branch of any version, and names none', () => {
+  const workflow = read('.github/workflows/check.yml').replaceAll('\r\n', '\n')
+  const [, filter = ''] = /^ {2}push:\n {4}branches: \[(.+)\]$/m.exec(workflow) ?? []
+  // A filter of GitHub's: every character by itself, but for a range between brackets.
+  const pushed = filter.split(', ').map((one) => new RegExp(`^${one.replaceAll("'", '')}$`))
+  const runs = (/** @type {string} */ branch) => pushed.some((one) => one.test(branch))
+  for (const branch of ['main', 'icacerescai/shelfworn-054', 'icacerescai/shelfworn-055']) assert.ok(runs(branch), branch)
+  assert.ok(!runs('icacerescai/shelfworn-055-repetir'))
+  // Comments may tell of one. What the workflow does may not: the next version would have to be written in.
+  assert.doesNotMatch(workflow.replace(/^\s*#.*$/gm, ''), /shelfworn-\d|\b0\.5\.[4-9]-trial/)
 })
