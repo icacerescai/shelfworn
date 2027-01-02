@@ -177,6 +177,8 @@ A track that cannot play is crossed out, and the open case says why.
 
 The tags of each file say it. Where they are missing, the folders do: `Artist/Album`, `Artist/1999 - Album`, `Artist - Album`, and `CD1` and `CD2` as one disc.
 
+A phone's ringtones, notifications, alarms, voice notes and recordings are left out, and so is what an app on Android hides with a `.nomedia` file. To see one of those folders, choose that folder itself, and not a larger one that has it inside.
+
 The cover is the picture called `cover`, `folder`, `front` or `album`; or else the one inside the music; or else another picture in the folder.
 
 </details>

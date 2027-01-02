@@ -177,6 +177,8 @@ El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
 Lo dicen las etiquetas de cada archivo. Donde faltan, lo dicen las carpetas: `Artista/Álbum`, `Artista/1999 - Álbum`, `Artista - Álbum`, y `CD1` y `CD2` como un solo disco.
 
+Los tonos, las notificaciones, las alarmas, las notas de voz y las grabaciones de un teléfono quedan fuera, y también lo que una aplicación de Android esconde con un archivo `.nomedia`. Para ver una de esas carpetas, elige esa misma carpeta, y no una más grande que la tenga dentro.
+
 La tapa es la imagen que se llama `cover`, `folder`, `front` o `album`; si no está, la que viene dentro de la música; y si tampoco, otra imagen de la carpeta.
 
 </details>

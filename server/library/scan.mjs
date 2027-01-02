@@ -147,10 +147,33 @@ async function walk(root, look, stopped) {
   return next.length + links.length > 0
 }
 
+/** Where a telephone keeps sounds that are not music: Android's ringtones, WhatsApp's voice notes, and what the recorders of Samsung, Xiaomi, Realme and OnePlus make. */
+const SOUNDS = /^(ringtones|whatsapp.* voice notes|voice recorder|sound_recorder|(call|standard|interview|meeting) recordings)$/i
+/** Android's own too, but a disc can be called so: only right in Music, or beside a folder that no disc has. */
+const ALERTS = /^(notifications|alarms)$/i
+/** And this one only beside it: people keep music of their own in one. */
+const RECORDINGS = /^recordings$/i
+const TELEPHONE = /^(ringtones|dcim)$/i
+const MUSIC = /^music$/i
+
+/**
+ * What a folder has, without the sounds of a telephone that are not music. In doubt they stay, and how long one lasts is never
+ * asked: a short song is a song. Whoever chose one of those folders, or one inside it, asked for what it has.
+ * @template {{ name: string }} T @param {T[]} inside @param {string} dir @param {string} root the folder chosen @returns {T[]}
+ */
+function withoutSounds(inside, dir, root) {
+  if (root.split(/[\\/]/).some((name) => [SOUNDS, ALERTS, RECORDINGS].some((which) => which.test(name)))) return inside
+  const inMusic = MUSIC.test(basename(dir))
+  // With this file an app hides a folder, and all in it, from what plays music. Android does not heed one in Music, and on a PC it means nothing.
+  if (process.platform === 'android' && dir !== root && !inMusic && inside.some(({ name }) => name === '.nomedia')) return []
+  const telephone = inside.some(({ name }) => TELEPHONE.test(name))
+  return inside.filter(({ name }) => !(SOUNDS.test(name) || ((inMusic || telephone) && ALERTS.test(name)) || (telephone && RECORDINGS.test(name))))
+}
+
 /**
  * Goes through a folder and all inside it.
  * @param {string} root
- * @param {{ onFolder?: (files: number) => void, stopped?: () => boolean, marks?: typeof marksOf, folders?: string[], kind?: (path: string) => FileRecord['kind'] | null }} [how] `folders`: all the ones chosen; `kind`: which files are wanted, by their names
+ * @param {{ onFolder?: (files: number) => void, stopped?: () => boolean, marks?: typeof marksOf, folders?: string[], kind?: (path: string) => FileRecord['kind'] | null }} [how] `folders`: all the ones chosen; `kind`: which files are wanted, by their names, if not those of music
  * @returns {Promise<{ files: FileRecord[], closed: string[], away: boolean, skipped?: string[] }>} `skipped`: links outside the chosen folders; `away`: the folder itself is not there
  */
 export async function scanFolder(root, { onFolder = () => {}, stopped = () => false, marks = marksOf, folders = [root], kind: kindIs = kindOf } = {}) {
@@ -173,7 +196,7 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
     const dirs = []
     /** @type {string[]} */
     const links = []
-    await Promise.all(inside.map(async (entry) => {
+    await Promise.all((kindIs === kindOf ? withoutSounds(inside, dir, root) : inside).map(async (entry) => {
       const path = join(dir, entry.name)
       const kind = kindIs(path)
       if (entry.isDirectory()) return void (SKIP.test(entry.name) || dirs.push(path))
@@ -237,7 +260,7 @@ export async function countDiscs(root, ms = 4000, folders = [root]) {
   const until = performance.now() + ms
   const discs = new Set()
   const more = await walk(root, async (dir) => {
-    const inside = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    const inside = withoutSounds(await readdir(dir, { withFileTypes: true }).catch(() => []), dir, root)
     if (inside.some((e) => !e.isDirectory() && isAudio(e.name))) discs.add(pathKey(/^(cd|dis[ck]|disco|part)[\s._-]*\d/i.test(basename(dir)) ? join(dir, '..') : dir))
     const all = inside.filter((e) => !SKIP.test(e.name))
     const of = (/** @type {typeof all} */ some) => some.map((e) => join(dir, e.name))
